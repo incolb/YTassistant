@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi va tezlik boshqaruvi (UZ/RU/EN).",
   "permissions": [
     "storage"

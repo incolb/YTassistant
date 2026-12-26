@@ -1,8 +1,8 @@
 {
-  "version": "2.2.0",
-  "notes": "v2.2.0:\n- Plugindan chiqmasdan turib GitHub'dan yangilanishlarni tekshirish va yangilash\n- Tampermonkey @updateURL / @downloadURL orqali avtomatik yangilanish\n- Yangi versiya chiqqanda panel tepasida bildirishnoma va Sozlamalar -> Yangilanishlar bo'limi\n- Subtitrsiz videolarni Gemini orqali to'g'ridan-to'g'ri tahlil qilish (fileData.fileUri)\n- YouTube Shorts, subtitr trek tanlash, Retry, aqlli scroll, avto-o'suvchi textarea, Edit/Regenerate, Markdown jadval va kod nusxalash",
+  "version": "2.2.1",
+  "notes": "v2.2.1:\n- YouTube Trusted Types CSP tuzatildi (API sozlamalari oynasi endi innerHTML'siz xavfsiz ochiladi)\n- Plugindan chiqmasdan turib GitHub'dan yangilanishlarni tekshirish va yangilash\n- Tampermonkey @updateURL / @downloadURL orqali avtomatik yangilanish",
   "userscriptUrl": "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js",
   "zipUrl": "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.zip",
   "releaseUrl": "https://github.com/incolb/YTassistant/releases/latest",
-  "updatedAt": "2026-12-26T20:00:01+00:00"
+  "updatedAt": "2026-12-26T20:14:15+00:00"
 }

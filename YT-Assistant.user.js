@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YT Assistant
 // @namespace    https://github.com/incolb/YTassistant
-// @version      2.2.0
+// @version      2.2.1
 // @description  YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi, izohlar tahlili va tezlik boshqaruvi (UZ/RU/EN).
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -236,112 +236,121 @@
     return { client, server };
   };
 
-  // ---- In-page API Settings Modal (replaces options.html in userscript mode) ----
+  // ---- In-page API Settings Modal (replaces options.html in userscript mode; Trusted-Types safe, zero innerHTML) ----
   function openSettingsModal() {
     const existing = document.getElementById("yta-umodal");
     if (existing) { existing.remove(); return; }
-    const ov = document.createElement("div");
+    const mk = (tag, css, text) => {
+      const n = document.createElement(tag);
+      if (css) n.style.cssText = css;
+      if (text != null) n.textContent = text;
+      return n;
+    };
+    const ov = mk("div", "position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.55);display:grid;place-items:center;font:14px/1.45 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(4px);");
     ov.id = "yta-umodal";
-    ov.style.cssText = "position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.55);display:grid;place-items:center;font:14px/1.45 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(4px);";
-    const card = document.createElement("div");
-    card.style.cssText = "width:min(480px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);";
+    const card = mk("div", "width:min(480px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);");
     const inpCss = "width:100%;margin-top:5px;padding:9px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#262830;color:#fff;font:inherit;box-sizing:border-box;";
     const lblCss = "display:block;margin-top:13px;font-weight:600;font-size:13px;";
     const btnCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
     const ghostCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#2d2f39;color:#fff;";
 
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <b style="font-size:17px;">YT Assistant — API sozlamalari (v2.2.0)</b>
-        <button id="ytau-close" style="background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;">×</button>
-      </div>
-      <label style="${lblCss}">Gemini API kalit</label>
-      <input id="ytau-key" type="password" placeholder="AIza..." style="${inpCss}">
-      <small style="color:#9a9aa6;display:block;margin-top:4px;">Kalit: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#8b7cff;">aistudio.google.com/apikey</a></small>
-      <label style="${lblCss}">Asosiy model</label>
-      <input id="ytau-model" type="text" placeholder="gemini-3.8-flash" style="${inpCss}">
-      <label style="${lblCss}">Zaxira modellar (vergul bilan)</label>
-      <input id="ytau-fb" type="text" placeholder="gemini-3.5-flash-lite" style="${inpCss}">
-      <label style="${lblCss}">Muqobil provayder Base URL (ixtiyoriy: Groq/OpenRouter/Ollama)</label>
-      <input id="ytau-ab" type="text" placeholder="https://api.groq.com/openai/v1" style="${inpCss}">
-      <label style="${lblCss}">Muqobil API kalit</label>
-      <input id="ytau-ak" type="password" placeholder="..." style="${inpCss}">
-      <label style="${lblCss}">Muqobil model nomi</label>
-      <input id="ytau-am" type="text" placeholder="llama-3.3-70b-versatile" style="${inpCss}">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;">
-        <button id="ytau-save" style="${btnCss}">Saqlash</button>
-        <button id="ytau-test" style="${ghostCss}">Tekshirish</button>
-        <button id="ytau-models" style="${ghostCss}">Mavjud modellar</button>
-        <button id="ytau-upd" style="${ghostCss}">Yangilanish</button>
-        <span id="ytau-st" style="color:#4ade80;font-size:12.5px;"></span>
-      </div>
-      <div id="ytau-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
-      <pre id="ytau-out" style="white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;"></pre>
-    `;
+    const hdr = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;");
+    const closeBtn = mk("button", "background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;", "×");
+    closeBtn.id = "ytau-close";
+    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v2.2.1)"), closeBtn);
+
+    const addField = (label, id, type, ph, hintNode) => {
+      card.append(mk("label", lblCss, label));
+      const inp = mk("input", inpCss);
+      inp.id = id; inp.type = type; inp.placeholder = ph;
+      card.append(inp);
+      if (hintNode) card.append(hintNode);
+      return inp;
+    };
+
+    card.append(hdr);
+    const keyHint = mk("small", "color:#9a9aa6;display:block;margin-top:4px;", "Kalit: ");
+    const keyLink = mk("a", "color:#8b7cff;", "aistudio.google.com/apikey");
+    keyLink.href = "https://aistudio.google.com/apikey"; keyLink.target = "_blank"; keyLink.rel = "noopener";
+    keyHint.append(keyLink);
+
+    const inKey = addField("Gemini API kalit", "ytau-key", "password", "AIza...", keyHint);
+    const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-3.8-flash");
+    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.5-flash-lite");
+    const inAb = addField("Muqobil provayder Base URL (ixtiyoriy: Groq/OpenRouter/Ollama)", "ytau-ab", "text", "https://api.groq.com/openai/v1");
+    const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "...");
+    const inAm = addField("Muqobil model nomi", "ytau-am", "text", "llama-3.3-70b-versatile");
+
+    const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;");
+    const btnSave = mk("button", btnCss, "Saqlash"); btnSave.id = "ytau-save";
+    const btnTest = mk("button", ghostCss, "Tekshirish"); btnTest.id = "ytau-test";
+    const btnModels = mk("button", ghostCss, "Mavjud modellar"); btnModels.id = "ytau-models";
+    const btnUpd = mk("button", ghostCss, "Yangilanish"); btnUpd.id = "ytau-upd";
+    const stEl = mk("span", "color:#4ade80;font-size:12.5px;"); stEl.id = "ytau-st";
+    row.append(btnSave, btnTest, btnModels, btnUpd, stEl);
+
+    const chips = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"); chips.id = "ytau-chips";
+    const out = mk("pre", "white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;"); out.id = "ytau-out";
+    card.append(row, chips, out);
+
     ov.append(card);
     ov.addEventListener("keydown", (e) => e.stopPropagation());
     ov.addEventListener("mousedown", (e) => { if (e.target === ov) ov.remove(); });
     document.documentElement.append(ov);
 
-    const $ = (id) => card.querySelector("#" + id);
-    $("ytau-close").onclick = () => ov.remove();
+    closeBtn.onclick = () => ov.remove();
     storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {
-      $("ytau-key").value = s.apiKey || "";
-      $("ytau-model").value = s.model || "gemini-3.8-flash";
-      $("ytau-fb").value = s.fallbacks == null ? "gemini-3.5-flash-lite" : s.fallbacks;
-      $("ytau-ab").value = s.altBase || "";
-      $("ytau-ak").value = s.altKey || "";
-      $("ytau-am").value = s.altModel || "";
+      inKey.value = s.apiKey || "";
+      inModel.value = s.model || "gemini-3.8-flash";
+      inFb.value = s.fallbacks == null ? "gemini-3.5-flash-lite" : s.fallbacks;
+      inAb.value = s.altBase || "";
+      inAk.value = s.altKey || "";
+      inAm.value = s.altModel || "";
     });
     const doSave = () => storage.set({
-      apiKey: $("ytau-key").value.trim(),
-      model: $("ytau-model").value.trim() || "gemini-3.8-flash",
-      fallbacks: $("ytau-fb").value.trim(),
-      altBase: $("ytau-ab").value.trim(),
-      altKey: $("ytau-ak").value.trim(),
-      altModel: $("ytau-am").value.trim(),
+      apiKey: inKey.value.trim(),
+      model: inModel.value.trim() || "gemini-3.8-flash",
+      fallbacks: inFb.value.trim(),
+      altBase: inAb.value.trim(),
+      altKey: inAk.value.trim(),
+      altModel: inAm.value.trim(),
       blocked: {},
     });
-    $("ytau-save").onclick = async () => {
+    btnSave.onclick = async () => {
       await doSave();
-      $("ytau-st").textContent = "Saqlandi";
-      setTimeout(() => ($("ytau-st").textContent = ""), 2500);
+      stEl.textContent = "Saqlandi";
+      setTimeout(() => (stEl.textContent = ""), 2500);
     };
-    $("ytau-test").onclick = async () => {
+    btnTest.onclick = async () => {
       await doSave();
-      const out = $("ytau-out");
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
       const t0 = Date.now();
       const r = await chromeShim.runtime.sendMessage({ type: "ask", system: "Qisqa javob ber.", messages: [{ role: "user", content: "Faqat 'tayyor' deb yoz." }], search: false, maxOut: 64, eco: false });
       const sec = ((Date.now() - t0) / 1000).toFixed(1);
       out.textContent = r && r.text ? `OK (${sec} s)\nModel: ${r.model}\nJavob: ${r.text}` : `XATO (${sec} s)\n${(r && r.error) || "javob yo'q"}`;
     };
-    $("ytau-models").onclick = async () => {
+    btnModels.onclick = async () => {
       await doSave();
-      const out = $("ytau-out"), chips = $("ytau-chips");
       chips.replaceChildren(); out.style.display = "block"; out.textContent = "So'ralmoqda...";
       const r = await chromeShim.runtime.sendMessage({ type: "list-models" });
       if (r && r.models) {
         out.textContent = `${r.models.length} ta model (bosish: asosiy, Shift+bosish: zaxira):`;
         r.models.forEach((m) => {
-          const b = document.createElement("button");
-          b.textContent = m;
-          b.style.cssText = "padding:5px 9px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:#262830;color:#fff;font:11.5px ui-monospace,monospace;cursor:pointer;";
+          const b = mk("button", "padding:5px 9px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:#262830;color:#fff;font:11.5px ui-monospace,monospace;cursor:pointer;", m);
           b.onclick = (e) => {
             if (e.shiftKey) {
-              const list = $("ytau-fb").value.split(",").map((x) => x.trim()).filter(Boolean);
+              const list = inFb.value.split(",").map((x) => x.trim()).filter(Boolean);
               if (!list.includes(m)) list.push(m);
-              $("ytau-fb").value = list.join(", ");
-            } else $("ytau-model").value = m;
+              inFb.value = list.join(", ");
+            } else inModel.value = m;
             doSave();
-            $("ytau-st").textContent = m;
+            stEl.textContent = m;
           };
           chips.append(b);
         });
       } else out.textContent = "XATO: " + ((r && r.error) || "javob yo'q");
     };
-    $("ytau-upd").onclick = async () => {
-      const out = $("ytau-out");
+    btnUpd.onclick = async () => {
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
       const r = await chromeShim.runtime.sendMessage({ type: "check-update", force: true });
       if (!r || !r.ok) {
@@ -373,7 +382,7 @@
     },
     runtime: {
       lastError: null,
-      getManifest: () => ({ version: "2.2.0" }),
+      getManifest: () => ({ version: "2.2.1" }),
       getPlatformInfo: (cb) => { if (cb) cb({ os: "win" }); },
       openOptionsPage: openSettingsModal,
       onMessage: {
