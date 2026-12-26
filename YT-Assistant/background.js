@@ -55,6 +55,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .catch((e) => sendResponse({ ok: false, current: getCurVersion(), error: friendlyError(e) }));
     return true;
   }
+  if (msg.type === "model-quick-list") {
+    getQuickModelInfo()
+      .then(sendResponse)
+      .catch((e) => sendResponse({ error: friendlyError(e) }));
+    return true;
+  }
+  if (msg.type === "set-quick-model") {
+    chrome.storage.local.set({ quickModel: String(msg.value || "") })
+      .then(() => getQuickModelInfo())
+      .then(sendResponse)
+      .catch((e) => sendResponse({ error: friendlyError(e) }));
+    return true;
+  }
+  if (msg.type === "sponsorblock") {
+    fetchSponsorBlock(msg.vid, msg.categories)
+      .then(sendResponse)
+      .catch(() => sendResponse({ segments: [] }));
+    return true;
+  }
   if (msg.type === "open-options") {
     chrome.runtime.openOptionsPage();
   }
@@ -243,17 +262,31 @@ async function callModel(model, conn, system, messages, search, maxOut, think, f
       const cand = data.candidates?.[0];
       const text = partTexts(cand).join("\n").trim();
       if (!text) return { error: "Model bo'sh javob qaytardi (kontent bloklangan bo'lishi mumkin)." };
-      return { text, sources: sourcesOf(cand), model };
+      const um = data.usageMetadata || null;
+      const usage = um ? {
+        inTok: um.promptTokenCount || 0,
+        outTok: um.candidatesTokenCount || 0,
+        totalTok: um.totalTokenCount || ((um.promptTokenCount || 0) + (um.candidatesTokenCount || 0)),
+      } : null;
+      return { text, sources: sourcesOf(cand), model, usage };
     }
 
     // ---- Oqimli javob (Server-Sent Events) ----
     const reader = res.body.getReader();
     const dec = new TextDecoder();
-    let buf = "", text = "", grounding = null, blocked = "";
+    let buf = "", text = "", grounding = null, blocked = "", usage = null;
     const handle = (lines) => {
       let data;
       try { data = JSON.parse(lines.join("\n")); } catch (_) { return; }
       if (data.error) { const e = new Error(data.error.message || "Oqim xatosi"); e.apiErr = data; throw e; }
+      if (data.usageMetadata) {
+        const um = data.usageMetadata;
+        usage = {
+          inTok: um.promptTokenCount || 0,
+          outTok: um.candidatesTokenCount || 0,
+          totalTok: um.totalTokenCount || ((um.promptTokenCount || 0) + (um.candidatesTokenCount || 0)),
+        };
+      }
       const c = data.candidates?.[0];
       if (!c) { if (data.promptFeedback?.blockReason) blocked = data.promptFeedback.blockReason; return; }
       if (c.groundingMetadata) grounding = c.groundingMetadata;
@@ -279,7 +312,7 @@ async function callModel(model, conn, system, messages, search, maxOut, think, f
     if (!text.trim()) {
       return { error: "Model bo'sh javob qaytardi" + (blocked ? ` (${blocked})` : " (kontent bloklangan bo'lishi mumkin).") };
     }
-    return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model };
+    return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model, usage };
   } catch (e) {
     if (e.apiErr) {
       return { ...httpError({ status: e.apiErr.error?.code }, e.apiErr, model), emitted };
@@ -361,17 +394,23 @@ async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
       const text = (data.choices?.[0]?.message?.content || "").trim();
       if (!text) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
       if (stream) ctx.onDelta(text);
-      return { text, sources: [], model: cfg.model };
+      const u = data.usage || null;
+      const usage = u ? { inTok: u.prompt_tokens || 0, outTok: u.completion_tokens || 0, totalTok: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)) } : null;
+      return { text, sources: [], model: cfg.model, usage };
     }
 
     const reader = res.body.getReader();
     const dec = new TextDecoder();
-    let buf = "", text = "";
+    let buf = "", text = "", usage = null;
     const handle = (line) => {
       const raw = line.slice(5).trim();
       if (!raw || raw === "[DONE]") return;
       let data;
       try { data = JSON.parse(raw); } catch (_) { return; }
+      if (data.usage) {
+        const u = data.usage;
+        usage = { inTok: u.prompt_tokens || 0, outTok: u.completion_tokens || 0, totalTok: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)) };
+      }
       const piece = data.choices?.[0]?.delta?.content || "";
       if (piece) { text += piece; ctx.onDelta(piece); }
     };
@@ -386,7 +425,7 @@ async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
     }
     if (buf.startsWith("data:")) handle(buf);
     if (!text.trim()) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
-    return { text: text.trim(), sources: [], model: cfg.model };
+    return { text: text.trim(), sources: [], model: cfg.model, usage };
   } catch (e) {
     if (e.name === "AbortError" && ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
     return {
@@ -399,21 +438,48 @@ async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
   }
 }
 
-async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame, frames, videoUri }, ctx = {}) {
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+async function recordUsage(usage, text, messages, system) {
+  const approxIn = Math.ceil((String(system || "").length + JSON.stringify(messages || []).length) / 4);
+  const approxOut = Math.ceil(String(text || "").length / 4);
+  const u = usage && (usage.inTok || usage.outTok)
+    ? usage
+    : { inTok: approxIn, outTok: approxOut, totalTok: approxIn + approxOut, approx: true };
+  try {
+    const day = todayKey();
+    const { usageStats } = await chrome.storage.local.get("usageStats");
+    const st = usageStats && usageStats.day === day ? { ...usageStats } : { day, reqs: 0, inTok: 0, outTok: 0 };
+    st.reqs += 1;
+    st.inTok += u.inTok || 0;
+    st.outTok += u.outTok || 0;
+    await chrome.storage.local.set({ usageStats: st });
+    return { usage: u, usageStats: st };
+  } catch (_) {
+    return { usage: u, usageStats: null };
+  }
+}
+
+async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame, frames, videoUri, requireVideoUri, preferModel }, ctx = {}) {
   const cfgAll = await chrome.storage.local.get([
-    "apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel",
+    "apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel", "quickModel",
   ]);
-  const { model, fallbacks, blocked } = cfgAll;
+  const { model, fallbacks, blocked, quickModel } = cfgAll;
   const { conn, alt } = await getConnState(cfgAll);
   if (!conn && !alt) return { error: "NO_KEY" };
   const imgInput = Array.isArray(frames) && frames.length ? frames : frame ? [frame] : null;
   const ytUri = isValidYtUrl(videoUri) ? videoUri : "";
+  const chosen = String(preferModel != null ? preferModel : (quickModel || "")).trim();
+  const preferAlt = chosen === "alt" && !!alt && !requireVideoUri;
 
   const main = model && !model.startsWith("claude") ? model : DEFAULT_MODEL;
   const extra = (fallbacks == null ? DEFAULT_FALLBACKS : fallbacks)
     .split(",").map((s) => s.trim()).filter(Boolean);
-  // Tejamkor rejimda kichik (zaxira) modellar birinchi sinaladi
+  // Tejamkor rejimda kichik (zaxira) modellar birinchi sinaladi; foydalanuvchi panelda model tanlagan bo'lsa, u 1-o'rinda
   let chain = eco ? [...extra, main] : [main, ...extra];
+  if (chosen && chosen !== "alt") chain = [chosen, ...chain];
   chain = chain.filter((m, i, a) => a.indexOf(m) === i);
   if (!conn) chain = [];
 
@@ -424,7 +490,7 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
   if (chain.length && !models.length) {
     const soonest = Math.min(...chain.map((m) => (block[m] || 0) - now));
     if (soonest <= MAX_AUTO_WAIT * 1000) {
-      if (!alt) return { error: "Limit", quota: true, quotaKind: "minute", retryAfter: Math.max(1, Math.ceil(soonest / 1000)) };
+      if (!alt || requireVideoUri) return { error: "Limit", quota: true, quotaKind: "minute", retryAfter: Math.max(1, Math.ceil(soonest / 1000)) };
       models = []; // faqat zaxira provayder
     } else models = chain; // blok eskirgan bo'lishi mumkin: bir marta sinab ko'ramiz
   }
@@ -437,10 +503,27 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
     onDelta: ctx.onDelta ? (d) => { emitted = true; ctx.onDelta(d); } : null,
   };
   const reset = () => { if (emitted && ctx.onReset) ctx.onReset(); emitted = false; };
+
+  if (preferAlt) {
+    reset();
+    let a = await callAlt(alt, system, messages, maxOut, imgInput, cx);
+    if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
+      reset();
+      a = await callAlt(alt, system, messages, maxOut, null, cx);
+    }
+    if (a.text) {
+      const rec = await recordUsage(a.usage, a.text, messages, system);
+      a.usage = rec.usage; a.usageStats = rec.usageStats;
+      return a;
+    }
+    if (a.cancelled) return a;
+    last = a;
+  }
+
   let mi = 0;
   for (const m of models) {
     // Asosiy modelga yetarli o'ylash vaqti beriladi; video URI yuborilganda ko'proq vaqt kerak
-    cx.firstByteMs = mi++ === 0 && fb ? (ytUri ? Math.max(fb, 65000) : fb) : undefined;
+    cx.firstByteMs = mi++ === 0 && fb ? (ytUri ? Math.max(fb, 75000) : fb) : undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       let useSearch = !!search;
       let useThink = think;
@@ -461,8 +544,12 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
         last = await call();
         if (last.cancelled) return last;
       }
-      // To'g'ridan-to'g'ri YouTube video URI qo'llab-quvvatlanmasa (yoki xususiy video bo'lsa), usiz qayta urinamiz
+      // To'g'ridan-to'g'ri YouTube video URI qo'llab-quvvatlanmasa (yoki xususiy video bo'lsa)
       if (!last.text && useVideoUri && !last.busy && !last.timeout && !last.quota && /file_?data|file_?uri|video|youtube|private|unsupported|invalid argument|not found|access/i.test(last.error || "")) {
+        if (requireVideoUri) {
+          last.error = "VIDEO_URI_UNSUPPORTED";
+          break;
+        }
         useVideoUri = "";
         last = await call();
         if (last.cancelled) return last;
@@ -477,6 +564,8 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
       if (last.text) {
         if (useVideoUri) last.nativeVideo = true;
         if (block[m]) { delete block[m]; await chrome.storage.local.set({ blocked: block }); }
+        const rec = await recordUsage(last.usage, last.text, messages, system);
+        last.usage = rec.usage; last.usageStats = rec.usageStats;
         return last;
       }
       if (!last.busy) break;
@@ -490,19 +579,24 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
       block[m] = Date.now() + ms;
       await chrome.storage.local.set({ blocked: block });
     }
-    const next = last.busy || last.timeout || last.quota || /not found|no longer available|not supported/i.test(last.error || "");
+    const next = last.busy || last.timeout || last.quota || /not found|no longer available|not supported|VIDEO_URI_UNSUPPORTED/i.test(last.error || "");
     if (!next) { reset(); return last; }
   }
 
   // Gemini zanjiri tugadi (yoki faqat zaxira provayder sozlangan): zaxira provayderga o'tamiz
-  if (alt) {
+  if (alt && !preferAlt && !requireVideoUri) {
     reset();
     let a = await callAlt(alt, system, messages, maxOut, imgInput, cx);
     if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
       reset();
       a = await callAlt(alt, system, messages, maxOut, null, cx);
     }
-    if (a.text || a.cancelled) return a;
+    if (a.text) {
+      const rec = await recordUsage(a.usage, a.text, messages, system);
+      a.usage = rec.usage; a.usageStats = rec.usageStats;
+      return a;
+    }
+    if (a.cancelled) return a;
     if (!models.length) return a;
   }
   return last;
@@ -542,7 +636,69 @@ async function listModels() {
       const rank = (x) => (/^gemini-4/.test(x) ? 0 : /^gemini-3/.test(x) ? 1 : /^gemini-2/.test(x) ? 2 : 3);
       return rank(a) - rank(b) || b.localeCompare(a);
     });
+  chrome.storage.local.set({ cachedModels: models.slice(0, 12) }).catch(() => {});
   return { models };
+}
+
+// Panel ichida tezkor model almashtirish va kunlik kvota statistikasi
+async function getQuickModelInfo() {
+  const s = await chrome.storage.local.get([
+    "apiKey", "model", "fallbacks", "altBase", "altModel", "quickModel", "cachedModels", "usageStats", "blocked",
+  ]);
+  const main = s.model && !s.model.startsWith("claude") ? s.model : DEFAULT_MODEL;
+  const fbs = (s.fallbacks == null ? DEFAULT_FALLBACKS : s.fallbacks).split(",").map((x) => x.trim()).filter(Boolean);
+  const discovered = Array.isArray(s.cachedModels) ? s.cachedModels : [];
+  const options = [];
+  const seen = new Set();
+  const pushOpt = (value, label) => { if (!seen.has(value)) { seen.add(value); options.push({ value, label }); } };
+  if (String(s.apiKey || "").trim()) {
+    pushOpt("", `Avto (${main})`);
+    [main, ...fbs, ...discovered.slice(0, 8)].forEach((m) => pushOpt(m, m));
+  }
+  if (String(s.altBase || "").trim() && String(s.altModel || "").trim()) {
+    let host = "Alt";
+    try { host = new URL(s.altBase).hostname.replace(/^www\./, "").split(".")[0]; } catch (_) {}
+    pushOpt("alt", `${host}: ${s.altModel}`);
+  }
+  const day = todayKey();
+  const st = s.usageStats && s.usageStats.day === day ? s.usageStats : { day, reqs: 0, inTok: 0, outTok: 0 };
+  const now = Date.now();
+  const blockedModels = Object.keys(s.blocked || {}).filter((k) => s.blocked[k] > now);
+  return { quickModel: s.quickModel || "", mainModel: main, options, usageStats: st, blockedModels };
+}
+
+// SponsorBlock (ochiq API): reklama / kirish / xayrlashuv qismlarini olish
+const sbCache = new Map();
+async function fetchSponsorBlock(vid, categories) {
+  if (!vid || !/^[A-Za-z0-9_-]{11}$/.test(vid)) return { segments: [] };
+  const cats = Array.isArray(categories) && categories.length
+    ? categories
+    : ["sponsor", "selfpromo", "intro", "outro", "interaction"];
+  const key = vid + ":" + cats.slice().sort().join(",");
+  if (sbCache.has(key)) return { segments: sbCache.get(key) };
+  try {
+    const u = `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(vid)}&categories=${encodeURIComponent(JSON.stringify(cats))}`;
+    const r = await fetch(u, { cache: "no-store" });
+    if (!r.ok) {
+      if (r.status === 404) sbCache.set(key, []);
+      return { segments: [] };
+    }
+    const raw = await r.json();
+    const segs = (Array.isArray(raw) ? raw : [])
+      .filter((x) => Array.isArray(x.segment) && x.segment.length === 2 && x.segment[1] > x.segment[0])
+      .map((x) => ({
+        uuid: String(x.UUID || `${x.category}-${x.segment[0]}`),
+        category: String(x.category || "sponsor"),
+        start: Number(x.segment[0]),
+        end: Number(x.segment[1]),
+      }))
+      .sort((a, b) => a.start - b.start);
+    if (sbCache.size > 100) sbCache.delete(sbCache.keys().next().value);
+    sbCache.set(key, segs);
+    return { segments: segs };
+  } catch (_) {
+    return { segments: [] };
+  }
 }
 
 // Foydalanuvchi qo'ygan kalitni tekshiradi (modellar ro'yxatini so'rab) va to'g'ri bo'lsa saqlaydi.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YT Assistant
 // @namespace    https://github.com/incolb/YTassistant
-// @version      2.2.1
+// @version      3.0.0
 // @description  YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi, izohlar tahlili va tezlik boshqaruvi (UZ/RU/EN).
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -18,6 +18,7 @@
 // @connect      generativelanguage.googleapis.com
 // @connect      raw.githubusercontent.com
 // @connect      api.github.com
+// @connect      sponsor.ajay.app
 // @connect      *
 // @run-at       document-idle
 // ==/UserScript==
@@ -31,7 +32,7 @@
   if (window.top !== window.self && !/^\/(embed|watch|shorts)\//.test(location.pathname)) return;
 
   // ---- Inject CSS ----
-  const YTA_CSS = "/* ===== Asosiy o'zgaruvchilar (sukut: Figma uslubi, yorug' rejim) ===== */\n#yta-btn, #yta-panel {\n  --bg: #ffffff; --fg: #1e1e1e; --muted: #6e6e6e; --line: rgba(0,0,0,.1);\n  --surface: #f3f3f3; --accent: #6d5ce8; --accent-fg: #ffffff;\n  --chip: color-mix(in srgb, var(--accent) 14%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 80%, #000);\n  --link: color-mix(in srgb, var(--accent) 80%, #000);\n  --err-bg: rgba(220,38,38,.09); --err-fg: #c81e1e;\n  --r: 10px; --rb: 8px; --rc: 6px; --rchip: 4px; --padx: 16px; --fs: 13px; --fsd: 0px;\n  --shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 10px 30px rgba(0,0,0,.2);\n  --sh-on: 0 1px 3px rgba(0,0,0,.14); --sh-in: none; --sh-raise: none;\n  --htt: uppercase; --hls: .06em; --hfs: 11.5px; --hc: var(--muted);\n  --ff: Roboto, \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1);\n  font-family: var(--ff);\n}\n#yta-btn[data-theme=\"dark\"], #yta-panel[data-theme=\"dark\"] {\n  --bg: #2c2c2c; --fg: #f5f5f5; --muted: #a8a8a8; --line: rgba(255,255,255,.12); --surface: #383838;\n  --chip: color-mix(in srgb, var(--accent) 26%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 50%, #fff);\n  --link: color-mix(in srgb, var(--accent) 50%, #fff);\n  --err-bg: rgba(248,113,113,.13); --err-fg: #fca5a5;\n  --shadow: 0 0 0 .5px rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.5);\n}\n\n\n/* ===== Matn o'lchami ===== */\n#yta-panel[data-fs=\"s\"] { --fsd: -1px; }\n#yta-panel[data-fs=\"l\"] { --fsd: 2px; }\n\n/* ===== Uslublar: Notion ===== */\n#yta-panel[data-style=\"notion\"] {\n  --bg: #ffffff; --fg: #37352f; --muted: #787774; --line: rgba(55,53,47,.12); --surface: #f7f6f3;\n  --r: 8px; --rb: 6px; --rc: 5px; --rchip: 4px; --fs: 14px;\n  --shadow: 0 0 0 1px rgba(15,15,15,.05), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.2);\n  --htt: none; --hls: 0; --hfs: 13px;\n}\n#yta-panel[data-style=\"notion\"][data-theme=\"dark\"] {\n  --bg: #191919; --fg: #e6e6e6; --muted: #9b9b9b; --line: rgba(255,255,255,.1); --surface: #252525;\n  --shadow: 0 0 0 1px rgba(255,255,255,.08), 0 9px 24px rgba(0,0,0,.6);\n}\n/* ===== Spotify ===== */\n#yta-panel[data-style=\"spotify\"] {\n  --bg: #ffffff; --fg: #121212; --muted: #6a6a6a; --line: rgba(0,0,0,.08); --surface: #f0f0f0;\n  --r: 16px; --rb: 16px; --rc: 999px; --rchip: 999px; --fs: 14px;\n  --shadow: 0 16px 40px rgba(0,0,0,.35);\n  --htt: none; --hls: 0; --hfs: 14px; --hc: var(--fg);\n}\n#yta-panel[data-style=\"spotify\"][data-theme=\"dark\"] {\n  --bg: #121212; --fg: #ffffff; --muted: #b3b3b3; --line: rgba(255,255,255,.08); --surface: #242424;\n  --shadow: 0 16px 40px rgba(0,0,0,.75);\n}\n/* ===== Windows 11 ===== */\n#yta-panel[data-style=\"win11\"] {\n  --bg: #f3f3f3; --fg: #1a1a1a; --muted: #616161; --line: rgba(0,0,0,.08); --surface: #fbfbfb;\n  --r: 8px; --rb: 6px; --rc: 4px; --rchip: 4px; --fs: 14px;\n  --shadow: 0 8px 16px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12);\n  --htt: none; --hls: 0; --hfs: 13px;\n}\n#yta-panel[data-style=\"win11\"][data-theme=\"dark\"] {\n  --bg: #202020; --fg: #ffffff; --muted: #adadad; --line: rgba(255,255,255,.08); --surface: #2d2d2d;\n  --shadow: 0 8px 16px rgba(0,0,0,.4), 0 0 2px rgba(0,0,0,.4);\n}\n/* ===== Glassmorphism ===== */\n#yta-panel[data-style=\"glass\"] {\n  --r: 24px; --rb: 18px; --rc: 14px; --rchip: 999px; --padx: 18px; --fs: 14px;\n  --surface: rgba(15,23,42,.06);\n}\n#yta-panel[data-style=\"glass\"][data-theme=\"dark\"] { --surface: rgba(255,255,255,.08); }\n/* ===== Organic / Soft UI ===== */\n#yta-panel[data-style=\"soft\"] {\n  --bg: #efe9de; --fg: #3b352b; --muted: #82796a; --line: rgba(120,100,70,.12); --surface: #efe9de;\n  --r: 30px; --rb: 22px; --rc: 18px; --rchip: 999px; --padx: 20px; --fs: 14px;\n  --shadow: 14px 14px 32px rgba(120,100,70,.32), -10px -10px 26px rgba(255,255,255,.7);\n  --sh-raise: 5px 5px 12px rgba(150,125,90,.28), -5px -5px 12px rgba(255,255,255,.8);\n  --sh-in: inset 3px 3px 7px rgba(150,125,90,.25), inset -3px -3px 7px rgba(255,255,255,.75);\n  --sh-on: 3px 3px 7px rgba(150,125,90,.28), -3px -3px 7px rgba(255,255,255,.8);\n  --htt: none; --hls: .02em; --hfs: 13px;\n}\n#yta-panel[data-style=\"soft\"][data-theme=\"dark\"] {\n  --bg: #26231f; --fg: #ece6da; --muted: #a39a8a; --line: rgba(255,255,255,.06); --surface: #26231f;\n  --shadow: 14px 14px 32px rgba(0,0,0,.55), -8px -8px 22px rgba(255,255,255,.04);\n  --sh-raise: 5px 5px 12px rgba(0,0,0,.55), -4px -4px 10px rgba(255,255,255,.04);\n  --sh-in: inset 3px 3px 7px rgba(0,0,0,.5), inset -3px -3px 7px rgba(255,255,255,.04);\n  --sh-on: 3px 3px 7px rgba(0,0,0,.5), -3px -3px 7px rgba(255,255,255,.04);\n}\n\n/* ===== Retro / Vintage ===== */\n#yta-panel[data-style=\"retro\"] {\n  --bg: #f4ead5; --fg: #3a2e22; --muted: #7a6a55; --line: #3a2e22; --surface: #eadcc0;\n  --r: 4px; --rb: 3px; --rc: 3px; --rchip: 2px; --fs: 14px;\n  --shadow: 6px 6px 0 rgba(58,46,34,.85);\n  --htt: uppercase; --hls: .12em; --hfs: 11px;\n}\n#yta-panel[data-style=\"retro\"][data-theme=\"dark\"] {\n  --bg: #2b2118; --fg: #f1e3c3; --muted: #b9a886; --line: #d8c7a0; --surface: #3a2d20;\n  --shadow: 6px 6px 0 rgba(0,0,0,.65);\n}\n/* ===== Aurora ===== */\n#yta-panel[data-style=\"aurora\"] {\n  --bg: #f3f5ff; --fg: #161a33; --muted: #5b6082; --line: rgba(30,40,100,.14); --surface: rgba(255,255,255,.6);\n  --r: 22px; --rb: 16px; --rc: 12px; --rchip: 999px; --fs: 14px;\n  --shadow: 0 18px 50px rgba(60,40,160,.3);\n}\n#yta-panel[data-style=\"aurora\"][data-theme=\"dark\"] {\n  --bg: #0a0d1f; --fg: #eef0ff; --muted: #9aa1c9; --line: rgba(255,255,255,.12); --surface: rgba(255,255,255,.07);\n  --shadow: 0 18px 50px rgba(0,0,0,.6);\n}\n/* ===== Material Design ===== */\n#yta-panel[data-style=\"material\"] {\n  --bg: #fffbfe; --fg: #1c1b1f; --muted: #49454f; --line: rgba(121,116,126,.28); --surface: #f3edf7;\n  --r: 28px; --rb: 18px; --rc: 20px; --rchip: 8px; --padx: 20px; --fs: 14px;\n  --shadow: 0 1px 3px 1px rgba(0,0,0,.15), 0 4px 10px 2px rgba(0,0,0,.1), 0 12px 30px rgba(0,0,0,.14);\n  --htt: none; --hls: .4px; --hfs: 12.5px;\n}\n#yta-panel[data-style=\"material\"][data-theme=\"dark\"] {\n  --bg: #1c1b1f; --fg: #e6e1e5; --muted: #cac4d0; --line: rgba(147,143,153,.35); --surface: #2b2930;\n  --shadow: 0 1px 3px 1px rgba(0,0,0,.4), 0 4px 10px 2px rgba(0,0,0,.35), 0 12px 30px rgba(0,0,0,.5);\n}\n\n#yta-btn *, #yta-panel * { box-sizing: border-box; }\n\n/* ===== Tugma (kulrang YouTube belgisi) ===== */\n#yta-btn {\n  position: fixed; right: 20px; bottom: 20px; z-index: 2147483000;\n  display: flex; align-items: center; justify-content: center;\n  width: var(--yta-w, 32px); height: calc(var(--yta-w, 32px) * .714); padding: 0; border: 0;\n  border-radius: calc(var(--yta-w, 32px) * .22); cursor: pointer;\n  background: transparent; opacity: var(--yta-op, .7);\n  filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));\n  transition: opacity .15s ease, transform .15s ease;\n}\n#yta-btn:hover, #yta-btn.active { opacity: 1; transform: translateY(-1px); }\n#yta-btn svg { display: block; width: 100%; height: 100%; }\n#yta-btn svg rect, #yta-panel .yta-title svg rect { fill: var(--yta-ico, #8a8a8a); }\n#yta-btn svg polygon, #yta-panel .yta-title svg polygon { fill: var(--yta-ico-fg, #fff); }\n#yta-btn[data-where=\"player\"] { position: absolute; z-index: 2000; }\n#yta-btn[data-where=\"player\"][data-pos=\"tl\"] { top: 12px; left: 12px; right: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"tr\"] { top: 12px; right: 12px; left: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"bl\"] { bottom: 68px; left: 12px; right: auto; top: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"br\"] { bottom: 68px; right: 12px; left: auto; top: auto; }\n.html5-video-player.ytp-autohide #yta-btn[data-where=\"player\"]:not(.active) { opacity: 0; pointer-events: none; }\n\n/* ===== Panel ===== */\n#yta-panel {\n  position: fixed; z-index: 2147483000;\n  box-sizing: border-box;\n  width: var(--yta-pw, 400px); max-width: calc(100vw - 32px);\n  height: var(--yta-ph, 600px); max-height: calc(100vh - 92px);\n  display: none;\n  background: var(--bg); color: var(--fg);\n  border: 1px solid var(--line); border-radius: var(--r);\n  box-shadow: var(--shadow);\n  font-size: calc(var(--fs) + var(--fsd)); line-height: 1.55;\n}\n#yta-panel button, #yta-panel input, #yta-panel textarea { font-family: var(--ff); }\n#yta-panel[data-style=\"glass\"] {\n  background:\n    linear-gradient(155deg, color-mix(in srgb, var(--accent) 24%, transparent), transparent 55%),\n    color-mix(in srgb, var(--bg) 60%, transparent);\n  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);\n  border-color: color-mix(in srgb, var(--fg) 14%, transparent);\n  box-shadow: 0 16px 48px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.14);\n}\n#yta-panel[data-style=\"soft\"] { border-color: transparent; }\n#yta-panel[data-pos=\"classic\"], #yta-panel:not([data-pos]) { right: 20px; bottom: 56px; }\n#yta-panel[data-pos=\"br\"] { right: 20px; bottom: 20px; }\n#yta-panel[data-pos=\"bl\"] { left: 20px; bottom: 20px; }\n#yta-panel[data-pos=\"tr\"] { right: 20px; top: 72px; }\n#yta-panel[data-pos=\"tl\"] { left: 20px; top: 72px; }\n#yta-panel.open { display: block; }\n#yta-panel.closing { pointer-events: none; }\n\n.yta-head { display: flex; align-items: center; gap: 4px; padding: 12px 10px 8px var(--padx); }\n.yta-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; white-space: nowrap; }\n.yta-ver { font-weight: 400; font-size: 11px; color: var(--muted); }\n.yta-ib {\n  display: inline-flex; align-items: center; justify-content: center; flex: none;\n  width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: none; color: var(--muted);\n}\n.yta-ib:hover:not(:disabled) { background: var(--surface); color: var(--fg); }\n.yta-ib:disabled { opacity: .4; cursor: default; }\n.yta-ib.on { background: var(--surface); color: var(--accent); box-shadow: var(--sh-raise); }\n\n/* ---- Yorliqlar (sukut: segmentli) ---- */\n.yta-tabs { display: flex; margin: 4px var(--padx) 0; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-tabs button {\n  flex: 1; border: 0; background: none; color: var(--muted); cursor: pointer;\n  padding: 7px 0; border-radius: var(--rc); font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-tabs button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: var(--sh-on); }\n#yta-panel[data-style=\"glass\"] .yta-tabs button.on { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n/* Notion: tagiga chiziq */\n#yta-panel[data-style=\"notion\"] .yta-tabs { background: none; padding: 0; border-radius: 0; border-bottom: 1px solid var(--line); box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-tabs button { border-radius: 0; padding: 9px 0; }\n#yta-panel[data-style=\"notion\"] .yta-tabs button.on { background: none; box-shadow: inset 0 -2px 0 var(--fg); }\n/* Spotify: tabletkalar */\n#yta-panel[data-style=\"spotify\"] .yta-tabs { background: none; padding: 0; gap: 8px; box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button { background: var(--surface); color: var(--fg); padding: 9px 0; border-radius: 999px; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button.on { background: var(--fg); color: var(--bg); box-shadow: none; }\n/* Windows 11: aksent chiziqcha */\n#yta-panel[data-style=\"win11\"] .yta-tabs { background: none; padding: 0; box-shadow: none; }\n#yta-panel[data-style=\"win11\"] .yta-tabs button { padding: 10px 0; }\n#yta-panel[data-style=\"win11\"] .yta-tabs button.on {\n  background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 22px 3px; box-shadow: none; color: var(--fg);\n}\n\n.yta-body { position: relative; flex: 1; overflow-y: auto; padding: 14px var(--padx); scrollbar-width: thin; }\n.yta-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }\n.yta-foot:empty { display: none; }\n\n/* ===== Matn ===== */\n.yta-p { margin: 0 0 9px; }\n.yta-h { margin: 16px 0 6px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-doc > .yta-h:first-child, .yta-bubble > .yta-h:first-child { margin-top: 0; }\n.yta-li { display: flex; gap: 9px; margin: 0 0 7px; }\n.yta-bu { flex: none; min-width: 14px; color: var(--accent); font-weight: 600; }\n.yta-lc { flex: 1; min-width: 0; }\n#yta-panel strong { font-weight: 600; }\n\n#yta-panel a.yta-ts, #yta-panel span.yta-ts {\n  display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: var(--rchip);\n  background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; line-height: 1.65;\n  font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; vertical-align: baseline;\n}\n#yta-panel a.yta-ts:hover { filter: brightness(1.12); text-decoration: underline; }\n\n.yta-actrow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }\n.yta-modeltag { margin-right: auto; font-size: 11px; color: var(--muted); opacity: .78; font-family: ui-monospace, Menlo, Consolas, monospace; user-select: none; }\n.yta-ic { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--fg) 9%, transparent); font: 500 .9em/1.4 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code { margin: 8px 0; padding: 10px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--fg) 8%, var(--bg)); border: 1px solid var(--line); overflow-x: auto; font: 12px/1.5 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code code { font: inherit; white-space: pre; }\n.yta-notice { padding: 9px 12px; border-radius: var(--rb); background: var(--chip); color: var(--chip-fg); font-size: 12.5px; line-height: 1.4; }\n.yta-stopbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }\n.yta-trwait { margin-bottom: 10px; }\n.yta-trwait .yta-retry { margin: 0 0 0 auto; }\n.yta-copy {\n  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n}\n.yta-copy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n/* ===== Savol-javob ===== */\n.yta-chat { display: flex; flex-direction: column; gap: 12px; }\n.yta-bubble { padding: 9px 13px; border-radius: var(--rb); overflow-wrap: anywhere; }\n.yta-bubble > :nth-last-child(2) { margin-bottom: 0; }\n.yta-bubble.user {\n  align-self: flex-end; max-width: 86%; white-space: pre-wrap;\n  background: var(--accent); color: var(--accent-fg); border-bottom-right-radius: 4px;\n  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);\n}\n.yta-bubble.bot { align-self: flex-start; max-width: 100%; background: var(--surface); border-bottom-left-radius: 4px; box-shadow: var(--sh-raise); }\n.yta-src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }\n.yta-src a { color: var(--link); text-decoration: none; margin-right: 10px; display: inline-block; }\n.yta-src a:hover { text-decoration: underline; }\n.yta-chips { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }\n.yta-chipq {\n  text-align: left; padding: 10px 13px; border: 1px solid var(--line); border-radius: var(--rb);\n  background: none; color: var(--fg); cursor: pointer; font-size: 13px;\n}\n.yta-chipq:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); }\n#yta-panel[data-style=\"spotify\"] .yta-chipq { border-radius: 999px; }\n\n/* Uslubga xos pufakchalar */\n#yta-panel[data-style=\"notion\"] .yta-bubble.bot { background: none; padding: 2px 0; border-radius: 0; box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-bubble.user { background: var(--chip); color: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-bubble.user { border-radius: 20px 20px 6px 20px; }\n#yta-panel[data-style=\"win11\"] .yta-bubble.bot { border: 1px solid var(--line); }\n#yta-panel[data-style=\"win11\"] .yta-bubble.user { box-shadow: none; }\n#yta-panel[data-style=\"glass\"] .yta-bubble.user { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #fff)); }\n#yta-panel[data-style=\"soft\"] .yta-bubble.user { box-shadow: var(--sh-raise); }\n\n.yta-line { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: var(--rc); cursor: pointer; }\n.yta-line:hover { background: var(--surface); }\n.yta-lt { flex: 1; min-width: 0; }\n.yta-untr { opacity: .5; }\n.yta-trbar { margin-bottom: 10px; }\n\n/* Javob rejimlari */\n.yta-modes { flex: 0 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }\n.yta-modes::-webkit-scrollbar { display: none; }\n.yta-mode {\n  flex: none; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--rchip);\n  background: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1.2;\n}\n#yta-panel[data-style=\"glass\"] .yta-mode, #yta-panel[data-style=\"soft\"] .yta-mode, #yta-panel[data-style=\"spotify\"] .yta-mode { border-radius: 999px; }\n.yta-mode:hover { color: var(--fg); }\n.yta-mode.on { background: var(--chip); color: var(--chip-fg); border-color: transparent; }\n#yta-panel[data-style=\"soft\"] .yta-mode { border-color: transparent; box-shadow: var(--sh-raise); }\n#yta-panel[data-style=\"soft\"] .yta-mode.on { box-shadow: var(--sh-in); }\n\n/* ===== Holatlar ===== */\n.yta-empty { color: var(--muted); text-align: center; padding: 28px 14px; font-size: 13px; }\n.yta-wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }\n.yta-err { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--rb); background: var(--err-bg); color: var(--err-fg); font-size: 13px; overflow-wrap: anywhere; }\n.yta-err.link { cursor: pointer; text-decoration: underline; }\n\n/* ===== Tugmalar va kiritish ===== */\n.yta-primary {\n  flex: 1; height: 42px; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); font-size: 14px; font-weight: 600; line-height: 1;\n  box-shadow: var(--sh-raise);\n}\n#yta-panel[data-style=\"spotify\"] .yta-primary { font-weight: 700; }\n.yta-primary.ghost { background: var(--surface); color: var(--fg); }\n.yta-primary:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-primary:disabled, .yta-send:disabled { opacity: .5; cursor: default; }\n.yta-foot textarea {\n  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 150px; resize: none; overflow-y: auto; padding: 10px 12px;\n  border: 1px solid transparent; border-radius: var(--rc); outline: none;\n  background: var(--surface); color: var(--fg); font-size: 14px; line-height: 1.35; box-shadow: var(--sh-in);\n}\n#yta-panel[data-style=\"spotify\"] .yta-foot textarea { border-radius: 20px; }\n.yta-foot textarea:focus { border-color: var(--accent); }\n#yta-panel[data-style=\"win11\"] .yta-foot textarea { border-color: transparent; border-bottom: 2px solid var(--line); }\n#yta-panel[data-style=\"win11\"] .yta-foot textarea:focus { border-bottom-color: var(--accent); }\n.yta-foot textarea::placeholder { color: var(--muted); }\n.yta-send {\n  flex: none; display: inline-flex; align-items: center; justify-content: center;\n  width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); box-shadow: var(--sh-raise);\n}\n#yta-panel[data-style=\"spotify\"] .yta-send { border-radius: 50%; }\n.yta-send:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-foot .yta-globe { width: 34px; height: 40px; background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-foot .yta-globe.on { background: var(--chip); color: var(--accent); }\n\n/* ===== Sozlamalar ===== */\n.yta-sec { margin-bottom: 20px; }\n.yta-sl { margin-bottom: 8px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-seg { display: inline-flex; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-seg button {\n  display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 32px; padding: 0 12px;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n  font-size: 12.5px; font-weight: 600; line-height: 1;\n}\n.yta-seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--sh-on); }\n.yta-seg button.on svg { color: var(--accent); }\n.yta-hint { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.45; }\n.yta-pad { margin-top: 8px; }\n\n.yta-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-card {\n  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px;\n  border: 1px solid var(--line); border-radius: var(--rb); background: none; color: var(--fg); cursor: pointer;\n  font-size: 12px; font-weight: 600; line-height: 1;\n}\n.yta-card.on { border-color: var(--accent); background: var(--chip); }\n.yta-pv { width: 100%; height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 8px; border: 1px solid rgba(128,128,128,.28); }\n.yta-pv i { display: block; height: 5px; border-radius: 3px; background: rgba(128,128,128,.55); }\n.yta-pv i:nth-child(1) { width: 70%; } .yta-pv i:nth-child(2) { width: 90%; }\n.yta-pv i:nth-child(3) { width: 45%; }\n.yta-pv.notion { background: #fff; border-radius: 4px; } .yta-pv.notion i:nth-child(3) { background: #37352f; }\n.yta-pv.figma { background: #f3f3f3; border-radius: 6px; } .yta-pv.figma i:nth-child(3) { background: #0d99ff; }\n.yta-pv.spotify { background: #121212; border-radius: 12px; border-color: #333; } .yta-pv.spotify i { background: #555; } .yta-pv.spotify i:nth-child(3) { background: #1db954; border-radius: 99px; }\n.yta-pv.win11 { background: #f3f3f3; border-radius: 4px; } .yta-pv.win11 i:nth-child(3) { background: #0067c0; }\n.yta-pv.glass { background: linear-gradient(135deg, rgba(109,92,232,.45), rgba(120,200,255,.3)); border-radius: 14px; border-color: rgba(255,255,255,.4); } .yta-pv.glass i:nth-child(3) { background: #fff; }\n.yta-pv.soft { background: #efe9de; border-radius: 16px; border-color: transparent; box-shadow: 3px 3px 7px rgba(150,125,90,.35), -3px -3px 7px rgba(255,255,255,.8); } .yta-pv.soft i:nth-child(3) { background: #b08d57; }\n\n.yta-swatches { display: flex; gap: 12px; }\n.yta-sw { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }\n.yta-sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }\n\n.yta-fonts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-fontb {\n  height: 38px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: none;\n  color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-fontb.on { border-color: var(--accent); background: var(--chip); color: var(--chip-fg); }\n\n.yta-place { position: relative; aspect-ratio: 16 / 9; border-radius: var(--rb); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-in); }\n.yta-place.short { aspect-ratio: 16 / 5.2; }\n.yta-pp { position: absolute; width: 26px; height: 18px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; background: #8a8a8a; opacity: .55; }\n.yta-pp:hover { opacity: .9; }\n.yta-pp.on { background: var(--accent); opacity: 1; }\n.yta-pp.tl { top: 9px; left: 9px; } .yta-pp.tr { top: 9px; right: 9px; }\n.yta-pp.bl { bottom: 9px; left: 9px; } .yta-pp.br { bottom: 9px; right: 9px; }\n.yta-wide { width: 100%; margin-top: 8px; height: 34px; border: 1px solid var(--line); border-radius: var(--rc); background: none; color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1; }\n.yta-wide.on { background: var(--chip); border-color: transparent; color: var(--chip-fg); font-weight: 600; }\n\n.yta-range { display: flex; align-items: center; gap: 12px; }\n.yta-range input { flex: 1; accent-color: var(--accent); }\n.yta-rv { min-width: 46px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }\n\n.yta-srow { display: flex; align-items: center; gap: 14px; }\n.yta-switch { flex: none; position: relative; width: 42px; height: 24px; padding: 0; border-radius: 999px; background: var(--surface); cursor: pointer; border: 1px solid var(--line); }\n.yta-switch .yta-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #8a8a8a; transition: transform .15s ease, background .15s ease; }\n.yta-switch.on { background: var(--accent); border-color: transparent; }\n.yta-switch.on .yta-knob { transform: translateX(18px); background: #fff; }\n\n/* ===== Retro tafsilotlari ===== */\n#yta-panel[data-style=\"retro\"] { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-head { border-bottom: 2px solid var(--line); padding-bottom: 10px; }\n#yta-panel[data-style=\"retro\"] .yta-title { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs { background: none; padding: 0; border: 2px solid var(--line); border-radius: 3px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs button { border-radius: 0; padding: 8px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs button.on { background: var(--fg); color: var(--bg); box-shadow: none; }\n#yta-panel[data-style=\"retro\"] .yta-bubble { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-bubble.user { box-shadow: 3px 3px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-primary, #yta-panel[data-style=\"retro\"] .yta-send { border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-primary:active, #yta-panel[data-style=\"retro\"] .yta-send:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-foot { border-top: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-foot textarea { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-mode, #yta-panel[data-style=\"retro\"] .yta-chipq, #yta-panel[data-style=\"retro\"] .yta-wide, #yta-panel[data-style=\"retro\"] .yta-fontb, #yta-panel[data-style=\"retro\"] .yta-card { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] a.yta-ts, #yta-panel[data-style=\"retro\"] span.yta-ts { border: 1px solid var(--line); }\n\n/* ===== Aurora tafsilotlari ===== */\n#yta-panel[data-style=\"aurora\"] {\n  background:\n    radial-gradient(60% 45% at 12% 8%, rgba(124,92,255,.34), transparent 62%),\n    radial-gradient(50% 40% at 92% 18%, rgba(0,200,190,.26), transparent 62%),\n    radial-gradient(60% 45% at 78% 100%, rgba(255,90,170,.26), transparent 62%),\n    var(--bg);\n  background-size: 160% 160%, 160% 160%, 160% 160%, auto;\n  border-color: rgba(255,255,255,.2);\n}\n#yta-panel[data-style=\"aurora\"][data-theme=\"dark\"] {\n  background:\n    radial-gradient(60% 45% at 12% 8%, rgba(124,92,255,.5), transparent 62%),\n    radial-gradient(50% 40% at 92% 18%, rgba(0,220,200,.34), transparent 62%),\n    radial-gradient(60% 45% at 78% 100%, rgba(255,90,170,.36), transparent 62%),\n    var(--bg);\n  background-size: 160% 160%, 160% 160%, 160% 160%, auto;\n}\n#yta-panel.open[data-style=\"aurora\"] { animation: yta-aurora 16s ease-in-out infinite alternate; }\n@keyframes yta-aurora { from { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; } to { background-position: 100% 60%, 0% 60%, 40% 0%, 0 0; } }\n#yta-panel[data-style=\"aurora\"] .yta-bubble.bot { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); }\n#yta-panel[data-style=\"aurora\"] .yta-primary:not(.ghost), #yta-panel[data-style=\"aurora\"] .yta-send, #yta-panel[data-style=\"aurora\"] .yta-bubble.user {\n  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee));\n}\n#yta-panel[data-style=\"aurora\"] .yta-tabs button.on { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n\n/* ===== Material tafsilotlari ===== */\n#yta-panel[data-style=\"material\"] .yta-tabs { background: none; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; }\n#yta-panel[data-style=\"material\"] .yta-tabs button { padding: 12px 0; border-radius: 0; font-weight: 500; }\n#yta-panel[data-style=\"material\"] .yta-tabs button.on { background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 44px 3px; color: var(--accent); box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-bubble.user { border-radius: 18px 18px 4px 18px; box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-bubble.bot { border-radius: 18px 18px 18px 4px; }\n#yta-panel[data-style=\"material\"] .yta-primary { height: 44px; box-shadow: 0 1px 3px rgba(0,0,0,.28); font-weight: 500; }\n#yta-panel[data-style=\"material\"] .yta-primary.ghost { box-shadow: none; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--fg); }\n#yta-panel[data-style=\"material\"] .yta-send { border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.28); }\n#yta-panel[data-style=\"material\"] .yta-foot textarea { border-radius: 8px 8px 0 0; border-bottom: 2px solid var(--muted); background: var(--surface); }\n#yta-panel[data-style=\"material\"] .yta-foot textarea:focus { border-bottom-color: var(--accent); }\n#yta-panel[data-style=\"material\"] .yta-mode { border-radius: 8px; }\n\n/* ===== Ko'rinish kartalari (yangi uslublar) ===== */\n.yta-pv.retro { background: #f4ead5; border: 2px solid #3a2e22; border-radius: 3px; box-shadow: 3px 3px 0 #3a2e22; } .yta-pv.retro i { background: #7a6a55; } .yta-pv.retro i:nth-child(3) { background: #3a2e22; }\n.yta-pv.aurora { background: radial-gradient(70% 90% at 15% 10%, rgba(124,92,255,.7), transparent 65%), radial-gradient(60% 80% at 90% 90%, rgba(0,220,200,.55), transparent 65%), #0a0d1f; border-radius: 14px; border-color: rgba(255,255,255,.25); } .yta-pv.aurora i { background: rgba(255,255,255,.6); } .yta-pv.aurora i:nth-child(3) { background: linear-gradient(90deg, #8b7cff, #22d3ee); }\n.yta-pv.material { background: #f3edf7; border-radius: 16px; border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.25); } .yta-pv.material i { background: #79747e; } .yta-pv.material i:nth-child(3) { background: #6750a4; border-radius: 99px; }\n\n/* ===== Palitra: 9-chi (o'z rangi) ===== */\n.yta-swatches { flex-wrap: wrap; gap: 10px; }\n.yta-sw { width: 26px; height: 26px; }\n.yta-sw.custom { position: relative; overflow: hidden; background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30); }\n.yta-sw.custom input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); opacity: 0; cursor: pointer; padding: 0; border: 0; }\n.yta-fontb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ===== Animatsiyalar (iOS uslubi) ===== */\n#yta-panel[data-pos=\"classic\"], #yta-panel[data-pos=\"br\"], #yta-panel:not([data-pos]) { transform-origin: bottom right; }\n#yta-panel[data-pos=\"bl\"] { transform-origin: bottom left; }\n#yta-panel[data-pos=\"tl\"] { transform-origin: top left; }\n#yta-panel[data-pos=\"tr\"] { transform-origin: top right; }\n\n.yta-spin { flex: none; display: inline-block; color: var(--muted); }\n.yta-spin line { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; animation: yta-tick 1s linear infinite; }\n@keyframes yta-tick { 0% { opacity: 1; } 100% { opacity: .14; } }\n.yta-primary .yta-spin { color: inherit; margin-right: 8px; vertical-align: -3px; }\n.yta-send .yta-spin { color: inherit; }\n\n.yta-bubble.yta-enter { animation: yta-pop .26s var(--ios) both; }\n.yta-bubble.user.yta-enter { transform-origin: bottom right; }\n.yta-bubble.bot.yta-enter { transform-origin: bottom left; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }\n.yta-body.swap > * { animation: yta-fade .28s var(--ios) both; }\n@keyframes yta-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }\n\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide {\n  transition: transform .18s var(--ios), background-color .2s ease, color .2s ease, border-color .2s ease, opacity .2s ease, filter .2s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-card:active, .yta-fontb:active, .yta-chipq:active, .yta-sw:active, .yta-ib:active { transform: scale(.94); }\n#yta-btn:active { transform: scale(.9); }\n.yta-switch .yta-knob { transition: transform .28s var(--ios), background .2s ease; }\n.yta-switch { transition: background .25s ease, border-color .25s ease; }\n\n\n/* ===================== v0.8 ===================== */\n.yta-clip { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; border-radius: inherit; overflow: hidden; }\n.yta-clip > * { position: relative; z-index: 1; }\n.yta-sub { padding: 10px var(--padx) 0; display: flex; flex-direction: column; gap: 8px; }\n.yta-sub .yta-seg { display: flex; }\n.yta-sub .yta-seg button { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ---- iOS segmentli boshqaruv: sirpanuvchi thumb ---- */\n.has-thumb { position: relative; }\n.has-thumb > button { position: relative; z-index: 1; }\n.has-thumb > button.on { background: none !important; box-shadow: none !important; }\n.yta-thumb {\n  position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; z-index: 0; pointer-events: none;\n  border-radius: var(--rc); background: var(--bg); box-shadow: var(--sh-on);\n  transition: transform .32s var(--spring), width .32s var(--spring), opacity .2s ease;\n}\n.yta-thumb.nt { transition: none !important; }\n#yta-panel[data-style=\"glass\"] .has-thumb .yta-thumb, #yta-panel[data-style=\"aurora\"] .has-thumb .yta-thumb { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; border-radius: 0; background: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs { background: var(--surface); border-radius: 999px; padding: 3px; gap: 0; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button { background: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs .yta-thumb { border-radius: 999px; background: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"win11\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 22px 3px; box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 44px 3px; box-shadow: none; }\n#yta-panel[data-style=\"retro\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; border-radius: 0; background: var(--fg); box-shadow: none; }\n.yta-seg button svg { transition: transform .37s var(--spring), color .25s ease; transform: rotate(-28deg) scale(.86); }\n.yta-seg button.on svg { transform: none; }\n.yta-gear svg { transition: transform .40s var(--spring); }\n.yta-gear.on svg { transform: rotate(75deg); }\n\n/* ---- Sahifa/yorliq almashishi: yo'nalishli o'tish ---- */\n.yta-body.swap-fwd > :not(.yta-settings), .yta-body.swap-fwd .yta-settings > .yta-sec { animation: yta-in-fwd .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms); }\n.yta-body.swap-back > :not(.yta-settings), .yta-body.swap-back .yta-settings > .yta-sec { animation: yta-in-back .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 22ms); }\n.yta-body.swap-open > :not(.yta-settings), .yta-body.swap-open .yta-settings > .yta-sec { animation: yta-rise .38s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms + 90ms); }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }\n.yta-chips .yta-chipq { animation: yta-rise .34s var(--ios) both; animation-delay: calc(var(--i, 0) * 60ms + 160ms); }\n\n/* ---- Tugmalar: bosilganda cho'kadi, qo'yib yuborilganda prujina kabi qaytadi ---- */\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide, .yta-pp, .yta-copy, .yta-keycap, .yta-hb, .yta-hib, .yta-retry, .yta-gear2 {\n  transition: transform .31s var(--spring), background-color .25s ease, color .25s ease, border-color .25s ease, opacity .2s ease, filter .2s ease, box-shadow .3s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-ib:active:not(:disabled), .yta-card:active, .yta-fontb:active, .yta-chipq:active,\n.yta-seg button:active, .yta-tabs button:active, .yta-sw:active, .yta-wide:active, .yta-pp:active, .yta-copy:active, .yta-keycap:active, .yta-hb:active, .yta-hib:active, .yta-retry:active, .yta-gear2:active { transform: scale(.95); transition-duration: .09s, .25s, .25s, .25s, .2s, .2s, .3s; }\n.yta-card:hover { transform: translateY(-1px); }\n.yta-sw.on { transform: scale(1.1); }\n.yta-copy svg { animation: yta-popin .28s var(--spring) both; }\n.yta-send { position: relative; overflow: hidden; }\n.yta-fly { position: absolute; animation: yta-fly .31s cubic-bezier(.55, 0, .8, .2) forwards; }\n.yta-popin { animation: yta-popin .31s var(--spring) .16s both; }\n@keyframes yta-fly { from { transform: none; opacity: 1; } to { transform: translateY(-28px) scale(.55); opacity: 0; } }\n@keyframes yta-popin { from { transform: scale(.3) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }\n#yta-btn.pop { animation: yta-btnpop .31s var(--spring); }\n@keyframes yta-btnpop { 0% { transform: scale(1); } 35% { transform: scale(.8); } 100% { transform: scale(1); } }\n.yta-caret { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: yta-caret 1s ease-in-out infinite; }\n@keyframes yta-caret { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }\n\n/* ---- iOS kalit: bosilganda tugma \"cho'ziladi\" ---- */\n.yta-switch .yta-knob { transition: transform .26s var(--spring), width .22s ease, background .2s ease; }\n.yta-switch:active .yta-knob { width: 22px; }\n.yta-switch.on:active .yta-knob { transform: translateX(14px); }\n\n/* ---- Sozlamalar: ichki qutilar ---- */\n.yta-subbox { margin-top: 12px; transition: opacity .35s ease; }\n.yta-subbox.off { opacity: .38; pointer-events: none; }\n.yta-sl.sub { margin: 14px 0 8px; font-weight: 600; text-transform: none; letter-spacing: 0; }\n.yta-settings .yta-seg { max-width: 100%; }\n\n/* ---- O'lcham tutqichi ---- */\n.yta-grip { position: absolute; z-index: 5; top: 3px; left: 3px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); opacity: 0; cursor: nwse-resize; touch-action: none; transition: opacity .25s ease, color .2s ease; }\n.yta-grip svg { transform: scale(-1, -1); }\n#yta-panel:hover .yta-grip, #yta-panel.resizing .yta-grip { opacity: .8; }\n.yta-grip:hover { opacity: 1 !important; color: var(--accent); }\n#yta-panel[data-pos=\"bl\"] .yta-grip { left: auto; right: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"bl\"] .yta-grip svg { transform: scale(1, -1); }\n#yta-panel[data-pos=\"tr\"] .yta-grip { top: auto; bottom: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"tr\"] .yta-grip svg { transform: scale(-1, 1); }\n#yta-panel[data-pos=\"tl\"] .yta-grip { top: auto; left: auto; bottom: 3px; right: 3px; }\n#yta-panel[data-pos=\"tl\"] .yta-grip svg { transform: none; }\n#yta-panel.resizing, #yta-panel.resizing * { transition: none !important; user-select: none; -webkit-user-select: none; }\n\n/* ---- Podsvetka (tashqi yumshoq yorug'lik) ---- */\n@property --glow-now { syntax: \"<color>\"; inherits: true; initial-value: #8b7cff; }\n@property --gk { syntax: \"<number>\"; inherits: false; initial-value: 1; }\n@property --ox { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n@property --oy { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n#yta-panel { transition: --glow-now 1.6s linear; }\n#yta-panel[data-glow=\"on\"]::after {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow:\n    0 0 calc(24px * var(--gk)) calc(1px * var(--gk)) color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 70%), transparent),\n    var(--ox) var(--oy) calc(64px * var(--gk)) 3px color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 44%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out infinite;\n}\n/* Tinch holatdagi dinamik rejim: nafas olish + yorug'lik panel atrofida sekin aylanadi */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"drift\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-drift 22s linear infinite; }\n@keyframes yta-breathe { 0%, 100% { --gk: calc(1 - var(--gamp, .1)); } 50% { --gk: calc(1 + var(--gamp, .1) * .7); } }\n@keyframes yta-drift { 0%, 100% { --ox: 0px; --oy: -9px; } 25% { --ox: 11px; --oy: 0px; } 50% { --ox: 0px; --oy: 9px; } 75% { --ox: -11px; --oy: 0px; } }\n\n/* ---- Mavzu/uslub almashganda ranglar silliq o'tadi ---- */\n#yta-panel.yta-tswap, #yta-panel.yta-tswap *:not(.yta-thumb):not(svg):not(svg *) {\n  transition: background-color .26s ease, color .26s ease, border-color .26s ease, box-shadow .26s ease, border-radius .26s ease !important;\n}\n\n/* ===== NeoGalaxy ===== */\n#yta-panel[data-style=\"neogalaxy\"] {\n  --bg: #f1eeff; --fg: #1c1546; --muted: #6a63a3; --line: rgba(90,70,200,.2); --surface: rgba(255,255,255,.62); --star: rgba(88,64,200,.55);\n  --r: 22px; --rb: 16px; --rc: 12px; --rchip: 999px; --padx: 18px; --fs: 14px;\n  --shadow: 0 22px 60px rgba(70,40,170,.32);\n  --htt: none; --hls: .01em; --hfs: 13px; --hc: var(--fg);\n  background:\n    radial-gradient(60% 46% at 10% 0%, rgba(170,120,255,.34), transparent 62%),\n    radial-gradient(50% 40% at 100% 28%, rgba(60,210,235,.22), transparent 64%),\n    radial-gradient(70% 50% at 55% 108%, rgba(255,120,190,.26), transparent 64%),\n    var(--bg);\n}\n#yta-panel[data-style=\"neogalaxy\"][data-theme=\"dark\"] {\n  --bg: #070618; --fg: #ece9ff; --muted: #a7a3d6; --line: rgba(170,150,255,.22); --surface: rgba(255,255,255,.07); --star: #ffffff;\n  --shadow: 0 24px 70px rgba(30,10,110,.6), 0 0 0 1px rgba(160,140,255,.16);\n  background:\n    radial-gradient(62% 48% at 12% 0%, rgba(168,85,247,.42), transparent 62%),\n    radial-gradient(52% 42% at 100% 26%, rgba(34,211,238,.22), transparent 64%),\n    radial-gradient(70% 52% at 58% 108%, rgba(236,72,153,.3), transparent 64%),\n    var(--bg);\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::before, #yta-panel[data-style=\"neogalaxy\"] .yta-clip::after { content: \"\"; position: absolute; inset: 0; pointer-events: none; z-index: 0; }\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::before {\n  background-image:\n    radial-gradient(1.74px 1.74px at 22px 34px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 96px 86px, var(--star), transparent 62%),\n    radial-gradient(2.32px 2.32px at 168px 22px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 238px 128px, var(--star), transparent 62%),\n    radial-gradient(2.03px 2.03px at 308px 64px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 64px 176px, var(--star), transparent 62%);\n  background-size: 340px 210px; opacity: .95; animation: yta-twinkle 5.5s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::after {\n  background-image:\n    radial-gradient(1.45px 1.45px at 40px 120px, var(--star), transparent 62%), radial-gradient(1.89px 1.89px at 130px 160px, var(--star), transparent 62%),\n    radial-gradient(1.45px 1.45px at 210px 40px, var(--star), transparent 62%), radial-gradient(1.74px 1.74px at 280px 150px, var(--star), transparent 62%);\n  background-size: 290px 230px; background-position: 70px 40px; opacity: .75; animation: yta-twinkle 8s ease-in-out -3s infinite alternate-reverse;\n}\n@keyframes yta-twinkle { from { opacity: .22; } to { opacity: .95; } }\n/* Kamdan-kam uchadigan meteor (har ~17 soniyada bir marta, sarlavha ustida) */\n#yta-panel[data-style=\"neogalaxy\"] .yta-head::after {\n  content: \"\"; position: absolute; top: 6px; right: 34%; width: 72px; height: 1px; pointer-events: none; opacity: 0;\n  background: linear-gradient(90deg, var(--star), transparent); transform: rotate(-35deg);\n  animation: yta-meteor 17s ease-in 3s infinite;\n}\n@keyframes yta-meteor { 0%, 92% { opacity: 0; transform: translate(0, 0) rotate(-35deg); } 93% { opacity: .9; } 100% { opacity: 0; transform: translate(-96px, 66px) rotate(-35deg); } }\n#yta-panel[data-style=\"neogalaxy\"] .yta-primary:not(.ghost), #yta-panel[data-style=\"neogalaxy\"] .yta-send, #yta-panel[data-style=\"neogalaxy\"] .yta-bubble.user {\n  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #22d3ee));\n  box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 42%, transparent);\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-bubble.bot { background: var(--surface); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }\n#yta-panel[data-style=\"neogalaxy\"] .has-thumb .yta-thumb {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, #22d3ee 32%, transparent));\n  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 0 14px color-mix(in srgb, var(--accent) 40%, transparent);\n}\n.yta-cards .yta-card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }\n.yta-pv.neogalaxy {\n  background: radial-gradient(70% 90% at 12% 8%, rgba(168,85,247,.75), transparent 62%), radial-gradient(60% 80% at 92% 92%, rgba(34,211,238,.5), transparent 64%), #070618;\n  border-radius: 14px; border-color: rgba(190,170,255,.35);\n}\n.yta-pv.neogalaxy i { background: rgba(255,255,255,.6); }\n.yta-pv.neogalaxy i:nth-child(3) { background: linear-gradient(90deg, #a855f7, #22d3ee); }\n\n\n/* ===================== v0.8.1 ===================== */\n/* ---- Tablar qatori + maxsus aylanuvchi sozlamalar tugmasi ---- */\n.yta-tabrow { position: relative; z-index: 3; display: flex; align-items: stretch; gap: 8px; margin: 4px 0 0; padding: 0 var(--padx) 2px; transition: box-shadow .35s ease; }\n.yta-tabrow .yta-tabs { flex: 1; min-width: 0; margin: 0; }\n.yta-sub { position: relative; z-index: 3; }\n.yta-clip.scrolled .yta-tabrow, .yta-clip.scrolled .yta-sub { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-gear2 {\n  position: relative; flex: none; width: 38px; min-height: 36px; padding: 0; border: 0; cursor: pointer;\n  display: grid; place-items: center; color: var(--muted); background: var(--surface); box-shadow: var(--sh-in);\n  border-radius: calc(var(--rc) + 3px);\n}\n#yta-panel[data-style=\"notion\"] .yta-gear2, #yta-panel[data-style=\"win11\"] .yta-gear2, #yta-panel[data-style=\"material\"] .yta-gear2 { background: none; box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-gear2 { border-radius: 50%; }\n#yta-panel[data-style=\"retro\"] .yta-gear2 { border: 2px solid var(--line); border-radius: 3px; background: none; box-shadow: none; }\n.yta-gear2:hover { color: var(--accent); background: var(--chip); }\n.yta-gear2.on { color: var(--accent); background: var(--chip); }\n.yta-gring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; transition: transform .43s var(--spring); }\n.yta-gear2:hover .yta-gring { transform: rotate(60deg); }\n.yta-gring svg { animation: yta-spin360 14s linear infinite; }\n.yta-gear2:hover .yta-gring svg, .yta-gear2.on .yta-gring svg { animation-duration: 5s; }\n.yta-gdot { position: absolute; inset: -6px; border-radius: 50%; animation: yta-spin360 4.2s linear infinite; pointer-events: none; }\n.yta-gdot::before { content: \"\"; position: absolute; top: 0; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px 1px var(--accent); }\n.yta-gear2.press .yta-gring { animation: yta-gear-press .56s var(--ios); }\n@keyframes yta-spin360 { to { transform: rotate(360deg); } }\n@keyframes yta-gear-press { 0% { transform: scale(1) rotate(0); } 30% { transform: scale(.78) rotate(-40deg); } 100% { transform: scale(1) rotate(360deg); } }\n\n/* ---- Sozlamalar paneli: chapdan ohista sirpanib chiqadi ---- */\n.yta-scrim { position: absolute; inset: 0; z-index: 20; background: rgba(8, 8, 18, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); visibility: hidden; transition: background .3s var(--ease), visibility 0s .3s; }\n.yta-clip.drawer-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-sheet {\n  position: absolute; z-index: 21; top: 0; bottom: 0; right: 0; width: min(90%, 390px); display: flex; flex-direction: column; min-height: 0;\n  background: var(--bg); color: var(--fg); border-left: 1px solid var(--line); border-radius: var(--r) 0 0 var(--r);\n  box-shadow: -20px 0 54px rgba(0, 0, 0, .38);\n  transform: translateX(106%); visibility: hidden; transition: transform .41s var(--ios), visibility 0s .41s;\n}\n.yta-clip.drawer-open .yta-sheet { transform: none; visibility: visible; transition: transform .41s var(--ios), visibility 0s 0s; }\n.yta-sheethead { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 8px var(--padx); transition: box-shadow .35s ease; position: relative; z-index: 2; }\n.yta-sheet.scrolled .yta-sheethead { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-sheettitle { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }\n.yta-sheettitle svg { color: var(--accent); animation: yta-spin360 10s linear infinite; }\n.yta-sheetbody { flex: 1; min-height: 0; overflow-y: auto; padding: 10px var(--padx) 16px; scrollbar-width: thin; }\n.yta-sheetfoot { padding: 10px var(--padx) 14px; border-top: 1px solid var(--line); }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }\n#yta-panel[data-style=\"glass\"] .yta-sheet, #yta-panel[data-style=\"aurora\"] .yta-sheet { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-sheet {\n  background: radial-gradient(70% 40% at 0% 0%, rgba(168, 85, 247, .32), transparent 64%), radial-gradient(60% 40% at 100% 100%, rgba(34, 211, 238, .18), transparent 64%), var(--bg);\n}\n.yta-x svg { transition: transform .34s var(--spring); }\n.yta-x:hover svg { transform: rotate(90deg); }\n\n/* ---- Yig'iluvchi bloklar ---- */\n.yta-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n.yta-collapse > div { overflow: hidden; min-height: 0; }\n.yta-collapse.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-chipgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 4px; }\n\n/* ---- Tugma biriktirish (klaviatura) ---- */\n.yta-keys { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }\n.yta-krow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--rc); background: var(--surface); transition: background .25s ease; }\n.yta-klabel { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.25; }\n.yta-kctl { display: flex; align-items: center; gap: 8px; flex: none; }\n.yta-num { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--muted); font-size: 12px; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-num:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-num input { width: 46px; border: 0; background: none; color: var(--fg); font: inherit; font-weight: 600; text-align: right; outline: none; }\n.yta-keywrap { display: flex; align-items: center; gap: 4px; }\n.yta-keycap { min-width: 84px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); cursor: pointer; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 2px 0 var(--line); }\n.yta-keycap.empty { color: var(--muted); font-weight: 500; }\n.yta-keycap.capturing { border-color: var(--accent); color: var(--accent); animation: yta-keyprobe 1.4s ease-in-out infinite; }\n@keyframes yta-keyprobe { 0%, 100% { border-color: var(--accent); } 50% { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); } }\n.yta-keyclear { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease; }\n.yta-keyclear:hover { background: var(--err-bg); color: var(--err-fg); transform: rotate(90deg); }\n\n/* ---- Suzuvchi tezlik tabloi ---- */\n#yta-hud, #yta-toast { --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1); }\n#yta-hud {\n  --hbg: rgba(22, 22, 30, .78); --hfg: #f3f3f8; --hmuted: rgba(255, 255, 255, .55); --hline: rgba(255, 255, 255, .14);\n  --hbtn: rgba(255, 255, 255, .08); --hbtnh: rgba(255, 255, 255, .16); --hshadow: 0 16px 44px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);\n  position: absolute; z-index: 2147482999;\n  opacity: 0; visibility: hidden; scale: .92; pointer-events: none; user-select: none; -webkit-user-select: none;\n  transition: opacity .34s var(--ease), scale .34s var(--spring), visibility 0s .34s;\n}\n#yta-hud * { box-sizing: border-box; }\n#yta-hud[data-where=\"page\"] { position: fixed; }\n#yta-hud.show { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }\n#yta-hud[data-hs=\"light\"] { --hbg: rgba(255, 255, 255, .86); --hfg: #16161c; --hmuted: rgba(0, 0, 0, .5); --hline: rgba(0, 0, 0, .1); --hbtn: rgba(0, 0, 0, .06); --hbtnh: rgba(0, 0, 0, .12); --hshadow: 0 14px 38px rgba(0, 0, 0, .24); }\n#yta-hud[data-hs=\"solid\"] { --hbg: var(--accent, #6c5ce7); --hfg: #fff; --hmuted: rgba(255, 255, 255, .78); --hline: rgba(255, 255, 255, .26); --hbtn: rgba(255, 255, 255, .18); --hbtnh: rgba(255, 255, 255, .3); --hshadow: 0 14px 38px color-mix(in srgb, var(--accent, #6c5ce7) 45%, transparent); }\n#yta-hud[data-hs=\"text\"] { --hbg: transparent; --hline: transparent; --hshadow: none; --hbtn: rgba(0, 0, 0, .35); --hbtnh: rgba(0, 0, 0, .5); }\n#yta-hud[data-hs=\"text\"] .yta-hud-box { -webkit-backdrop-filter: none; backdrop-filter: none; }\n#yta-hud[data-hs=\"text\"] .yta-hud-val { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .6); }\n#yta-hud[data-hs=\"neon\"] { --hbg: rgba(10, 10, 20, .82); --hline: color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); --hshadow: 0 0 22px color-mix(in srgb, var(--accent, #8b7cff) 50%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 22%, transparent); }\n#yta-hud[data-hs=\"neon\"] .yta-hud-val { color: color-mix(in srgb, var(--accent, #8b7cff) 55%, #fff); text-shadow: 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); }\n.yta-hud-box {\n  position: relative; zoom: var(--hs, 1); width: 252px; padding: 8px 10px 10px; border-radius: 18px; color: var(--hfg);\n  font: 13px/1.3 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif));\n  background: var(--hbg); border: 1px solid var(--hline); box-shadow: var(--hshadow);\n  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);\n  transition: box-shadow .3s var(--ease), background-color .3s ease, border-radius .28s var(--ios), padding .28s var(--ios), width .28s var(--ios);\n}\n#yta-hud.dragging .yta-hud-box { box-shadow: 0 26px 60px rgba(0, 0, 0, .55), 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 60%, transparent); }\n#yta-hud.dragging { scale: 1.03; transition: scale .3s var(--spring); }\n.yta-hud-head { display: flex; align-items: center; gap: 4px; cursor: grab; }\n.yta-hud-head:active { cursor: grabbing; }\n.yta-hud-drag { display: grid; place-items: center; width: 22px; height: 28px; color: var(--hmuted); transition: width .25s var(--ios), opacity .3s ease; }\n.yta-hud-val { display: inline-flex; align-items: baseline; padding: .1em .22em; border: 0; border-radius: .3em; background: none; color: var(--hfg); cursor: text; font: 700 var(--hfs, 26px)/1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; font-feature-settings: \"tnum\" 1, \"lnum\" 1; transition: background .2s ease, transform .28s var(--spring); }\n.yta-hud-val:hover { background: var(--hbtn); }\n.yta-hud-val:active { transform: scale(.96); }\n.yta-n { display: inline-block; }\n.yta-xm { display: inline-block; margin-left: .05em; font-size: .8em; font-weight: 700; line-height: 1; transform: translateY(calc(var(--xdy, 0) * -1em)); }\n.yta-hud-val.tick .yta-n, #yta-toast.tick .yta-n { animation: yta-tick .34s var(--ease); }\n@keyframes yta-tick { from { transform: translateY(-.16em); opacity: .5; } to { transform: none; opacity: 1; } }\n.yta-hud-in { width: 5.2em; height: 1.8em; padding: 0 8px; border: 1px solid var(--accent, #8b7cff); border-radius: 8px; background: var(--hbtn); color: var(--hfg); font: 700 18px/1 var(--hf, system-ui); outline: none; }\n.yta-grow { flex: 1; }\n.yta-hib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--hmuted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease, opacity .3s ease; }\n.yta-hib:hover { background: var(--hbtnh); color: var(--hfg); }\n.yta-hib:active { transform: scale(.92); }\n.yta-hib.on { color: var(--accent, #8b7cff); }\n.yta-hib.st { display: none; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.st { display: grid; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.ed { display: none; }\n.yta-hud-row { display: flex; align-items: center; gap: 8px; max-height: 70px; margin-top: 8px; overflow: hidden; transition: max-height .31s var(--ios), opacity .3s ease, margin .31s var(--ios); }\n#yta-hud[data-mode=\"mini\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-hud-row { max-height: 0; margin-top: 0; opacity: 0; pointer-events: none; }\n#yta-hud[data-mode=\"mini\"] .yta-collapse, #yta-hud[data-mode=\"pill\"] .yta-collapse { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-hud-row.act { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.yta-hb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; min-height: 44px; padding: 5px 2px; border: 0; border-radius: 12px; background: var(--hbtn); color: var(--hfg); cursor: pointer; font: 600 12px/1 var(--hf, var(--ff, system-ui)); transition: transform .28s var(--spring), background .2s ease; }\n.yta-hb:hover { background: var(--hbtnh); }\n.yta-hb:active { transform: scale(.95); transition-duration: .09s; }\n.yta-hud-row:not(.act) .yta-hb { width: 34px; min-height: 34px; height: 34px; padding: 0; }\n.yta-hud-row:not(.act) .yta-hb span, .yta-hud-row:not(.act) .yta-hb kbd { display: none; }\n.yta-hb.cur { background: color-mix(in srgb, var(--accent, #8b7cff) 38%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 70%, transparent); }\n.yta-hb kbd { min-height: 9px; color: var(--hmuted); font: 500 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-hud-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 6px; border-radius: 6px; outline: none; background: linear-gradient(90deg, var(--accent, #8b7cff) var(--p, 40%), var(--hbtnh) var(--p, 40%)); }\n.yta-hud-range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: pointer; transition: transform .35s var(--spring); }\n.yta-hud-range:active::-webkit-slider-thumb { transform: scale(1.2); }\n.yta-hud-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }\n.yta-hud-f { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: var(--hmuted); }\n#yta-hud .yta-num { background: var(--hbtn); border-color: var(--hline); color: var(--hmuted); }\n#yta-hud .yta-num input { width: 100%; color: var(--hfg); }\n#yta-hud .yta-collapse { transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n/* \"Faqat tezlik\": eng ixcham ko'rinish */\n#yta-hud[data-mode=\"pill\"] .yta-hud-box { width: auto; padding: calc(var(--hfs, 26px) * .2) calc(var(--hfs, 26px) * .42); border-radius: 999px; cursor: grab; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-drag, #yta-hud[data-mode=\"pill\"] .yta-hud-head > :not(.yta-hud-val):not(.yta-hud-in) { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-collapse { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val { padding: 0; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val:hover { background: none; }\n/* O'lcham tutqichi */\n.yta-hud-rs { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--hmuted); cursor: nwse-resize; opacity: 0; touch-action: none; transition: opacity .25s ease; }\n.yta-hud-rs svg { transform: none; }\n#yta-hud:hover .yta-hud-rs, #yta-hud.resizing .yta-hud-rs { opacity: .75; }\n.yta-hud-rs:hover { opacity: 1 !important; color: var(--accent, #8b7cff); }\n#yta-hud.resizing, #yta-hud.resizing * { transition: none !important; }\n\n/* ---- Video ustidagi toast (tezlik / o'tkazish) ---- */\n#yta-toast {\n  position: absolute; left: 50%; top: 16%; z-index: 2147482998; translate: -50% 0; display: inline-flex; align-items: center; white-space: nowrap; padding: .3em .8em; border-radius: 999px; pointer-events: none; opacity: 0;\n  color: #fff; font: 700 26px/1.1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums;\n  background: rgba(18, 18, 24, .8); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 30px rgba(0, 0, 0, .4);\n}\n#yta-toast[data-where=\"page\"] { position: fixed; top: 20%; }\n#yta-toast[data-kind=\"fwd\"], #yta-toast[data-kind=\"back\"] { background: color-mix(in srgb, var(--accent, #8b7cff) 55%, rgba(18, 18, 24, .85)); }\n#yta-toast.show { opacity: 1; animation: yta-toast .95s var(--ease) both; }\n@keyframes yta-toast { 0% { opacity: 0; transform: translateY(10px); scale: .85; } 16% { opacity: 1; transform: none; scale: 1.04; } 26% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); scale: .98; } }\n#yta-hud[data-anim=\"off\"], #yta-hud[data-anim=\"off\"] *, #yta-toast[data-anim=\"off\"] { animation: none !important; transition: none !important; }\n\n/* ---- Podsvetka: dinamik effektlar ---- */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"orbit\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-orbit 7s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"spectrum\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-spectrum 22s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-gstyle=\"wave\"]::before {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow: 0 0 calc(54px * var(--gk)) 3px color-mix(in srgb, var(--glow-alt, #8b7cff) calc(var(--glow-lvl, .6) * var(--gk) * 48%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out calc(var(--gper, 7s) / -2) infinite;\n}\n@keyframes yta-orbit {\n  0%, 100% { --ox: 0px; --oy: -17px; } 12.5% { --ox: 12px; --oy: -12px; } 25% { --ox: 17px; --oy: 0px; } 37.5% { --ox: 12px; --oy: 12px; }\n  50% { --ox: 0px; --oy: 17px; } 62.5% { --ox: -12px; --oy: 12px; } 75% { --ox: -17px; --oy: 0px; } 87.5% { --ox: -12px; --oy: -12px; }\n}\n@keyframes yta-spectrum { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }\n\n/* ---- Mayda animatsiyalar ---- */\n.yta-send.ready { transform: scale(1.08); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); }\n.yta-stopi { fill: currentColor; }\n.yta-foot textarea { transition: border-color .25s ease, box-shadow .35s ease; }\n.yta-foot textarea:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-line { transition: background .2s ease, transform .25s var(--spring); }\n.yta-line:hover { transform: translateX(3px); }\n.yta-line:active { transform: scale(.985); transition-duration: .08s; }\n.yta-line.flash { animation: yta-flash .56s ease; }\n.yta-line.flash .yta-ts { animation: yta-popin .34s var(--spring) both; }\n@keyframes yta-flash { 0% { background: color-mix(in srgb, var(--accent) 34%, transparent); } 100% { background: transparent; } }\n.yta-globe.spin svg { animation: yta-spin360 .43s var(--ios); }\n.yta-ib.yta-globe:hover:not(:disabled) svg { animation: yta-tilt .34s ease; }\n@keyframes yta-tilt { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 60% { transform: rotate(10deg); } }\n.yta-title:hover svg { animation: yta-tilt .37s ease; }\n@keyframes yta-out { to { opacity: 0; transform: translateX(-26px) scale(.94); } }\n.yta-err.yta-enter { animation: yta-shake .37s var(--ios) both; }\n@keyframes yta-shake { 0% { opacity: 0; transform: translateX(-12px); } 25% { opacity: 1; transform: translateX(9px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } 100% { opacity: 1; transform: none; } }\n.yta-retry { display: inline-flex; align-items: center; margin: 8px 0 0 10px; padding: 5px 12px; border: 0; border-radius: 999px; cursor: pointer; background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 inherit; }\n.yta-card { position: relative; }\n.yta-card::after { content: \"\u2713\"; position: absolute; top: 5px; right: 5px; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); font-size: 10px; font-weight: 800; scale: 0; transition: scale .31s var(--spring); }\n.yta-card.on::after { scale: 1; }\n.yta-card .yta-pv { transition: transform .31s var(--spring); }\n.yta-card:hover .yta-pv { transform: scale(1.04); }\n.yta-range input[type=\"range\"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 6px; outline: none; accent-color: initial; background: linear-gradient(90deg, var(--accent) var(--p, 50%), var(--line) var(--p, 50%)); }\n.yta-range input[type=\"range\"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid rgba(0, 0, 0, .08); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; transition: transform .24s var(--spring), box-shadow .25s ease; }\n.yta-range input[type=\"range\"]:active::-webkit-slider-thumb { transform: scale(1.2); box-shadow: 0 5px 14px rgba(0, 0, 0, .38); }\n.yta-wt { background: linear-gradient(90deg, var(--muted) 30%, var(--fg) 50%, var(--muted) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: yta-shimmer 2.2s linear infinite; }\n@keyframes yta-shimmer { to { background-position: -220% 0; } }\n.yta-sizebadge { position: absolute; z-index: 30; left: 50%; top: 50%; translate: -50% -50%; padding: 6px 13px; border-radius: 999px; pointer-events: none; opacity: 0; scale: .85; background: rgba(15, 15, 22, .82); color: #fff; font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; transition: opacity .2s ease, scale .25s var(--spring); }\n.yta-sizebadge.show { opacity: 1; scale: 1; }\n\n\n/* ===================== v0.9.1: silliqlash ===================== */\n.yta-bubble.yta-enter { animation: yta-pop .31s var(--ease) both; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }\n.yta-blk { animation: yta-blk .28s var(--ease) both; }\n@keyframes yta-blk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }\n/* Sozlamalar ochilganda asosiy oyna biroz chuqurlashadi (iOS parallaks) */\n.yta-head, .yta-tabrow, .yta-sub, .yta-body, .yta-foot { transition: transform .41s var(--ios), filter .41s var(--ios), box-shadow .35s ease; }\n.yta-clip.drawer-open > .yta-head, .yta-clip.drawer-open > .yta-tabrow, .yta-clip.drawer-open > .yta-sub, .yta-clip.drawer-open > .yta-body, .yta-clip.drawer-open > .yta-foot { transform: translateX(-18px) scale(.985); filter: brightness(.88); }\n/* Yozish nuqtalari */\n.yta-wait { display: flex; align-items: center; gap: 8px; }\n.yta-dots { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 2px; }\n.yta-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: yta-dot 1.2s ease-in-out infinite; }\n.yta-dots i:nth-child(2) { animation-delay: .15s; }\n.yta-dots i:nth-child(3) { animation-delay: .3s; }\n@keyframes yta-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }\n/* Rejim izohi */\n.yta-modewrap { flex: 0 0 100%; min-width: 0; }\n.yta-modewrap .yta-modes { width: 100%; }\n.yta-modehint { min-height: 16px; padding: 5px 4px 0; color: var(--muted); font-size: 11.5px; line-height: 1.3; }\n.yta-modehint.swap { animation: yta-hint .26s var(--ease); }\n@keyframes yta-hint { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }\n/* Qo'shimcha hover/fokus */\n#yta-panel button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }\n.yta-tabs button:hover:not(.on) { color: var(--fg); }\n.yta-chipq:hover { transform: translateY(-1px); }\n.yta-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }\n/* Yumshoq daraja: overshootsiz, bezaksiz */\n#yta-panel[data-anim=\"soft\"], #yta-hud[data-anim=\"soft\"], #yta-btn[data-anim=\"soft\"], #yta-toast[data-anim=\"soft\"] { --spring: cubic-bezier(.22, 1, .36, 1); }\n#yta-panel[data-anim=\"soft\"] .yta-gdot, #yta-panel[data-anim=\"soft\"] .yta-gring svg, #yta-panel[data-anim=\"soft\"] .yta-wt, #yta-panel[data-anim=\"soft\"] .yta-sheettitle svg { animation: none; }\n#yta-panel[data-anim=\"soft\"] .yta-err.yta-enter { animation: yta-pop .3s var(--ease) both; }\n#yta-panel[data-anim=\"soft\"] .yta-line:hover { transform: none; }\n#yta-panel[data-anim=\"soft\"] .yta-clip.drawer-open > * { filter: none; }\n#yta-panel[data-anim=\"soft\"][data-style=\"aurora\"] { animation: none; }\n#yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-clip::before, #yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-clip::after, #yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-head::after { animation: none; }\n\n\n/* ===================== v1.0: akkordeon sozlamalar ===================== */\n.yta-grp {\n  margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); overflow: hidden;\n  transition: border-color .35s var(--ease), box-shadow .28s var(--ease), background-color .3s ease;\n}\n.yta-clip.drawer-open .yta-grp { animation: yta-in-right .37s var(--ease) both; animation-delay: calc(var(--gi, 0) * 30ms + 50ms); }\n.yta-grp.open { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--accent) 65%, transparent); }\n.yta-grph { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .25s ease, transform .28s var(--spring); }\n.yta-grph:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }\n.yta-grph:active { transform: scale(.992); transition-duration: .08s; }\n.yta-gico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: calc(var(--rc) - 1px); color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); transition: transform .34s var(--spring), background-color .3s ease, color .3s ease; }\n.yta-grp.open .yta-gico { transform: scale(1.06) rotate(-5deg); background: var(--accent); color: var(--accent-fg, #fff); }\n.yta-gtx { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }\n.yta-gt { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }\n.yta-gs { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }\n.yta-gch { flex: none; color: var(--muted); transition: transform .34s var(--spring), color .25s ease; }\n.yta-grp.open .yta-gch { transform: rotate(180deg); color: var(--accent); }\n.yta-gbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .37s var(--ios); }\n.yta-grp.open .yta-gbody { grid-template-rows: 1fr; }\n.yta-gin { min-height: 0; overflow: hidden; padding: 0 12px; opacity: 0; transition: opacity .35s ease; }\n.yta-grp.open .yta-gin { opacity: 1; transition-delay: .08s; }\n.yta-gpad { padding: 2px 0 14px; }\n.yta-grp .yta-sec { margin-top: 12px; }\n.yta-grp .yta-sec:first-child { margin-top: 4px; }\n.yta-grp.open .yta-sec { animation: yta-rise .34s var(--ease) both; animation-delay: calc(var(--i, 0) * 38ms + 110ms); }\n.yta-colwrap { display: flex; flex-direction: column; gap: 10px; }\n.yta-colwrap .yta-auto { align-self: flex-start; padding: 6px 12px; }\n/* uslubga mos bo'limlar */\n#yta-panel[data-style=\"notion\"] .yta-grp { border-width: 0 0 1px; border-radius: 0; background: none; }\n#yta-panel[data-style=\"notion\"] .yta-grp.open { box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-grp { border-radius: 18px; border-color: transparent; }\n#yta-panel[data-style=\"win11\"] .yta-grp.open { box-shadow: inset 3px 0 0 var(--accent); }\n#yta-panel[data-style=\"retro\"] .yta-grp { border: 2px solid var(--fg); border-radius: 0; background: var(--bg); box-shadow: 3px 3px 0 var(--fg); }\n#yta-panel[data-style=\"retro\"] .yta-grp.open { box-shadow: 5px 5px 0 var(--fg); }\n#yta-panel[data-style=\"retro\"] .yta-gico { border-radius: 0; }\n#yta-panel[data-style=\"soft\"] .yta-grp { border-color: transparent; box-shadow: var(--sh-out, 4px 4px 10px rgba(0, 0, 0, .08), -4px -4px 10px rgba(255, 255, 255, .7)); }\n#yta-panel[data-style=\"soft\"] .yta-grp.open { box-shadow: var(--sh-in, inset 3px 3px 8px rgba(0, 0, 0, .08), inset -3px -3px 8px rgba(255, 255, 255, .7)); }\n#yta-panel[data-style=\"glass\"] .yta-grp, #yta-panel[data-style=\"aurora\"] .yta-grp, #yta-panel[data-style=\"neogalaxy\"] .yta-grp { background: color-mix(in srgb, var(--fg) 6%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-grp.open { border-color: color-mix(in srgb, #22d3ee 55%, var(--accent)); box-shadow: 0 0 22px -6px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0 18px -10px color-mix(in srgb, #22d3ee 40%, transparent); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-grp.open .yta-gico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 40%, #22d3ee)); }\n#yta-panel[data-style=\"material\"] .yta-grp { border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }\n#yta-panel[data-style=\"material\"] .yta-grp.open { box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }\n#yta-panel[data-anim=\"soft\"] .yta-grp.open .yta-gico { transform: none; }\n\n.yta-bubble.stream[data-fix]::before { content: attr(data-fix); display: flex; width: fit-content; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 11px; font-weight: 600; animation: yta-fixpulse 1.6s ease-in-out infinite; }\n.yta-bubble.stream[data-fix] > :not(.yta-caret) { opacity: .6; transition: opacity .3s ease; }\n@keyframes yta-fixpulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }\n/* Ochilishda tarkib ketma-ket paydo bo'ladi, yopilganda ikonka \"yutib\" oladi */\n#yta-btn.gulp { animation: yta-gulp .37s var(--spring); }\n@keyframes yta-gulp { 0% { transform: scale(1); } 32% { transform: scale(1.24); } 62% { transform: scale(.94); } 100% { transform: scale(1); } }\n/* ===================== Ulanish (API kalit) yo'riqnomasi ===================== */\n.yta-onb { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 10px; }\n.yta-onb-hero { display: flex; align-items: flex-start; gap: 12px; }\n.yta-onb-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--accent-fg, #fff); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee)); box-shadow: 0 8px 20px -8px var(--accent); animation: yta-popin .5s var(--spring) both; }\n.yta-onb-title { font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }\n.yta-onb-sub { margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }\n.yta-onb-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }\n.yta-onb-step { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); animation: yta-rise .4s var(--ease) both; animation-delay: calc(var(--i, 1) * 60ms); }\n.yta-onb-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--accent-fg, #fff); background: var(--accent); font-size: 12px; font-weight: 800; }\n.yta-onb-sb { display: flex; flex: 1; flex-direction: column; gap: 9px; min-width: 0; }\n.yta-onb-st { font-size: 13px; line-height: 1.4; }\n.yta-onb-open { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }\n.yta-onb-row { display: flex; flex-wrap: wrap; gap: 8px; }\n.yta-onb-row .yta-onb-in { flex: 1 1 100%; }\n.yta-onb-in { flex: 1; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--rc); outline: none; background: var(--bg); color: var(--fg); font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-onb-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-onb-paste { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); cursor: pointer; font: 600 12.5px/1 inherit; transition: transform .3s var(--spring), background-color .2s ease; }\n.yta-onb-paste:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }\n.yta-onb-paste:active { transform: scale(.95); }\n.yta-onb-status { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 12.5px; line-height: 1.4; }\n.yta-onb-status[data-s=\"error\"] { color: var(--err-fg); }\n.yta-onb-status[data-s=\"ok\"] { color: #22a06b; font-weight: 700; }\n.yta-onb-why { color: var(--muted); font-size: 12px; }\n.yta-onb-why summary { cursor: pointer; }\n.yta-onb-why p { margin: 6px 0 0; line-height: 1.45; }\n.yta-onb-cancel { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }\n.yta-conn { padding: 9px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; font-weight: 600; }\n.yta-conn[data-m=\"none\"] { background: var(--err-bg); color: var(--err-fg); }\n\n/* ===================== v2.0: Yangi aqlli imkoniyatlar ===================== */\n/* ---- Q&A asboblar qatori + keng kiritish maydoni ---- */\n.yta-toolbar { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; }\n.yta-toolbar .yta-tb { position: relative; width: 32px; height: 30px; border-radius: var(--rc); background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-toolbar .yta-tb.on { background: var(--chip); color: var(--accent); }\n.yta-composer { flex: 0 0 100%; display: flex; align-items: flex-end; gap: 6px; }\n\n/* ---- Ko'p kadrli Vision tasmasi ---- */\n.yta-frames { flex: 0 0 100%; display: flex; gap: 7px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }\n.yta-frames::-webkit-scrollbar { display: none; }\n.yta-fthumb { position: relative; flex: none; width: 72px; height: 42px; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: #000; }\n.yta-fthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.yta-fts { position: absolute; left: 3px; bottom: 2px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .74); color: #fff; font: 600 9.5px/1.1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-frm { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; cursor: pointer; }\n.yta-frm:hover { background: #dc2626; }\n\n/* ---- Aqlli davomiy savollar (Follow-up chips) ---- */\n.yta-followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }\n.yta-fchip {\n  text-align: left; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px;\n  background: var(--surface); color: var(--fg); cursor: pointer; font-size: 12px; line-height: 1.3;\n  transition: transform .22s var(--spring), background-color .2s ease, border-color .2s ease, color .2s ease;\n}\n.yta-fchip:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); transform: translateY(-1px); }\n.yta-fchip:active { transform: scale(.96); }\n\n/* ---- Matn tabida jonli qidiruv, joriy qator va CC tugmasi ---- */\n.yta-tsearch { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }\n.yta-tsbox { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--muted); }\n.yta-tsbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-tsin { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font-size: 12.5px; outline: none; }\n.yta-tsin::placeholder { color: var(--muted); }\n.yta-tscnt { font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent); }\n.yta-tsclr { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); cursor: pointer; }\n.yta-tsb { position: relative; width: 32px; height: 32px; background: var(--surface); }\n.yta-tsb.on { background: var(--chip); color: var(--accent); }\n.yta-ccbadge { position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--accent-fg, #fff); font: 700 9px/13px system-ui, sans-serif; text-align: center; pointer-events: none; }\n.yta-mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 32%, transparent); color: inherit; }\n.yta-line.cur { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }\n\n/* ---- Belgilab so'rash (\"Tushuntir\") suzuvchi tugmasi ---- */\n.yta-selpop {\n  position: absolute; z-index: 15; transform: translate(-50%, 0) scale(.9);\n  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px;\n  border: 0; border-radius: 999px; cursor: pointer;\n  background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 var(--ff);\n  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity .16s ease, transform .22s var(--spring), visibility 0s .16s;\n}\n.yta-selpop.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(1); transition-delay: 0s; }\n.yta-selpop:hover { filter: brightness(1.08); }\n\n/* ---- Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap) ---- */\n#yta-cap {\n  position: absolute; left: 50%; bottom: 68px; z-index: 2147482997; transform: translateX(-50%);\n  max-width: min(86%, 760px); padding: 8px 16px; border-radius: 12px;\n  background: rgba(12, 12, 18, .78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);\n  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 8px 28px rgba(0, 0, 0, .45);\n  color: #fff; text-align: center; pointer-events: none; user-select: none;\n  font-family: var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n  opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility 0s .18s;\n}\n#yta-cap[data-where=\"page\"] { position: fixed; bottom: 84px; }\n#yta-cap.show { opacity: 1; visibility: visible; transition-delay: 0s; }\n.yta-cap-tr { font-size: clamp(14px, 1.55vw, 21px); font-weight: 600; line-height: 1.38; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }\n.yta-cap-orig { margin-top: 4px; font-size: clamp(11.5px, 1.15vw, 15px); color: rgba(255, 255, 255, .74); line-height: 1.3; }\n\n/* ---- HUD ichidagi A-B takrorlash (Loop) qatori ---- */\n.yta-hud-loop {\n  display: none; align-items: center; gap: 6px; margin-top: 7px; padding: 4px 8px;\n  border-radius: 10px; background: color-mix(in srgb, var(--accent, #8b7cff) 26%, transparent);\n  border: 1px solid color-mix(in srgb, var(--accent, #8b7cff) 55%, transparent);\n  font: 600 11.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--hfg);\n}\n.yta-hud-loop.show { display: flex; }\n.yta-hud-looptxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-hib.lpx { width: 20px; height: 20px; border-radius: 6px; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-loop { display: none; }\n\n/* ===================== v2.1: Jadval, kod nusxalash, tahrirlash, trek tanlash ===================== */\n.yta-codewrap { margin: 8px 0; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }\n.yta-codehead { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, transparent); }\n.yta-codelang { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }\n.yta-codecopy { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }\n.yta-codecopy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n.yta-codewrap .yta-code { margin: 0; border: 0; border-radius: 0; background: none; }\n\n.yta-tablewrap { margin: 8px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--rc); scrollbar-width: thin; }\n.yta-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.4; }\n.yta-table th, .yta-table td { padding: 6px 9px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; }\n.yta-table th:last-child, .yta-table td:last-child { border-right: 0; }\n.yta-table tr:last-child td { border-bottom: 0; }\n.yta-table thead th { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-weight: 700; white-space: nowrap; }\n.yta-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--fg) 3%, transparent); }\n\n.yta-bubble.user { position: relative; }\n.yta-utxt { white-space: pre-wrap; }\n.yta-uedit {\n  position: absolute; left: -28px; top: 50%; transform: translateY(-50%);\n  width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;\n  background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0;\n  box-shadow: 0 2px 6px rgba(0, 0, 0, .18); transition: opacity .15s ease, color .15s ease, background .15s ease;\n}\n.yta-bubble.user:hover .yta-uedit, .yta-uedit:focus-visible { opacity: 1; }\n.yta-uedit:hover { color: var(--accent); background: var(--bg); }\n.yta-edbox { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }\n.yta-edin { width: 100%; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; background: rgba(0, 0, 0, .18); color: inherit; font: inherit; resize: vertical; outline: none; }\n.yta-edrow { display: flex; justify-content: flex-end; gap: 6px; }\n.yta-edok, .yta-edno { padding: 4px 10px; border: 0; border-radius: 6px; font: 600 11.5px/1.2 inherit; cursor: pointer; }\n.yta-edno { background: rgba(255, 255, 255, .18); color: inherit; }\n.yta-edok { background: var(--bg); color: var(--fg); }\n\n.yta-tracksel { max-width: 108px; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 500 11.5px/1 var(--ff); outline: none; cursor: pointer; }\n.yta-tracksel:focus { border-color: var(--accent); }\n.yta-bkrow { display: flex; gap: 8px; }\n.yta-bkrow .yta-wide { margin-top: 0; flex: 1; }\n\n/* ===================== v2.2: Ichki yangilanish (Update) ===================== */\n.yta-ver { font: inherit; background: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 6px; color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }\n.yta-ver:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }\n.yta-ver.has-upd { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }\n\n.yta-updbanner {\n  display: none; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 8px 10px 8px 12px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg); font-size: 12.5px; line-height: 1.3;\n}\n.yta-updbanner.show { display: flex; }\n.yta-updtxt { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-updbtn {\n  padding: 5px 10px; border: 0; border-radius: 7px; background: var(--accent); color: #fff;\n  font: 600 11.5px/1 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-updbtn:hover { filter: brightness(1.08); }\n.yta-updx {\n  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none;\n  color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center;\n}\n.yta-updx:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n.yta-updstatus { font-size: 12.5px; line-height: 1.45; color: var(--fg); }\n.yta-updstatus.ok { color: #16a34a; }\n.yta-updstatus.warn { color: var(--accent); font-weight: 600; }\n.yta-updstatus.err { color: #dc2626; }\n.yta-updnotes {\n  margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);\n  background: color-mix(in srgb, var(--fg) 4%, var(--bg)); font-size: 12px; line-height: 1.45;\n  white-space: pre-wrap; max-height: 130px; overflow-y: auto;\n}\n.yta-updrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }\n.yta-updrow .yta-wide { margin-top: 0; flex: 1; min-width: 110px; }\n.yta-wide.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }\n.yta-wide.primary:hover { filter: brightness(1.08); }\n\n/* Animatsiyalarni o'chirish */\n#yta-panel[data-anim=\"off\"], #yta-panel[data-anim=\"off\"] *, #yta-btn[data-anim=\"off\"],\n#yta-panel[data-anim=\"off\"]::before, #yta-panel[data-anim=\"off\"]::after, #yta-panel[data-anim=\"off\"] *::before, #yta-panel[data-anim=\"off\"] *::after { animation: none !important; transition: none !important; }\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel, #yta-panel * { animation-duration: .01ms !important; transition-duration: .01ms !important; }\n  .yta-spin line { animation-duration: .62s !important; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel::after, #yta-panel .yta-clip::before, #yta-panel .yta-clip::after, #yta-panel .yta-head::after { animation: none !important; }\n}\n";
+  const YTA_CSS = "/* ===== Asosiy o'zgaruvchilar (sukut: Figma uslubi, yorug' rejim) ===== */\n#yta-btn, #yta-panel {\n  --bg: #ffffff; --fg: #1e1e1e; --muted: #6e6e6e; --line: rgba(0,0,0,.1);\n  --surface: #f3f3f3; --accent: #6d5ce8; --accent-fg: #ffffff;\n  --chip: color-mix(in srgb, var(--accent) 14%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 80%, #000);\n  --link: color-mix(in srgb, var(--accent) 80%, #000);\n  --err-bg: rgba(220,38,38,.09); --err-fg: #c81e1e;\n  --r: 10px; --rb: 8px; --rc: 6px; --rchip: 4px; --padx: 16px; --fs: 13px; --fsd: 0px;\n  --shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 10px 30px rgba(0,0,0,.2);\n  --sh-on: 0 1px 3px rgba(0,0,0,.14); --sh-in: none; --sh-raise: none;\n  --htt: uppercase; --hls: .06em; --hfs: 11.5px; --hc: var(--muted);\n  --ff: Roboto, \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1);\n  font-family: var(--ff);\n}\n#yta-btn[data-theme=\"dark\"], #yta-panel[data-theme=\"dark\"] {\n  --bg: #2c2c2c; --fg: #f5f5f5; --muted: #a8a8a8; --line: rgba(255,255,255,.12); --surface: #383838;\n  --chip: color-mix(in srgb, var(--accent) 26%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 50%, #fff);\n  --link: color-mix(in srgb, var(--accent) 50%, #fff);\n  --err-bg: rgba(248,113,113,.13); --err-fg: #fca5a5;\n  --shadow: 0 0 0 .5px rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.5);\n}\n\n\n/* ===== Matn o'lchami ===== */\n#yta-panel[data-fs=\"s\"] { --fsd: -1px; }\n#yta-panel[data-fs=\"l\"] { --fsd: 2px; }\n\n/* ===== Uslublar: Notion ===== */\n#yta-panel[data-style=\"notion\"] {\n  --bg: #ffffff; --fg: #37352f; --muted: #787774; --line: rgba(55,53,47,.12); --surface: #f7f6f3;\n  --r: 8px; --rb: 6px; --rc: 5px; --rchip: 4px; --fs: 14px;\n  --shadow: 0 0 0 1px rgba(15,15,15,.05), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.2);\n  --htt: none; --hls: 0; --hfs: 13px;\n}\n#yta-panel[data-style=\"notion\"][data-theme=\"dark\"] {\n  --bg: #191919; --fg: #e6e6e6; --muted: #9b9b9b; --line: rgba(255,255,255,.1); --surface: #252525;\n  --shadow: 0 0 0 1px rgba(255,255,255,.08), 0 9px 24px rgba(0,0,0,.6);\n}\n/* ===== Spotify ===== */\n#yta-panel[data-style=\"spotify\"] {\n  --bg: #ffffff; --fg: #121212; --muted: #6a6a6a; --line: rgba(0,0,0,.08); --surface: #f0f0f0;\n  --r: 16px; --rb: 16px; --rc: 999px; --rchip: 999px; --fs: 14px;\n  --shadow: 0 16px 40px rgba(0,0,0,.35);\n  --htt: none; --hls: 0; --hfs: 14px; --hc: var(--fg);\n}\n#yta-panel[data-style=\"spotify\"][data-theme=\"dark\"] {\n  --bg: #121212; --fg: #ffffff; --muted: #b3b3b3; --line: rgba(255,255,255,.08); --surface: #242424;\n  --shadow: 0 16px 40px rgba(0,0,0,.75);\n}\n/* ===== Windows 11 ===== */\n#yta-panel[data-style=\"win11\"] {\n  --bg: #f3f3f3; --fg: #1a1a1a; --muted: #616161; --line: rgba(0,0,0,.08); --surface: #fbfbfb;\n  --r: 8px; --rb: 6px; --rc: 4px; --rchip: 4px; --fs: 14px;\n  --shadow: 0 8px 16px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12);\n  --htt: none; --hls: 0; --hfs: 13px;\n}\n#yta-panel[data-style=\"win11\"][data-theme=\"dark\"] {\n  --bg: #202020; --fg: #ffffff; --muted: #adadad; --line: rgba(255,255,255,.08); --surface: #2d2d2d;\n  --shadow: 0 8px 16px rgba(0,0,0,.4), 0 0 2px rgba(0,0,0,.4);\n}\n/* ===== Glassmorphism ===== */\n#yta-panel[data-style=\"glass\"] {\n  --r: 24px; --rb: 18px; --rc: 14px; --rchip: 999px; --padx: 18px; --fs: 14px;\n  --surface: rgba(15,23,42,.06);\n}\n#yta-panel[data-style=\"glass\"][data-theme=\"dark\"] { --surface: rgba(255,255,255,.08); }\n/* ===== Organic / Soft UI ===== */\n#yta-panel[data-style=\"soft\"] {\n  --bg: #efe9de; --fg: #3b352b; --muted: #82796a; --line: rgba(120,100,70,.12); --surface: #efe9de;\n  --r: 30px; --rb: 22px; --rc: 18px; --rchip: 999px; --padx: 20px; --fs: 14px;\n  --shadow: 14px 14px 32px rgba(120,100,70,.32), -10px -10px 26px rgba(255,255,255,.7);\n  --sh-raise: 5px 5px 12px rgba(150,125,90,.28), -5px -5px 12px rgba(255,255,255,.8);\n  --sh-in: inset 3px 3px 7px rgba(150,125,90,.25), inset -3px -3px 7px rgba(255,255,255,.75);\n  --sh-on: 3px 3px 7px rgba(150,125,90,.28), -3px -3px 7px rgba(255,255,255,.8);\n  --htt: none; --hls: .02em; --hfs: 13px;\n}\n#yta-panel[data-style=\"soft\"][data-theme=\"dark\"] {\n  --bg: #26231f; --fg: #ece6da; --muted: #a39a8a; --line: rgba(255,255,255,.06); --surface: #26231f;\n  --shadow: 14px 14px 32px rgba(0,0,0,.55), -8px -8px 22px rgba(255,255,255,.04);\n  --sh-raise: 5px 5px 12px rgba(0,0,0,.55), -4px -4px 10px rgba(255,255,255,.04);\n  --sh-in: inset 3px 3px 7px rgba(0,0,0,.5), inset -3px -3px 7px rgba(255,255,255,.04);\n  --sh-on: 3px 3px 7px rgba(0,0,0,.5), -3px -3px 7px rgba(255,255,255,.04);\n}\n\n/* ===== Retro / Vintage ===== */\n#yta-panel[data-style=\"retro\"] {\n  --bg: #f4ead5; --fg: #3a2e22; --muted: #7a6a55; --line: #3a2e22; --surface: #eadcc0;\n  --r: 4px; --rb: 3px; --rc: 3px; --rchip: 2px; --fs: 14px;\n  --shadow: 6px 6px 0 rgba(58,46,34,.85);\n  --htt: uppercase; --hls: .12em; --hfs: 11px;\n}\n#yta-panel[data-style=\"retro\"][data-theme=\"dark\"] {\n  --bg: #2b2118; --fg: #f1e3c3; --muted: #b9a886; --line: #d8c7a0; --surface: #3a2d20;\n  --shadow: 6px 6px 0 rgba(0,0,0,.65);\n}\n/* ===== Aurora ===== */\n#yta-panel[data-style=\"aurora\"] {\n  --bg: #f3f5ff; --fg: #161a33; --muted: #5b6082; --line: rgba(30,40,100,.14); --surface: rgba(255,255,255,.6);\n  --r: 22px; --rb: 16px; --rc: 12px; --rchip: 999px; --fs: 14px;\n  --shadow: 0 18px 50px rgba(60,40,160,.3);\n}\n#yta-panel[data-style=\"aurora\"][data-theme=\"dark\"] {\n  --bg: #0a0d1f; --fg: #eef0ff; --muted: #9aa1c9; --line: rgba(255,255,255,.12); --surface: rgba(255,255,255,.07);\n  --shadow: 0 18px 50px rgba(0,0,0,.6);\n}\n/* ===== Material Design ===== */\n#yta-panel[data-style=\"material\"] {\n  --bg: #fffbfe; --fg: #1c1b1f; --muted: #49454f; --line: rgba(121,116,126,.28); --surface: #f3edf7;\n  --r: 28px; --rb: 18px; --rc: 20px; --rchip: 8px; --padx: 20px; --fs: 14px;\n  --shadow: 0 1px 3px 1px rgba(0,0,0,.15), 0 4px 10px 2px rgba(0,0,0,.1), 0 12px 30px rgba(0,0,0,.14);\n  --htt: none; --hls: .4px; --hfs: 12.5px;\n}\n#yta-panel[data-style=\"material\"][data-theme=\"dark\"] {\n  --bg: #1c1b1f; --fg: #e6e1e5; --muted: #cac4d0; --line: rgba(147,143,153,.35); --surface: #2b2930;\n  --shadow: 0 1px 3px 1px rgba(0,0,0,.4), 0 4px 10px 2px rgba(0,0,0,.35), 0 12px 30px rgba(0,0,0,.5);\n}\n\n#yta-btn *, #yta-panel * { box-sizing: border-box; }\n\n/* ===== Tugma (kulrang YouTube belgisi) ===== */\n#yta-btn {\n  position: fixed; right: 20px; bottom: 20px; z-index: 2147483000;\n  display: flex; align-items: center; justify-content: center;\n  width: var(--yta-w, 32px); height: calc(var(--yta-w, 32px) * .714); padding: 0; border: 0;\n  border-radius: calc(var(--yta-w, 32px) * .22); cursor: pointer;\n  background: transparent; opacity: var(--yta-op, .7);\n  filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));\n  transition: opacity .15s ease, transform .15s ease;\n}\n#yta-btn:hover, #yta-btn.active { opacity: 1; transform: translateY(-1px); }\n#yta-btn svg { display: block; width: 100%; height: 100%; }\n#yta-btn svg rect, #yta-panel .yta-title svg rect { fill: var(--yta-ico, #8a8a8a); }\n#yta-btn svg polygon, #yta-panel .yta-title svg polygon { fill: var(--yta-ico-fg, #fff); }\n#yta-btn[data-where=\"player\"] { position: absolute; z-index: 2000; }\n#yta-btn[data-where=\"player\"][data-pos=\"tl\"] { top: 12px; left: 12px; right: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"tr\"] { top: 12px; right: 12px; left: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"bl\"] { bottom: 68px; left: 12px; right: auto; top: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"br\"] { bottom: 68px; right: 12px; left: auto; top: auto; }\n.html5-video-player.ytp-autohide #yta-btn[data-where=\"player\"]:not(.active) { opacity: 0; pointer-events: none; }\n\n/* ===== Panel ===== */\n#yta-panel {\n  position: fixed; z-index: 2147483000;\n  box-sizing: border-box;\n  width: var(--yta-pw, 400px); max-width: calc(100vw - 32px);\n  height: var(--yta-ph, 600px); max-height: calc(100vh - 92px);\n  display: none;\n  background: var(--bg); color: var(--fg);\n  border: 1px solid var(--line); border-radius: var(--r);\n  box-shadow: var(--shadow);\n  font-size: calc(var(--fs) + var(--fsd)); line-height: 1.55;\n}\n#yta-panel button, #yta-panel input, #yta-panel textarea { font-family: var(--ff); }\n#yta-panel[data-style=\"glass\"] {\n  background:\n    linear-gradient(155deg, color-mix(in srgb, var(--accent) 24%, transparent), transparent 55%),\n    color-mix(in srgb, var(--bg) 60%, transparent);\n  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);\n  border-color: color-mix(in srgb, var(--fg) 14%, transparent);\n  box-shadow: 0 16px 48px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.14);\n}\n#yta-panel[data-style=\"soft\"] { border-color: transparent; }\n#yta-panel[data-pos=\"classic\"], #yta-panel:not([data-pos]) { right: 20px; bottom: 56px; }\n#yta-panel[data-pos=\"br\"] { right: 20px; bottom: 20px; }\n#yta-panel[data-pos=\"bl\"] { left: 20px; bottom: 20px; }\n#yta-panel[data-pos=\"tr\"] { right: 20px; top: 72px; }\n#yta-panel[data-pos=\"tl\"] { left: 20px; top: 72px; }\n#yta-panel.open { display: block; }\n#yta-panel.closing { pointer-events: none; }\n\n.yta-head { display: flex; align-items: center; gap: 4px; padding: 12px 10px 8px var(--padx); }\n.yta-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; white-space: nowrap; }\n.yta-ver { font-weight: 400; font-size: 11px; color: var(--muted); }\n.yta-ib {\n  display: inline-flex; align-items: center; justify-content: center; flex: none;\n  width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: none; color: var(--muted);\n}\n.yta-ib:hover:not(:disabled) { background: var(--surface); color: var(--fg); }\n.yta-ib:disabled { opacity: .4; cursor: default; }\n.yta-ib.on { background: var(--surface); color: var(--accent); box-shadow: var(--sh-raise); }\n\n/* ---- Yorliqlar (sukut: segmentli) ---- */\n.yta-tabs { display: flex; margin: 4px var(--padx) 0; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-tabs button {\n  flex: 1; border: 0; background: none; color: var(--muted); cursor: pointer;\n  padding: 7px 0; border-radius: var(--rc); font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-tabs button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: var(--sh-on); }\n#yta-panel[data-style=\"glass\"] .yta-tabs button.on { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n/* Notion: tagiga chiziq */\n#yta-panel[data-style=\"notion\"] .yta-tabs { background: none; padding: 0; border-radius: 0; border-bottom: 1px solid var(--line); box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-tabs button { border-radius: 0; padding: 9px 0; }\n#yta-panel[data-style=\"notion\"] .yta-tabs button.on { background: none; box-shadow: inset 0 -2px 0 var(--fg); }\n/* Spotify: tabletkalar */\n#yta-panel[data-style=\"spotify\"] .yta-tabs { background: none; padding: 0; gap: 8px; box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button { background: var(--surface); color: var(--fg); padding: 9px 0; border-radius: 999px; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button.on { background: var(--fg); color: var(--bg); box-shadow: none; }\n/* Windows 11: aksent chiziqcha */\n#yta-panel[data-style=\"win11\"] .yta-tabs { background: none; padding: 0; box-shadow: none; }\n#yta-panel[data-style=\"win11\"] .yta-tabs button { padding: 10px 0; }\n#yta-panel[data-style=\"win11\"] .yta-tabs button.on {\n  background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 22px 3px; box-shadow: none; color: var(--fg);\n}\n\n.yta-body { position: relative; flex: 1; overflow-y: auto; padding: 14px var(--padx); scrollbar-width: thin; }\n.yta-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }\n.yta-foot:empty { display: none; }\n\n/* ===== Matn ===== */\n.yta-p { margin: 0 0 9px; }\n.yta-h { margin: 16px 0 6px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-doc > .yta-h:first-child, .yta-bubble > .yta-h:first-child { margin-top: 0; }\n.yta-li { display: flex; gap: 9px; margin: 0 0 7px; }\n.yta-bu { flex: none; min-width: 14px; color: var(--accent); font-weight: 600; }\n.yta-lc { flex: 1; min-width: 0; }\n#yta-panel strong { font-weight: 600; }\n\n#yta-panel a.yta-ts, #yta-panel span.yta-ts {\n  display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: var(--rchip);\n  background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; line-height: 1.65;\n  font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; vertical-align: baseline;\n}\n#yta-panel a.yta-ts:hover { filter: brightness(1.12); text-decoration: underline; }\n\n.yta-actrow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }\n.yta-modeltag { margin-right: auto; font-size: 11px; color: var(--muted); opacity: .78; font-family: ui-monospace, Menlo, Consolas, monospace; user-select: none; }\n.yta-ic { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--fg) 9%, transparent); font: 500 .9em/1.4 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code { margin: 8px 0; padding: 10px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--fg) 8%, var(--bg)); border: 1px solid var(--line); overflow-x: auto; font: 12px/1.5 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code code { font: inherit; white-space: pre; }\n.yta-notice { padding: 9px 12px; border-radius: var(--rb); background: var(--chip); color: var(--chip-fg); font-size: 12.5px; line-height: 1.4; }\n.yta-stopbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }\n.yta-trwait { margin-bottom: 10px; }\n.yta-trwait .yta-retry { margin: 0 0 0 auto; }\n.yta-copy {\n  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n}\n.yta-copy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n/* ===== Savol-javob ===== */\n.yta-chat { display: flex; flex-direction: column; gap: 12px; }\n.yta-bubble { padding: 9px 13px; border-radius: var(--rb); overflow-wrap: anywhere; }\n.yta-bubble > :nth-last-child(2) { margin-bottom: 0; }\n.yta-bubble.user {\n  align-self: flex-end; max-width: 86%; white-space: pre-wrap;\n  background: var(--accent); color: var(--accent-fg); border-bottom-right-radius: 4px;\n  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);\n}\n.yta-bubble.bot { align-self: flex-start; max-width: 100%; background: var(--surface); border-bottom-left-radius: 4px; box-shadow: var(--sh-raise); }\n.yta-src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }\n.yta-src a { color: var(--link); text-decoration: none; margin-right: 10px; display: inline-block; }\n.yta-src a:hover { text-decoration: underline; }\n.yta-chips { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }\n.yta-chipq {\n  text-align: left; padding: 10px 13px; border: 1px solid var(--line); border-radius: var(--rb);\n  background: none; color: var(--fg); cursor: pointer; font-size: 13px;\n}\n.yta-chipq:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); }\n#yta-panel[data-style=\"spotify\"] .yta-chipq { border-radius: 999px; }\n\n/* Uslubga xos pufakchalar */\n#yta-panel[data-style=\"notion\"] .yta-bubble.bot { background: none; padding: 2px 0; border-radius: 0; box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-bubble.user { background: var(--chip); color: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-bubble.user { border-radius: 20px 20px 6px 20px; }\n#yta-panel[data-style=\"win11\"] .yta-bubble.bot { border: 1px solid var(--line); }\n#yta-panel[data-style=\"win11\"] .yta-bubble.user { box-shadow: none; }\n#yta-panel[data-style=\"glass\"] .yta-bubble.user { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #fff)); }\n#yta-panel[data-style=\"soft\"] .yta-bubble.user { box-shadow: var(--sh-raise); }\n\n.yta-line { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: var(--rc); cursor: pointer; }\n.yta-line:hover { background: var(--surface); }\n.yta-lt { flex: 1; min-width: 0; }\n.yta-untr { opacity: .5; }\n.yta-trbar { margin-bottom: 10px; }\n\n/* Javob rejimlari */\n.yta-modes { flex: 0 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }\n.yta-modes::-webkit-scrollbar { display: none; }\n.yta-mode {\n  flex: none; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--rchip);\n  background: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1.2;\n}\n#yta-panel[data-style=\"glass\"] .yta-mode, #yta-panel[data-style=\"soft\"] .yta-mode, #yta-panel[data-style=\"spotify\"] .yta-mode { border-radius: 999px; }\n.yta-mode:hover { color: var(--fg); }\n.yta-mode.on { background: var(--chip); color: var(--chip-fg); border-color: transparent; }\n#yta-panel[data-style=\"soft\"] .yta-mode { border-color: transparent; box-shadow: var(--sh-raise); }\n#yta-panel[data-style=\"soft\"] .yta-mode.on { box-shadow: var(--sh-in); }\n\n/* ===== Holatlar ===== */\n.yta-empty { color: var(--muted); text-align: center; padding: 28px 14px; font-size: 13px; }\n.yta-wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }\n.yta-err { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--rb); background: var(--err-bg); color: var(--err-fg); font-size: 13px; overflow-wrap: anywhere; }\n.yta-err.link { cursor: pointer; text-decoration: underline; }\n\n/* ===== Tugmalar va kiritish ===== */\n.yta-primary {\n  flex: 1; height: 42px; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); font-size: 14px; font-weight: 600; line-height: 1;\n  box-shadow: var(--sh-raise);\n}\n#yta-panel[data-style=\"spotify\"] .yta-primary { font-weight: 700; }\n.yta-primary.ghost { background: var(--surface); color: var(--fg); }\n.yta-primary:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-primary:disabled, .yta-send:disabled { opacity: .5; cursor: default; }\n.yta-foot textarea {\n  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 150px; resize: none; overflow-y: auto; padding: 10px 12px;\n  border: 1px solid transparent; border-radius: var(--rc); outline: none;\n  background: var(--surface); color: var(--fg); font-size: 14px; line-height: 1.35; box-shadow: var(--sh-in);\n}\n#yta-panel[data-style=\"spotify\"] .yta-foot textarea { border-radius: 20px; }\n.yta-foot textarea:focus { border-color: var(--accent); }\n#yta-panel[data-style=\"win11\"] .yta-foot textarea { border-color: transparent; border-bottom: 2px solid var(--line); }\n#yta-panel[data-style=\"win11\"] .yta-foot textarea:focus { border-bottom-color: var(--accent); }\n.yta-foot textarea::placeholder { color: var(--muted); }\n.yta-send {\n  flex: none; display: inline-flex; align-items: center; justify-content: center;\n  width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); box-shadow: var(--sh-raise);\n}\n#yta-panel[data-style=\"spotify\"] .yta-send { border-radius: 50%; }\n.yta-send:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-foot .yta-globe { width: 34px; height: 40px; background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-foot .yta-globe.on { background: var(--chip); color: var(--accent); }\n\n/* ===== Sozlamalar ===== */\n.yta-sec { margin-bottom: 20px; }\n.yta-sl { margin-bottom: 8px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-seg { display: inline-flex; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-seg button {\n  display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 32px; padding: 0 12px;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n  font-size: 12.5px; font-weight: 600; line-height: 1;\n}\n.yta-seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--sh-on); }\n.yta-seg button.on svg { color: var(--accent); }\n.yta-hint { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.45; }\n.yta-pad { margin-top: 8px; }\n\n.yta-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-card {\n  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px;\n  border: 1px solid var(--line); border-radius: var(--rb); background: none; color: var(--fg); cursor: pointer;\n  font-size: 12px; font-weight: 600; line-height: 1;\n}\n.yta-card.on { border-color: var(--accent); background: var(--chip); }\n.yta-pv { width: 100%; height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 8px; border: 1px solid rgba(128,128,128,.28); }\n.yta-pv i { display: block; height: 5px; border-radius: 3px; background: rgba(128,128,128,.55); }\n.yta-pv i:nth-child(1) { width: 70%; } .yta-pv i:nth-child(2) { width: 90%; }\n.yta-pv i:nth-child(3) { width: 45%; }\n.yta-pv.notion { background: #fff; border-radius: 4px; } .yta-pv.notion i:nth-child(3) { background: #37352f; }\n.yta-pv.figma { background: #f3f3f3; border-radius: 6px; } .yta-pv.figma i:nth-child(3) { background: #0d99ff; }\n.yta-pv.spotify { background: #121212; border-radius: 12px; border-color: #333; } .yta-pv.spotify i { background: #555; } .yta-pv.spotify i:nth-child(3) { background: #1db954; border-radius: 99px; }\n.yta-pv.win11 { background: #f3f3f3; border-radius: 4px; } .yta-pv.win11 i:nth-child(3) { background: #0067c0; }\n.yta-pv.glass { background: linear-gradient(135deg, rgba(109,92,232,.45), rgba(120,200,255,.3)); border-radius: 14px; border-color: rgba(255,255,255,.4); } .yta-pv.glass i:nth-child(3) { background: #fff; }\n.yta-pv.soft { background: #efe9de; border-radius: 16px; border-color: transparent; box-shadow: 3px 3px 7px rgba(150,125,90,.35), -3px -3px 7px rgba(255,255,255,.8); } .yta-pv.soft i:nth-child(3) { background: #b08d57; }\n\n.yta-swatches { display: flex; gap: 12px; }\n.yta-sw { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }\n.yta-sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }\n\n.yta-fonts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-fontb {\n  height: 38px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: none;\n  color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-fontb.on { border-color: var(--accent); background: var(--chip); color: var(--chip-fg); }\n\n.yta-place { position: relative; aspect-ratio: 16 / 9; border-radius: var(--rb); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-in); }\n.yta-place.short { aspect-ratio: 16 / 5.2; }\n.yta-pp { position: absolute; width: 26px; height: 18px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; background: #8a8a8a; opacity: .55; }\n.yta-pp:hover { opacity: .9; }\n.yta-pp.on { background: var(--accent); opacity: 1; }\n.yta-pp.tl { top: 9px; left: 9px; } .yta-pp.tr { top: 9px; right: 9px; }\n.yta-pp.bl { bottom: 9px; left: 9px; } .yta-pp.br { bottom: 9px; right: 9px; }\n.yta-wide { width: 100%; margin-top: 8px; height: 34px; border: 1px solid var(--line); border-radius: var(--rc); background: none; color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1; }\n.yta-wide.on { background: var(--chip); border-color: transparent; color: var(--chip-fg); font-weight: 600; }\n\n.yta-range { display: flex; align-items: center; gap: 12px; }\n.yta-range input { flex: 1; accent-color: var(--accent); }\n.yta-rv { min-width: 46px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }\n\n.yta-srow { display: flex; align-items: center; gap: 14px; }\n.yta-switch { flex: none; position: relative; width: 42px; height: 24px; padding: 0; border-radius: 999px; background: var(--surface); cursor: pointer; border: 1px solid var(--line); }\n.yta-switch .yta-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #8a8a8a; transition: transform .15s ease, background .15s ease; }\n.yta-switch.on { background: var(--accent); border-color: transparent; }\n.yta-switch.on .yta-knob { transform: translateX(18px); background: #fff; }\n\n/* ===== Retro tafsilotlari ===== */\n#yta-panel[data-style=\"retro\"] { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-head { border-bottom: 2px solid var(--line); padding-bottom: 10px; }\n#yta-panel[data-style=\"retro\"] .yta-title { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs { background: none; padding: 0; border: 2px solid var(--line); border-radius: 3px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs button { border-radius: 0; padding: 8px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs button.on { background: var(--fg); color: var(--bg); box-shadow: none; }\n#yta-panel[data-style=\"retro\"] .yta-bubble { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-bubble.user { box-shadow: 3px 3px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-primary, #yta-panel[data-style=\"retro\"] .yta-send { border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-primary:active, #yta-panel[data-style=\"retro\"] .yta-send:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-foot { border-top: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-foot textarea { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-mode, #yta-panel[data-style=\"retro\"] .yta-chipq, #yta-panel[data-style=\"retro\"] .yta-wide, #yta-panel[data-style=\"retro\"] .yta-fontb, #yta-panel[data-style=\"retro\"] .yta-card { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] a.yta-ts, #yta-panel[data-style=\"retro\"] span.yta-ts { border: 1px solid var(--line); }\n\n/* ===== Aurora tafsilotlari ===== */\n#yta-panel[data-style=\"aurora\"] {\n  background:\n    radial-gradient(60% 45% at 12% 8%, rgba(124,92,255,.34), transparent 62%),\n    radial-gradient(50% 40% at 92% 18%, rgba(0,200,190,.26), transparent 62%),\n    radial-gradient(60% 45% at 78% 100%, rgba(255,90,170,.26), transparent 62%),\n    var(--bg);\n  background-size: 160% 160%, 160% 160%, 160% 160%, auto;\n  border-color: rgba(255,255,255,.2);\n}\n#yta-panel[data-style=\"aurora\"][data-theme=\"dark\"] {\n  background:\n    radial-gradient(60% 45% at 12% 8%, rgba(124,92,255,.5), transparent 62%),\n    radial-gradient(50% 40% at 92% 18%, rgba(0,220,200,.34), transparent 62%),\n    radial-gradient(60% 45% at 78% 100%, rgba(255,90,170,.36), transparent 62%),\n    var(--bg);\n  background-size: 160% 160%, 160% 160%, 160% 160%, auto;\n}\n#yta-panel.open[data-style=\"aurora\"] { animation: yta-aurora 16s ease-in-out infinite alternate; }\n@keyframes yta-aurora { from { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; } to { background-position: 100% 60%, 0% 60%, 40% 0%, 0 0; } }\n#yta-panel[data-style=\"aurora\"] .yta-bubble.bot { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); }\n#yta-panel[data-style=\"aurora\"] .yta-primary:not(.ghost), #yta-panel[data-style=\"aurora\"] .yta-send, #yta-panel[data-style=\"aurora\"] .yta-bubble.user {\n  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee));\n}\n#yta-panel[data-style=\"aurora\"] .yta-tabs button.on { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n\n/* ===== Material tafsilotlari ===== */\n#yta-panel[data-style=\"material\"] .yta-tabs { background: none; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; }\n#yta-panel[data-style=\"material\"] .yta-tabs button { padding: 12px 0; border-radius: 0; font-weight: 500; }\n#yta-panel[data-style=\"material\"] .yta-tabs button.on { background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 44px 3px; color: var(--accent); box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-bubble.user { border-radius: 18px 18px 4px 18px; box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-bubble.bot { border-radius: 18px 18px 18px 4px; }\n#yta-panel[data-style=\"material\"] .yta-primary { height: 44px; box-shadow: 0 1px 3px rgba(0,0,0,.28); font-weight: 500; }\n#yta-panel[data-style=\"material\"] .yta-primary.ghost { box-shadow: none; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--fg); }\n#yta-panel[data-style=\"material\"] .yta-send { border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.28); }\n#yta-panel[data-style=\"material\"] .yta-foot textarea { border-radius: 8px 8px 0 0; border-bottom: 2px solid var(--muted); background: var(--surface); }\n#yta-panel[data-style=\"material\"] .yta-foot textarea:focus { border-bottom-color: var(--accent); }\n#yta-panel[data-style=\"material\"] .yta-mode { border-radius: 8px; }\n\n/* ===== Ko'rinish kartalari (yangi uslublar) ===== */\n.yta-pv.retro { background: #f4ead5; border: 2px solid #3a2e22; border-radius: 3px; box-shadow: 3px 3px 0 #3a2e22; } .yta-pv.retro i { background: #7a6a55; } .yta-pv.retro i:nth-child(3) { background: #3a2e22; }\n.yta-pv.aurora { background: radial-gradient(70% 90% at 15% 10%, rgba(124,92,255,.7), transparent 65%), radial-gradient(60% 80% at 90% 90%, rgba(0,220,200,.55), transparent 65%), #0a0d1f; border-radius: 14px; border-color: rgba(255,255,255,.25); } .yta-pv.aurora i { background: rgba(255,255,255,.6); } .yta-pv.aurora i:nth-child(3) { background: linear-gradient(90deg, #8b7cff, #22d3ee); }\n.yta-pv.material { background: #f3edf7; border-radius: 16px; border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.25); } .yta-pv.material i { background: #79747e; } .yta-pv.material i:nth-child(3) { background: #6750a4; border-radius: 99px; }\n\n/* ===== Palitra: 9-chi (o'z rangi) ===== */\n.yta-swatches { flex-wrap: wrap; gap: 10px; }\n.yta-sw { width: 26px; height: 26px; }\n.yta-sw.custom { position: relative; overflow: hidden; background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30); }\n.yta-sw.custom input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); opacity: 0; cursor: pointer; padding: 0; border: 0; }\n.yta-fontb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ===== Animatsiyalar (iOS uslubi) ===== */\n#yta-panel[data-pos=\"classic\"], #yta-panel[data-pos=\"br\"], #yta-panel:not([data-pos]) { transform-origin: bottom right; }\n#yta-panel[data-pos=\"bl\"] { transform-origin: bottom left; }\n#yta-panel[data-pos=\"tl\"] { transform-origin: top left; }\n#yta-panel[data-pos=\"tr\"] { transform-origin: top right; }\n\n.yta-spin { flex: none; display: inline-block; color: var(--muted); }\n.yta-spin line { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; animation: yta-tick 1s linear infinite; }\n@keyframes yta-tick { 0% { opacity: 1; } 100% { opacity: .14; } }\n.yta-primary .yta-spin { color: inherit; margin-right: 8px; vertical-align: -3px; }\n.yta-send .yta-spin { color: inherit; }\n\n.yta-bubble.yta-enter { animation: yta-pop .26s var(--ios) both; }\n.yta-bubble.user.yta-enter { transform-origin: bottom right; }\n.yta-bubble.bot.yta-enter { transform-origin: bottom left; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }\n.yta-body.swap > * { animation: yta-fade .28s var(--ios) both; }\n@keyframes yta-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }\n\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide {\n  transition: transform .18s var(--ios), background-color .2s ease, color .2s ease, border-color .2s ease, opacity .2s ease, filter .2s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-card:active, .yta-fontb:active, .yta-chipq:active, .yta-sw:active, .yta-ib:active { transform: scale(.94); }\n#yta-btn:active { transform: scale(.9); }\n.yta-switch .yta-knob { transition: transform .28s var(--ios), background .2s ease; }\n.yta-switch { transition: background .25s ease, border-color .25s ease; }\n\n\n/* ===================== v0.8 ===================== */\n.yta-clip { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; border-radius: inherit; overflow: hidden; }\n.yta-clip > * { position: relative; z-index: 1; }\n.yta-sub { padding: 10px var(--padx) 0; display: flex; flex-direction: column; gap: 8px; }\n.yta-sub .yta-seg { display: flex; }\n.yta-sub .yta-seg button { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ---- iOS segmentli boshqaruv: sirpanuvchi thumb ---- */\n.has-thumb { position: relative; }\n.has-thumb > button { position: relative; z-index: 1; }\n.has-thumb > button.on { background: none !important; box-shadow: none !important; }\n.yta-thumb {\n  position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; z-index: 0; pointer-events: none;\n  border-radius: var(--rc); background: var(--bg); box-shadow: var(--sh-on);\n  transition: transform .32s var(--spring), width .32s var(--spring), opacity .2s ease;\n}\n.yta-thumb.nt { transition: none !important; }\n#yta-panel[data-style=\"glass\"] .has-thumb .yta-thumb, #yta-panel[data-style=\"aurora\"] .has-thumb .yta-thumb { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; border-radius: 0; background: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs { background: var(--surface); border-radius: 999px; padding: 3px; gap: 0; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button { background: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs .yta-thumb { border-radius: 999px; background: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"win11\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 22px 3px; box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 44px 3px; box-shadow: none; }\n#yta-panel[data-style=\"retro\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; border-radius: 0; background: var(--fg); box-shadow: none; }\n.yta-seg button svg { transition: transform .37s var(--spring), color .25s ease; transform: rotate(-28deg) scale(.86); }\n.yta-seg button.on svg { transform: none; }\n.yta-gear svg { transition: transform .40s var(--spring); }\n.yta-gear.on svg { transform: rotate(75deg); }\n\n/* ---- Sahifa/yorliq almashishi: yo'nalishli o'tish ---- */\n.yta-body.swap-fwd > :not(.yta-settings), .yta-body.swap-fwd .yta-settings > .yta-sec { animation: yta-in-fwd .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms); }\n.yta-body.swap-back > :not(.yta-settings), .yta-body.swap-back .yta-settings > .yta-sec { animation: yta-in-back .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 22ms); }\n.yta-body.swap-open > :not(.yta-settings), .yta-body.swap-open .yta-settings > .yta-sec { animation: yta-rise .38s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms + 90ms); }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }\n.yta-chips .yta-chipq { animation: yta-rise .34s var(--ios) both; animation-delay: calc(var(--i, 0) * 60ms + 160ms); }\n\n/* ---- Tugmalar: bosilganda cho'kadi, qo'yib yuborilganda prujina kabi qaytadi ---- */\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide, .yta-pp, .yta-copy, .yta-keycap, .yta-hb, .yta-hib, .yta-retry, .yta-gear2 {\n  transition: transform .31s var(--spring), background-color .25s ease, color .25s ease, border-color .25s ease, opacity .2s ease, filter .2s ease, box-shadow .3s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-ib:active:not(:disabled), .yta-card:active, .yta-fontb:active, .yta-chipq:active,\n.yta-seg button:active, .yta-tabs button:active, .yta-sw:active, .yta-wide:active, .yta-pp:active, .yta-copy:active, .yta-keycap:active, .yta-hb:active, .yta-hib:active, .yta-retry:active, .yta-gear2:active { transform: scale(.95); transition-duration: .09s, .25s, .25s, .25s, .2s, .2s, .3s; }\n.yta-card:hover { transform: translateY(-1px); }\n.yta-sw.on { transform: scale(1.1); }\n.yta-copy svg { animation: yta-popin .28s var(--spring) both; }\n.yta-send { position: relative; overflow: hidden; }\n.yta-fly { position: absolute; animation: yta-fly .31s cubic-bezier(.55, 0, .8, .2) forwards; }\n.yta-popin { animation: yta-popin .31s var(--spring) .16s both; }\n@keyframes yta-fly { from { transform: none; opacity: 1; } to { transform: translateY(-28px) scale(.55); opacity: 0; } }\n@keyframes yta-popin { from { transform: scale(.3) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }\n#yta-btn.pop { animation: yta-btnpop .31s var(--spring); }\n@keyframes yta-btnpop { 0% { transform: scale(1); } 35% { transform: scale(.8); } 100% { transform: scale(1); } }\n.yta-caret { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: yta-caret 1s ease-in-out infinite; }\n@keyframes yta-caret { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }\n\n/* ---- iOS kalit: bosilganda tugma \"cho'ziladi\" ---- */\n.yta-switch .yta-knob { transition: transform .26s var(--spring), width .22s ease, background .2s ease; }\n.yta-switch:active .yta-knob { width: 22px; }\n.yta-switch.on:active .yta-knob { transform: translateX(14px); }\n\n/* ---- Sozlamalar: ichki qutilar ---- */\n.yta-subbox { margin-top: 12px; transition: opacity .35s ease; }\n.yta-subbox.off { opacity: .38; pointer-events: none; }\n.yta-sl.sub { margin: 14px 0 8px; font-weight: 600; text-transform: none; letter-spacing: 0; }\n.yta-settings .yta-seg { max-width: 100%; }\n\n/* ---- O'lcham tutqichi ---- */\n.yta-grip { position: absolute; z-index: 5; top: 3px; left: 3px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); opacity: 0; cursor: nwse-resize; touch-action: none; transition: opacity .25s ease, color .2s ease; }\n.yta-grip svg { transform: scale(-1, -1); }\n#yta-panel:hover .yta-grip, #yta-panel.resizing .yta-grip { opacity: .8; }\n.yta-grip:hover { opacity: 1 !important; color: var(--accent); }\n#yta-panel[data-pos=\"bl\"] .yta-grip { left: auto; right: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"bl\"] .yta-grip svg { transform: scale(1, -1); }\n#yta-panel[data-pos=\"tr\"] .yta-grip { top: auto; bottom: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"tr\"] .yta-grip svg { transform: scale(-1, 1); }\n#yta-panel[data-pos=\"tl\"] .yta-grip { top: auto; left: auto; bottom: 3px; right: 3px; }\n#yta-panel[data-pos=\"tl\"] .yta-grip svg { transform: none; }\n#yta-panel.resizing, #yta-panel.resizing * { transition: none !important; user-select: none; -webkit-user-select: none; }\n\n/* ---- Podsvetka (tashqi yumshoq yorug'lik) ---- */\n@property --glow-now { syntax: \"<color>\"; inherits: true; initial-value: #8b7cff; }\n@property --gk { syntax: \"<number>\"; inherits: false; initial-value: 1; }\n@property --ox { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n@property --oy { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n#yta-panel { transition: --glow-now 1.6s linear; }\n#yta-panel[data-glow=\"on\"]::after {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow:\n    0 0 calc(24px * var(--gk)) calc(1px * var(--gk)) color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 70%), transparent),\n    var(--ox) var(--oy) calc(64px * var(--gk)) 3px color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 44%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out infinite;\n}\n/* Tinch holatdagi dinamik rejim: nafas olish + yorug'lik panel atrofida sekin aylanadi */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"drift\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-drift 22s linear infinite; }\n@keyframes yta-breathe { 0%, 100% { --gk: calc(1 - var(--gamp, .1)); } 50% { --gk: calc(1 + var(--gamp, .1) * .7); } }\n@keyframes yta-drift { 0%, 100% { --ox: 0px; --oy: -9px; } 25% { --ox: 11px; --oy: 0px; } 50% { --ox: 0px; --oy: 9px; } 75% { --ox: -11px; --oy: 0px; } }\n\n/* ---- Mavzu/uslub almashganda ranglar silliq o'tadi ---- */\n#yta-panel.yta-tswap, #yta-panel.yta-tswap *:not(.yta-thumb):not(svg):not(svg *) {\n  transition: background-color .26s ease, color .26s ease, border-color .26s ease, box-shadow .26s ease, border-radius .26s ease !important;\n}\n\n/* ===== NeoGalaxy ===== */\n#yta-panel[data-style=\"neogalaxy\"] {\n  --bg: #f1eeff; --fg: #1c1546; --muted: #6a63a3; --line: rgba(90,70,200,.2); --surface: rgba(255,255,255,.62); --star: rgba(88,64,200,.55);\n  --r: 22px; --rb: 16px; --rc: 12px; --rchip: 999px; --padx: 18px; --fs: 14px;\n  --shadow: 0 22px 60px rgba(70,40,170,.32);\n  --htt: none; --hls: .01em; --hfs: 13px; --hc: var(--fg);\n  background:\n    radial-gradient(60% 46% at 10% 0%, rgba(170,120,255,.34), transparent 62%),\n    radial-gradient(50% 40% at 100% 28%, rgba(60,210,235,.22), transparent 64%),\n    radial-gradient(70% 50% at 55% 108%, rgba(255,120,190,.26), transparent 64%),\n    var(--bg);\n}\n#yta-panel[data-style=\"neogalaxy\"][data-theme=\"dark\"] {\n  --bg: #070618; --fg: #ece9ff; --muted: #a7a3d6; --line: rgba(170,150,255,.22); --surface: rgba(255,255,255,.07); --star: #ffffff;\n  --shadow: 0 24px 70px rgba(30,10,110,.6), 0 0 0 1px rgba(160,140,255,.16);\n  background:\n    radial-gradient(62% 48% at 12% 0%, rgba(168,85,247,.42), transparent 62%),\n    radial-gradient(52% 42% at 100% 26%, rgba(34,211,238,.22), transparent 64%),\n    radial-gradient(70% 52% at 58% 108%, rgba(236,72,153,.3), transparent 64%),\n    var(--bg);\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::before, #yta-panel[data-style=\"neogalaxy\"] .yta-clip::after { content: \"\"; position: absolute; inset: 0; pointer-events: none; z-index: 0; }\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::before {\n  background-image:\n    radial-gradient(1.74px 1.74px at 22px 34px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 96px 86px, var(--star), transparent 62%),\n    radial-gradient(2.32px 2.32px at 168px 22px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 238px 128px, var(--star), transparent 62%),\n    radial-gradient(2.03px 2.03px at 308px 64px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 64px 176px, var(--star), transparent 62%);\n  background-size: 340px 210px; opacity: .95; animation: yta-twinkle 5.5s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::after {\n  background-image:\n    radial-gradient(1.45px 1.45px at 40px 120px, var(--star), transparent 62%), radial-gradient(1.89px 1.89px at 130px 160px, var(--star), transparent 62%),\n    radial-gradient(1.45px 1.45px at 210px 40px, var(--star), transparent 62%), radial-gradient(1.74px 1.74px at 280px 150px, var(--star), transparent 62%);\n  background-size: 290px 230px; background-position: 70px 40px; opacity: .75; animation: yta-twinkle 8s ease-in-out -3s infinite alternate-reverse;\n}\n@keyframes yta-twinkle { from { opacity: .22; } to { opacity: .95; } }\n/* Kamdan-kam uchadigan meteor (har ~17 soniyada bir marta, sarlavha ustida) */\n#yta-panel[data-style=\"neogalaxy\"] .yta-head::after {\n  content: \"\"; position: absolute; top: 6px; right: 34%; width: 72px; height: 1px; pointer-events: none; opacity: 0;\n  background: linear-gradient(90deg, var(--star), transparent); transform: rotate(-35deg);\n  animation: yta-meteor 17s ease-in 3s infinite;\n}\n@keyframes yta-meteor { 0%, 92% { opacity: 0; transform: translate(0, 0) rotate(-35deg); } 93% { opacity: .9; } 100% { opacity: 0; transform: translate(-96px, 66px) rotate(-35deg); } }\n#yta-panel[data-style=\"neogalaxy\"] .yta-primary:not(.ghost), #yta-panel[data-style=\"neogalaxy\"] .yta-send, #yta-panel[data-style=\"neogalaxy\"] .yta-bubble.user {\n  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #22d3ee));\n  box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 42%, transparent);\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-bubble.bot { background: var(--surface); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }\n#yta-panel[data-style=\"neogalaxy\"] .has-thumb .yta-thumb {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, #22d3ee 32%, transparent));\n  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 0 14px color-mix(in srgb, var(--accent) 40%, transparent);\n}\n.yta-cards .yta-card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }\n.yta-pv.neogalaxy {\n  background: radial-gradient(70% 90% at 12% 8%, rgba(168,85,247,.75), transparent 62%), radial-gradient(60% 80% at 92% 92%, rgba(34,211,238,.5), transparent 64%), #070618;\n  border-radius: 14px; border-color: rgba(190,170,255,.35);\n}\n.yta-pv.neogalaxy i { background: rgba(255,255,255,.6); }\n.yta-pv.neogalaxy i:nth-child(3) { background: linear-gradient(90deg, #a855f7, #22d3ee); }\n\n\n/* ===================== v0.8.1 ===================== */\n/* ---- Tablar qatori + maxsus aylanuvchi sozlamalar tugmasi ---- */\n.yta-tabrow { position: relative; z-index: 3; display: flex; align-items: stretch; gap: 8px; margin: 4px 0 0; padding: 0 var(--padx) 2px; transition: box-shadow .35s ease; }\n.yta-tabrow .yta-tabs { flex: 1; min-width: 0; margin: 0; }\n.yta-sub { position: relative; z-index: 3; }\n.yta-clip.scrolled .yta-tabrow, .yta-clip.scrolled .yta-sub { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-gear2 {\n  position: relative; flex: none; width: 38px; min-height: 36px; padding: 0; border: 0; cursor: pointer;\n  display: grid; place-items: center; color: var(--muted); background: var(--surface); box-shadow: var(--sh-in);\n  border-radius: calc(var(--rc) + 3px);\n}\n#yta-panel[data-style=\"notion\"] .yta-gear2, #yta-panel[data-style=\"win11\"] .yta-gear2, #yta-panel[data-style=\"material\"] .yta-gear2 { background: none; box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-gear2 { border-radius: 50%; }\n#yta-panel[data-style=\"retro\"] .yta-gear2 { border: 2px solid var(--line); border-radius: 3px; background: none; box-shadow: none; }\n.yta-gear2:hover { color: var(--accent); background: var(--chip); }\n.yta-gear2.on { color: var(--accent); background: var(--chip); }\n.yta-gring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; transition: transform .43s var(--spring); }\n.yta-gear2:hover .yta-gring { transform: rotate(60deg); }\n.yta-gring svg { animation: yta-spin360 14s linear infinite; }\n.yta-gear2:hover .yta-gring svg, .yta-gear2.on .yta-gring svg { animation-duration: 5s; }\n.yta-gdot { position: absolute; inset: -6px; border-radius: 50%; animation: yta-spin360 4.2s linear infinite; pointer-events: none; }\n.yta-gdot::before { content: \"\"; position: absolute; top: 0; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px 1px var(--accent); }\n.yta-gear2.press .yta-gring { animation: yta-gear-press .56s var(--ios); }\n@keyframes yta-spin360 { to { transform: rotate(360deg); } }\n@keyframes yta-gear-press { 0% { transform: scale(1) rotate(0); } 30% { transform: scale(.78) rotate(-40deg); } 100% { transform: scale(1) rotate(360deg); } }\n\n/* ---- Sozlamalar paneli: chapdan ohista sirpanib chiqadi ---- */\n.yta-scrim { position: absolute; inset: 0; z-index: 20; background: rgba(8, 8, 18, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); visibility: hidden; transition: background .3s var(--ease), visibility 0s .3s; }\n.yta-clip.drawer-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-sheet {\n  position: absolute; z-index: 21; top: 0; bottom: 0; right: 0; width: min(90%, 390px); display: flex; flex-direction: column; min-height: 0;\n  background: var(--bg); color: var(--fg); border-left: 1px solid var(--line); border-radius: var(--r) 0 0 var(--r);\n  box-shadow: -20px 0 54px rgba(0, 0, 0, .38);\n  transform: translateX(106%); visibility: hidden; transition: transform .41s var(--ios), visibility 0s .41s;\n}\n.yta-clip.drawer-open .yta-sheet { transform: none; visibility: visible; transition: transform .41s var(--ios), visibility 0s 0s; }\n.yta-sheethead { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 8px var(--padx); transition: box-shadow .35s ease; position: relative; z-index: 2; }\n.yta-sheet.scrolled .yta-sheethead { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-sheettitle { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }\n.yta-sheettitle svg { color: var(--accent); animation: yta-spin360 10s linear infinite; }\n.yta-sheetbody { flex: 1; min-height: 0; overflow-y: auto; padding: 10px var(--padx) 16px; scrollbar-width: thin; }\n.yta-sheetfoot { padding: 10px var(--padx) 14px; border-top: 1px solid var(--line); }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }\n#yta-panel[data-style=\"glass\"] .yta-sheet, #yta-panel[data-style=\"aurora\"] .yta-sheet { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-sheet {\n  background: radial-gradient(70% 40% at 0% 0%, rgba(168, 85, 247, .32), transparent 64%), radial-gradient(60% 40% at 100% 100%, rgba(34, 211, 238, .18), transparent 64%), var(--bg);\n}\n.yta-x svg { transition: transform .34s var(--spring); }\n.yta-x:hover svg { transform: rotate(90deg); }\n\n/* ---- Yig'iluvchi bloklar ---- */\n.yta-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n.yta-collapse > div { overflow: hidden; min-height: 0; }\n.yta-collapse.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-chipgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 4px; }\n\n/* ---- Tugma biriktirish (klaviatura) ---- */\n.yta-keys { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }\n.yta-krow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--rc); background: var(--surface); transition: background .25s ease; }\n.yta-klabel { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.25; }\n.yta-kctl { display: flex; align-items: center; gap: 8px; flex: none; }\n.yta-num { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--muted); font-size: 12px; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-num:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-num input { width: 46px; border: 0; background: none; color: var(--fg); font: inherit; font-weight: 600; text-align: right; outline: none; }\n.yta-keywrap { display: flex; align-items: center; gap: 4px; }\n.yta-keycap { min-width: 84px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); cursor: pointer; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 2px 0 var(--line); }\n.yta-keycap.empty { color: var(--muted); font-weight: 500; }\n.yta-keycap.capturing { border-color: var(--accent); color: var(--accent); animation: yta-keyprobe 1.4s ease-in-out infinite; }\n@keyframes yta-keyprobe { 0%, 100% { border-color: var(--accent); } 50% { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); } }\n.yta-keyclear { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease; }\n.yta-keyclear:hover { background: var(--err-bg); color: var(--err-fg); transform: rotate(90deg); }\n\n/* ---- Suzuvchi tezlik tabloi ---- */\n#yta-hud, #yta-toast { --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1); }\n#yta-hud {\n  --hbg: rgba(22, 22, 30, .78); --hfg: #f3f3f8; --hmuted: rgba(255, 255, 255, .55); --hline: rgba(255, 255, 255, .14);\n  --hbtn: rgba(255, 255, 255, .08); --hbtnh: rgba(255, 255, 255, .16); --hshadow: 0 16px 44px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);\n  position: absolute; z-index: 2147482999;\n  opacity: 0; visibility: hidden; scale: .92; pointer-events: none; user-select: none; -webkit-user-select: none;\n  transition: opacity .34s var(--ease), scale .34s var(--spring), visibility 0s .34s;\n}\n#yta-hud * { box-sizing: border-box; }\n#yta-hud[data-where=\"page\"] { position: fixed; }\n#yta-hud.show { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }\n#yta-hud[data-hs=\"light\"] { --hbg: rgba(255, 255, 255, .86); --hfg: #16161c; --hmuted: rgba(0, 0, 0, .5); --hline: rgba(0, 0, 0, .1); --hbtn: rgba(0, 0, 0, .06); --hbtnh: rgba(0, 0, 0, .12); --hshadow: 0 14px 38px rgba(0, 0, 0, .24); }\n#yta-hud[data-hs=\"solid\"] { --hbg: var(--accent, #6c5ce7); --hfg: #fff; --hmuted: rgba(255, 255, 255, .78); --hline: rgba(255, 255, 255, .26); --hbtn: rgba(255, 255, 255, .18); --hbtnh: rgba(255, 255, 255, .3); --hshadow: 0 14px 38px color-mix(in srgb, var(--accent, #6c5ce7) 45%, transparent); }\n#yta-hud[data-hs=\"text\"] { --hbg: transparent; --hline: transparent; --hshadow: none; --hbtn: rgba(0, 0, 0, .35); --hbtnh: rgba(0, 0, 0, .5); }\n#yta-hud[data-hs=\"text\"] .yta-hud-box { -webkit-backdrop-filter: none; backdrop-filter: none; }\n#yta-hud[data-hs=\"text\"] .yta-hud-val { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .6); }\n#yta-hud[data-hs=\"neon\"] { --hbg: rgba(10, 10, 20, .82); --hline: color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); --hshadow: 0 0 22px color-mix(in srgb, var(--accent, #8b7cff) 50%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 22%, transparent); }\n#yta-hud[data-hs=\"neon\"] .yta-hud-val { color: color-mix(in srgb, var(--accent, #8b7cff) 55%, #fff); text-shadow: 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); }\n.yta-hud-box {\n  position: relative; zoom: var(--hs, 1); width: 252px; padding: 8px 10px 10px; border-radius: 18px; color: var(--hfg);\n  font: 13px/1.3 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif));\n  background: var(--hbg); border: 1px solid var(--hline); box-shadow: var(--hshadow);\n  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);\n  transition: box-shadow .3s var(--ease), background-color .3s ease, border-radius .28s var(--ios), padding .28s var(--ios), width .28s var(--ios);\n}\n#yta-hud.dragging .yta-hud-box { box-shadow: 0 26px 60px rgba(0, 0, 0, .55), 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 60%, transparent); }\n#yta-hud.dragging { scale: 1.03; transition: scale .3s var(--spring); }\n.yta-hud-head { display: flex; align-items: center; gap: 4px; cursor: grab; }\n.yta-hud-head:active { cursor: grabbing; }\n.yta-hud-drag { display: grid; place-items: center; width: 22px; height: 28px; color: var(--hmuted); transition: width .25s var(--ios), opacity .3s ease; }\n.yta-hud-val { display: inline-flex; align-items: baseline; padding: .1em .22em; border: 0; border-radius: .3em; background: none; color: var(--hfg); cursor: text; font: 700 var(--hfs, 26px)/1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; font-feature-settings: \"tnum\" 1, \"lnum\" 1; transition: background .2s ease, transform .28s var(--spring); }\n.yta-hud-val:hover { background: var(--hbtn); }\n.yta-hud-val:active { transform: scale(.96); }\n.yta-n { display: inline-block; }\n.yta-xm { display: inline-block; margin-left: .05em; font-size: .8em; font-weight: 700; line-height: 1; transform: translateY(calc(var(--xdy, 0) * -1em)); }\n.yta-hud-val.tick .yta-n, #yta-toast.tick .yta-n { animation: yta-tick .34s var(--ease); }\n@keyframes yta-tick { from { transform: translateY(-.16em); opacity: .5; } to { transform: none; opacity: 1; } }\n.yta-hud-in { width: 5.2em; height: 1.8em; padding: 0 8px; border: 1px solid var(--accent, #8b7cff); border-radius: 8px; background: var(--hbtn); color: var(--hfg); font: 700 18px/1 var(--hf, system-ui); outline: none; }\n.yta-grow { flex: 1; }\n.yta-hib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--hmuted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease, opacity .3s ease; }\n.yta-hib:hover { background: var(--hbtnh); color: var(--hfg); }\n.yta-hib:active { transform: scale(.92); }\n.yta-hib.on { color: var(--accent, #8b7cff); }\n.yta-hib.st { display: none; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.st { display: grid; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.ed { display: none; }\n.yta-hud-row { display: flex; align-items: center; gap: 8px; max-height: 70px; margin-top: 8px; overflow: hidden; transition: max-height .31s var(--ios), opacity .3s ease, margin .31s var(--ios); }\n#yta-hud[data-mode=\"mini\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-hud-row { max-height: 0; margin-top: 0; opacity: 0; pointer-events: none; }\n#yta-hud[data-mode=\"mini\"] .yta-collapse, #yta-hud[data-mode=\"pill\"] .yta-collapse { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-hud-row.act { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.yta-hb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; min-height: 44px; padding: 5px 2px; border: 0; border-radius: 12px; background: var(--hbtn); color: var(--hfg); cursor: pointer; font: 600 12px/1 var(--hf, var(--ff, system-ui)); transition: transform .28s var(--spring), background .2s ease; }\n.yta-hb:hover { background: var(--hbtnh); }\n.yta-hb:active { transform: scale(.95); transition-duration: .09s; }\n.yta-hud-row:not(.act) .yta-hb { width: 34px; min-height: 34px; height: 34px; padding: 0; }\n.yta-hud-row:not(.act) .yta-hb span, .yta-hud-row:not(.act) .yta-hb kbd { display: none; }\n.yta-hb.cur { background: color-mix(in srgb, var(--accent, #8b7cff) 38%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 70%, transparent); }\n.yta-hb kbd { min-height: 9px; color: var(--hmuted); font: 500 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-hud-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 6px; border-radius: 6px; outline: none; background: linear-gradient(90deg, var(--accent, #8b7cff) var(--p, 40%), var(--hbtnh) var(--p, 40%)); }\n.yta-hud-range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: pointer; transition: transform .35s var(--spring); }\n.yta-hud-range:active::-webkit-slider-thumb { transform: scale(1.2); }\n.yta-hud-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }\n.yta-hud-f { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: var(--hmuted); }\n#yta-hud .yta-num { background: var(--hbtn); border-color: var(--hline); color: var(--hmuted); }\n#yta-hud .yta-num input { width: 100%; color: var(--hfg); }\n#yta-hud .yta-collapse { transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n/* \"Faqat tezlik\": eng ixcham ko'rinish */\n#yta-hud[data-mode=\"pill\"] .yta-hud-box { width: auto; padding: calc(var(--hfs, 26px) * .2) calc(var(--hfs, 26px) * .42); border-radius: 999px; cursor: grab; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-drag, #yta-hud[data-mode=\"pill\"] .yta-hud-head > :not(.yta-hud-val):not(.yta-hud-in) { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-collapse { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val { padding: 0; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val:hover { background: none; }\n/* O'lcham tutqichi */\n.yta-hud-rs { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--hmuted); cursor: nwse-resize; opacity: 0; touch-action: none; transition: opacity .25s ease; }\n.yta-hud-rs svg { transform: none; }\n#yta-hud:hover .yta-hud-rs, #yta-hud.resizing .yta-hud-rs { opacity: .75; }\n.yta-hud-rs:hover { opacity: 1 !important; color: var(--accent, #8b7cff); }\n#yta-hud.resizing, #yta-hud.resizing * { transition: none !important; }\n\n/* ---- Video ustidagi toast (tezlik / o'tkazish) ---- */\n#yta-toast {\n  position: absolute; left: 50%; top: 16%; z-index: 2147482998; translate: -50% 0; display: inline-flex; align-items: center; white-space: nowrap; padding: .3em .8em; border-radius: 999px; pointer-events: none; opacity: 0;\n  color: #fff; font: 700 26px/1.1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums;\n  background: rgba(18, 18, 24, .8); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 30px rgba(0, 0, 0, .4);\n}\n#yta-toast[data-where=\"page\"] { position: fixed; top: 20%; }\n#yta-toast[data-kind=\"fwd\"], #yta-toast[data-kind=\"back\"] { background: color-mix(in srgb, var(--accent, #8b7cff) 55%, rgba(18, 18, 24, .85)); }\n#yta-toast.show { opacity: 1; animation: yta-toast .95s var(--ease) both; }\n@keyframes yta-toast { 0% { opacity: 0; transform: translateY(10px); scale: .85; } 16% { opacity: 1; transform: none; scale: 1.04; } 26% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); scale: .98; } }\n#yta-hud[data-anim=\"off\"], #yta-hud[data-anim=\"off\"] *, #yta-toast[data-anim=\"off\"] { animation: none !important; transition: none !important; }\n\n/* ---- Podsvetka: dinamik effektlar ---- */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"orbit\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-orbit 7s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"spectrum\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-spectrum 22s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-gstyle=\"wave\"]::before {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow: 0 0 calc(54px * var(--gk)) 3px color-mix(in srgb, var(--glow-alt, #8b7cff) calc(var(--glow-lvl, .6) * var(--gk) * 48%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out calc(var(--gper, 7s) / -2) infinite;\n}\n@keyframes yta-orbit {\n  0%, 100% { --ox: 0px; --oy: -17px; } 12.5% { --ox: 12px; --oy: -12px; } 25% { --ox: 17px; --oy: 0px; } 37.5% { --ox: 12px; --oy: 12px; }\n  50% { --ox: 0px; --oy: 17px; } 62.5% { --ox: -12px; --oy: 12px; } 75% { --ox: -17px; --oy: 0px; } 87.5% { --ox: -12px; --oy: -12px; }\n}\n@keyframes yta-spectrum { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }\n\n/* ---- Mayda animatsiyalar ---- */\n.yta-send.ready { transform: scale(1.08); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); }\n.yta-stopi { fill: currentColor; }\n.yta-foot textarea { transition: border-color .25s ease, box-shadow .35s ease; }\n.yta-foot textarea:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-line { transition: background .2s ease, transform .25s var(--spring); }\n.yta-line:hover { transform: translateX(3px); }\n.yta-line:active { transform: scale(.985); transition-duration: .08s; }\n.yta-line.flash { animation: yta-flash .56s ease; }\n.yta-line.flash .yta-ts { animation: yta-popin .34s var(--spring) both; }\n@keyframes yta-flash { 0% { background: color-mix(in srgb, var(--accent) 34%, transparent); } 100% { background: transparent; } }\n.yta-globe.spin svg { animation: yta-spin360 .43s var(--ios); }\n.yta-ib.yta-globe:hover:not(:disabled) svg { animation: yta-tilt .34s ease; }\n@keyframes yta-tilt { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 60% { transform: rotate(10deg); } }\n.yta-title:hover svg { animation: yta-tilt .37s ease; }\n@keyframes yta-out { to { opacity: 0; transform: translateX(-26px) scale(.94); } }\n.yta-err.yta-enter { animation: yta-shake .37s var(--ios) both; }\n@keyframes yta-shake { 0% { opacity: 0; transform: translateX(-12px); } 25% { opacity: 1; transform: translateX(9px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } 100% { opacity: 1; transform: none; } }\n.yta-retry { display: inline-flex; align-items: center; margin: 8px 0 0 10px; padding: 5px 12px; border: 0; border-radius: 999px; cursor: pointer; background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 inherit; }\n.yta-card { position: relative; }\n.yta-card::after { content: \"\u2713\"; position: absolute; top: 5px; right: 5px; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); font-size: 10px; font-weight: 800; scale: 0; transition: scale .31s var(--spring); }\n.yta-card.on::after { scale: 1; }\n.yta-card .yta-pv { transition: transform .31s var(--spring); }\n.yta-card:hover .yta-pv { transform: scale(1.04); }\n.yta-range input[type=\"range\"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 6px; outline: none; accent-color: initial; background: linear-gradient(90deg, var(--accent) var(--p, 50%), var(--line) var(--p, 50%)); }\n.yta-range input[type=\"range\"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid rgba(0, 0, 0, .08); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; transition: transform .24s var(--spring), box-shadow .25s ease; }\n.yta-range input[type=\"range\"]:active::-webkit-slider-thumb { transform: scale(1.2); box-shadow: 0 5px 14px rgba(0, 0, 0, .38); }\n.yta-wt { background: linear-gradient(90deg, var(--muted) 30%, var(--fg) 50%, var(--muted) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: yta-shimmer 2.2s linear infinite; }\n@keyframes yta-shimmer { to { background-position: -220% 0; } }\n.yta-sizebadge { position: absolute; z-index: 30; left: 50%; top: 50%; translate: -50% -50%; padding: 6px 13px; border-radius: 999px; pointer-events: none; opacity: 0; scale: .85; background: rgba(15, 15, 22, .82); color: #fff; font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; transition: opacity .2s ease, scale .25s var(--spring); }\n.yta-sizebadge.show { opacity: 1; scale: 1; }\n\n\n/* ===================== v0.9.1: silliqlash ===================== */\n.yta-bubble.yta-enter { animation: yta-pop .31s var(--ease) both; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }\n.yta-blk { animation: yta-blk .28s var(--ease) both; }\n@keyframes yta-blk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }\n/* Sozlamalar ochilganda asosiy oyna biroz chuqurlashadi (iOS parallaks) */\n.yta-head, .yta-tabrow, .yta-sub, .yta-body, .yta-foot { transition: transform .41s var(--ios), filter .41s var(--ios), box-shadow .35s ease; }\n.yta-clip.drawer-open > .yta-head, .yta-clip.drawer-open > .yta-tabrow, .yta-clip.drawer-open > .yta-sub, .yta-clip.drawer-open > .yta-body, .yta-clip.drawer-open > .yta-foot { transform: translateX(-18px) scale(.985); filter: brightness(.88); }\n/* Yozish nuqtalari */\n.yta-wait { display: flex; align-items: center; gap: 8px; }\n.yta-dots { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 2px; }\n.yta-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: yta-dot 1.2s ease-in-out infinite; }\n.yta-dots i:nth-child(2) { animation-delay: .15s; }\n.yta-dots i:nth-child(3) { animation-delay: .3s; }\n@keyframes yta-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }\n/* Rejim izohi */\n.yta-modewrap { flex: 0 0 100%; min-width: 0; }\n.yta-modewrap .yta-modes { width: 100%; }\n.yta-modehint { min-height: 16px; padding: 5px 4px 0; color: var(--muted); font-size: 11.5px; line-height: 1.3; }\n.yta-modehint.swap { animation: yta-hint .26s var(--ease); }\n@keyframes yta-hint { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }\n/* Qo'shimcha hover/fokus */\n#yta-panel button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }\n.yta-tabs button:hover:not(.on) { color: var(--fg); }\n.yta-chipq:hover { transform: translateY(-1px); }\n.yta-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }\n/* Yumshoq daraja: overshootsiz, bezaksiz */\n#yta-panel[data-anim=\"soft\"], #yta-hud[data-anim=\"soft\"], #yta-btn[data-anim=\"soft\"], #yta-toast[data-anim=\"soft\"] { --spring: cubic-bezier(.22, 1, .36, 1); }\n#yta-panel[data-anim=\"soft\"] .yta-gdot, #yta-panel[data-anim=\"soft\"] .yta-gring svg, #yta-panel[data-anim=\"soft\"] .yta-wt, #yta-panel[data-anim=\"soft\"] .yta-sheettitle svg { animation: none; }\n#yta-panel[data-anim=\"soft\"] .yta-err.yta-enter { animation: yta-pop .3s var(--ease) both; }\n#yta-panel[data-anim=\"soft\"] .yta-line:hover { transform: none; }\n#yta-panel[data-anim=\"soft\"] .yta-clip.drawer-open > * { filter: none; }\n#yta-panel[data-anim=\"soft\"][data-style=\"aurora\"] { animation: none; }\n#yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-clip::before, #yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-clip::after, #yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-head::after { animation: none; }\n\n\n/* ===================== v1.0: akkordeon sozlamalar ===================== */\n.yta-grp {\n  margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); overflow: hidden;\n  transition: border-color .35s var(--ease), box-shadow .28s var(--ease), background-color .3s ease;\n}\n.yta-clip.drawer-open .yta-grp { animation: yta-in-right .37s var(--ease) both; animation-delay: calc(var(--gi, 0) * 30ms + 50ms); }\n.yta-grp.open { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--accent) 65%, transparent); }\n.yta-grph { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .25s ease, transform .28s var(--spring); }\n.yta-grph:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }\n.yta-grph:active { transform: scale(.992); transition-duration: .08s; }\n.yta-gico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: calc(var(--rc) - 1px); color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); transition: transform .34s var(--spring), background-color .3s ease, color .3s ease; }\n.yta-grp.open .yta-gico { transform: scale(1.06) rotate(-5deg); background: var(--accent); color: var(--accent-fg, #fff); }\n.yta-gtx { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }\n.yta-gt { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }\n.yta-gs { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }\n.yta-gch { flex: none; color: var(--muted); transition: transform .34s var(--spring), color .25s ease; }\n.yta-grp.open .yta-gch { transform: rotate(180deg); color: var(--accent); }\n.yta-gbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .37s var(--ios); }\n.yta-grp.open .yta-gbody { grid-template-rows: 1fr; }\n.yta-gin { min-height: 0; overflow: hidden; padding: 0 12px; opacity: 0; transition: opacity .35s ease; }\n.yta-grp.open .yta-gin { opacity: 1; transition-delay: .08s; }\n.yta-gpad { padding: 2px 0 14px; }\n.yta-grp .yta-sec { margin-top: 12px; }\n.yta-grp .yta-sec:first-child { margin-top: 4px; }\n.yta-grp.open .yta-sec { animation: yta-rise .34s var(--ease) both; animation-delay: calc(var(--i, 0) * 38ms + 110ms); }\n.yta-colwrap { display: flex; flex-direction: column; gap: 10px; }\n.yta-colwrap .yta-auto { align-self: flex-start; padding: 6px 12px; }\n/* uslubga mos bo'limlar */\n#yta-panel[data-style=\"notion\"] .yta-grp { border-width: 0 0 1px; border-radius: 0; background: none; }\n#yta-panel[data-style=\"notion\"] .yta-grp.open { box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-grp { border-radius: 18px; border-color: transparent; }\n#yta-panel[data-style=\"win11\"] .yta-grp.open { box-shadow: inset 3px 0 0 var(--accent); }\n#yta-panel[data-style=\"retro\"] .yta-grp { border: 2px solid var(--fg); border-radius: 0; background: var(--bg); box-shadow: 3px 3px 0 var(--fg); }\n#yta-panel[data-style=\"retro\"] .yta-grp.open { box-shadow: 5px 5px 0 var(--fg); }\n#yta-panel[data-style=\"retro\"] .yta-gico { border-radius: 0; }\n#yta-panel[data-style=\"soft\"] .yta-grp { border-color: transparent; box-shadow: var(--sh-out, 4px 4px 10px rgba(0, 0, 0, .08), -4px -4px 10px rgba(255, 255, 255, .7)); }\n#yta-panel[data-style=\"soft\"] .yta-grp.open { box-shadow: var(--sh-in, inset 3px 3px 8px rgba(0, 0, 0, .08), inset -3px -3px 8px rgba(255, 255, 255, .7)); }\n#yta-panel[data-style=\"glass\"] .yta-grp, #yta-panel[data-style=\"aurora\"] .yta-grp, #yta-panel[data-style=\"neogalaxy\"] .yta-grp { background: color-mix(in srgb, var(--fg) 6%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-grp.open { border-color: color-mix(in srgb, #22d3ee 55%, var(--accent)); box-shadow: 0 0 22px -6px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0 18px -10px color-mix(in srgb, #22d3ee 40%, transparent); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-grp.open .yta-gico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 40%, #22d3ee)); }\n#yta-panel[data-style=\"material\"] .yta-grp { border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }\n#yta-panel[data-style=\"material\"] .yta-grp.open { box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }\n#yta-panel[data-anim=\"soft\"] .yta-grp.open .yta-gico { transform: none; }\n\n.yta-bubble.stream[data-fix]::before { content: attr(data-fix); display: flex; width: fit-content; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 11px; font-weight: 600; animation: yta-fixpulse 1.6s ease-in-out infinite; }\n.yta-bubble.stream[data-fix] > :not(.yta-caret) { opacity: .6; transition: opacity .3s ease; }\n@keyframes yta-fixpulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }\n/* Ochilishda tarkib ketma-ket paydo bo'ladi, yopilganda ikonka \"yutib\" oladi */\n#yta-btn.gulp { animation: yta-gulp .37s var(--spring); }\n@keyframes yta-gulp { 0% { transform: scale(1); } 32% { transform: scale(1.24); } 62% { transform: scale(.94); } 100% { transform: scale(1); } }\n/* ===================== Ulanish (API kalit) yo'riqnomasi ===================== */\n.yta-onb { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 10px; }\n.yta-onb-hero { display: flex; align-items: flex-start; gap: 12px; }\n.yta-onb-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--accent-fg, #fff); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee)); box-shadow: 0 8px 20px -8px var(--accent); animation: yta-popin .5s var(--spring) both; }\n.yta-onb-title { font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }\n.yta-onb-sub { margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }\n.yta-onb-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }\n.yta-onb-step { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); animation: yta-rise .4s var(--ease) both; animation-delay: calc(var(--i, 1) * 60ms); }\n.yta-onb-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--accent-fg, #fff); background: var(--accent); font-size: 12px; font-weight: 800; }\n.yta-onb-sb { display: flex; flex: 1; flex-direction: column; gap: 9px; min-width: 0; }\n.yta-onb-st { font-size: 13px; line-height: 1.4; }\n.yta-onb-open { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }\n.yta-onb-row { display: flex; flex-wrap: wrap; gap: 8px; }\n.yta-onb-row .yta-onb-in { flex: 1 1 100%; }\n.yta-onb-in { flex: 1; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--rc); outline: none; background: var(--bg); color: var(--fg); font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-onb-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-onb-paste { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); cursor: pointer; font: 600 12.5px/1 inherit; transition: transform .3s var(--spring), background-color .2s ease; }\n.yta-onb-paste:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }\n.yta-onb-paste:active { transform: scale(.95); }\n.yta-onb-status { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 12.5px; line-height: 1.4; }\n.yta-onb-status[data-s=\"error\"] { color: var(--err-fg); }\n.yta-onb-status[data-s=\"ok\"] { color: #22a06b; font-weight: 700; }\n.yta-onb-why { color: var(--muted); font-size: 12px; }\n.yta-onb-why summary { cursor: pointer; }\n.yta-onb-why p { margin: 6px 0 0; line-height: 1.45; }\n.yta-onb-cancel { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }\n.yta-conn { padding: 9px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; font-weight: 600; }\n.yta-conn[data-m=\"none\"] { background: var(--err-bg); color: var(--err-fg); }\n\n/* ===================== v2.0: Yangi aqlli imkoniyatlar ===================== */\n/* ---- Q&A asboblar qatori + keng kiritish maydoni ---- */\n.yta-toolbar { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; }\n.yta-toolbar .yta-tb { position: relative; width: 32px; height: 30px; border-radius: var(--rc); background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-toolbar .yta-tb.on { background: var(--chip); color: var(--accent); }\n.yta-composer { flex: 0 0 100%; display: flex; align-items: flex-end; gap: 6px; }\n\n/* ---- Ko'p kadrli Vision tasmasi ---- */\n.yta-frames { flex: 0 0 100%; display: flex; gap: 7px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }\n.yta-frames::-webkit-scrollbar { display: none; }\n.yta-fthumb { position: relative; flex: none; width: 72px; height: 42px; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: #000; }\n.yta-fthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.yta-fts { position: absolute; left: 3px; bottom: 2px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .74); color: #fff; font: 600 9.5px/1.1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-frm { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; cursor: pointer; }\n.yta-frm:hover { background: #dc2626; }\n\n/* ---- Aqlli davomiy savollar (Follow-up chips) ---- */\n.yta-followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }\n.yta-fchip {\n  text-align: left; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px;\n  background: var(--surface); color: var(--fg); cursor: pointer; font-size: 12px; line-height: 1.3;\n  transition: transform .22s var(--spring), background-color .2s ease, border-color .2s ease, color .2s ease;\n}\n.yta-fchip:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); transform: translateY(-1px); }\n.yta-fchip:active { transform: scale(.96); }\n\n/* ---- Matn tabida jonli qidiruv, joriy qator va CC tugmasi ---- */\n.yta-tsearch { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }\n.yta-tsbox { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--muted); }\n.yta-tsbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-tsin { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font-size: 12.5px; outline: none; }\n.yta-tsin::placeholder { color: var(--muted); }\n.yta-tscnt { font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent); }\n.yta-tsclr { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); cursor: pointer; }\n.yta-tsb { position: relative; width: 32px; height: 32px; background: var(--surface); }\n.yta-tsb.on { background: var(--chip); color: var(--accent); }\n.yta-ccbadge { position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--accent-fg, #fff); font: 700 9px/13px system-ui, sans-serif; text-align: center; pointer-events: none; }\n.yta-mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 32%, transparent); color: inherit; }\n.yta-line.cur { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }\n\n/* ---- Belgilab so'rash (\"Tushuntir\") suzuvchi tugmasi ---- */\n.yta-selpop {\n  position: absolute; z-index: 15; transform: translate(-50%, 0) scale(.9);\n  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px;\n  border: 0; border-radius: 999px; cursor: pointer;\n  background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 var(--ff);\n  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity .16s ease, transform .22s var(--spring), visibility 0s .16s;\n}\n.yta-selpop.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(1); transition-delay: 0s; }\n.yta-selpop:hover { filter: brightness(1.08); }\n\n/* ---- Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap) ---- */\n#yta-cap {\n  position: absolute; left: 50%; bottom: 68px; z-index: 2147482997; transform: translateX(-50%);\n  max-width: min(86%, 760px); padding: 8px 16px; border-radius: 12px;\n  background: rgba(12, 12, 18, .78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);\n  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 8px 28px rgba(0, 0, 0, .45);\n  color: #fff; text-align: center; pointer-events: none; user-select: none;\n  font-family: var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n  opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility 0s .18s;\n}\n#yta-cap[data-where=\"page\"] { position: fixed; bottom: 84px; }\n#yta-cap.show { opacity: 1; visibility: visible; transition-delay: 0s; }\n.yta-cap-tr { font-size: clamp(14px, 1.55vw, 21px); font-weight: 600; line-height: 1.38; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }\n.yta-cap-orig { margin-top: 4px; font-size: clamp(11.5px, 1.15vw, 15px); color: rgba(255, 255, 255, .74); line-height: 1.3; }\n\n/* ---- HUD ichidagi A-B takrorlash (Loop) qatori ---- */\n.yta-hud-loop {\n  display: none; align-items: center; gap: 6px; margin-top: 7px; padding: 4px 8px;\n  border-radius: 10px; background: color-mix(in srgb, var(--accent, #8b7cff) 26%, transparent);\n  border: 1px solid color-mix(in srgb, var(--accent, #8b7cff) 55%, transparent);\n  font: 600 11.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--hfg);\n}\n.yta-hud-loop.show { display: flex; }\n.yta-hud-looptxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-hib.lpx { width: 20px; height: 20px; border-radius: 6px; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-loop { display: none; }\n\n/* ===================== v2.1: Jadval, kod nusxalash, tahrirlash, trek tanlash ===================== */\n.yta-codewrap { margin: 8px 0; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }\n.yta-codehead { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, transparent); }\n.yta-codelang { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }\n.yta-codecopy { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }\n.yta-codecopy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n.yta-codewrap .yta-code { margin: 0; border: 0; border-radius: 0; background: none; }\n\n.yta-tablewrap { margin: 8px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--rc); scrollbar-width: thin; }\n.yta-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.4; }\n.yta-table th, .yta-table td { padding: 6px 9px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; }\n.yta-table th:last-child, .yta-table td:last-child { border-right: 0; }\n.yta-table tr:last-child td { border-bottom: 0; }\n.yta-table thead th { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-weight: 700; white-space: nowrap; }\n.yta-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--fg) 3%, transparent); }\n\n.yta-bubble.user { position: relative; }\n.yta-utxt { white-space: pre-wrap; }\n.yta-uedit {\n  position: absolute; left: -28px; top: 50%; transform: translateY(-50%);\n  width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;\n  background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0;\n  box-shadow: 0 2px 6px rgba(0, 0, 0, .18); transition: opacity .15s ease, color .15s ease, background .15s ease;\n}\n.yta-bubble.user:hover .yta-uedit, .yta-uedit:focus-visible { opacity: 1; }\n.yta-uedit:hover { color: var(--accent); background: var(--bg); }\n.yta-edbox { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }\n.yta-edin { width: 100%; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; background: rgba(0, 0, 0, .18); color: inherit; font: inherit; resize: vertical; outline: none; }\n.yta-edrow { display: flex; justify-content: flex-end; gap: 6px; }\n.yta-edok, .yta-edno { padding: 4px 10px; border: 0; border-radius: 6px; font: 600 11.5px/1.2 inherit; cursor: pointer; }\n.yta-edno { background: rgba(255, 255, 255, .18); color: inherit; }\n.yta-edok { background: var(--bg); color: var(--fg); }\n\n.yta-tracksel { max-width: 108px; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 500 11.5px/1 var(--ff); outline: none; cursor: pointer; }\n.yta-tracksel:focus { border-color: var(--accent); }\n.yta-bkrow { display: flex; gap: 8px; }\n.yta-bkrow .yta-wide { margin-top: 0; flex: 1; }\n\n/* ===================== v2.2: Ichki yangilanish (Update) ===================== */\n.yta-ver { font: inherit; background: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 6px; color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }\n.yta-ver:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }\n.yta-ver.has-upd { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }\n\n.yta-updbanner {\n  display: none; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 8px 10px 8px 12px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg); font-size: 12.5px; line-height: 1.3;\n}\n.yta-updbanner.show { display: flex; }\n.yta-updtxt { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-updbtn {\n  padding: 5px 10px; border: 0; border-radius: 7px; background: var(--accent); color: #fff;\n  font: 600 11.5px/1 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-updbtn:hover { filter: brightness(1.08); }\n.yta-updx {\n  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none;\n  color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center;\n}\n.yta-updx:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n.yta-updstatus { font-size: 12.5px; line-height: 1.45; color: var(--fg); }\n.yta-updstatus.ok { color: #16a34a; }\n.yta-updstatus.warn { color: var(--accent); font-weight: 600; }\n.yta-updstatus.err { color: #dc2626; }\n.yta-updnotes {\n  margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);\n  background: color-mix(in srgb, var(--fg) 4%, var(--bg)); font-size: 12px; line-height: 1.45;\n  white-space: pre-wrap; max-height: 130px; overflow-y: auto;\n}\n.yta-updrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }\n.yta-updrow .yta-wide { margin-top: 0; flex: 1; min-width: 110px; }\n.yta-wide.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }\n.yta-wide.primary:hover { filter: brightness(1.08); }\n\n/* ===================== v3.0: Model/Token, AI subtitr, Word lookup, Crop, Voice/TTS, SponsorBlock, Library ===================== */\n.yta-hact { display: flex; align-items: center; gap: 2px; }\n.yta-mbar {\n  display: flex; align-items: center; justify-content: space-between; gap: 8px;\n  margin-bottom: 6px; padding: 0 2px;\n}\n.yta-msel {\n  max-width: 58%; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px;\n  background: var(--surface); color: var(--fg); font: 500 11px/1 ui-monospace, Menlo, Consolas, monospace;\n  outline: none; cursor: pointer;\n}\n.yta-msel:focus { border-color: var(--accent); }\n.yta-usagepill {\n  font: 500 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted);\n  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n}\n\n.yta-inlinebtn {\n  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;\n  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 6px;\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg);\n  font: 600 11.5px/1.2 var(--ff); cursor: pointer; transition: background .15s ease, color .15s ease;\n}\n.yta-inlinebtn:hover { background: var(--accent); color: #fff; border-color: transparent; }\n.yta-inlinebtn.on { background: var(--accent); color: #fff; border-color: transparent; }\n.yta-inlinebtn.danger { border-color: rgba(220, 38, 38, .35); color: #ef4444; background: rgba(220, 38, 38, .08); }\n.yta-inlinebtn.danger:hover { background: #dc2626; color: #fff; }\n.yta-aisubbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; }\n.yta-aisubbar {\n  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;\n  margin: 0 0 8px; padding: 7px 10px; border-radius: var(--rc);\n  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));\n  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 12px;\n}\n.yta-aisubtag { font-weight: 600; color: var(--accent); }\n\n.yta-pinbar {\n  display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 5px 8px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));\n  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 11.5px;\n}\n.yta-pintxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); font-weight: 500; }\n.yta-pinact {\n  padding: 3px 8px; border: 0; border-radius: 6px; background: var(--accent); color: #fff;\n  font: 600 11px/1.2 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-pinact:hover { filter: brightness(1.08); }\n\n.yta-presetpop {\n  display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; padding: 7px;\n  border-radius: var(--rc); border: 1px solid var(--line); background: var(--surface);\n}\n.yta-pitem {\n  padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px;\n  background: var(--bg); color: var(--fg); font: 500 11.5px/1.2 var(--ff); cursor: pointer;\n}\n.yta-pitem:hover { border-color: var(--accent); color: var(--accent); }\n.yta-chipcp { border-style: dashed; }\n\n.yta-mic.on { color: #ef4444 !important; background: rgba(239, 68, 68, .16) !important; animation: yta-micpulse 1.1s ease-in-out infinite; }\n@keyframes yta-micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .45); } 50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); } }\n.yta-tts.on { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }\n\n.yta-styleta {\n  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--fg); font: 12.5px/1.45 var(--ff); resize: vertical; outline: none; box-sizing: border-box;\n}\n.yta-styleta:focus { border-color: var(--accent); }\n.yta-cpwrap { display: flex; flex-direction: column; gap: 7px; }\n.yta-cplist { display: flex; flex-direction: column; gap: 6px; }\n.yta-cpitem {\n  display: flex; align-items: flex-start; gap: 6px; padding: 7px 9px;\n  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);\n}\n.yta-cpinf { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }\n.yta-cpinf span { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }\n.yta-cpdel { width: 22px; height: 22px; flex-shrink: 0; }\n.yta-cpin {\n  width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--fg); font: 12.5px/1 var(--ff); outline: none; box-sizing: border-box;\n}\n.yta-cpin:focus { border-color: var(--accent); }\n\n/* Kutubxona & Belgilar paneli (.yta-lib) */\n.yta-lib {\n  position: absolute; inset: 0; z-index: 32; display: flex; flex-direction: column;\n  background: var(--bg); transform: translateX(100%); visibility: hidden;\n  transition: transform .36s var(--ios), visibility 0s linear .36s;\n}\n.yta-clip.lib-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-clip.lib-open .yta-lib { transform: none; visibility: visible; transition: transform .38s var(--ios), visibility 0s; }\n.yta-lib .yta-sheettitle svg { animation: none; }\n.yta-libbody { flex: 1; min-height: 0; overflow-y: auto; padding: 10px var(--padx) 16px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }\n.yta-libtabs { display: flex; gap: 6px; }\n.yta-libtab {\n  flex: 1; height: 32px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--muted); font: 600 12.5px/1 var(--ff); cursor: pointer;\n}\n.yta-libtab.on { background: var(--accent); border-color: transparent; color: #fff; }\n.yta-bmadd { display: flex; gap: 6px; }\n.yta-bmadd .yta-cpin { flex: 1; }\n.yta-liblist { display: flex; flex-direction: column; gap: 8px; }\n.yta-libcard {\n  padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); display: flex; flex-direction: column; gap: 5px;\n}\n.yta-libtop { display: flex; align-items: center; gap: 6px; }\n.yta-libname {\n  flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg); text-decoration: none;\n  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\n}\na.yta-libname:hover { color: var(--accent); text-decoration: underline; }\n.yta-libmeta { font-size: 11.5px; color: var(--muted); }\n.yta-libsub { font-size: 12px; line-height: 1.4; color: var(--fg); white-space: pre-wrap; }\n.yta-libacts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }\n\n/* Interaktiv subtitr so'zlari + suzuvchi tarjima kartochkasi (#yta-wpop) */\n#yta-cap.lookup .yta-cword { pointer-events: auto; cursor: pointer; border-radius: 4px; padding: 0 2px; transition: background .12s ease, color .12s ease; }\n#yta-cap.lookup .yta-cword:hover { background: rgba(139, 124, 255, .45); color: #fff; text-decoration: underline; }\n#yta-wpop {\n  position: fixed; z-index: 2147483400; transform: translate(-50%, -100%);\n  width: min(300px, 88vw); padding: 10px 12px; border-radius: 12px;\n  background: rgba(20, 21, 28, .96); color: #f4f4f8; border: 1px solid rgba(255, 255, 255, .16);\n  box-shadow: 0 14px 40px rgba(0, 0, 0, .55); backdrop-filter: blur(12px);\n  font: 12.5px/1.45 Roboto, \"Segoe UI\", system-ui, sans-serif;\n  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease;\n}\n#yta-wpop.show { opacity: 1; visibility: visible; pointer-events: auto; }\n.yta-wph { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }\n.yta-wpw { flex: 1; font-size: 14px; color: #a79bff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-wpb {\n  width: 24px; height: 24px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .1);\n  color: #fff; cursor: pointer; display: grid; place-items: center; font-size: 15px; padding: 0;\n}\n.yta-wpb:hover { background: rgba(139, 124, 255, .4); }\n.yta-wpbdy { white-space: pre-wrap; color: #ececf4; }\n.yta-wpbdy.mut { color: #a1a1b0; }\n\n/* Video ustida qirqim (Region Crop) */\n#yta-crop-ov {\n  position: fixed; z-index: 2147483350; cursor: crosshair;\n  background: rgba(8, 10, 20, .38); border: 2px dashed rgba(139, 124, 255, .85); box-sizing: border-box;\n}\n.yta-crophint {\n  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);\n  padding: 5px 12px; border-radius: 99px; background: rgba(15, 16, 24, .88); color: #fff;\n  font: 600 12px/1.2 Roboto, system-ui, sans-serif; pointer-events: none; white-space: nowrap;\n}\n.yta-cropbox {\n  display: none; position: absolute; border: 2px solid #8b7cff;\n  background: rgba(139, 124, 255, .18); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); pointer-events: none;\n}\n\n/* SponsorBlock timeline belgilari va o'tkazish tugmasi */\n.yta-sb-mark {\n  position: absolute; top: 0; bottom: 0; z-index: 36; opacity: .82; pointer-events: none; border-radius: 1px;\n}\n.yta-sbskip {\n  position: absolute; right: 16px; bottom: 76px; z-index: 2100;\n  padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px;\n  background: rgba(20, 22, 30, .9); color: #fff; font: 600 13px/1 Roboto, system-ui, sans-serif;\n  cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); backdrop-filter: blur(8px);\n  display: none;\n}\n.yta-sbskip.show { display: inline-flex; align-items: center; gap: 6px; }\n.yta-sbskip:hover { background: #6d5ce8; border-color: transparent; }\n.yta-tundo {\n  margin-left: 8px; padding: 3px 9px; border: 1px solid rgba(255, 255, 255, .38); border-radius: 6px;\n  background: rgba(255, 255, 255, .16); color: #fff; font: 600 12px/1.2 inherit; cursor: pointer; pointer-events: auto;\n}\n.yta-tundo:hover { background: rgba(255, 255, 255, .3); }\n#yta-toast.show:has(.yta-tundo) { animation: none; opacity: 1; pointer-events: auto; }\n\n/* Animatsiyalarni o'chirish */\n#yta-panel[data-anim=\"off\"], #yta-panel[data-anim=\"off\"] *, #yta-btn[data-anim=\"off\"],\n#yta-panel[data-anim=\"off\"]::before, #yta-panel[data-anim=\"off\"]::after, #yta-panel[data-anim=\"off\"] *::before, #yta-panel[data-anim=\"off\"] *::after { animation: none !important; transition: none !important; }\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel, #yta-panel * { animation-duration: .01ms !important; transition-duration: .01ms !important; }\n  .yta-spin line { animation-duration: .62s !important; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel::after, #yta-panel .yta-clip::before, #yta-panel .yta-clip::after, #yta-panel .yta-head::after { animation: none !important; }\n}\n";
   if (typeof GM_addStyle === "function") GM_addStyle(YTA_CSS);
   else {
     const st = document.createElement("style");
@@ -257,7 +258,7 @@
     const hdr = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;");
     const closeBtn = mk("button", "background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;", "×");
     closeBtn.id = "ytau-close";
-    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v2.2.1)"), closeBtn);
+    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v3.0.0)"), closeBtn);
 
     const addField = (label, id, type, ph, hintNode) => {
       card.append(mk("label", lblCss, label));
@@ -382,7 +383,7 @@
     },
     runtime: {
       lastError: null,
-      getManifest: () => ({ version: "2.2.1" }),
+      getManifest: () => ({ version: "3.0.0" }),
       getPlatformInfo: (cb) => { if (cb) cb({ os: "win" }); },
       openOptionsPage: openSettingsModal,
       onMessage: {
@@ -477,6 +478,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     checkUpdate(!!msg.force)
       .then(sendResponse)
       .catch((e) => sendResponse({ ok: false, current: getCurVersion(), error: friendlyError(e) }));
+    return true;
+  }
+  if (msg.type === "model-quick-list") {
+    getQuickModelInfo()
+      .then(sendResponse)
+      .catch((e) => sendResponse({ error: friendlyError(e) }));
+    return true;
+  }
+  if (msg.type === "set-quick-model") {
+    chrome.storage.local.set({ quickModel: String(msg.value || "") })
+      .then(() => getQuickModelInfo())
+      .then(sendResponse)
+      .catch((e) => sendResponse({ error: friendlyError(e) }));
+    return true;
+  }
+  if (msg.type === "sponsorblock") {
+    fetchSponsorBlock(msg.vid, msg.categories)
+      .then(sendResponse)
+      .catch(() => sendResponse({ segments: [] }));
     return true;
   }
   if (msg.type === "open-options") {
@@ -667,17 +687,31 @@ async function callModel(model, conn, system, messages, search, maxOut, think, f
       const cand = data.candidates?.[0];
       const text = partTexts(cand).join("\n").trim();
       if (!text) return { error: "Model bo'sh javob qaytardi (kontent bloklangan bo'lishi mumkin)." };
-      return { text, sources: sourcesOf(cand), model };
+      const um = data.usageMetadata || null;
+      const usage = um ? {
+        inTok: um.promptTokenCount || 0,
+        outTok: um.candidatesTokenCount || 0,
+        totalTok: um.totalTokenCount || ((um.promptTokenCount || 0) + (um.candidatesTokenCount || 0)),
+      } : null;
+      return { text, sources: sourcesOf(cand), model, usage };
     }
 
     // ---- Oqimli javob (Server-Sent Events) ----
     const reader = res.body.getReader();
     const dec = new TextDecoder();
-    let buf = "", text = "", grounding = null, blocked = "";
+    let buf = "", text = "", grounding = null, blocked = "", usage = null;
     const handle = (lines) => {
       let data;
       try { data = JSON.parse(lines.join("\n")); } catch (_) { return; }
       if (data.error) { const e = new Error(data.error.message || "Oqim xatosi"); e.apiErr = data; throw e; }
+      if (data.usageMetadata) {
+        const um = data.usageMetadata;
+        usage = {
+          inTok: um.promptTokenCount || 0,
+          outTok: um.candidatesTokenCount || 0,
+          totalTok: um.totalTokenCount || ((um.promptTokenCount || 0) + (um.candidatesTokenCount || 0)),
+        };
+      }
       const c = data.candidates?.[0];
       if (!c) { if (data.promptFeedback?.blockReason) blocked = data.promptFeedback.blockReason; return; }
       if (c.groundingMetadata) grounding = c.groundingMetadata;
@@ -703,7 +737,7 @@ async function callModel(model, conn, system, messages, search, maxOut, think, f
     if (!text.trim()) {
       return { error: "Model bo'sh javob qaytardi" + (blocked ? ` (${blocked})` : " (kontent bloklangan bo'lishi mumkin).") };
     }
-    return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model };
+    return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model, usage };
   } catch (e) {
     if (e.apiErr) {
       return { ...httpError({ status: e.apiErr.error?.code }, e.apiErr, model), emitted };
@@ -785,17 +819,23 @@ async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
       const text = (data.choices?.[0]?.message?.content || "").trim();
       if (!text) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
       if (stream) ctx.onDelta(text);
-      return { text, sources: [], model: cfg.model };
+      const u = data.usage || null;
+      const usage = u ? { inTok: u.prompt_tokens || 0, outTok: u.completion_tokens || 0, totalTok: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)) } : null;
+      return { text, sources: [], model: cfg.model, usage };
     }
 
     const reader = res.body.getReader();
     const dec = new TextDecoder();
-    let buf = "", text = "";
+    let buf = "", text = "", usage = null;
     const handle = (line) => {
       const raw = line.slice(5).trim();
       if (!raw || raw === "[DONE]") return;
       let data;
       try { data = JSON.parse(raw); } catch (_) { return; }
+      if (data.usage) {
+        const u = data.usage;
+        usage = { inTok: u.prompt_tokens || 0, outTok: u.completion_tokens || 0, totalTok: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)) };
+      }
       const piece = data.choices?.[0]?.delta?.content || "";
       if (piece) { text += piece; ctx.onDelta(piece); }
     };
@@ -810,7 +850,7 @@ async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
     }
     if (buf.startsWith("data:")) handle(buf);
     if (!text.trim()) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
-    return { text: text.trim(), sources: [], model: cfg.model };
+    return { text: text.trim(), sources: [], model: cfg.model, usage };
   } catch (e) {
     if (e.name === "AbortError" && ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
     return {
@@ -823,21 +863,48 @@ async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
   }
 }
 
-async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame, frames, videoUri }, ctx = {}) {
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+async function recordUsage(usage, text, messages, system) {
+  const approxIn = Math.ceil((String(system || "").length + JSON.stringify(messages || []).length) / 4);
+  const approxOut = Math.ceil(String(text || "").length / 4);
+  const u = usage && (usage.inTok || usage.outTok)
+    ? usage
+    : { inTok: approxIn, outTok: approxOut, totalTok: approxIn + approxOut, approx: true };
+  try {
+    const day = todayKey();
+    const { usageStats } = await chrome.storage.local.get("usageStats");
+    const st = usageStats && usageStats.day === day ? { ...usageStats } : { day, reqs: 0, inTok: 0, outTok: 0 };
+    st.reqs += 1;
+    st.inTok += u.inTok || 0;
+    st.outTok += u.outTok || 0;
+    await chrome.storage.local.set({ usageStats: st });
+    return { usage: u, usageStats: st };
+  } catch (_) {
+    return { usage: u, usageStats: null };
+  }
+}
+
+async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame, frames, videoUri, requireVideoUri, preferModel }, ctx = {}) {
   const cfgAll = await chrome.storage.local.get([
-    "apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel",
+    "apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel", "quickModel",
   ]);
-  const { model, fallbacks, blocked } = cfgAll;
+  const { model, fallbacks, blocked, quickModel } = cfgAll;
   const { conn, alt } = await getConnState(cfgAll);
   if (!conn && !alt) return { error: "NO_KEY" };
   const imgInput = Array.isArray(frames) && frames.length ? frames : frame ? [frame] : null;
   const ytUri = isValidYtUrl(videoUri) ? videoUri : "";
+  const chosen = String(preferModel != null ? preferModel : (quickModel || "")).trim();
+  const preferAlt = chosen === "alt" && !!alt && !requireVideoUri;
 
   const main = model && !model.startsWith("claude") ? model : DEFAULT_MODEL;
   const extra = (fallbacks == null ? DEFAULT_FALLBACKS : fallbacks)
     .split(",").map((s) => s.trim()).filter(Boolean);
-  // Tejamkor rejimda kichik (zaxira) modellar birinchi sinaladi
+  // Tejamkor rejimda kichik (zaxira) modellar birinchi sinaladi; foydalanuvchi panelda model tanlagan bo'lsa, u 1-o'rinda
   let chain = eco ? [...extra, main] : [main, ...extra];
+  if (chosen && chosen !== "alt") chain = [chosen, ...chain];
   chain = chain.filter((m, i, a) => a.indexOf(m) === i);
   if (!conn) chain = [];
 
@@ -848,7 +915,7 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
   if (chain.length && !models.length) {
     const soonest = Math.min(...chain.map((m) => (block[m] || 0) - now));
     if (soonest <= MAX_AUTO_WAIT * 1000) {
-      if (!alt) return { error: "Limit", quota: true, quotaKind: "minute", retryAfter: Math.max(1, Math.ceil(soonest / 1000)) };
+      if (!alt || requireVideoUri) return { error: "Limit", quota: true, quotaKind: "minute", retryAfter: Math.max(1, Math.ceil(soonest / 1000)) };
       models = []; // faqat zaxira provayder
     } else models = chain; // blok eskirgan bo'lishi mumkin: bir marta sinab ko'ramiz
   }
@@ -861,10 +928,27 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
     onDelta: ctx.onDelta ? (d) => { emitted = true; ctx.onDelta(d); } : null,
   };
   const reset = () => { if (emitted && ctx.onReset) ctx.onReset(); emitted = false; };
+
+  if (preferAlt) {
+    reset();
+    let a = await callAlt(alt, system, messages, maxOut, imgInput, cx);
+    if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
+      reset();
+      a = await callAlt(alt, system, messages, maxOut, null, cx);
+    }
+    if (a.text) {
+      const rec = await recordUsage(a.usage, a.text, messages, system);
+      a.usage = rec.usage; a.usageStats = rec.usageStats;
+      return a;
+    }
+    if (a.cancelled) return a;
+    last = a;
+  }
+
   let mi = 0;
   for (const m of models) {
     // Asosiy modelga yetarli o'ylash vaqti beriladi; video URI yuborilganda ko'proq vaqt kerak
-    cx.firstByteMs = mi++ === 0 && fb ? (ytUri ? Math.max(fb, 65000) : fb) : undefined;
+    cx.firstByteMs = mi++ === 0 && fb ? (ytUri ? Math.max(fb, 75000) : fb) : undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       let useSearch = !!search;
       let useThink = think;
@@ -885,8 +969,12 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
         last = await call();
         if (last.cancelled) return last;
       }
-      // To'g'ridan-to'g'ri YouTube video URI qo'llab-quvvatlanmasa (yoki xususiy video bo'lsa), usiz qayta urinamiz
+      // To'g'ridan-to'g'ri YouTube video URI qo'llab-quvvatlanmasa (yoki xususiy video bo'lsa)
       if (!last.text && useVideoUri && !last.busy && !last.timeout && !last.quota && /file_?data|file_?uri|video|youtube|private|unsupported|invalid argument|not found|access/i.test(last.error || "")) {
+        if (requireVideoUri) {
+          last.error = "VIDEO_URI_UNSUPPORTED";
+          break;
+        }
         useVideoUri = "";
         last = await call();
         if (last.cancelled) return last;
@@ -901,6 +989,8 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
       if (last.text) {
         if (useVideoUri) last.nativeVideo = true;
         if (block[m]) { delete block[m]; await chrome.storage.local.set({ blocked: block }); }
+        const rec = await recordUsage(last.usage, last.text, messages, system);
+        last.usage = rec.usage; last.usageStats = rec.usageStats;
         return last;
       }
       if (!last.busy) break;
@@ -914,19 +1004,24 @@ async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame
       block[m] = Date.now() + ms;
       await chrome.storage.local.set({ blocked: block });
     }
-    const next = last.busy || last.timeout || last.quota || /not found|no longer available|not supported/i.test(last.error || "");
+    const next = last.busy || last.timeout || last.quota || /not found|no longer available|not supported|VIDEO_URI_UNSUPPORTED/i.test(last.error || "");
     if (!next) { reset(); return last; }
   }
 
   // Gemini zanjiri tugadi (yoki faqat zaxira provayder sozlangan): zaxira provayderga o'tamiz
-  if (alt) {
+  if (alt && !preferAlt && !requireVideoUri) {
     reset();
     let a = await callAlt(alt, system, messages, maxOut, imgInput, cx);
     if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
       reset();
       a = await callAlt(alt, system, messages, maxOut, null, cx);
     }
-    if (a.text || a.cancelled) return a;
+    if (a.text) {
+      const rec = await recordUsage(a.usage, a.text, messages, system);
+      a.usage = rec.usage; a.usageStats = rec.usageStats;
+      return a;
+    }
+    if (a.cancelled) return a;
     if (!models.length) return a;
   }
   return last;
@@ -966,7 +1061,69 @@ async function listModels() {
       const rank = (x) => (/^gemini-4/.test(x) ? 0 : /^gemini-3/.test(x) ? 1 : /^gemini-2/.test(x) ? 2 : 3);
       return rank(a) - rank(b) || b.localeCompare(a);
     });
+  chrome.storage.local.set({ cachedModels: models.slice(0, 12) }).catch(() => {});
   return { models };
+}
+
+// Panel ichida tezkor model almashtirish va kunlik kvota statistikasi
+async function getQuickModelInfo() {
+  const s = await chrome.storage.local.get([
+    "apiKey", "model", "fallbacks", "altBase", "altModel", "quickModel", "cachedModels", "usageStats", "blocked",
+  ]);
+  const main = s.model && !s.model.startsWith("claude") ? s.model : DEFAULT_MODEL;
+  const fbs = (s.fallbacks == null ? DEFAULT_FALLBACKS : s.fallbacks).split(",").map((x) => x.trim()).filter(Boolean);
+  const discovered = Array.isArray(s.cachedModels) ? s.cachedModels : [];
+  const options = [];
+  const seen = new Set();
+  const pushOpt = (value, label) => { if (!seen.has(value)) { seen.add(value); options.push({ value, label }); } };
+  if (String(s.apiKey || "").trim()) {
+    pushOpt("", `Avto (${main})`);
+    [main, ...fbs, ...discovered.slice(0, 8)].forEach((m) => pushOpt(m, m));
+  }
+  if (String(s.altBase || "").trim() && String(s.altModel || "").trim()) {
+    let host = "Alt";
+    try { host = new URL(s.altBase).hostname.replace(/^www\./, "").split(".")[0]; } catch (_) {}
+    pushOpt("alt", `${host}: ${s.altModel}`);
+  }
+  const day = todayKey();
+  const st = s.usageStats && s.usageStats.day === day ? s.usageStats : { day, reqs: 0, inTok: 0, outTok: 0 };
+  const now = Date.now();
+  const blockedModels = Object.keys(s.blocked || {}).filter((k) => s.blocked[k] > now);
+  return { quickModel: s.quickModel || "", mainModel: main, options, usageStats: st, blockedModels };
+}
+
+// SponsorBlock (ochiq API): reklama / kirish / xayrlashuv qismlarini olish
+const sbCache = new Map();
+async function fetchSponsorBlock(vid, categories) {
+  if (!vid || !/^[A-Za-z0-9_-]{11}$/.test(vid)) return { segments: [] };
+  const cats = Array.isArray(categories) && categories.length
+    ? categories
+    : ["sponsor", "selfpromo", "intro", "outro", "interaction"];
+  const key = vid + ":" + cats.slice().sort().join(",");
+  if (sbCache.has(key)) return { segments: sbCache.get(key) };
+  try {
+    const u = `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(vid)}&categories=${encodeURIComponent(JSON.stringify(cats))}`;
+    const r = await fetch(u, { cache: "no-store" });
+    if (!r.ok) {
+      if (r.status === 404) sbCache.set(key, []);
+      return { segments: [] };
+    }
+    const raw = await r.json();
+    const segs = (Array.isArray(raw) ? raw : [])
+      .filter((x) => Array.isArray(x.segment) && x.segment.length === 2 && x.segment[1] > x.segment[0])
+      .map((x) => ({
+        uuid: String(x.UUID || `${x.category}-${x.segment[0]}`),
+        category: String(x.category || "sponsor"),
+        start: Number(x.segment[0]),
+        end: Number(x.segment[1]),
+      }))
+      .sort((a, b) => a.start - b.start);
+    if (sbCache.size > 100) sbCache.delete(sbCache.keys().next().value);
+    sbCache.set(key, segs);
+    return { segments: segs };
+  } catch (_) {
+    return { segments: [] };
+  }
 }
 
 // Foydalanuvchi qo'ygan kalitni tekshiradi (modellar ro'yxatini so'rab) va to'g'ri bo'lsa saqlaydi.
@@ -1233,6 +1390,23 @@ async function checkUpdate(force = false) {
       updHintUs: "Tampermonkey'da «Yangilash» tugmasi 1-bosishda yangi skriptni o'rnatadi.",
       updHintExt: "Chrome/Yandex kengaytma rejimida «Yangilash» yangi .zip arxivni yuklab oladi — uni ochib, kengaytmalar sahifasida ↻ bosing.",
       updAuto: "Yangi", updShortOk: "Eng so'nggi",
+      genAiSub: "AI subtitr yaratish (Gemini)", genAiSubCont: "Davomini yaratish", genAiSubBusy: "AI video audioni matnga aylantirmoqda…",
+      aiSubBadge: "AI subtitr", aiSubErr: "AI subtitr yaratib bo'lmadi (ochiq YouTube videosi va Gemini API kaliti kerak).", aiSubSaved: "AI subtitr yaratildi va saqlandi", aiSubEmpty: "Subtitr qatorlari ajratilmadi",
+      quickModel: "Tez model tanlash", usageDay: "Bugun", tokShort: "tok", reqShort: "so'rov",
+      customPrompts: "Shaxsiy promptlar", userStyleLbl: "Shaxsiy AI uslubi", userStylePh: "Masalan: dasturchi darajasida, qisqa bulletlarda javob ber…",
+      presetAdd: "Qo'shish", presetNamePh: "Tugma nomi", presetTextPh: "AI uchun tayyor so'rov matni…", presetDel: "O'chirish", presetsBtn: "Shablonlar",
+      cropFrame: "Video qismini qirqib olish (kod/slayd)", cropHint: "Video ustida kerakli sohani belgilang · Esc — bekor", cropDone: "Qirqim biriktirildi", cropCancel: "Bekor qilindi",
+      bmAdd: "Joriy vaqtni belgilash", bmSaved: "Eslatmaga saqlandi", bmNotePh: "Qisqa izoh (ixtiyoriy)…", bmEmpty: "Bu videoda hali belgi yo'q.", bmTitle: "Belgilar", bmDel: "O'chirish",
+      libTitle: "Kutubxona", libSearchPh: "Video, xulosa yoki belgi qidirish…", libEmpty: "Hali saqlangan videolar yo'q.", libOpen: "Ochish", libDel: "O'chirish", libExpAll: "Eksport (.md)", libSum: "Xulosa", libQa: "savol", libBm: "belgi",
+      pinVid: "Solishtirishga pin qilish", unpinVid: "Pindan olish", pinAdded: "Solishtirish uchun pin qilindi", pinRemoved: "Pindan olindi", pinMaxVids: "Ko'pi bilan 3 ta video pin qilinadi",
+      pinCompare: "Solishtir", pinBarLbl: "Ulangan:", pinNeedSum: "Avval videoning xulosasini yarating (yoki subtitr yuklansin)", pinCompareQ: "Joriy videoni pin qilingan oldingi video(lar) bilan batafsil solishtir: asosiy farqlar, o'xshashliklar, qaysi biri aniqroq va foydaliroq?",
+      capLookup: "Subtitrda so'zni bosib tarjima qilish", capLookupHint: "Video ustidagi subtitrda istalgan so'zni bossangiz, video pauza bo'lib tarjima va talaffuzi chiqadi.",
+      wordLoading: "Tarjima qilinmoqda…", wordSpeak: "Talaffuz", wordErr: "Tarjima qilib bo'lmadi",
+      voiceStart: "Ovozli savol (mikrofon)", voiceStop: "Tinglashni to'xtatish", voiceNoSup: "Bu brauzerda ovozli kiritish qo'llab-quvvatlanmaydi", voiceErr: "Mikrofon xatosi",
+      ttsPlay: "Ovozda o'qib berish", ttsStop: "O'qishni to'xtatish",
+      sSponsor: "SponsorBlock (reklama o'tkazish)", sbAuto: "Avto o'tkazish", sbHint: "Videodagi homiy reklamalari va keraksiz kirishlarni avtomatik o'tkazib yuboradi.",
+      sbSkipped: "{cat} o'tkazildi (+{s}s)", sbUndo: "Qaytarish", sbSkipBtn: "{cat} ni o'tkazish →",
+      sbSponsor: "Reklama", sbSelfpromo: "O'z reklamasi", sbIntro: "Kirish", sbOutro: "Xayrlashuv", sbInteraction: "Like/obuna",
       exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "Sozlamalar zaxirasi",
       cfgExported: "Sozlamalar eksport qilindi", cfgImported: "Sozlamalar yuklandi", cfgBad: "Noto'g'ri JSON fayl",
       saveSend: "Saqlash va yuborish",
@@ -1328,6 +1502,23 @@ async function checkUpdate(force = false) {
       updHintUs: "В Tampermonkey кнопка «Обновить» открывает установку новой версии в 1 клик.",
       updHintExt: "В режиме расширения Chrome/Яндекс скачивается новый .zip — обновите папку и нажмите ↻.",
       updAuto: "Новая", updShortOk: "Актуально",
+      genAiSub: "Создать AI-субтитры (Gemini)", genAiSubCont: "Продолжить субтитры", genAiSubBusy: "ИИ распознаёт аудио видео…",
+      aiSubBadge: "AI-субтитры", aiSubErr: "Не удалось создать AI-субтитры (нужно открытое видео YouTube и ключ Gemini).", aiSubSaved: "AI-субтитры созданы и сохранены", aiSubEmpty: "Строки субтитров не распознаны",
+      quickModel: "Быстрый выбор модели", usageDay: "Сегодня", tokShort: "ток", reqShort: "запр",
+      customPrompts: "Свои промпты", userStyleLbl: "Личный стиль ИИ", userStylePh: "Например: объясняй как для разработчика, кратко по пунктам…",
+      presetAdd: "Добавить", presetNamePh: "Название кнопки", presetTextPh: "Текст готового запроса…", presetDel: "Удалить", presetsBtn: "Шаблоны",
+      cropFrame: "Вырезать область видео (код/слайд)", cropHint: "Выделите область на видео · Esc — отмена", cropDone: "Фрагмент прикреплён", cropCancel: "Отменено",
+      bmAdd: "Закладка на текущий момент", bmSaved: "Сохранено в закладки", bmNotePh: "Короткая заметка (необязательно)…", bmEmpty: "В этом видео пока нет закладок.", bmTitle: "Закладки", bmDel: "Удалить",
+      libTitle: "Библиотека", libSearchPh: "Поиск видео, саммари и закладок…", libEmpty: "Сохранённых видео пока нет.", libOpen: "Открыть", libDel: "Удалить", libExpAll: "Экспорт (.md)", libSum: "Саммари", libQa: "вопр.", libBm: "закл.",
+      pinVid: "Закрепить для сравнения", unpinVid: "Открепить", pinAdded: "Закреплено для сравнения", pinRemoved: "Откреплено", pinMaxVids: "Максимум 3 видео для сравнения",
+      pinCompare: "Сравнить", pinBarLbl: "Сравнение:", pinNeedSum: "Сначала создайте саммари или дождитесь субтитров", pinCompareQ: "Подробно сравни текущее видео с закреплённым(и) видео: главные отличия, сходства, что точнее и полезнее?",
+      capLookup: "Перевод слова по клику в субтитрах", capLookupHint: "Нажмите на любое слово в субтитрах на видео — воспроизведение встанет на паузу и появится перевод с произношением.",
+      wordLoading: "Перевожу…", wordSpeak: "Произнести", wordErr: "Не удалось перевести",
+      voiceStart: "Голосовой вопрос (микрофон)", voiceStop: "Остановить запись", voiceNoSup: "Голосовой ввод не поддерживается в этом браузере", voiceErr: "Ошибка микрофона",
+      ttsPlay: "Озвучить ответ", ttsStop: "Остановить озвучку",
+      sSponsor: "SponsorBlock (пропуск рекламы)", sbAuto: "Автопропуск", sbHint: "Автоматически пропускает спонсорские вставки, интро и призывы подписаться.",
+      sbSkipped: "Пропущено: {cat} (+{s}с)", sbUndo: "Вернуть", sbSkipBtn: "Пропустить: {cat} →",
+      sbSponsor: "Реклама", sbSelfpromo: "Самореклама", sbIntro: "Интро", sbOutro: "Концовка", sbInteraction: "Лайк/подписка",
       exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Резервная копия настроек",
       cfgExported: "Настройки экспортированы", cfgImported: "Настройки загружены", cfgBad: "Неверный JSON-файл",
       saveSend: "Сохранить и отправить",
@@ -1423,6 +1614,23 @@ async function checkUpdate(force = false) {
       updHintUs: "In Tampermonkey, «Update» opens the 1-click script upgrade dialog.",
       updHintExt: "In extension mode, «Update» downloads the latest .zip — replace files and click ↻ in extensions.",
       updAuto: "New", updShortOk: "Latest",
+      genAiSub: "Generate AI captions (Gemini)", genAiSubCont: "Continue captions", genAiSubBusy: "AI is transcribing video audio…",
+      aiSubBadge: "AI captions", aiSubErr: "Could not generate AI captions (requires public YouTube video & Gemini API key).", aiSubSaved: "AI captions generated & saved", aiSubEmpty: "No caption lines could be parsed",
+      quickModel: "Quick model switch", usageDay: "Today", tokShort: "tok", reqShort: "req",
+      customPrompts: "Custom prompts", userStyleLbl: "Personal AI style", userStylePh: "e.g., explain at senior engineer level, concise bullets…",
+      presetAdd: "Add", presetNamePh: "Button name", presetTextPh: "Reusable prompt text…", presetDel: "Delete", presetsBtn: "Presets",
+      cropFrame: "Crop video region (code/slide)", cropHint: "Drag to select a region on video · Esc to cancel", cropDone: "Cropped region attached", cropCancel: "Cancelled",
+      bmAdd: "Bookmark current moment", bmSaved: "Saved to bookmarks", bmNotePh: "Short note (optional)…", bmEmpty: "No bookmarks for this video yet.", bmTitle: "Bookmarks", bmDel: "Delete",
+      libTitle: "Library", libSearchPh: "Search videos, summaries & bookmarks…", libEmpty: "No saved videos yet.", libOpen: "Open", libDel: "Delete", libExpAll: "Export (.md)", libSum: "Summary", libQa: "Q&A", libBm: "marks",
+      pinVid: "Pin for comparison", unpinVid: "Unpin", pinAdded: "Pinned for cross-video comparison", pinRemoved: "Unpinned", pinMaxVids: "Up to 3 videos can be pinned",
+      pinCompare: "Compare", pinBarLbl: "Pinned:", pinNeedSum: "Generate a summary or wait for captions first", pinCompareQ: "Compare the current video in detail with the pinned video(s): key differences, overlaps, accuracy and which is more useful.",
+      capLookup: "Click word in captions to translate", capLookupHint: "Click any word in the on-video subtitle overlay to pause and see contextual translation and pronunciation.",
+      wordLoading: "Translating…", wordSpeak: "Pronounce", wordErr: "Could not translate word",
+      voiceStart: "Voice question (microphone)", voiceStop: "Stop listening", voiceNoSup: "Voice input is not supported in this browser", voiceErr: "Microphone error",
+      ttsPlay: "Read aloud", ttsStop: "Stop reading",
+      sSponsor: "SponsorBlock (skip sponsors)", sbAuto: "Auto-skip", sbHint: "Automatically skips sponsor segments, intros, outros and subscribe reminders.",
+      sbSkipped: "Skipped {cat} (+{s}s)", sbUndo: "Undo", sbSkipBtn: "Skip {cat} →",
+      sbSponsor: "Sponsor", sbSelfpromo: "Self-promo", sbIntro: "Intro", sbOutro: "Outro", sbInteraction: "Reminder",
       exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Settings backup",
       cfgExported: "Settings exported", cfgImported: "Settings imported", cfgBad: "Invalid JSON file",
       saveSend: "Save & send",
@@ -1532,6 +1740,8 @@ async function checkUpdate(force = false) {
       studyAsk: "Konspekt va test savollarini tuz.",
       followupHint: "Javobning ENG OXIRIDA alohida qatorda aynan shu formatda foydalanuvchi so'rashi mumkin bo'lgan 3 ta qisqa, foydali davomiy savol yoz (o'zbek tilida): >>>FOLLOWUPS: savol 1 | savol 2 | savol 3",
       multiFrame: "VIZUAL KADRLAR: senga foydalanuvchi biriktirgan {n} ta video kadri ({ts}) berildi. Ularni tartib bilan sinchiklab o'qi, solishtir va savolga aniq javob ber.",
+      transcribe: "Sen aniq audio-subtitr tuzuvchisan. Berilgan YouTube videosidagi nutqni boshidan oxirigacha tinglab, har bir jumla/qisqa bo'lakni aniq vaqt belgisi bilan quyidagi formatda yoz:\n[mm:ss] Matn\nQoidalar:\n- Faqat '[mm:ss] matn' qatorlarini chiqar, izoh, sarlavha yoki markdown yozma.\n- Vaqt tartibiga qat'iy rioya qil (har 4-10 soniyada yangi qator).\n- Matnni so'ralgan tilda aniq va tabiiy yoz.",
+      wordLookup: "Sen til o'rgatuvchi lug'atsan. Berilgan so'z/iborani aynan kontekstdagi gapga qarab FAQAT o'zbek tilida (lotin) juda qisqa tushuntir.\nFormat (3 qisqa qator, markdown'siz):\nTarjima: <kontekstga mos aniq tarjima>\nTuri / Talaffuz: <so'z turkumi> · /<talaffuz/>\nIzoh: <1 jumlada qisqa ma'nosi va 1 qisqa misol>",
       suffix: "(Javobni faqat o'zbek tilida yoz.)",
     },
     ru: {
@@ -1579,6 +1789,8 @@ async function checkUpdate(force = false) {
       studyAsk: "Составь конспект и вопросы для самопроверки.",
       followupHint: "В САМОМ КОНЦЕ ответа на отдельной строке напиши ровно в таком формате 3 коротких полезных вопроса для продолжения (на русском): >>>FOLLOWUPS: вопрос 1 | вопрос 2 | вопрос 3",
       multiFrame: "ВИЗУАЛЬНЫЕ КАДРЫ: пользователь прикрепил {n} кадров видео ({ts}). Внимательно изучи и сравни их по порядку вместе с транскриптом.",
+      transcribe: "Ты точный транскрибатор аудио в субтитры. Прослушай речь в видео YouTube от начала до конца и выведи каждую реплику с точной меткой времени в формате:\n[мм:сс] Текст\nПравила:\n- Выводи ТОЛЬКО строки вида '[мм:сс] текст', без вступлений, заголовков и markdown.\n- Строго соблюдай хронологию (новая строка каждые 4-10 секунд).\n- Пиши текст на запрошенном языке точно и естественно.",
+      wordLookup: "Ты словарь для изучения языков. Объясни слово/фразу строго по контексту предложения ТОЛЬКО на русском языке, очень кратко.\nФормат (3 короткие строки, без markdown):\nПеревод: <точный перевод в контексте>\nЧасть речи / Произношение: <часть речи> · /<произношение/>\nПояснение: <смысл в 1 предложении и 1 короткий пример>",
       suffix: "(Ответь только на русском языке.)",
     },
     en: {
@@ -1626,6 +1838,8 @@ async function checkUpdate(force = false) {
       studyAsk: "Create a study guide and quiz.",
       followupHint: "At the VERY END on its own line, output 3 short, specific follow-up questions in English in this exact format: >>>FOLLOWUPS: question 1 | question 2 | question 3",
       multiFrame: "VISUAL FRAMES: the user attached {n} video frames ({ts}). Inspect and compare them carefully in order alongside the transcript.",
+      transcribe: "You are a precise speech-to-subtitle transcriber. Listen carefully to the spoken audio in the YouTube video from start to finish and output each utterance with an accurate timestamp in this exact format:\n[mm:ss] Text\nRules:\n- Output ONLY '[mm:ss] text' lines, no headers, preamble or markdown.\n- Stay strictly chronological (a new line every 4-10 seconds).\n- Write the subtitle text cleanly in the requested language.",
+      wordLookup: "You are a concise language-learning dictionary. Explain the given word/phrase specifically in the context of the sentence in English.\nFormat (3 short lines, no markdown):\nMeaning: <exact contextual meaning/translation>\nPOS / Pronunciation: <part of speech> · /<IPA or phonetic/>\nNote: <1-sentence explanation + 1 short example>",
       suffix: "(Answer in English only.)",
     },
   };
@@ -1653,6 +1867,29 @@ async function checkUpdate(force = false) {
   const isUserscript = () => !!window.__ytaUserscript;
   const UPDATE_GH_URL = "https://github.com/incolb/YTassistant";
   const updateState = { checking: false, info: null, error: "", dismissed: false };
+  // v3.0 holatlar: model/token, shaxsiy promptlar, AI subtitr, kutubxona/belgilar, pin, so'z tarjima, ovoz/TTS, SponsorBlock
+  const DEFAULT_PRESETS = [
+    { id: "p_code", label: "Kod / Buyruqlar", prompt: "Videodagi barcha kodlar, terminal buyruqlari, kutubxonalar va muhim sozlamalarni vaqt belgilari bilan tartibli ro'yxat qilib chiqar." },
+    { id: "p_shorts", label: "Shorts ssenariy", prompt: "Shu videoning eng qiziq g'oyasidan 60 soniyalik YouTube Shorts / Reels ssenariysi yoz: 3 soniyalik ilgak (hook), asosiy qism va yakun." },
+    { id: "p_crit", label: "Tanqidiy tahlil", prompt: "Videodagi zaif dalillar, bahsli da'volar, aytilmay qolgan muhim jihatlar va muqobil qarashlarni xolis tahlil qil." },
+    { id: "p_post", label: "Telegram post", prompt: "Videoning asosiy foydasini o'qishli, qisqa va tuzilgan Telegram/LinkedIn post ko'rinishida tayyorla." },
+  ];
+  let customPrompts = DEFAULT_PRESETS.map((x) => ({ ...x }));
+  let userStyle = "";
+  let quickModelInfo = { quickModel: "", mainModel: "", options: [], usageStats: { reqs: 0, inTok: 0, outTok: 0 }, blockedModels: [] };
+  let aiSubBusy = false, aiSubErrMsg = "", isAiSub = false;
+  let bookmarks = {}; // { [vid]: [{ id, t, text, note, createdAt }] }
+  let videoIndex = {}; // { [vid]: { vid, title, channel, updatedAt, hasSum, chatCount, bmCount } }
+  let pinnedVideos = []; // [{ vid, title, channel, summary, savedAt }]
+  let capLookup = true;
+  const wordCache = new Map();
+  let sbOn = true, sbAuto = true;
+  let sbCats = ["sponsor", "selfpromo", "intro", "outro", "interaction"];
+  let sbSegments = [], sbSkippedSet = new Set(), sbLastVid = "";
+  let speechRec = null, voiceListening = false;
+  let ttsActiveKey = "", ttsWasPlaying = false;
+  let showLibrary = false, libSearch = "", libTab = "all"; // all | bm
+  let presetsMenuOpen = false;
   let trQuery = ""; // Matn tabidagi jonli qidiruv matni
   let trAutoFollow = true; // Matn tabida video bilan birga aylanish
   let capMode = "off"; // off | tr | bi (video ustidagi tarjima subtitri)
@@ -1816,6 +2053,14 @@ async function checkUpdate(force = false) {
     dots: [[9, 6, 1], [9, 12, 1], [9, 18, 1], [15, 6, 1], [15, 12, 1], [15, 18, 1]],
     gear: ["M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", [12, 12, 3]],
     trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
+    mic: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
+    volume: ["M11 5 6 9H2v6h4l5 4V5Z", "M15.54 8.46a5 5 0 0 1 0 7.07", "M19.07 4.93a10 10 0 0 1 0 14.14"],
+    crop: ["M6 2v14a2 2 0 0 0 2 2h14", "M18 22V8a2 2 0 0 0-2-2H2"],
+    bookmark: ["m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"],
+    pin: ["M12 17v5", "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.78l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"],
+    book: ["M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"],
+    shield: ["M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"],
+    wand: ["M15 4V2", "M15 16v-2", "M8 9h2", "M20 9h2", "M17.8 11.8 19 13", "M15 9h.01", "M17.8 6.2 19 5", "m3 21 9-9", "M12.2 6.2 11 5"],
   };
   function icon(name, size = 18) {
     const s = document.createElementNS(NS, "svg");
@@ -2263,6 +2508,23 @@ async function checkUpdate(force = false) {
     }
     if (token !== loadToken) return;
     captionTracks = tracks;
+    isAiSub = false;
+    aiSubErrMsg = "";
+    if (!result) {
+      const vid = getVideoId();
+      if (vid) {
+        try {
+          const ks = [`aisub:${vid}:${lang}`, `aisub:${vid}:uz`, `aisub:${vid}:ru`, `aisub:${vid}:en`];
+          const saved = await chrome.storage.local.get(ks);
+          if (token !== loadToken) return;
+          const hit = ks.map((k) => saved[k]).find((v) => Array.isArray(v) && v.length);
+          if (hit) {
+            result = hit;
+            isAiSub = true;
+          }
+        } catch (_) {}
+      }
+    }
     transcript = result;
     videoMeta = meta;
     transcriptError = result ? null : error;
@@ -2270,6 +2532,66 @@ async function checkUpdate(force = false) {
   function transcriptErrorText() {
     const e = transcriptError;
     return t(e.k) + (e.extra ? ": " + e.extra : "") + (e.dom ? ". " + t("errDom") + "." : ".");
+  }
+
+  // ---------- Subtitrsiz videolarga AI subtitr yaratish (Gemini video+audio) ----------
+  function parseAiSubtitles(raw, minSec = -1) {
+    const out = [];
+    String(raw || "").split(/\r?\n/).forEach((line) => {
+      const clean = line.replace(/^[-*•\s]+/, "").trim();
+      const m = clean.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*[-–—:|]?\s*(.+)$/);
+      if (!m) return;
+      const sec = parseTime(m[1]);
+      const text = m[2].replace(/\s+/g, " ").trim();
+      if (!text || sec < 0 || sec <= minSec) return;
+      if (out.length && out[out.length - 1].t === sec && out[out.length - 1].text === text) return;
+      out.push({ t: sec, text });
+    });
+    return out.sort((a, b) => a.t - b.t);
+  }
+  async function generateAiSubtitles(continueFrom = false) {
+    const vid = getVideoId();
+    if (!vid || aiSubBusy) return;
+    if (!keyState.ok) { needKey("summary"); return; }
+    aiSubBusy = true;
+    aiSubErrMsg = "";
+    render();
+    try {
+      const lastT = continueFrom && Array.isArray(transcript) && transcript.length ? transcript[transcript.length - 1].t : -1;
+      const targetLangName = LANG_NAMES[lang] || "Uzbek (Latin script)";
+      const askTxt = continueFrom && lastT >= 0
+        ? `Continue transcribing the video audio from [${fmt(lastT + 1)}] until the end in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`
+        : `Transcribe the entire video speech with timestamps from the start in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`;
+      const r = await callBg(
+        [PROMPTS[lang].transcribe, metaText()].filter(Boolean).join("\n\n"),
+        [{ role: "user", content: askTxt }],
+        { maxOut: 8192, eco: false, think: "low", fb: 75000, videoUri: `https://www.youtube.com/watch?v=${vid}`, requireVideoUri: true }
+      );
+      if (vid !== getVideoId()) return;
+      if (isKeyProblem(r)) { aiSubBusy = false; needKey("summary"); return; }
+      if (r.error) {
+        aiSubErrMsg = r.error === "VIDEO_URI_UNSUPPORTED" ? t("aiSubErr") : errText(r);
+      } else {
+        const parsed = parseAiSubtitles(r.text, lastT);
+        if (!parsed.length) {
+          aiSubErrMsg = t("aiSubEmpty");
+        } else {
+          const merged = continueFrom && Array.isArray(transcript) ? [...transcript, ...parsed] : parsed;
+          transcript = merged;
+          transcriptError = null;
+          isAiSub = true;
+          blocksCache = { src: null, val: [] };
+          saveCache(`aisub:${vid}:${lang}`, merged);
+          if (capMode === "off") { capMode = "tr"; save({ capMode }); }
+          showToast(t("aiSubSaved") + ` (${merged.length})`, "fwd");
+          updateCapOverlay();
+          if (r.usageStats) { quickModelInfo.usageStats = r.usageStats; }
+        }
+      }
+    } finally {
+      aiSubBusy = false;
+      render();
+    }
   }
 
   // ---------- YouTube izohlarini olish (DOM + Innertube) ----------
@@ -2498,7 +2820,7 @@ async function checkUpdate(force = false) {
       );
       const r = await Promise.race([
         chrome.runtime.sendMessage({
-          type: "ask", system, messages, search: !!opts.search, maxOut: opts.maxOut, eco: !!opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri: opts.videoUri || "",
+          type: "ask", system, messages, search: !!opts.search, maxOut: opts.maxOut, eco: !!opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri: opts.videoUri || "", requireVideoUri: !!opts.requireVideoUri,
         }),
         timeout,
       ]);
@@ -2587,6 +2909,16 @@ async function checkUpdate(force = false) {
     }
     if (opts.comments) {
       parts.push("Top YouTube viewer comments (use when asked about audience reaction, corrections, or community opinions; distinguish viewer comments from video content):\n" + opts.comments);
+    }
+    const otherPins = pinnedVideos.filter((p) => p.vid && p.vid !== vid);
+    if (otherPins.length) {
+      parts.push(
+        "PINNED VIDEOS FOR CROSS-VIDEO COMPARISON (reference when comparing, contrasting, or asked about previous videos):\n" +
+          otherPins.map((p, idx) => `--- Pinned Video #${idx + 1}: "${p.title}" (${p.channel || "YouTube"}) ---\n${p.summary.slice(0, 6000)}`).join("\n\n")
+      );
+    }
+    if (userStyle && userStyle.trim()) {
+      parts.push("USER'S PERSONAL STYLE PREFERENCE (always honor unless conflicting with factual accuracy):\n" + userStyle.trim());
     }
     if (opts.tail) parts.push(opts.tail);
     const system = parts.join("\n\n");
@@ -2860,15 +3192,360 @@ async function checkUpdate(force = false) {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
+  // ---------- v3.0: Token formati, tezkor model, kutubxona/belgilar, pin, qirqim, ovoz/TTS ----------
+  const fmtTok = (n) => {
+    const v = Number(n) || 0;
+    return v >= 1000000 ? (v / 1000000).toFixed(1) + "M" : v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(v);
+  };
+  async function refreshQuickModels() {
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "model-quick-list" });
+      if (r && Array.isArray(r.options)) {
+        quickModelInfo = r;
+        updateModelBarLive();
+      }
+    } catch (_) {}
+  }
+  function updateModelBarLive() {
+    document.querySelectorAll("#yta-panel .yta-usagepill").forEach((elU) => {
+      const st = quickModelInfo.usageStats || { reqs: 0, inTok: 0, outTok: 0 };
+      const tot = (st.inTok || 0) + (st.outTok || 0);
+      elU.textContent = `${t("usageDay")}: ${st.reqs || 0} ${t("reqShort")} · ${fmtTok(tot)} ${t("tokShort")}`;
+    });
+  }
+  function buildModelUsageBar() {
+    const row = el("div", "yta-mbar");
+    const sel = el("select", "yta-msel");
+    sel.title = t("quickModel");
+    const opts = quickModelInfo.options && quickModelInfo.options.length
+      ? quickModelInfo.options
+      : [{ value: "", label: "Avto" }];
+    opts.forEach((o) => {
+      const op = document.createElement("option");
+      op.value = o.value;
+      op.textContent = o.label;
+      if (o.value === (quickModelInfo.quickModel || "")) op.selected = true;
+      sel.append(op);
+    });
+    sel.onchange = async () => {
+      try {
+        const r = await chrome.runtime.sendMessage({ type: "set-quick-model", value: sel.value });
+        if (r && Array.isArray(r.options)) quickModelInfo = r;
+        showToast(sel.options[sel.selectedIndex]?.textContent || sel.value || "Avto", "fwd");
+      } catch (_) {}
+    };
+    const st = quickModelInfo.usageStats || { reqs: 0, inTok: 0, outTok: 0 };
+    const pill = el("span", "yta-usagepill", `${t("usageDay")}: ${st.reqs || 0} ${t("reqShort")} · ${fmtTok((st.inTok || 0) + (st.outTok || 0))} ${t("tokShort")}`);
+    row.append(sel, pill);
+    return row;
+  }
+
+  function persistBookmarks() { chrome.storage.local.set({ bookmarks }).catch(() => {}); }
+  function persistVideoIndex() { chrome.storage.local.set({ videoIndex }).catch(() => {}); }
+  function persistPinned() { chrome.storage.local.set({ pinnedVideos }).catch(() => {}); }
+  function touchVideoIndex(vid) {
+    if (!vid) return;
+    const pc = pageContext();
+    const prev = videoIndex[vid] || {};
+    const title = (videoMeta && videoMeta.title) || pc.title || prev.title || vid;
+    const channel = (videoMeta && videoMeta.author) || pc.channel || prev.channel || "";
+    const bmCount = (bookmarks[vid] || []).length;
+    const chatCount = chat.filter((m) => m.role === "user" && !m.failed).length;
+    const hasSum = !!(sumStore.summary && sumStore.summary.text);
+    if (!hasSum && !chatCount && !bmCount) {
+      if (videoIndex[vid]) { delete videoIndex[vid]; persistVideoIndex(); }
+      return;
+    }
+    videoIndex[vid] = { vid, title, channel, updatedAt: Date.now(), hasSum, chatCount, bmCount };
+    // Eng ko'pi 80 ta video indeksda saqlanadi
+    const ks = Object.keys(videoIndex);
+    if (ks.length > 80) {
+      ks.sort((a, b) => (videoIndex[a].updatedAt || 0) - (videoIndex[b].updatedAt || 0)).slice(0, ks.length - 80).forEach((k) => delete videoIndex[k]);
+    }
+    persistVideoIndex();
+  }
+  function addBookmark(note = "", aiText = "") {
+    const vid = getVideoId();
+    if (!vid) return;
+    const v = getVideoEl();
+    const sec = v ? Math.floor(v.currentTime) : 0;
+    const list = Array.isArray(bookmarks[vid]) ? bookmarks[vid] : [];
+    const curLine = transcript && transcript.length
+      ? (transcript.slice().reverse().find((x) => x.t <= sec + 0.5)?.text || "")
+      : "";
+    list.push({
+      id: "bm_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      t: sec,
+      note: String(note || "").trim(),
+      text: String(aiText || curLine || "").slice(0, 600),
+      createdAt: Date.now(),
+    });
+    list.sort((a, b) => a.t - b.t);
+    bookmarks[vid] = list;
+    persistBookmarks();
+    touchVideoIndex(vid);
+    showToast(`${t("bmSaved")} [${fmt(sec)}]`, "fwd");
+    if (showLibrary) renderLibrary();
+  }
+  function deleteBookmark(vid, id) {
+    if (!bookmarks[vid]) return;
+    bookmarks[vid] = bookmarks[vid].filter((b) => b.id !== id);
+    if (!bookmarks[vid].length) delete bookmarks[vid];
+    persistBookmarks();
+    if (vid === getVideoId()) touchVideoIndex(vid);
+    else if (videoIndex[vid]) { videoIndex[vid].bmCount = (bookmarks[vid] || []).length; persistVideoIndex(); }
+    if (showLibrary) renderLibrary();
+  }
+  async function exportVideoFullMd(vid) {
+    const info = videoIndex[vid] || { vid, title: vid, channel: "" };
+    const ks = [sumKey(vid, lang, "summary"), sumKey(vid, "uz", "summary"), sumKey(vid, "ru", "summary"), sumKey(vid, "en", "summary"), `chat:${vid}`];
+    const data = await chrome.storage.local.get(ks);
+    const sumRaw = ks.slice(0, 4).map((k) => data[k]).find(Boolean);
+    const sumTxt = typeof sumRaw === "string" ? sumRaw : (sumRaw && sumRaw.text) || "";
+    const chList = Array.isArray(data[`chat:${vid}`]) ? data[`chat:${vid}`] : [];
+    const bmList = Array.isArray(bookmarks[vid]) ? bookmarks[vid] : [];
+    const url = `https://www.youtube.com/watch?v=${vid}`;
+    const lines = [
+      "---",
+      `title: "${String(info.title || vid).replace(/"/g, "'")}"`,
+      `channel: "${String(info.channel || "").replace(/"/g, "'")}"`,
+      `url: ${url}`,
+      `exported: ${new Date().toISOString().slice(0, 10)}`,
+      "---",
+      "",
+      `# ${info.title || vid}`,
+      "",
+    ];
+    if (bmList.length) {
+      lines.push(`## ${t("bmTitle")}`, "");
+      bmList.forEach((b) => {
+        lines.push(`- [${fmt(b.t)}](${url}&t=${b.t}s) ${b.note ? `**${b.note}** — ` : ""}${linkifyTimestampsMd(b.text || "", vid)}`);
+      });
+      lines.push("");
+    }
+    if (sumTxt) lines.push(`## ${t("smSummary")}`, "", linkifyTimestampsMd(sumTxt, vid), "");
+    if (chList.length) {
+      lines.push("## Q&A", "");
+      chList.forEach((m) => {
+        lines.push(m.role === "user" ? `### Savol\n${m.content}\n` : `### Javob\n${linkifyTimestampsMd(m.content, vid)}\n`);
+      });
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const a = document.createElement("a");
+    const safe = String(info.title || vid).replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || vid;
+    a.href = URL.createObjectURL(blob);
+    a.download = `${safe} - Notes.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  const isPinnedVid = (vid) => pinnedVideos.some((p) => p.vid === vid);
+  async function togglePinVideo(vidOverride) {
+    const vid = vidOverride || getVideoId();
+    if (!vid) return;
+    if (isPinnedVid(vid)) {
+      pinnedVideos = pinnedVideos.filter((p) => p.vid !== vid);
+      persistPinned();
+      showToast(t("pinRemoved"), "back");
+      render();
+      if (showLibrary) renderLibrary();
+      return;
+    }
+    if (pinnedVideos.length >= 3) { showToast(t("pinMaxVids"), "back"); return; }
+    let summary = "";
+    let title = vid, channel = "";
+    if (vid === getVideoId()) {
+      const pc = pageContext();
+      title = (videoMeta && videoMeta.title) || pc.title || vid;
+      channel = (videoMeta && videoMeta.author) || pc.channel || "";
+      summary = (sumStore.summary && sumStore.summary.text) || (transcript && transcript.length ? transcript.slice(0, 80).map((x) => `[${fmt(x.t)}] ${x.text}`).join(" ") : "");
+    } else {
+      const info = videoIndex[vid] || {};
+      title = info.title || vid; channel = info.channel || "";
+      const ks = [sumKey(vid, lang, "summary"), sumKey(vid, "uz", "summary"), sumKey(vid, "ru", "summary"), sumKey(vid, "en", "summary")];
+      const o = await chrome.storage.local.get(ks);
+      const raw = ks.map((k) => o[k]).find(Boolean);
+      summary = typeof raw === "string" ? raw : (raw && raw.text) || "";
+    }
+    if (!summary) { showToast(t("pinNeedSum"), "back"); return; }
+    pinnedVideos.push({ vid, title, channel, summary: summary.slice(0, 6000), savedAt: Date.now() });
+    persistPinned();
+    showToast(t("pinAdded"), "fwd");
+    render();
+    if (showLibrary) renderLibrary();
+  }
+
+  // Video ustida aniq sohani qirqib olish (Region Crop)
+  function startRegionCrop() {
+    if (attachedFrames.length >= 4) { showToast(t("pinMax"), "back"); return; }
+    const v = getVideoEl();
+    if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) { showToast(t("pinFail"), "back"); return; }
+    const rect = v.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) { showToast(t("pinFail"), "back"); return; }
+    const wasPlaying = !v.paused;
+    if (wasPlaying) v.pause();
+
+    const old = document.getElementById("yta-crop-ov");
+    if (old) old.remove();
+    const ov = el("div");
+    ov.id = "yta-crop-ov";
+    ov.style.cssText = `left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;`;
+    const hint = el("div", "yta-crophint", t("cropHint"));
+    const box = el("div", "yta-cropbox");
+    ov.append(hint, box);
+    (document.fullscreenElement || document.documentElement).append(ov);
+
+    let sx = 0, sy = 0, dragging = false;
+    const cleanup = (resume) => {
+      ov.remove();
+      document.removeEventListener("keydown", onKey, true);
+      if (resume && wasPlaying && v.paused) v.play().catch(() => {});
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cleanup(true); showToast(t("cropCancel"), "back"); }
+    };
+    document.addEventListener("keydown", onKey, true);
+
+    ov.onmousedown = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      dragging = true;
+      sx = clamp(e.clientX - rect.left, 0, rect.width);
+      sy = clamp(e.clientY - rect.top, 0, rect.height);
+      box.style.display = "block";
+      box.style.left = sx + "px"; box.style.top = sy + "px";
+      box.style.width = "0px"; box.style.height = "0px";
+    };
+    ov.onmousemove = (e) => {
+      if (!dragging) return;
+      const cx = clamp(e.clientX - rect.left, 0, rect.width);
+      const cy = clamp(e.clientY - rect.top, 0, rect.height);
+      box.style.left = Math.min(sx, cx) + "px";
+      box.style.top = Math.min(sy, cy) + "px";
+      box.style.width = Math.abs(cx - sx) + "px";
+      box.style.height = Math.abs(cy - sy) + "px";
+    };
+    ov.onmouseup = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const cx = clamp(e.clientX - rect.left, 0, rect.width);
+      const cy = clamp(e.clientY - rect.top, 0, rect.height);
+      const rx = Math.min(sx, cx), ry = Math.min(sy, cy);
+      const rw = Math.abs(cx - sx), rh = Math.abs(cy - sy);
+      cleanup(false);
+      if (rw < 16 || rh < 16) { if (wasPlaying) v.play().catch(() => {}); return; }
+      try {
+        // Video obyektining haqiqiy video kontent maydoni (object-fit: contain nisbatini hisobga olamiz)
+        const vRatio = v.videoWidth / v.videoHeight;
+        const rRatio = rect.width / rect.height;
+        let renW = rect.width, renH = rect.height, offX = 0, offY = 0;
+        if (rRatio > vRatio) { renW = rect.height * vRatio; offX = (rect.width - renW) / 2; }
+        else { renH = rect.width / vRatio; offY = (rect.height - renH) / 2; }
+        const sxV = clamp(((rx - offX) / renW) * v.videoWidth, 0, v.videoWidth - 1);
+        const syV = clamp(((ry - offY) / renH) * v.videoHeight, 0, v.videoHeight - 1);
+        const swV = clamp((rw / renW) * v.videoWidth, 8, v.videoWidth - sxV);
+        const shV = clamp((rh / renH) * v.videoHeight, 8, v.videoHeight - syV);
+        const scale = Math.min(1, 1400 / Math.max(swV, shV));
+        const cw = Math.max(16, Math.round(swV * scale)), ch = Math.max(16, Math.round(shV * scale));
+        const c = document.createElement("canvas");
+        c.width = cw; c.height = ch;
+        c.getContext("2d").drawImage(v, sxV, syV, swV, shV, 0, 0, cw, ch);
+        const url = c.toDataURL("image/jpeg", 0.9);
+        const data = url.split(",")[1];
+        if (!data) throw new Error("empty");
+        attachedFrames.push({ mimeType: "image/jpeg", data, at: `${fmt(v.currentTime)} ✂`, thumb: url });
+        showToast(t("cropDone"), "fwd");
+        render();
+      } catch (_) {
+        showToast(t("pinFail"), "back");
+      }
+    };
+  }
+
+  // Ovozda o'qib berish (TTS) — videoni avto pauza/davom ettirish bilan
+  function stopTts(resume = true) {
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+    const had = !!ttsActiveKey;
+    ttsActiveKey = "";
+    if (resume && had && ttsWasPlaying) {
+      const v = getVideoEl();
+      if (v && v.paused) v.play().catch(() => {});
+    }
+    ttsWasPlaying = false;
+    document.querySelectorAll("#yta-panel .yta-tts.on").forEach((b) => b.classList.remove("on"));
+  }
+  function toggleTts(key, rawText) {
+    if (!window.speechSynthesis) { showToast(t("voiceNoSup"), "back"); return; }
+    if (ttsActiveKey === key) { stopTts(true); return; }
+    stopTts(false);
+    const clean = String(rawText || "")
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/\[?\b\d{1,2}:\d{2}(?::\d{2})?\b\]?/g, " ")
+      .replace(/[*_`#>|]+/g, " ")
+      .replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    const v = getVideoEl();
+    if (v && !v.paused) { ttsWasPlaying = true; v.pause(); }
+    ttsActiveKey = key;
+    const u = new SpeechSynthesisUtterance(clean.slice(0, 4500));
+    const bcp = { uz: "uz-UZ", ru: "ru-RU", en: "en-US" }[lang] || "en-US";
+    u.lang = bcp;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const match = voices.find((vo) => vo.lang && vo.lang.toLowerCase().startsWith(bcp.slice(0, 2)));
+    if (match) u.voice = match;
+    u.onend = () => stopTts(true);
+    u.onerror = () => stopTts(true);
+    window.speechSynthesis.speak(u);
+    document.querySelectorAll(`#yta-panel .yta-tts[data-k="${CSS.escape(key)}"]`).forEach((b) => b.classList.add("on"));
+  }
+
+  // Ovozli kiritish (Mikrofon — Web Speech API)
+  function stopVoiceInput() {
+    voiceListening = false;
+    if (speechRec) { try { speechRec.stop(); } catch (_) {} speechRec = null; }
+    document.querySelectorAll("#yta-panel .yta-mic.on").forEach((b) => b.classList.remove("on"));
+  }
+  function toggleVoiceInput(taEl, fitFn, sendBtn) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { showToast(t("voiceNoSup"), "back"); return; }
+    if (voiceListening) { stopVoiceInput(); return; }
+    const baseText = taEl.value ? taEl.value.trimEnd() + " " : "";
+    try {
+      const rec = new SR();
+      rec.lang = { uz: "uz-UZ", ru: "ru-RU", en: "en-US" }[lang] || "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+      speechRec = rec;
+      voiceListening = true;
+      document.querySelectorAll("#yta-panel .yta-mic").forEach((b) => b.classList.add("on"));
+      rec.onresult = (ev) => {
+        let str = "";
+        for (let i = 0; i < ev.results.length; i++) str += ev.results[i][0].transcript;
+        taEl.value = baseText + str;
+        draft = taEl.value;
+        fitFn();
+        sendBtn.classList.toggle("ready", !!draft.trim() && !pending.qa);
+      };
+      rec.onerror = (ev) => {
+        stopVoiceInput();
+        if (ev.error !== "aborted" && ev.error !== "no-speech") showToast(t("voiceErr") + ": " + ev.error, "back");
+      };
+      rec.onend = () => stopVoiceInput();
+      rec.start();
+    } catch (_) {
+      stopVoiceInput();
+      showToast(t("voiceErr"), "back");
+    }
+  }
+
   function sumKey(id, l, m) { return m === "summary" ? `sum:${id}:${l}` : `sum:${id}:${l}:${m}`; }
   function saveChat(vid) {
     if (!vid) return;
     const clean = chat
       .filter((m) => !m.failed && (m.role === "user" || m.role === "assistant"))
       .slice(-30)
-      .map(({ role, content, sources, model, vision, visionCount, nativeVideo, followups }) => ({ role, content, sources, model, vision, visionCount, nativeVideo, followups }));
+      .map(({ role, content, sources, model, vision, visionCount, nativeVideo, followups, tok }) => ({ role, content, sources, model, vision, visionCount, nativeVideo, followups, tok }));
     if (clean.length) saveCache(`chat:${vid}`, clean);
     else chrome.storage.local.remove(`chat:${vid}`).catch(() => {});
+    touchVideoIndex(vid);
   }
   async function loadCached() {
     const id = getVideoId();
@@ -2949,10 +3626,13 @@ async function checkUpdate(force = false) {
     pending.summary = 0;
     if (r.error) summaryError = errText(r);
     else {
-      const entry = { text: r.text, sources: r.sources || [], model: r.model || "", nativeVideo: !!r.nativeVideo };
+      const tok = r.usage ? (r.usage.totalTok || ((r.usage.inTok || 0) + (r.usage.outTok || 0))) : 0;
+      const entry = { text: r.text, sources: r.sources || [], model: r.model || "", nativeVideo: !!r.nativeVideo, tok };
       sumStore[sm] = entry;
       if (sm === "summary") summaryText = r.text;
-      saveCache(sumKey(vid, lang, sm), sm === "summary" && !entry.sources.length && !entry.nativeVideo ? r.text : entry);
+      if (r.usageStats) { quickModelInfo.usageStats = r.usageStats; updateModelBarLive(); }
+      saveCache(sumKey(vid, lang, sm), sm === "summary" && !entry.sources.length && !entry.nativeVideo && !tok ? r.text : entry);
+      touchVideoIndex(vid);
     }
     maybeStopTick();
     render();
@@ -3138,11 +3818,14 @@ async function checkUpdate(force = false) {
       userMsg.failed = true;
       chat.push({ role: "error", content: errText(r), retry: q, retryOf: userMsg });
     } else {
+      const tokCount = r.usage ? (r.usage.totalTok || ((r.usage.inTok || 0) + (r.usage.outTok || 0))) : 0;
+      if (r.usageStats) { quickModelInfo.usageStats = r.usageStats; updateModelBarLive(); }
       chat.push({
         role: "assistant",
         content: parsed.content,
         sources: r.sources || [],
         model: r.model || "",
+        tok: tokCount,
         vision: frames.length > 0,
         visionCount: frames.length,
         nativeVideo: !!r.nativeVideo,
@@ -3290,9 +3973,17 @@ async function checkUpdate(force = false) {
     if (settingsUI && settingsUI.openGroup) settingsUI.openGroup("upd", true);
   };
   title.append(logo(22, 16), el("span", null, "YT Assistant"), verEl);
+  const headAct = el("div", "yta-hact");
+  const bmHeadBtn = el("button", "yta-ib");
+  bmHeadBtn.append(icon("bookmark", 17));
+  bmHeadBtn.onclick = () => addBookmark();
+  const libHeadBtn = el("button", "yta-ib");
+  libHeadBtn.append(icon("book", 17));
+  libHeadBtn.onclick = () => setLibrary(!showLibrary);
   const xBtn = el("button", "yta-ib yta-x");
   xBtn.append(icon("x", 20));
-  head.append(title, xBtn);
+  headAct.append(bmHeadBtn, libHeadBtn, xBtn);
+  head.append(title, headAct);
 
   const tabsBox = el("div", "yta-tabs");
   const tabBtns = ["summary", "qa", "text"].map((id) => {
@@ -3331,11 +4022,20 @@ async function checkUpdate(force = false) {
   const sheetBody = el("div", "yta-sheetbody");
   const sheetFoot = el("div", "yta-sheetfoot");
   sheet.append(sheetHead, sheetBody, sheetFoot);
+  // Kutubxona va vaqt belgili eslatmalar paneli
+  const libDrawer = el("div", "yta-lib");
+  const libHead = el("div", "yta-sheethead");
+  const libTitleEl = el("div", "yta-sheettitle");
+  const libClose = el("button", "yta-ib yta-x");
+  libClose.append(icon("x", 20));
+  libHead.append(libTitleEl, libClose);
+  const libBody = el("div", "yta-libbody");
+  libDrawer.append(libHead, libBody);
   // overflow:hidden faqat clip da: podsvetka (tashqi yorug'lik) panelning o'zida kesilmaydi
   const clip = el("div", "yta-clip");
   const selPop = el("button", "yta-selpop");
   selPop.append(icon("sparkles", 13), el("span", null, ""));
-  clip.append(head, tabRow, sub, updBanner, body, foot, selPop, scrim, sheet);
+  clip.append(head, tabRow, sub, updBanner, body, foot, selPop, scrim, sheet, libDrawer);
   const grip = el("div", "yta-grip");
   grip.append(icon("grip", 16));
   const sizeBadge = el("div", "yta-sizebadge");
@@ -3382,13 +4082,101 @@ async function checkUpdate(force = false) {
   body.addEventListener("scroll", hideSelPop, { passive: true });
   document.addEventListener("mousedown", (e) => { if (!selPop.contains(e.target)) hideSelPop(); });
 
-  // Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap)
+  // Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap) + Interaktiv so'z tarjimasi (#yta-wpop)
   capOverlay = el("div");
   capOverlay.id = "yta-cap";
   const capTrEl = el("div", "yta-cap-tr");
   const capOrigEl = el("div", "yta-cap-orig");
   capOverlay.append(capTrEl, capOrigEl);
   document.documentElement.append(capOverlay);
+
+  const wordPop = el("div");
+  wordPop.id = "yta-wpop";
+  document.documentElement.append(wordPop);
+  let wordWasPlaying = false;
+  function closeWordPop(resume = true) {
+    if (!wordPop.classList.contains("show")) return;
+    wordPop.classList.remove("show");
+    if (resume && wordWasPlaying) {
+      const v = getVideoEl();
+      if (v && v.paused) v.play().catch(() => {});
+    }
+    wordWasPlaying = false;
+  }
+  function speakShort(text, langHint) {
+    try {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (langHint) u.lang = langHint;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+  async function lookupCapWord(rawWord, sentence, anchorEl) {
+    const word = String(rawWord || "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").trim();
+    if (!word) return;
+    const v = getVideoEl();
+    if (v && !v.paused) { wordWasPlaying = true; v.pause(); }
+    const host = document.fullscreenElement || document.documentElement;
+    if (wordPop.parentElement !== host) host.append(wordPop);
+    const rect = anchorEl.getBoundingClientRect();
+    const px = clamp(rect.left + rect.width / 2, 160, Math.max(170, innerWidth - 160));
+    const py = Math.max(18, rect.top - 10);
+    wordPop.style.left = px + "px";
+    wordPop.style.top = py + "px";
+
+    const renderPop = (bodyText, loading = false) => {
+      wordPop.replaceChildren();
+      const hd = el("div", "yta-wph");
+      const wTitle = el("strong", "yta-wpw", word);
+      const spk = el("button", "yta-wpb");
+      spk.title = t("wordSpeak");
+      spk.append(icon("volume", 14));
+      spk.onclick = (e) => { e.stopPropagation(); speakShort(word); };
+      const cls = el("button", "yta-wpb", "×");
+      cls.onclick = (e) => { e.stopPropagation(); closeWordPop(true); };
+      hd.append(wTitle, spk, cls);
+      const bd = el("div", "yta-wpbdy" + (loading ? " mut" : ""), bodyText);
+      wordPop.append(hd, bd);
+      wordPop.classList.add("show");
+    };
+
+    const ck = `${lang}:${word.toLowerCase()}:${sentence.slice(0, 80)}`;
+    if (wordCache.has(ck)) { renderPop(wordCache.get(ck), false); return; }
+    renderPop(t("wordLoading"), true);
+    const r = await callBg(
+      PROMPTS[lang].wordLookup,
+      [{ role: "user", content: `Word: "${word}"\nSentence: "${sentence}"` }],
+      { maxOut: 220, eco: true, think: "low", fb: 15000 }
+    );
+    if (!wordPop.classList.contains("show")) return;
+    if (r && r.text) {
+      wordCache.set(ck, r.text.trim());
+      if (wordCache.size > 120) wordCache.delete(wordCache.keys().next().value);
+      renderPop(r.text.trim(), false);
+    } else {
+      renderPop((r && r.error) || t("wordErr"), false);
+    }
+  }
+  document.addEventListener("mousedown", (e) => {
+    if (wordPop.classList.contains("show") && !wordPop.contains(e.target) && !capOverlay.contains(e.target)) {
+      closeWordPop(false);
+    }
+  });
+  function renderCapLine(node, text, clickable) {
+    if (!clickable) { node.textContent = text; return; }
+    node.replaceChildren();
+    String(text || "").split(/(\s+)/).forEach((tok) => {
+      if (!tok) return;
+      if (/^\s+$/.test(tok) || !/[\p{L}\p{N}]/u.test(tok)) {
+        node.append(document.createTextNode(tok));
+      } else {
+        const sp = el("span", "yta-cword", tok);
+        sp.onclick = (e) => { e.stopPropagation(); lookupCapWord(tok, text, sp); };
+        node.append(sp);
+      }
+    });
+  }
   function placeCap() {
     if (!capOverlay) return;
     const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player");
@@ -3397,7 +4185,7 @@ async function checkUpdate(force = false) {
     if (capOverlay.parentElement !== host) host.append(capOverlay);
   }
   function ensureOverlayTranslation() {
-    if (capMode === "off" || !transcript) return;
+    if (capMode === "off" || !transcript || isAiSub) return;
     const target = trLang !== "orig" ? trLang : lang;
     const go = async () => {
       if (!trStore[target]) await loadTrCache(target);
@@ -3406,11 +4194,13 @@ async function checkUpdate(force = false) {
     };
     go();
   }
+  let lastCapSig = "";
   function updateCapOverlay() {
     if (!capOverlay) return;
     const v = getVideoEl();
     if (capMode === "off" || !getVideoId() || !v || !transcript || !transcript.length) {
       capOverlay.classList.remove("show");
+      lastCapSig = "";
       return;
     }
     placeCap();
@@ -3430,12 +4220,121 @@ async function checkUpdate(force = false) {
     const trLine = bi >= 0 && trStore[target]?.lines?.[bi] ? trStore[target].lines[bi] : "";
     const origLine = oi >= 0 ? transcript[oi].text : bi >= 0 ? blocks[bi].text : "";
     const mainText = trLine || origLine;
-    if (!mainText) { capOverlay.classList.remove("show"); return; }
-    capTrEl.textContent = mainText;
+    if (!mainText) { capOverlay.classList.remove("show"); lastCapSig = ""; return; }
     const showOrig = capMode === "bi" && !!trLine && !!origLine && origLine !== trLine;
-    capOrigEl.textContent = showOrig ? origLine : "";
-    capOrigEl.style.display = showOrig ? "" : "none";
+    const sig = `${capLookup ? 1 : 0}|${mainText}|${showOrig ? origLine : ""}`;
+    capOverlay.classList.toggle("lookup", capLookup);
+    if (sig !== lastCapSig) {
+      lastCapSig = sig;
+      renderCapLine(capTrEl, mainText, capLookup && !showOrig);
+      if (showOrig) renderCapLine(capOrigEl, origLine, capLookup);
+      else capOrigEl.textContent = "";
+      capOrigEl.style.display = showOrig ? "" : "none";
+    }
     capOverlay.classList.add("show");
+  }
+
+  // ---------- SponsorBlock: timeline belgilari va avto-o'tkazish ----------
+  const SB_COLORS = {
+    sponsor: "#22c55e", selfpromo: "#eab308", intro: "#06b6d4", outro: "#3b82f6", interaction: "#d946ef",
+  };
+  const sbCatName = (c) => ({
+    sponsor: t("sbSponsor"), selfpromo: t("sbSelfpromo"), intro: t("sbIntro"), outro: t("sbOutro"), interaction: t("sbInteraction"),
+  }[c] || c);
+  const sbSkipPill = el("button", "yta-sbskip");
+  sbSkipPill.type = "button";
+  document.documentElement.append(sbSkipPill);
+  let sbActiveManual = null;
+  sbSkipPill.onclick = () => {
+    const v = getVideoEl();
+    if (v && sbActiveManual) {
+      sbSkippedSet.add(sbActiveManual.uuid);
+      v.currentTime = sbActiveManual.end;
+      sbSkipPill.classList.remove("show");
+      sbActiveManual = null;
+    }
+  };
+  function clearSbMarkers() {
+    document.querySelectorAll(".yta-sb-mark").forEach((n) => n.remove());
+    sbSkipPill.classList.remove("show");
+    sbActiveManual = null;
+  }
+  function paintSbMarkers() {
+    document.querySelectorAll(".yta-sb-mark").forEach((n) => n.remove());
+    if (!sbOn || !sbSegments.length) return;
+    const bar = document.querySelector(".ytp-progress-list");
+    const v = getVideoEl();
+    const dur = (v && v.duration && isFinite(v.duration) ? v.duration : 0) || (videoMeta && videoMeta.length) || 0;
+    if (!bar || !dur) return;
+    sbSegments.forEach((seg) => {
+      const left = clamp((seg.start / dur) * 100, 0, 100);
+      const width = clamp(((seg.end - seg.start) / dur) * 100, 0.3, 100 - left);
+      const m = el("div", "yta-sb-mark");
+      m.style.left = left.toFixed(3) + "%";
+      m.style.width = width.toFixed(3) + "%";
+      m.style.background = SB_COLORS[seg.category] || "#22c55e";
+      m.title = `${sbCatName(seg.category)} (${fmt(seg.start)}–${fmt(seg.end)})`;
+      bar.append(m);
+    });
+  }
+  async function loadSponsorBlock(vid) {
+    clearSbMarkers();
+    sbSegments = [];
+    sbSkippedSet = new Set();
+    if (!sbOn || !vid) return;
+    sbLastVid = vid;
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "sponsorblock", vid, categories: sbCats });
+      if (vid !== getVideoId() || !sbOn) return;
+      sbSegments = (r && Array.isArray(r.segments)) ? r.segments : [];
+      paintSbMarkers();
+      setTimeout(paintSbMarkers, 1500);
+    } catch (_) {}
+  }
+  function showSbUndoToast(seg, fromSec) {
+    if (!toast) return;
+    const dur = Math.max(1, Math.round(seg.end - fromSec));
+    toast.replaceChildren(
+      el("span", null, t("sbSkipped").replace("{cat}", sbCatName(seg.category)).replace("{s}", String(dur))),
+      (() => {
+        const ub = el("button", "yta-tundo", t("sbUndo"));
+        ub.onclick = (e) => {
+          e.stopPropagation();
+          const v = getVideoEl();
+          if (v) v.currentTime = Math.max(0, fromSec);
+          toast.classList.remove("show");
+        };
+        return ub;
+      })()
+    );
+    toast.dataset.dir = "fwd";
+    toast.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toast.classList.remove("show"), 4200);
+  }
+  function checkSponsorBlock(v) {
+    if (!sbOn || !sbSegments.length || !v) {
+      if (sbSkipPill.classList.contains("show")) sbSkipPill.classList.remove("show");
+      return;
+    }
+    const cur = v.currentTime;
+    const seg = sbSegments.find((s) => cur >= s.start && cur < s.end - 0.4);
+    if (!seg) {
+      if (sbSkipPill.classList.contains("show")) { sbSkipPill.classList.remove("show"); sbActiveManual = null; }
+      return;
+    }
+    if (sbSkippedSet.has(seg.uuid)) return;
+    if (sbAuto) {
+      sbSkippedSet.add(seg.uuid);
+      v.currentTime = seg.end;
+      showSbUndoToast(seg, cur);
+    } else {
+      const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player") || document.documentElement;
+      if (sbSkipPill.parentElement !== player) player.append(sbSkipPill);
+      sbActiveManual = seg;
+      sbSkipPill.textContent = t("sbSkipBtn").replace("{cat}", sbCatName(seg.category));
+      sbSkipPill.classList.add("show");
+    }
   }
   // Matn tabida video bilan joriy qatorni sinxron yoritish
   let lastCurRow = null;
@@ -3635,7 +4534,13 @@ async function checkUpdate(force = false) {
   function chatNodes() {
     const wrap = el("div", "yta-chat");
     if (!transcript && transcriptError) {
-      wrap.append(el("div", "yta-notice", t("noCapsBanner")));
+      const nt = el("div", "yta-notice");
+      nt.append(el("span", null, t("noCapsBanner") + " "));
+      const aiL = el("button", "yta-inlinebtn", "✨ " + t("genAiSub"));
+      aiL.disabled = aiSubBusy;
+      aiL.onclick = () => { tab = "text"; tabIdx = 2; generateAiSubtitles(false); };
+      nt.append(aiL);
+      wrap.append(nt);
     }
     if (!chat.length && !pending.qa) {
       wrap.append(el("div", "yta-empty", t("qaEmpty")));
@@ -3644,6 +4549,12 @@ async function checkUpdate(force = false) {
         const c = el("button", "yta-chipq", t(k));
         c.style.setProperty("--i", String(n));
         c.onclick = () => runQuestion(t(k));
+        chips.append(c);
+      });
+      customPrompts.slice(0, 4).forEach((p, n) => {
+        const c = el("button", "yta-chipq yta-chipcp", "✦ " + p.label);
+        c.style.setProperty("--i", String(n + 5));
+        c.onclick = () => runQuestion(p.prompt);
         chips.append(c);
       });
       wrap.append(chips);
@@ -3710,10 +4621,22 @@ async function checkUpdate(force = false) {
           b.append(src);
         }
         const act = el("div", "yta-actrow");
-        if (m.model || m.vision || m.nativeVideo) {
+        if (m.model || m.vision || m.nativeVideo || m.tok) {
           const vTag = (m.nativeVideo ? "🎥 " : "") + (m.vision ? (m.visionCount > 1 ? `👁×${m.visionCount} ` : "👁 ") : "");
-          act.append(el("span", "yta-modeltag", vTag + (m.model || "")));
+          const tTag = m.tok ? ` · ${fmtTok(m.tok)} ${t("tokShort")}` : "";
+          act.append(el("span", "yta-modeltag", vTag + (m.model || "") + tTag));
         }
+        const ttsKey = `qa:${i}`;
+        const ttsB = el("button", "yta-copy yta-tts" + (ttsActiveKey === ttsKey ? " on" : ""));
+        ttsB.dataset.k = ttsKey;
+        ttsB.title = ttsActiveKey === ttsKey ? t("ttsStop") : t("ttsPlay");
+        ttsB.append(icon("volume", 13));
+        ttsB.onclick = (e) => { e.stopPropagation(); toggleTts(ttsKey, m.content); };
+        const bmB = el("button", "yta-copy");
+        bmB.title = t("bmAdd");
+        bmB.append(icon("bookmark", 13));
+        bmB.onclick = (e) => { e.stopPropagation(); addBookmark("", m.content); };
+        act.append(ttsB, bmB);
         if (i === lastBotIdx && !pending.qa) {
           const rg = el("button", "yta-copy");
           rg.title = t("regenMsg");
@@ -4170,7 +5093,30 @@ async function checkUpdate(force = false) {
         () => capMode,
         (v) => { capMode = v; save({ capMode }); ensureOverlayTranslation(); updateCapOverlay(); syncAll(); if (isOpen() && tab === "text") render(); }
       )),
-      el("div", "yta-hint yta-pad", t("capHint"))
+      el("div", "yta-hint yta-pad", t("capHint")),
+      subLabel(t("capLookup")),
+      hintRow(t("capLookupHint"), switchCtl(() => capLookup, () => { capLookup = !capLookup; save({ capLookup }); lastCapSig = ""; updateCapOverlay(); syncAll(); })),
+      subLabel(t("sSponsor")),
+      hintRow(t("sbHint"), switchCtl(() => sbOn, () => { sbOn = !sbOn; save({ sbOn }); if (sbOn) loadSponsorBlock(getVideoId()); else clearSbMarkers(); syncAll(); })),
+      hintRow(t("sbAuto"), switchCtl(() => sbAuto, () => { sbAuto = !sbAuto; save({ sbAuto }); syncAll(); })),
+      (() => {
+        const cats = [["sponsor", "sbSponsor"], ["selfpromo", "sbSelfpromo"], ["intro", "sbIntro"], ["outro", "sbOutro"], ["interaction", "sbInteraction"]];
+        const cg = el("div", "yta-chipgrid");
+        const cbs = cats.map(([cid, lkey]) => {
+          const b2 = el("button", "yta-fontb", t(lkey));
+          b2.onclick = () => {
+            if (sbCats.includes(cid)) sbCats = sbCats.filter((x) => x !== cid);
+            else sbCats = [...sbCats, cid];
+            save({ sbCats });
+            if (sbOn) loadSponsorBlock(getVideoId());
+            syncAll();
+          };
+          cg.append(b2);
+          return [cid, b2];
+        });
+        add({ node: cg, sync: () => cbs.forEach(([cid, b2]) => b2.classList.toggle("on", sbCats.includes(cid))) });
+        return cg;
+      })()
     );
     // Tablo ko'rinishi
     const hmode = add(segCtl(
@@ -4301,6 +5247,56 @@ async function checkUpdate(force = false) {
     // Internet qidiruvi va kadrni ko'rish (Vision)
     sec(t("sSearch"), hintRow(t("sSearchHint"), switchCtl(() => useSearch, () => { useSearch = !useSearch; save({ useSearch }); syncAll(); })));
     sec(t("sVision"), hintRow(t("sVisionHint"), switchCtl(() => useVision, () => { useVision = !useVision; save({ useVision }); syncAll(); if (isOpen() && tab === "qa") render(); })));
+    // Shaxsiy AI uslubi va shablonlar (Custom Prompts)
+    const styleTa = el("textarea", "yta-styleta");
+    styleTa.rows = 2;
+    styleTa.placeholder = t("userStylePh");
+    styleTa.value = userStyle;
+    styleTa.onkeydown = (e) => e.stopPropagation();
+    styleTa.onchange = () => { userStyle = styleTa.value.trim(); save({ userStyle }); showToast(t("cfgImported").split(" ")[0] || "OK", "fwd"); };
+    add({ node: styleTa, sync: () => { if (document.activeElement !== styleTa) styleTa.value = userStyle; } });
+    sec(t("userStyleLbl"), styleTa);
+
+    const cpWrap = el("div", "yta-cpwrap");
+    const cpList = el("div", "yta-cplist");
+    const paintCpList = () => {
+      cpList.replaceChildren();
+      customPrompts.forEach((p, idx) => {
+        const r = el("div", "yta-cpitem");
+        const inf = el("div", "yta-cpinf");
+        inf.append(el("strong", null, p.label), el("span", null, p.prompt));
+        const del = el("button", "yta-ib yta-cpdel");
+        del.title = t("presetDel");
+        del.append(icon("x", 13));
+        del.onclick = () => {
+          customPrompts = customPrompts.filter((_, j) => j !== idx);
+          save({ customPrompts });
+          paintCpList();
+          if (isOpen() && tab === "qa") render();
+        };
+        r.append(inf, del);
+        cpList.append(r);
+      });
+    };
+    const cpName = el("input", "yta-cpin");
+    cpName.type = "text"; cpName.placeholder = t("presetNamePh");
+    cpName.onkeydown = (e) => e.stopPropagation();
+    const cpPrompt = el("textarea", "yta-styleta");
+    cpPrompt.rows = 2; cpPrompt.placeholder = t("presetTextPh");
+    cpPrompt.onkeydown = (e) => e.stopPropagation();
+    const cpAdd = el("button", "yta-wide", "+ " + t("presetAdd"));
+    cpAdd.onclick = () => {
+      const lbl = cpName.value.trim(), pr = cpPrompt.value.trim();
+      if (!lbl || !pr) return;
+      customPrompts = [...customPrompts, { id: "p_" + Date.now(), label: lbl.slice(0, 40), prompt: pr.slice(0, 600) }];
+      save({ customPrompts });
+      cpName.value = ""; cpPrompt.value = "";
+      paintCpList();
+      if (isOpen() && tab === "qa") render();
+    };
+    cpWrap.append(cpList, cpName, cpPrompt, cpAdd);
+    add({ node: cpWrap, sync: paintCpList });
+    sec(t("customPrompts"), cpWrap);
 
     // Ichki yangilanish (GitHub)
     cur = G.upd;
@@ -4511,6 +5507,8 @@ async function checkUpdate(force = false) {
     xBtn.title = t("close");
     gearBtn.title = t("settings");
     grip.title = t("resizeT");
+    bmHeadBtn.title = t("bmAdd");
+    libHeadBtn.title = t("libTitle");
     const prevTop = body.scrollTop;
     body.replaceChildren();
     foot.replaceChildren();
@@ -4527,7 +5525,19 @@ async function checkUpdate(force = false) {
     if (transcript === null && !transcriptError) { body.append(el("div", "yta-empty", t("loadingSub"))); return; }
     if (transcriptError && tab === "text") {
       body.append(errBox(transcriptErrorText()));
+      if (aiSubErrMsg) body.append(errBox(aiSubErrMsg));
+      if (aiSubBusy) {
+        const w = el("div", "yta-wait");
+        w.append(spinner(15), el("span", "yta-wt", t("genAiSubBusy")));
+        body.append(w);
+      } else {
+        const aiB = el("button", "yta-primary yta-aisubbtn");
+        aiB.append(icon("wand", 16), el("span", null, t("genAiSub")));
+        aiB.onclick = () => generateAiSubtitles(false);
+        body.append(aiB);
+      }
       const rtb = el("button", "yta-wide", t("retrySub"));
+      rtb.disabled = aiSubBusy;
       rtb.onclick = () => { loadTranscript().then(() => { render(); ensureOverlayTranslation(); updateCapOverlay(); }); render(); };
       body.append(rtb);
       return;
@@ -4548,7 +5558,13 @@ async function checkUpdate(force = false) {
       const entry = sumStore[sumMode];
       const doc = el("div", "yta-doc");
       if (!transcript && transcriptError && !pending.summary) {
-        doc.append(el("div", "yta-notice", t("noCapsBanner")));
+        const nt = el("div", "yta-notice");
+        nt.append(el("span", null, t("noCapsBanner") + " "));
+        const aiL = el("button", "yta-inlinebtn", "✨ " + t("genAiSub"));
+        aiL.disabled = aiSubBusy;
+        aiL.onclick = () => { tab = "text"; tabIdx = 2; generateAiSubtitles(false); };
+        nt.append(aiL);
+        doc.append(nt);
       }
       if (pending.summary) {
         doc.classList.add("live");
@@ -4569,12 +5585,29 @@ async function checkUpdate(force = false) {
             doc.append(src);
           }
           const act = el("div", "yta-actrow");
-          if (entry.model || entry.nativeVideo) act.append(el("span", "yta-modeltag", (entry.nativeVideo ? "🎥 " : "") + (entry.model || "")));
+          if (entry.model || entry.nativeVideo || entry.tok) {
+            const tTag = entry.tok ? ` · ${fmtTok(entry.tok)} ${t("tokShort")}` : "";
+            act.append(el("span", "yta-modeltag", (entry.nativeVideo ? "🎥 " : "") + (entry.model || "") + tTag));
+          }
+          const sTtsKey = `sum:${sumMode}`;
+          const sTts = el("button", "yta-copy yta-tts" + (ttsActiveKey === sTtsKey ? " on" : ""));
+          sTts.dataset.k = sTtsKey;
+          sTts.title = ttsActiveKey === sTtsKey ? t("ttsStop") : t("ttsPlay");
+          sTts.append(icon("volume", 14));
+          sTts.onclick = () => toggleTts(sTtsKey, entry.text);
+          const sPin = el("button", "yta-copy" + (isPinnedVid(getVideoId()) ? " on" : ""));
+          sPin.title = isPinnedVid(getVideoId()) ? t("unpinVid") : t("pinVid");
+          sPin.append(icon("pin", 14));
+          sPin.onclick = () => togglePinVideo();
+          const sBm = el("button", "yta-copy");
+          sBm.title = t("bmAdd");
+          sBm.append(icon("bookmark", 14));
+          sBm.onclick = () => addBookmark(t("smSummary"), entry.text);
           const exp = el("button", "yta-copy");
           exp.title = t("exportMd");
           exp.append(icon("download", 14));
           exp.onclick = () => exportMarkdown("summary");
-          act.append(exp, copyBtn(() => entry.text));
+          act.append(sTts, sPin, sBm, exp, copyBtn(() => entry.text));
           doc.append(act);
         } else if (!summaryError) {
           const emptyKey = { summary: "summaryEmpty", chapters: "emptyChapters", factcheck: "emptyFact", study: "emptyStudy" }[sumMode];
@@ -4582,6 +5615,7 @@ async function checkUpdate(force = false) {
         }
       }
       body.append(doc);
+      foot.append(buildModelUsageBar());
       if (pending.summary) {
         const stopB = el("button", "yta-primary ghost yta-stopbtn", t("stopT"));
         stopB.prepend(icon("stop", 15));
@@ -4649,6 +5683,21 @@ async function checkUpdate(force = false) {
       sub.replaceChildren(bar.node, tsRow);
       sub.style.display = "";
       bar.sync(wasHidden);
+      if (isAiSub) {
+        const ab = el("div", "yta-aisubbar");
+        ab.append(el("span", "yta-aisubtag", `✨ ${t("aiSubBadge")} (${transcript.length})`));
+        const lastT = transcript.length ? transcript[transcript.length - 1].t : 0;
+        const vDur = (getVideoEl()?.duration && isFinite(getVideoEl().duration) ? getVideoEl().duration : 0) || (videoMeta && videoMeta.length) || 0;
+        if (aiSubBusy) {
+          ab.append(spinner(13), el("span", null, t("genAiSubBusy")));
+        } else if (!vDur || lastT < vDur - 30) {
+          const cb = el("button", "yta-inlinebtn", t("genAiSubCont"));
+          cb.onclick = () => generateAiSubtitles(true);
+          ab.append(cb);
+        }
+        body.append(ab);
+        if (aiSubErrMsg) body.append(errBox(aiSubErrMsg));
+      }
       if (trLang !== "orig") {
         const st = trStore[trLang];
         if (trPending === trLang) {
@@ -4733,6 +5782,10 @@ async function checkUpdate(force = false) {
         attachedFrames.push(f);
         render();
       };
+      const cropBtn = el("button", "yta-ib yta-tb");
+      cropBtn.append(icon("crop", 16));
+      cropBtn.title = t("cropFrame");
+      cropBtn.onclick = () => startRegionCrop();
       const comBtn = el("button", "yta-ib yta-tb yta-com" + (useComments ? " on" : ""));
       comBtn.append(icon("comment", 17));
       comBtn.title = useComments ? t("commentsOn") : t("commentsOff");
@@ -4742,6 +5795,17 @@ async function checkUpdate(force = false) {
         comBtn.classList.toggle("on", useComments);
         comBtn.title = useComments ? t("commentsOn") : t("commentsOff");
       };
+      const presetBtn = el("button", "yta-ib yta-tb" + (presetsMenuOpen ? " on" : ""));
+      presetBtn.append(icon("wand", 16));
+      presetBtn.title = t("presetsBtn");
+      presetBtn.onclick = () => { presetsMenuOpen = !presetsMenuOpen; render(); };
+      const pinBtn = el("button", "yta-ib yta-tb" + (isPinnedVid(getVideoId()) ? " on" : ""));
+      pinBtn.append(icon("pin", 16));
+      pinBtn.title = isPinnedVid(getVideoId()) ? t("unpinVid") : t("pinVid");
+      pinBtn.onclick = () => togglePinVideo();
+      const micBtn = el("button", "yta-ib yta-tb yta-mic" + (voiceListening ? " on" : ""));
+      micBtn.append(icon("mic", 16));
+      micBtn.title = voiceListening ? t("voiceStop") : t("voiceStart");
       const expBtn = el("button", "yta-ib yta-tb");
       expBtn.append(icon("download", 17));
       expBtn.title = t("exportMd");
@@ -4759,7 +5823,7 @@ async function checkUpdate(force = false) {
         trash.disabled = true;
         setTimeout(done, 380 + items.length * 45);
       };
-      toolbar.append(globe, visionBtn, camBtn, comBtn, el("span", "yta-grow"), expBtn, trash);
+      toolbar.append(globe, visionBtn, camBtn, cropBtn, comBtn, presetBtn, pinBtn, micBtn, el("span", "yta-grow"), expBtn, trash);
 
       const comp = el("div", "yta-composer");
       const ta = el("textarea");
@@ -4777,6 +5841,7 @@ async function checkUpdate(force = false) {
       };
       if (draft) requestAnimationFrame(fitTa);
       const send = el("button", "yta-send");
+      micBtn.onclick = () => toggleVoiceInput(ta, fitTa, send);
       if (sendFlash) {
         const arrow = icon("up", 20);
         arrow.classList.add("yta-fly");
@@ -4796,6 +5861,7 @@ async function checkUpdate(force = false) {
         if (pending.qa) return;
         const q = ta.value.trim();
         if (!q) return;
+        presetsMenuOpen = false;
         const r = ta.getBoundingClientRect();
         sendFrom = { left: r.left, right: r.right, top: r.top, height: r.height };
         runQuestion(q);
@@ -4806,7 +5872,29 @@ async function checkUpdate(force = false) {
         if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); }
       };
       comp.append(ta, send);
-      foot.append(getModesRow());
+      foot.append(getModesRow(), buildModelUsageBar());
+      // Cross-Video Pin paneli (boshqa videolar pin qilingan bo'lsa)
+      const otherPins = pinnedVideos.filter((p) => p.vid && p.vid !== getVideoId());
+      if (otherPins.length) {
+        const pbar = el("div", "yta-pinbar");
+        const ptxt = el("span", "yta-pintxt", `📌 ${t("pinBarLbl")} ${otherPins.map((p) => p.title.slice(0, 22)).join(", ")}`);
+        const cmpB = el("button", "yta-pinact", t("pinCompare"));
+        cmpB.onclick = () => runQuestion(t("pinCompareQ"));
+        const clrP = el("button", "yta-updx", "×");
+        clrP.onclick = () => { pinnedVideos = pinnedVideos.filter((p) => p.vid === getVideoId()); persistPinned(); render(); };
+        pbar.append(ptxt, cmpB, clrP);
+        foot.append(pbar);
+      }
+      if (presetsMenuOpen) {
+        const pm = el("div", "yta-presetpop");
+        customPrompts.forEach((p) => {
+          const b = el("button", "yta-pitem", "✦ " + p.label);
+          b.title = p.prompt;
+          b.onclick = () => { presetsMenuOpen = false; runQuestion(p.prompt); };
+          pm.append(b);
+        });
+        foot.append(pm);
+      }
       if (strip) foot.append(strip);
       foot.append(toolbar, comp);
       if (!pending.qa) setTimeout(() => ta.focus(), 0);
@@ -4862,6 +5950,8 @@ async function checkUpdate(force = false) {
     btn.classList.toggle("active", open);
     if (!open) {
       setDrawer(false);
+      setLibrary(false);
+      stopVoiceInput();
       if (!panel.classList.contains("open") || panel.classList.contains("closing")) return;
       const tok = ++panelTok;
       panel.classList.add("closing");
@@ -4882,6 +5972,7 @@ async function checkUpdate(force = false) {
     panel.classList.add("open");
     runPanelAnim(true);
     refreshKeyStatus();
+    refreshQuickModels();
     swapAnim = false; // tarkib darhol ko'rinadi: ochilishda kutish yo'q
     tabThumbInstant = true;
     applyGlow();
@@ -4913,6 +6004,7 @@ async function checkUpdate(force = false) {
   }
   function setDrawer(open) {
     if (open === showSettings) return;
+    if (open && showLibrary) setLibrary(false);
     showSettings = open;
     if (open) {
       if (!settingsUI || settingsUI.lang !== lang || !sheetBody.contains(settingsUI.root)) rebuildSettings();
@@ -4923,8 +6015,115 @@ async function checkUpdate(force = false) {
     gearBtn.classList.toggle("on", open);
     if (anim) { gearBtn.classList.remove("press"); void gearBtn.offsetWidth; gearBtn.classList.add("press"); }
   }
+  function renderLibrary() {
+    libTitleEl.replaceChildren(icon("book", 17), el("span", null, t("libTitle")));
+    libBody.replaceChildren();
+    const tabs = el("div", "yta-libtabs");
+    const bAll = el("button", "yta-libtab" + (libTab === "all" ? " on" : ""), t("libTitle"));
+    const bBm = el("button", "yta-libtab" + (libTab === "bm" ? " on" : ""), t("bmTitle"));
+    bAll.onclick = () => { libTab = "all"; renderLibrary(); };
+    bBm.onclick = () => { libTab = "bm"; renderLibrary(); };
+    tabs.append(bAll, bBm);
+    libBody.append(tabs);
+
+    if (libTab === "bm") {
+      const vid = getVideoId();
+      if (vid) {
+        const addRow = el("div", "yta-bmadd");
+        const nIn = el("input", "yta-cpin");
+        nIn.type = "text"; nIn.placeholder = t("bmNotePh");
+        nIn.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { addBookmark(nIn.value); nIn.value = ""; } };
+        const nBtn = el("button", "yta-updbtn", "+ " + fmt(getVideoEl()?.currentTime || 0));
+        nBtn.onclick = () => { addBookmark(nIn.value); nIn.value = ""; };
+        addRow.append(nIn, nBtn);
+        libBody.append(addRow);
+      }
+      const list = (vid && bookmarks[vid]) || [];
+      if (!list.length) { libBody.append(el("div", "yta-empty", t("bmEmpty"))); return; }
+      list.forEach((bm) => {
+        const card = el("div", "yta-libcard");
+        const top = el("div", "yta-libtop");
+        const ts = el("a", "yta-ts", `[${fmt(bm.t)}]`);
+        ts.href = "#";
+        ts.onclick = (e) => { e.preventDefault(); seek(bm.t); setLibrary(false); };
+        const del = el("button", "yta-ib yta-cpdel");
+        del.title = t("bmDel"); del.append(icon("x", 13));
+        del.onclick = () => deleteBookmark(vid, bm.id);
+        top.append(ts, el("strong", "yta-libname", bm.note || ""), del);
+        card.append(top);
+        if (bm.text) card.append(el("div", "yta-libsub", bm.text.slice(0, 220)));
+        libBody.append(card);
+      });
+      return;
+    }
+
+    const sIn = el("input", "yta-cpin yta-libsearch");
+    sIn.type = "text"; sIn.placeholder = t("libSearchPh"); sIn.value = libSearch;
+    sIn.onkeydown = (e) => e.stopPropagation();
+    sIn.oninput = () => { libSearch = sIn.value; paintLibItems(); };
+    const listWrap = el("div", "yta-liblist");
+    libBody.append(sIn, listWrap);
+
+    const paintLibItems = () => {
+      listWrap.replaceChildren();
+      const q = libSearch.trim().toLowerCase();
+      const items = Object.values(videoIndex)
+        .filter((it) => {
+          if (!q) return true;
+          const bms = (bookmarks[it.vid] || []).map((b) => b.note + " " + b.text).join(" ");
+          return `${it.title} ${it.channel} ${bms}`.toLowerCase().includes(q);
+        })
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (!items.length) { listWrap.append(el("div", "yta-empty", t("libEmpty"))); return; }
+      items.forEach((it) => {
+        const card = el("div", "yta-libcard");
+        const top = el("div", "yta-libtop");
+        const a = el("a", "yta-libname", it.title || it.vid);
+        a.href = `https://www.youtube.com/watch?v=${it.vid}`;
+        a.target = "_blank"; a.rel = "noopener";
+        top.append(a);
+        const meta = el("div", "yta-libmeta");
+        const parts = [];
+        if (it.channel) parts.push(it.channel);
+        if (it.hasSum) parts.push(t("libSum"));
+        if (it.chatCount) parts.push(`${it.chatCount} ${t("libQa")}`);
+        if (it.bmCount) parts.push(`${it.bmCount} ${t("libBm")}`);
+        meta.textContent = parts.join(" · ");
+        const acts = el("div", "yta-libacts");
+        const pinB = el("button", "yta-inlinebtn" + (isPinnedVid(it.vid) ? " on" : ""), (isPinnedVid(it.vid) ? "📌 " + t("unpinVid") : "📌 " + t("pinVid")));
+        pinB.onclick = () => togglePinVideo(it.vid);
+        const expB = el("button", "yta-inlinebtn", t("libExpAll"));
+        expB.onclick = () => exportVideoFullMd(it.vid);
+        const delB = el("button", "yta-inlinebtn danger", t("libDel"));
+        delB.onclick = async () => {
+          delete videoIndex[it.vid];
+          delete bookmarks[it.vid];
+          pinnedVideos = pinnedVideos.filter((p) => p.vid !== it.vid);
+          persistVideoIndex(); persistBookmarks(); persistPinned();
+          const rmKs = ["summary", "chapters", "factcheck", "study"].flatMap((m) => ["uz", "ru", "en"].map((l) => sumKey(it.vid, l, m)));
+          rmKs.push(`chat:${it.vid}`, `an:${it.vid}`);
+          chrome.storage.local.remove(rmKs).catch(() => {});
+          paintLibItems();
+        };
+        acts.append(pinB, expB, delB);
+        card.append(top, meta, acts);
+        listWrap.append(card);
+      });
+    };
+    paintLibItems();
+  }
+  function setLibrary(open) {
+    if (open === showLibrary) return;
+    if (open && showSettings) setDrawer(false);
+    showLibrary = open;
+    if (open) renderLibrary();
+    clip.classList.toggle("lib-open", open);
+    libHeadBtn.classList.toggle("on", open);
+  }
+  libClose.onclick = () => setLibrary(false);
   panel.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && showSettings) { e.stopPropagation(); setDrawer(false); }
+    else if (e.key === "Escape" && showLibrary) { e.stopPropagation(); setLibrary(false); }
   });
 
   // Tugma YouTube pleyeri ichida bo'lsa, pleyerga bosish o'tib ketmasin
@@ -4938,7 +6137,7 @@ async function checkUpdate(force = false) {
   };
   xBtn.onclick = () => openPanel(false);
   gearBtn.onclick = () => setDrawer(!showSettings);
-  scrim.onclick = () => setDrawer(false);
+  scrim.onclick = () => { setDrawer(false); setLibrary(false); };
   sheetClose.onclick = () => setDrawer(false);
   tabBtns.forEach((b) => (b.onclick = () => {
     const ni = ["summary", "qa", "text"].indexOf(b.dataset.tab);
@@ -5579,6 +6778,7 @@ async function checkUpdate(force = false) {
       v.currentTime = loopA;
       return;
     }
+    checkSponsorBlock(v);
     const now = Date.now();
     if (now - lastSyncT < 250) return;
     lastSyncT = now;
@@ -5612,6 +6812,10 @@ async function checkUpdate(force = false) {
     appliedChVid = "";
     loadToken++;
     transcript = null; transcriptError = null; captionTracks = []; activeTrackIdx = -1; userScrolledUp = false; chat = [];
+    isAiSub = false; aiSubBusy = false; aiSubErrMsg = ""; presetsMenuOpen = false;
+    stopTts(false); stopVoiceInput(); closeWordPop(false);
+    clearSbMarkers(); sbSegments = []; sbSkippedSet = new Set();
+    if (id && sbOn) loadSponsorBlock(id);
     analysisText = null; analysisProg = null; qaStage = ""; renderedLen = 0; waitShown = false;
     videoMeta = null; trLang = "orig"; trPending = null; trError = null; trQuery = ""; lastCurRow = null;
     attachedFrames = []; commentsCache = null; pageInnertube = null;
@@ -5642,8 +6846,8 @@ async function checkUpdate(force = false) {
   videoId = getVideoId();
 
   // ---------- Sozlamalarni yuklash ----------
-  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
-  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, chSpeedOn, chSpeeds, accent, uiStyle, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
+  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
+  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
   function applySettings(s) {
     if (LANGS.includes(s.uiLang)) lang = s.uiLang;
     if (["auto", "light", "dark"].includes(s.theme)) theme = s.theme;
@@ -5653,6 +6857,14 @@ async function checkUpdate(force = false) {
     if (typeof s.useVision === "boolean") useVision = s.useVision;
     if (typeof s.useComments === "boolean") useComments = s.useComments;
     if (["off", "tr", "bi"].includes(s.capMode)) capMode = s.capMode;
+    if (typeof s.capLookup === "boolean") capLookup = s.capLookup;
+    if (typeof s.sbOn === "boolean") sbOn = s.sbOn;
+    if (typeof s.sbAuto === "boolean") sbAuto = s.sbAuto;
+    if (Array.isArray(s.sbCats)) sbCats = s.sbCats.filter((x) => typeof x === "string");
+    if (typeof s.userStyle === "string") userStyle = s.userStyle;
+    if (Array.isArray(s.customPrompts)) {
+      customPrompts = s.customPrompts.filter((p) => p && typeof p.label === "string" && typeof p.prompt === "string").slice(0, 20);
+    }
     if (typeof s.chSpeedOn === "boolean") chSpeedOn = s.chSpeedOn;
     if (s.chSpeeds && typeof s.chSpeeds === "object" && !Array.isArray(s.chSpeeds)) chSpeeds = s.chSpeeds;
     if (ACCENTS[s.accent] || isHex(s.accent)) accent = s.accent;
@@ -5707,16 +6919,21 @@ async function checkUpdate(force = false) {
     updateHud();
   }
   applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize();
-  chrome.storage.local.get(KEYS).then((s) => {
+  chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos"]).then((s) => {
+    if (s.bookmarks && typeof s.bookmarks === "object") bookmarks = s.bookmarks;
+    if (s.videoIndex && typeof s.videoIndex === "object") videoIndex = s.videoIndex;
+    if (Array.isArray(s.pinnedVideos)) pinnedVideos = s.pinnedVideos.slice(0, 3);
     applySettings(s);
     if (panel.classList.contains("open")) render();
     setTimeout(applyChannelSpeed, 800);
+    if (sbOn && getVideoId()) loadSponsorBlock(getVideoId());
     if (capMode !== "off" && getVideoId() && !transcript) {
       loadTranscript().then(() => { ensureOverlayTranslation(); updateCapOverlay(); });
     }
   });
   refreshKeyStatus();
-  chrome.storage.onChanged.addListener((ch) => { if (ch.apiKey || ch.altBase || ch.altKey || ch.altModel) refreshKeyStatus(); });
+  refreshQuickModels();
+  chrome.storage.onChanged.addListener((ch) => { if (ch.apiKey || ch.altBase || ch.altKey || ch.altModel || ch.model || ch.fallbacks || ch.quickModel) { refreshKeyStatus(); refreshQuickModels(); } });
   // Faqat haqiqatan o'zgargan qiymatlar qo'llanadi: shu tabdagi saqlash qayta chizishga olib kelmaydi (sozlamalar joyida qoladi)
   const sameVal = (a, b) => a === b || (typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
   chrome.storage.onChanged.addListener((ch) => {

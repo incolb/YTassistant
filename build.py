@@ -17,9 +17,15 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- YouTube Trusted Types CSP tuzatildi (API sozlamalari oynasi endi innerHTML'siz xavfsiz ochiladi)\n"
-    "- Plugindan chiqmasdan turib GitHub'dan yangilanishlarni tekshirish va yangilash\n"
-    "- Tampermonkey @updateURL / @downloadURL orqali avtomatik yangilanish"
+    "- Subtitrsiz videolarga Gemini orqali AI subtitr yaratish (vaqt belgili + video ustida jonli ko'rsatish)\n"
+    "- Panel ichida tezkor model almashtirgich (Gemini / Groq / Ollama) va kunlik token/so'rov hisoblagichi\n"
+    "- Shaxsiy prompt shablonlari (Custom Prompts) va shaxsiy AI uslubi\n"
+    "- Video ustidan aniq sohani qirqib olish (Region Crop — kod/slayd/formula OCR)\n"
+    "- Vaqt belgili eslatmalar (Bookmarks) va qidiruvli videolar kutubxonasi (Obsidian/Notion .md eksport)\n"
+    "- Bir nechta videoni Pin qilib solishtirish (Cross-Video Context)\n"
+    "- Interaktiv subtitrda so'zni bosib kontekstli tarjima va talaffuz\n"
+    "- Ovozli savol (Mikrofon) va AI javobini ovozda o'qib berish (TTS, avto pauza/davom)\n"
+    "- SponsorBlock: reklama/kirish/xayrlashuv qismlarini timeline'da belgilash va avto o'tkazish"
 )
 
 # 1. Remove old versioned zip files if present
@@ -74,6 +80,7 @@ userscript = f"""// ==UserScript==
 // @connect      generativelanguage.googleapis.com
 // @connect      raw.githubusercontent.com
 // @connect      api.github.com
+// @connect      sponsor.ajay.app
 // @connect      *
 // @run-at       document-idle
 // ==/UserScript==

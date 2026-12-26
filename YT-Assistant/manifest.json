@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "2.2.1",
-  "description": "YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi va tezlik boshqaruvi (UZ/RU/EN).",
+  "version": "3.0.0",
+  "description": "YouTube uchun aqlli AI yordamchi: xulosa, subtitrsiz videoga AI subtitr, ekran qirqimi, ovozli savol/TTS, SponsorBlock va kutubxona (UZ/RU/EN).",
   "permissions": [
     "storage"
   ],
@@ -11,7 +11,8 @@
     "https://m.youtube.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://raw.githubusercontent.com/*",
-    "https://api.github.com/*"
+    "https://api.github.com/*",
+    "https://sponsor.ajay.app/*"
   ],
   "background": {
     "service_worker": "background.js"
