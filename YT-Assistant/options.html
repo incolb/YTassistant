@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <title>YT Assistant — API sozlamalari</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#fff; --fg:#15171c; --muted:#6b7280; --line:rgba(15,23,42,.14); --surface:#f3f4f7; --accent:#5b5bd6; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#17181c; --fg:#ececf1; --muted:#9a9aa6; --line:rgba(255,255,255,.16); --surface:#23252b; --accent:#6e6ef0; } }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 Roboto, "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 520px; margin: 42px auto; padding: 0 20px 48px; }
+    h1 { display: flex; align-items: center; gap: 10px; font-size: 22px; margin: 0 0 6px; }
+    p.lead { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
+    label { display: block; margin-top: 18px; font-weight: 600; font-size: 14px; }
+    input[type=text], input[type=password] { width: 100%; margin-top: 6px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; box-sizing: border-box; }
+    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    small { display: block; margin-top: 6px; color: var(--muted); font-size: 12.5px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+    button { padding: 10px 16px; border: 0; border-radius: 10px; font: 600 13.5px/1 inherit; cursor: pointer; background: var(--accent); color: #fff; }
+    button.ghost { background: var(--surface); color: var(--fg); }
+    button.danger { background: rgba(220,38,38,.12); color: #dc2626; }
+    @media (prefers-color-scheme: dark) { button.danger { background: rgba(248,113,113,.15); color: #fca5a5; } }
+    #status { color: #1a7f37; font-size: 13px; }
+    @media (prefers-color-scheme: dark) { #status { color: #4ade80; } }
+    pre { white-space: pre-wrap; margin-top: 16px; padding: 12px; border-radius: 10px; background: var(--surface); font: 13px/1.5 ui-monospace, Consolas, monospace; }
+    pre:empty { display: none; }
+    #modelChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    #modelChips:empty { display: none; }
+    .mchip { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: 500 12px/1 ui-monospace, Consolas, monospace; cursor: pointer; }
+    .mchip:hover { border-color: var(--accent); color: var(--accent); }
+    h2 { font-size: 16px; margin: 32px 0 6px; }
+    code { background: var(--surface); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+    .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface); font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1><svg width="30" height="21" viewBox="0 0 28 20"><rect width="28" height="20" rx="6" fill="#8a8a8a"/><polygon points="11.2,5.4 19.2,10 11.2,14.6" fill="#fff"/></svg> YT Assistant</h1>
+  <p class="lead">API sozlamalari. Interfeys sozlamalari (rejim, til, podsvetka, tezlik tabloi) YouTube'dagi panelda, ⚙ tugmasi ostida.</p>
+
+  <label for="apiKey">Gemini API kalit</label>
+  <input id="apiKey" type="password" autocomplete="off" placeholder="AIza...">
+  <small>Kalit: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. U faqat shu brauzerda saqlanadi va to'g'ridan-to'g'ri Google serveriga yuboriladi.</small>
+
+  <label for="model">Asosiy model</label>
+  <input id="model" type="text" placeholder="gemini-3.8-flash">
+
+  <label for="fallbacks">Zaxira modellar (vergul bilan)</label>
+  <input id="fallbacks" type="text" placeholder="gemini-3.5-flash-lite">
+  <small>Asosiy model limiti tugasa yoki band bo'lsa, plagin navbat bilan shularga o'tadi. Kvota har model uchun alohida hisoblanadi.</small>
+
+  <h2>Qo'shimcha / muqobil AI provayder (ixtiyoriy)</h2>
+  <p class="lead">Gemini kaliti kiritilmagan bo'lsa asosiy sifatida, kiritilgan bo'lsa zaxira sifatida ishlaydi. OpenAI-mos (<code>/chat/completions</code>) istalgan xizmat: Groq, OpenRouter, DeepSeek yoki lokal Ollama (<code>http://localhost:11434/v1</code>).</p>
+
+  <label for="altBase">Base URL</label>
+  <input id="altBase" type="text" placeholder="https://api.groq.com/openai/v1">
+
+  <label for="altKey">API kalit (lokal Ollama/LM Studio uchun bo'sh qoldirish mumkin)</label>
+  <input id="altKey" type="password" autocomplete="off" placeholder="...">
+
+  <label for="altModel">Model nomi</label>
+  <input id="altModel" type="text" placeholder="masalan: llama-3.3-70b-versatile">
+  <small>Saqlaganingizda brauzer shu manzilga ruxsat so'raydi.</small>
+
+  <div class="row">
+    <button id="save">Saqlash</button>
+    <button id="test" class="ghost">Tekshirish</button>
+    <button id="models" class="ghost">Mavjud modellar</button>
+    <span id="status"></span>
+  </div>
+  <div id="modelChips"></div>
+  <pre id="out"></pre>
+
+  <h2>Yangilanish</h2>
+  <div class="cache-row">
+    <span id="updInfo">Joriy versiya: v…</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="checkUpd" class="ghost">Tekshirish</button>
+      <button id="doUpd" style="display:none">Yangilash</button>
+    </div>
+  </div>
+  <pre id="updNotes"></pre>
+
+  <h2>Mahalliy kesh va zaxira nusxa</h2>
+  <div class="cache-row">
+    <span id="cacheInfo">Hisoblanmoqda…</span>
+    <button id="clearCache" class="danger">Keshni tozalash</button>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="exportCfg" class="ghost">Sozlamalarni eksport (.json)</button>
+    <button id="importCfg" class="ghost">Import (.json)</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+  </div>
+  <small>Eksport fayliga API kalitlar xavfsizlik uchun kiritilmaydi — faqat interfeys, tezlik, kanal tezliklari va tugmalar saqlanadi.</small>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,5792 @@
+// ==UserScript==
+// @name         YT Assistant
+// @namespace    https://github.com/incolb/YTassistant
+// @version      2.2.0
+// @description  YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi, izohlar tahlili va tezlik boshqaruvi (UZ/RU/EN).
+// @match        https://www.youtube.com/*
+// @match        https://m.youtube.com/*
+// @updateURL    https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js
+// @downloadURL  https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js
+// @homepageURL  https://github.com/incolb/YTassistant
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_listValues
+// @grant        GM_xmlhttpRequest
+// @grant        GM_addStyle
+// @grant        GM_registerMenuCommand
+// @connect      generativelanguage.googleapis.com
+// @connect      raw.githubusercontent.com
+// @connect      api.github.com
+// @connect      *
+// @run-at       document-idle
+// ==/UserScript==
+
+(function () {
+  "use strict";
+  if (window.__ytaLoaded) return;
+  window.__ytaUserscript = true;
+
+  // Avoid running inside embedded ads/iframes unless it's a YouTube embed/watch
+  if (window.top !== window.self && !/^\/(embed|watch|shorts)\//.test(location.pathname)) return;
+
+  // ---- Inject CSS ----
+  const YTA_CSS = "/* ===== Asosiy o'zgaruvchilar (sukut: Figma uslubi, yorug' rejim) ===== */\n#yta-btn, #yta-panel {\n  --bg: #ffffff; --fg: #1e1e1e; --muted: #6e6e6e; --line: rgba(0,0,0,.1);\n  --surface: #f3f3f3; --accent: #6d5ce8; --accent-fg: #ffffff;\n  --chip: color-mix(in srgb, var(--accent) 14%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 80%, #000);\n  --link: color-mix(in srgb, var(--accent) 80%, #000);\n  --err-bg: rgba(220,38,38,.09); --err-fg: #c81e1e;\n  --r: 10px; --rb: 8px; --rc: 6px; --rchip: 4px; --padx: 16px; --fs: 13px; --fsd: 0px;\n  --shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 10px 30px rgba(0,0,0,.2);\n  --sh-on: 0 1px 3px rgba(0,0,0,.14); --sh-in: none; --sh-raise: none;\n  --htt: uppercase; --hls: .06em; --hfs: 11.5px; --hc: var(--muted);\n  --ff: Roboto, \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1);\n  font-family: var(--ff);\n}\n#yta-btn[data-theme=\"dark\"], #yta-panel[data-theme=\"dark\"] {\n  --bg: #2c2c2c; --fg: #f5f5f5; --muted: #a8a8a8; --line: rgba(255,255,255,.12); --surface: #383838;\n  --chip: color-mix(in srgb, var(--accent) 26%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 50%, #fff);\n  --link: color-mix(in srgb, var(--accent) 50%, #fff);\n  --err-bg: rgba(248,113,113,.13); --err-fg: #fca5a5;\n  --shadow: 0 0 0 .5px rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.5);\n}\n\n\n/* ===== Matn o'lchami ===== */\n#yta-panel[data-fs=\"s\"] { --fsd: -1px; }\n#yta-panel[data-fs=\"l\"] { --fsd: 2px; }\n\n/* ===== Uslublar: Notion ===== */\n#yta-panel[data-style=\"notion\"] {\n  --bg: #ffffff; --fg: #37352f; --muted: #787774; --line: rgba(55,53,47,.12); --surface: #f7f6f3;\n  --r: 8px; --rb: 6px; --rc: 5px; --rchip: 4px; --fs: 14px;\n  --shadow: 0 0 0 1px rgba(15,15,15,.05), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.2);\n  --htt: none; --hls: 0; --hfs: 13px;\n}\n#yta-panel[data-style=\"notion\"][data-theme=\"dark\"] {\n  --bg: #191919; --fg: #e6e6e6; --muted: #9b9b9b; --line: rgba(255,255,255,.1); --surface: #252525;\n  --shadow: 0 0 0 1px rgba(255,255,255,.08), 0 9px 24px rgba(0,0,0,.6);\n}\n/* ===== Spotify ===== */\n#yta-panel[data-style=\"spotify\"] {\n  --bg: #ffffff; --fg: #121212; --muted: #6a6a6a; --line: rgba(0,0,0,.08); --surface: #f0f0f0;\n  --r: 16px; --rb: 16px; --rc: 999px; --rchip: 999px; --fs: 14px;\n  --shadow: 0 16px 40px rgba(0,0,0,.35);\n  --htt: none; --hls: 0; --hfs: 14px; --hc: var(--fg);\n}\n#yta-panel[data-style=\"spotify\"][data-theme=\"dark\"] {\n  --bg: #121212; --fg: #ffffff; --muted: #b3b3b3; --line: rgba(255,255,255,.08); --surface: #242424;\n  --shadow: 0 16px 40px rgba(0,0,0,.75);\n}\n/* ===== Windows 11 ===== */\n#yta-panel[data-style=\"win11\"] {\n  --bg: #f3f3f3; --fg: #1a1a1a; --muted: #616161; --line: rgba(0,0,0,.08); --surface: #fbfbfb;\n  --r: 8px; --rb: 6px; --rc: 4px; --rchip: 4px; --fs: 14px;\n  --shadow: 0 8px 16px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12);\n  --htt: none; --hls: 0; --hfs: 13px;\n}\n#yta-panel[data-style=\"win11\"][data-theme=\"dark\"] {\n  --bg: #202020; --fg: #ffffff; --muted: #adadad; --line: rgba(255,255,255,.08); --surface: #2d2d2d;\n  --shadow: 0 8px 16px rgba(0,0,0,.4), 0 0 2px rgba(0,0,0,.4);\n}\n/* ===== Glassmorphism ===== */\n#yta-panel[data-style=\"glass\"] {\n  --r: 24px; --rb: 18px; --rc: 14px; --rchip: 999px; --padx: 18px; --fs: 14px;\n  --surface: rgba(15,23,42,.06);\n}\n#yta-panel[data-style=\"glass\"][data-theme=\"dark\"] { --surface: rgba(255,255,255,.08); }\n/* ===== Organic / Soft UI ===== */\n#yta-panel[data-style=\"soft\"] {\n  --bg: #efe9de; --fg: #3b352b; --muted: #82796a; --line: rgba(120,100,70,.12); --surface: #efe9de;\n  --r: 30px; --rb: 22px; --rc: 18px; --rchip: 999px; --padx: 20px; --fs: 14px;\n  --shadow: 14px 14px 32px rgba(120,100,70,.32), -10px -10px 26px rgba(255,255,255,.7);\n  --sh-raise: 5px 5px 12px rgba(150,125,90,.28), -5px -5px 12px rgba(255,255,255,.8);\n  --sh-in: inset 3px 3px 7px rgba(150,125,90,.25), inset -3px -3px 7px rgba(255,255,255,.75);\n  --sh-on: 3px 3px 7px rgba(150,125,90,.28), -3px -3px 7px rgba(255,255,255,.8);\n  --htt: none; --hls: .02em; --hfs: 13px;\n}\n#yta-panel[data-style=\"soft\"][data-theme=\"dark\"] {\n  --bg: #26231f; --fg: #ece6da; --muted: #a39a8a; --line: rgba(255,255,255,.06); --surface: #26231f;\n  --shadow: 14px 14px 32px rgba(0,0,0,.55), -8px -8px 22px rgba(255,255,255,.04);\n  --sh-raise: 5px 5px 12px rgba(0,0,0,.55), -4px -4px 10px rgba(255,255,255,.04);\n  --sh-in: inset 3px 3px 7px rgba(0,0,0,.5), inset -3px -3px 7px rgba(255,255,255,.04);\n  --sh-on: 3px 3px 7px rgba(0,0,0,.5), -3px -3px 7px rgba(255,255,255,.04);\n}\n\n/* ===== Retro / Vintage ===== */\n#yta-panel[data-style=\"retro\"] {\n  --bg: #f4ead5; --fg: #3a2e22; --muted: #7a6a55; --line: #3a2e22; --surface: #eadcc0;\n  --r: 4px; --rb: 3px; --rc: 3px; --rchip: 2px; --fs: 14px;\n  --shadow: 6px 6px 0 rgba(58,46,34,.85);\n  --htt: uppercase; --hls: .12em; --hfs: 11px;\n}\n#yta-panel[data-style=\"retro\"][data-theme=\"dark\"] {\n  --bg: #2b2118; --fg: #f1e3c3; --muted: #b9a886; --line: #d8c7a0; --surface: #3a2d20;\n  --shadow: 6px 6px 0 rgba(0,0,0,.65);\n}\n/* ===== Aurora ===== */\n#yta-panel[data-style=\"aurora\"] {\n  --bg: #f3f5ff; --fg: #161a33; --muted: #5b6082; --line: rgba(30,40,100,.14); --surface: rgba(255,255,255,.6);\n  --r: 22px; --rb: 16px; --rc: 12px; --rchip: 999px; --fs: 14px;\n  --shadow: 0 18px 50px rgba(60,40,160,.3);\n}\n#yta-panel[data-style=\"aurora\"][data-theme=\"dark\"] {\n  --bg: #0a0d1f; --fg: #eef0ff; --muted: #9aa1c9; --line: rgba(255,255,255,.12); --surface: rgba(255,255,255,.07);\n  --shadow: 0 18px 50px rgba(0,0,0,.6);\n}\n/* ===== Material Design ===== */\n#yta-panel[data-style=\"material\"] {\n  --bg: #fffbfe; --fg: #1c1b1f; --muted: #49454f; --line: rgba(121,116,126,.28); --surface: #f3edf7;\n  --r: 28px; --rb: 18px; --rc: 20px; --rchip: 8px; --padx: 20px; --fs: 14px;\n  --shadow: 0 1px 3px 1px rgba(0,0,0,.15), 0 4px 10px 2px rgba(0,0,0,.1), 0 12px 30px rgba(0,0,0,.14);\n  --htt: none; --hls: .4px; --hfs: 12.5px;\n}\n#yta-panel[data-style=\"material\"][data-theme=\"dark\"] {\n  --bg: #1c1b1f; --fg: #e6e1e5; --muted: #cac4d0; --line: rgba(147,143,153,.35); --surface: #2b2930;\n  --shadow: 0 1px 3px 1px rgba(0,0,0,.4), 0 4px 10px 2px rgba(0,0,0,.35), 0 12px 30px rgba(0,0,0,.5);\n}\n\n#yta-btn *, #yta-panel * { box-sizing: border-box; }\n\n/* ===== Tugma (kulrang YouTube belgisi) ===== */\n#yta-btn {\n  position: fixed; right: 20px; bottom: 20px; z-index: 2147483000;\n  display: flex; align-items: center; justify-content: center;\n  width: var(--yta-w, 32px); height: calc(var(--yta-w, 32px) * .714); padding: 0; border: 0;\n  border-radius: calc(var(--yta-w, 32px) * .22); cursor: pointer;\n  background: transparent; opacity: var(--yta-op, .7);\n  filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));\n  transition: opacity .15s ease, transform .15s ease;\n}\n#yta-btn:hover, #yta-btn.active { opacity: 1; transform: translateY(-1px); }\n#yta-btn svg { display: block; width: 100%; height: 100%; }\n#yta-btn svg rect, #yta-panel .yta-title svg rect { fill: var(--yta-ico, #8a8a8a); }\n#yta-btn svg polygon, #yta-panel .yta-title svg polygon { fill: var(--yta-ico-fg, #fff); }\n#yta-btn[data-where=\"player\"] { position: absolute; z-index: 2000; }\n#yta-btn[data-where=\"player\"][data-pos=\"tl\"] { top: 12px; left: 12px; right: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"tr\"] { top: 12px; right: 12px; left: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"bl\"] { bottom: 68px; left: 12px; right: auto; top: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"br\"] { bottom: 68px; right: 12px; left: auto; top: auto; }\n.html5-video-player.ytp-autohide #yta-btn[data-where=\"player\"]:not(.active) { opacity: 0; pointer-events: none; }\n\n/* ===== Panel ===== */\n#yta-panel {\n  position: fixed; z-index: 2147483000;\n  box-sizing: border-box;\n  width: var(--yta-pw, 400px); max-width: calc(100vw - 32px);\n  height: var(--yta-ph, 600px); max-height: calc(100vh - 92px);\n  display: none;\n  background: var(--bg); color: var(--fg);\n  border: 1px solid var(--line); border-radius: var(--r);\n  box-shadow: var(--shadow);\n  font-size: calc(var(--fs) + var(--fsd)); line-height: 1.55;\n}\n#yta-panel button, #yta-panel input, #yta-panel textarea { font-family: var(--ff); }\n#yta-panel[data-style=\"glass\"] {\n  background:\n    linear-gradient(155deg, color-mix(in srgb, var(--accent) 24%, transparent), transparent 55%),\n    color-mix(in srgb, var(--bg) 60%, transparent);\n  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);\n  border-color: color-mix(in srgb, var(--fg) 14%, transparent);\n  box-shadow: 0 16px 48px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.14);\n}\n#yta-panel[data-style=\"soft\"] { border-color: transparent; }\n#yta-panel[data-pos=\"classic\"], #yta-panel:not([data-pos]) { right: 20px; bottom: 56px; }\n#yta-panel[data-pos=\"br\"] { right: 20px; bottom: 20px; }\n#yta-panel[data-pos=\"bl\"] { left: 20px; bottom: 20px; }\n#yta-panel[data-pos=\"tr\"] { right: 20px; top: 72px; }\n#yta-panel[data-pos=\"tl\"] { left: 20px; top: 72px; }\n#yta-panel.open { display: block; }\n#yta-panel.closing { pointer-events: none; }\n\n.yta-head { display: flex; align-items: center; gap: 4px; padding: 12px 10px 8px var(--padx); }\n.yta-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; white-space: nowrap; }\n.yta-ver { font-weight: 400; font-size: 11px; color: var(--muted); }\n.yta-ib {\n  display: inline-flex; align-items: center; justify-content: center; flex: none;\n  width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: none; color: var(--muted);\n}\n.yta-ib:hover:not(:disabled) { background: var(--surface); color: var(--fg); }\n.yta-ib:disabled { opacity: .4; cursor: default; }\n.yta-ib.on { background: var(--surface); color: var(--accent); box-shadow: var(--sh-raise); }\n\n/* ---- Yorliqlar (sukut: segmentli) ---- */\n.yta-tabs { display: flex; margin: 4px var(--padx) 0; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-tabs button {\n  flex: 1; border: 0; background: none; color: var(--muted); cursor: pointer;\n  padding: 7px 0; border-radius: var(--rc); font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-tabs button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: var(--sh-on); }\n#yta-panel[data-style=\"glass\"] .yta-tabs button.on { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n/* Notion: tagiga chiziq */\n#yta-panel[data-style=\"notion\"] .yta-tabs { background: none; padding: 0; border-radius: 0; border-bottom: 1px solid var(--line); box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-tabs button { border-radius: 0; padding: 9px 0; }\n#yta-panel[data-style=\"notion\"] .yta-tabs button.on { background: none; box-shadow: inset 0 -2px 0 var(--fg); }\n/* Spotify: tabletkalar */\n#yta-panel[data-style=\"spotify\"] .yta-tabs { background: none; padding: 0; gap: 8px; box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button { background: var(--surface); color: var(--fg); padding: 9px 0; border-radius: 999px; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button.on { background: var(--fg); color: var(--bg); box-shadow: none; }\n/* Windows 11: aksent chiziqcha */\n#yta-panel[data-style=\"win11\"] .yta-tabs { background: none; padding: 0; box-shadow: none; }\n#yta-panel[data-style=\"win11\"] .yta-tabs button { padding: 10px 0; }\n#yta-panel[data-style=\"win11\"] .yta-tabs button.on {\n  background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 22px 3px; box-shadow: none; color: var(--fg);\n}\n\n.yta-body { position: relative; flex: 1; overflow-y: auto; padding: 14px var(--padx); scrollbar-width: thin; }\n.yta-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }\n.yta-foot:empty { display: none; }\n\n/* ===== Matn ===== */\n.yta-p { margin: 0 0 9px; }\n.yta-h { margin: 16px 0 6px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-doc > .yta-h:first-child, .yta-bubble > .yta-h:first-child { margin-top: 0; }\n.yta-li { display: flex; gap: 9px; margin: 0 0 7px; }\n.yta-bu { flex: none; min-width: 14px; color: var(--accent); font-weight: 600; }\n.yta-lc { flex: 1; min-width: 0; }\n#yta-panel strong { font-weight: 600; }\n\n#yta-panel a.yta-ts, #yta-panel span.yta-ts {\n  display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: var(--rchip);\n  background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; line-height: 1.65;\n  font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; vertical-align: baseline;\n}\n#yta-panel a.yta-ts:hover { filter: brightness(1.12); text-decoration: underline; }\n\n.yta-actrow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }\n.yta-modeltag { margin-right: auto; font-size: 11px; color: var(--muted); opacity: .78; font-family: ui-monospace, Menlo, Consolas, monospace; user-select: none; }\n.yta-ic { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--fg) 9%, transparent); font: 500 .9em/1.4 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code { margin: 8px 0; padding: 10px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--fg) 8%, var(--bg)); border: 1px solid var(--line); overflow-x: auto; font: 12px/1.5 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code code { font: inherit; white-space: pre; }\n.yta-notice { padding: 9px 12px; border-radius: var(--rb); background: var(--chip); color: var(--chip-fg); font-size: 12.5px; line-height: 1.4; }\n.yta-stopbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }\n.yta-trwait { margin-bottom: 10px; }\n.yta-trwait .yta-retry { margin: 0 0 0 auto; }\n.yta-copy {\n  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n}\n.yta-copy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n/* ===== Savol-javob ===== */\n.yta-chat { display: flex; flex-direction: column; gap: 12px; }\n.yta-bubble { padding: 9px 13px; border-radius: var(--rb); overflow-wrap: anywhere; }\n.yta-bubble > :nth-last-child(2) { margin-bottom: 0; }\n.yta-bubble.user {\n  align-self: flex-end; max-width: 86%; white-space: pre-wrap;\n  background: var(--accent); color: var(--accent-fg); border-bottom-right-radius: 4px;\n  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);\n}\n.yta-bubble.bot { align-self: flex-start; max-width: 100%; background: var(--surface); border-bottom-left-radius: 4px; box-shadow: var(--sh-raise); }\n.yta-src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }\n.yta-src a { color: var(--link); text-decoration: none; margin-right: 10px; display: inline-block; }\n.yta-src a:hover { text-decoration: underline; }\n.yta-chips { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }\n.yta-chipq {\n  text-align: left; padding: 10px 13px; border: 1px solid var(--line); border-radius: var(--rb);\n  background: none; color: var(--fg); cursor: pointer; font-size: 13px;\n}\n.yta-chipq:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); }\n#yta-panel[data-style=\"spotify\"] .yta-chipq { border-radius: 999px; }\n\n/* Uslubga xos pufakchalar */\n#yta-panel[data-style=\"notion\"] .yta-bubble.bot { background: none; padding: 2px 0; border-radius: 0; box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-bubble.user { background: var(--chip); color: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-bubble.user { border-radius: 20px 20px 6px 20px; }\n#yta-panel[data-style=\"win11\"] .yta-bubble.bot { border: 1px solid var(--line); }\n#yta-panel[data-style=\"win11\"] .yta-bubble.user { box-shadow: none; }\n#yta-panel[data-style=\"glass\"] .yta-bubble.user { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #fff)); }\n#yta-panel[data-style=\"soft\"] .yta-bubble.user { box-shadow: var(--sh-raise); }\n\n.yta-line { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: var(--rc); cursor: pointer; }\n.yta-line:hover { background: var(--surface); }\n.yta-lt { flex: 1; min-width: 0; }\n.yta-untr { opacity: .5; }\n.yta-trbar { margin-bottom: 10px; }\n\n/* Javob rejimlari */\n.yta-modes { flex: 0 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }\n.yta-modes::-webkit-scrollbar { display: none; }\n.yta-mode {\n  flex: none; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--rchip);\n  background: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1.2;\n}\n#yta-panel[data-style=\"glass\"] .yta-mode, #yta-panel[data-style=\"soft\"] .yta-mode, #yta-panel[data-style=\"spotify\"] .yta-mode { border-radius: 999px; }\n.yta-mode:hover { color: var(--fg); }\n.yta-mode.on { background: var(--chip); color: var(--chip-fg); border-color: transparent; }\n#yta-panel[data-style=\"soft\"] .yta-mode { border-color: transparent; box-shadow: var(--sh-raise); }\n#yta-panel[data-style=\"soft\"] .yta-mode.on { box-shadow: var(--sh-in); }\n\n/* ===== Holatlar ===== */\n.yta-empty { color: var(--muted); text-align: center; padding: 28px 14px; font-size: 13px; }\n.yta-wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }\n.yta-err { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--rb); background: var(--err-bg); color: var(--err-fg); font-size: 13px; overflow-wrap: anywhere; }\n.yta-err.link { cursor: pointer; text-decoration: underline; }\n\n/* ===== Tugmalar va kiritish ===== */\n.yta-primary {\n  flex: 1; height: 42px; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); font-size: 14px; font-weight: 600; line-height: 1;\n  box-shadow: var(--sh-raise);\n}\n#yta-panel[data-style=\"spotify\"] .yta-primary { font-weight: 700; }\n.yta-primary.ghost { background: var(--surface); color: var(--fg); }\n.yta-primary:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-primary:disabled, .yta-send:disabled { opacity: .5; cursor: default; }\n.yta-foot textarea {\n  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 150px; resize: none; overflow-y: auto; padding: 10px 12px;\n  border: 1px solid transparent; border-radius: var(--rc); outline: none;\n  background: var(--surface); color: var(--fg); font-size: 14px; line-height: 1.35; box-shadow: var(--sh-in);\n}\n#yta-panel[data-style=\"spotify\"] .yta-foot textarea { border-radius: 20px; }\n.yta-foot textarea:focus { border-color: var(--accent); }\n#yta-panel[data-style=\"win11\"] .yta-foot textarea { border-color: transparent; border-bottom: 2px solid var(--line); }\n#yta-panel[data-style=\"win11\"] .yta-foot textarea:focus { border-bottom-color: var(--accent); }\n.yta-foot textarea::placeholder { color: var(--muted); }\n.yta-send {\n  flex: none; display: inline-flex; align-items: center; justify-content: center;\n  width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); box-shadow: var(--sh-raise);\n}\n#yta-panel[data-style=\"spotify\"] .yta-send { border-radius: 50%; }\n.yta-send:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-foot .yta-globe { width: 34px; height: 40px; background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-foot .yta-globe.on { background: var(--chip); color: var(--accent); }\n\n/* ===== Sozlamalar ===== */\n.yta-sec { margin-bottom: 20px; }\n.yta-sl { margin-bottom: 8px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-seg { display: inline-flex; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-seg button {\n  display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 32px; padding: 0 12px;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n  font-size: 12.5px; font-weight: 600; line-height: 1;\n}\n.yta-seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--sh-on); }\n.yta-seg button.on svg { color: var(--accent); }\n.yta-hint { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.45; }\n.yta-pad { margin-top: 8px; }\n\n.yta-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-card {\n  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px;\n  border: 1px solid var(--line); border-radius: var(--rb); background: none; color: var(--fg); cursor: pointer;\n  font-size: 12px; font-weight: 600; line-height: 1;\n}\n.yta-card.on { border-color: var(--accent); background: var(--chip); }\n.yta-pv { width: 100%; height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 8px; border: 1px solid rgba(128,128,128,.28); }\n.yta-pv i { display: block; height: 5px; border-radius: 3px; background: rgba(128,128,128,.55); }\n.yta-pv i:nth-child(1) { width: 70%; } .yta-pv i:nth-child(2) { width: 90%; }\n.yta-pv i:nth-child(3) { width: 45%; }\n.yta-pv.notion { background: #fff; border-radius: 4px; } .yta-pv.notion i:nth-child(3) { background: #37352f; }\n.yta-pv.figma { background: #f3f3f3; border-radius: 6px; } .yta-pv.figma i:nth-child(3) { background: #0d99ff; }\n.yta-pv.spotify { background: #121212; border-radius: 12px; border-color: #333; } .yta-pv.spotify i { background: #555; } .yta-pv.spotify i:nth-child(3) { background: #1db954; border-radius: 99px; }\n.yta-pv.win11 { background: #f3f3f3; border-radius: 4px; } .yta-pv.win11 i:nth-child(3) { background: #0067c0; }\n.yta-pv.glass { background: linear-gradient(135deg, rgba(109,92,232,.45), rgba(120,200,255,.3)); border-radius: 14px; border-color: rgba(255,255,255,.4); } .yta-pv.glass i:nth-child(3) { background: #fff; }\n.yta-pv.soft { background: #efe9de; border-radius: 16px; border-color: transparent; box-shadow: 3px 3px 7px rgba(150,125,90,.35), -3px -3px 7px rgba(255,255,255,.8); } .yta-pv.soft i:nth-child(3) { background: #b08d57; }\n\n.yta-swatches { display: flex; gap: 12px; }\n.yta-sw { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }\n.yta-sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }\n\n.yta-fonts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-fontb {\n  height: 38px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: none;\n  color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-fontb.on { border-color: var(--accent); background: var(--chip); color: var(--chip-fg); }\n\n.yta-place { position: relative; aspect-ratio: 16 / 9; border-radius: var(--rb); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-in); }\n.yta-place.short { aspect-ratio: 16 / 5.2; }\n.yta-pp { position: absolute; width: 26px; height: 18px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; background: #8a8a8a; opacity: .55; }\n.yta-pp:hover { opacity: .9; }\n.yta-pp.on { background: var(--accent); opacity: 1; }\n.yta-pp.tl { top: 9px; left: 9px; } .yta-pp.tr { top: 9px; right: 9px; }\n.yta-pp.bl { bottom: 9px; left: 9px; } .yta-pp.br { bottom: 9px; right: 9px; }\n.yta-wide { width: 100%; margin-top: 8px; height: 34px; border: 1px solid var(--line); border-radius: var(--rc); background: none; color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1; }\n.yta-wide.on { background: var(--chip); border-color: transparent; color: var(--chip-fg); font-weight: 600; }\n\n.yta-range { display: flex; align-items: center; gap: 12px; }\n.yta-range input { flex: 1; accent-color: var(--accent); }\n.yta-rv { min-width: 46px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }\n\n.yta-srow { display: flex; align-items: center; gap: 14px; }\n.yta-switch { flex: none; position: relative; width: 42px; height: 24px; padding: 0; border-radius: 999px; background: var(--surface); cursor: pointer; border: 1px solid var(--line); }\n.yta-switch .yta-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #8a8a8a; transition: transform .15s ease, background .15s ease; }\n.yta-switch.on { background: var(--accent); border-color: transparent; }\n.yta-switch.on .yta-knob { transform: translateX(18px); background: #fff; }\n\n/* ===== Retro tafsilotlari ===== */\n#yta-panel[data-style=\"retro\"] { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-head { border-bottom: 2px solid var(--line); padding-bottom: 10px; }\n#yta-panel[data-style=\"retro\"] .yta-title { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs { background: none; padding: 0; border: 2px solid var(--line); border-radius: 3px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs button { border-radius: 0; padding: 8px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }\n#yta-panel[data-style=\"retro\"] .yta-tabs button.on { background: var(--fg); color: var(--bg); box-shadow: none; }\n#yta-panel[data-style=\"retro\"] .yta-bubble { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-bubble.user { box-shadow: 3px 3px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-primary, #yta-panel[data-style=\"retro\"] .yta-send { border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-primary:active, #yta-panel[data-style=\"retro\"] .yta-send:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-foot { border-top: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-foot textarea { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] .yta-mode, #yta-panel[data-style=\"retro\"] .yta-chipq, #yta-panel[data-style=\"retro\"] .yta-wide, #yta-panel[data-style=\"retro\"] .yta-fontb, #yta-panel[data-style=\"retro\"] .yta-card { border: 2px solid var(--line); }\n#yta-panel[data-style=\"retro\"] a.yta-ts, #yta-panel[data-style=\"retro\"] span.yta-ts { border: 1px solid var(--line); }\n\n/* ===== Aurora tafsilotlari ===== */\n#yta-panel[data-style=\"aurora\"] {\n  background:\n    radial-gradient(60% 45% at 12% 8%, rgba(124,92,255,.34), transparent 62%),\n    radial-gradient(50% 40% at 92% 18%, rgba(0,200,190,.26), transparent 62%),\n    radial-gradient(60% 45% at 78% 100%, rgba(255,90,170,.26), transparent 62%),\n    var(--bg);\n  background-size: 160% 160%, 160% 160%, 160% 160%, auto;\n  border-color: rgba(255,255,255,.2);\n}\n#yta-panel[data-style=\"aurora\"][data-theme=\"dark\"] {\n  background:\n    radial-gradient(60% 45% at 12% 8%, rgba(124,92,255,.5), transparent 62%),\n    radial-gradient(50% 40% at 92% 18%, rgba(0,220,200,.34), transparent 62%),\n    radial-gradient(60% 45% at 78% 100%, rgba(255,90,170,.36), transparent 62%),\n    var(--bg);\n  background-size: 160% 160%, 160% 160%, 160% 160%, auto;\n}\n#yta-panel.open[data-style=\"aurora\"] { animation: yta-aurora 16s ease-in-out infinite alternate; }\n@keyframes yta-aurora { from { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; } to { background-position: 100% 60%, 0% 60%, 40% 0%, 0 0; } }\n#yta-panel[data-style=\"aurora\"] .yta-bubble.bot { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); }\n#yta-panel[data-style=\"aurora\"] .yta-primary:not(.ghost), #yta-panel[data-style=\"aurora\"] .yta-send, #yta-panel[data-style=\"aurora\"] .yta-bubble.user {\n  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee));\n}\n#yta-panel[data-style=\"aurora\"] .yta-tabs button.on { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n\n/* ===== Material tafsilotlari ===== */\n#yta-panel[data-style=\"material\"] .yta-tabs { background: none; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; }\n#yta-panel[data-style=\"material\"] .yta-tabs button { padding: 12px 0; border-radius: 0; font-weight: 500; }\n#yta-panel[data-style=\"material\"] .yta-tabs button.on { background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 44px 3px; color: var(--accent); box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-bubble.user { border-radius: 18px 18px 4px 18px; box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-bubble.bot { border-radius: 18px 18px 18px 4px; }\n#yta-panel[data-style=\"material\"] .yta-primary { height: 44px; box-shadow: 0 1px 3px rgba(0,0,0,.28); font-weight: 500; }\n#yta-panel[data-style=\"material\"] .yta-primary.ghost { box-shadow: none; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--fg); }\n#yta-panel[data-style=\"material\"] .yta-send { border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.28); }\n#yta-panel[data-style=\"material\"] .yta-foot textarea { border-radius: 8px 8px 0 0; border-bottom: 2px solid var(--muted); background: var(--surface); }\n#yta-panel[data-style=\"material\"] .yta-foot textarea:focus { border-bottom-color: var(--accent); }\n#yta-panel[data-style=\"material\"] .yta-mode { border-radius: 8px; }\n\n/* ===== Ko'rinish kartalari (yangi uslublar) ===== */\n.yta-pv.retro { background: #f4ead5; border: 2px solid #3a2e22; border-radius: 3px; box-shadow: 3px 3px 0 #3a2e22; } .yta-pv.retro i { background: #7a6a55; } .yta-pv.retro i:nth-child(3) { background: #3a2e22; }\n.yta-pv.aurora { background: radial-gradient(70% 90% at 15% 10%, rgba(124,92,255,.7), transparent 65%), radial-gradient(60% 80% at 90% 90%, rgba(0,220,200,.55), transparent 65%), #0a0d1f; border-radius: 14px; border-color: rgba(255,255,255,.25); } .yta-pv.aurora i { background: rgba(255,255,255,.6); } .yta-pv.aurora i:nth-child(3) { background: linear-gradient(90deg, #8b7cff, #22d3ee); }\n.yta-pv.material { background: #f3edf7; border-radius: 16px; border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.25); } .yta-pv.material i { background: #79747e; } .yta-pv.material i:nth-child(3) { background: #6750a4; border-radius: 99px; }\n\n/* ===== Palitra: 9-chi (o'z rangi) ===== */\n.yta-swatches { flex-wrap: wrap; gap: 10px; }\n.yta-sw { width: 26px; height: 26px; }\n.yta-sw.custom { position: relative; overflow: hidden; background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30); }\n.yta-sw.custom input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); opacity: 0; cursor: pointer; padding: 0; border: 0; }\n.yta-fontb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ===== Animatsiyalar (iOS uslubi) ===== */\n#yta-panel[data-pos=\"classic\"], #yta-panel[data-pos=\"br\"], #yta-panel:not([data-pos]) { transform-origin: bottom right; }\n#yta-panel[data-pos=\"bl\"] { transform-origin: bottom left; }\n#yta-panel[data-pos=\"tl\"] { transform-origin: top left; }\n#yta-panel[data-pos=\"tr\"] { transform-origin: top right; }\n\n.yta-spin { flex: none; display: inline-block; color: var(--muted); }\n.yta-spin line { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; animation: yta-tick 1s linear infinite; }\n@keyframes yta-tick { 0% { opacity: 1; } 100% { opacity: .14; } }\n.yta-primary .yta-spin { color: inherit; margin-right: 8px; vertical-align: -3px; }\n.yta-send .yta-spin { color: inherit; }\n\n.yta-bubble.yta-enter { animation: yta-pop .26s var(--ios) both; }\n.yta-bubble.user.yta-enter { transform-origin: bottom right; }\n.yta-bubble.bot.yta-enter { transform-origin: bottom left; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }\n.yta-body.swap > * { animation: yta-fade .28s var(--ios) both; }\n@keyframes yta-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }\n\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide {\n  transition: transform .18s var(--ios), background-color .2s ease, color .2s ease, border-color .2s ease, opacity .2s ease, filter .2s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-card:active, .yta-fontb:active, .yta-chipq:active, .yta-sw:active, .yta-ib:active { transform: scale(.94); }\n#yta-btn:active { transform: scale(.9); }\n.yta-switch .yta-knob { transition: transform .28s var(--ios), background .2s ease; }\n.yta-switch { transition: background .25s ease, border-color .25s ease; }\n\n\n/* ===================== v0.8 ===================== */\n.yta-clip { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; border-radius: inherit; overflow: hidden; }\n.yta-clip > * { position: relative; z-index: 1; }\n.yta-sub { padding: 10px var(--padx) 0; display: flex; flex-direction: column; gap: 8px; }\n.yta-sub .yta-seg { display: flex; }\n.yta-sub .yta-seg button { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ---- iOS segmentli boshqaruv: sirpanuvchi thumb ---- */\n.has-thumb { position: relative; }\n.has-thumb > button { position: relative; z-index: 1; }\n.has-thumb > button.on { background: none !important; box-shadow: none !important; }\n.yta-thumb {\n  position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; z-index: 0; pointer-events: none;\n  border-radius: var(--rc); background: var(--bg); box-shadow: var(--sh-on);\n  transition: transform .32s var(--spring), width .32s var(--spring), opacity .2s ease;\n}\n.yta-thumb.nt { transition: none !important; }\n#yta-panel[data-style=\"glass\"] .has-thumb .yta-thumb, #yta-panel[data-style=\"aurora\"] .has-thumb .yta-thumb { background: color-mix(in srgb, var(--fg) 14%, transparent); box-shadow: none; }\n#yta-panel[data-style=\"notion\"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; border-radius: 0; background: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs { background: var(--surface); border-radius: 999px; padding: 3px; gap: 0; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs button { background: none; }\n#yta-panel[data-style=\"spotify\"] .yta-tabs .yta-thumb { border-radius: 999px; background: var(--fg); box-shadow: none; }\n#yta-panel[data-style=\"win11\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 22px 3px; box-shadow: none; }\n#yta-panel[data-style=\"material\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 44px 3px; box-shadow: none; }\n#yta-panel[data-style=\"retro\"] .yta-tabs .yta-thumb { top: 0; bottom: 0; border-radius: 0; background: var(--fg); box-shadow: none; }\n.yta-seg button svg { transition: transform .37s var(--spring), color .25s ease; transform: rotate(-28deg) scale(.86); }\n.yta-seg button.on svg { transform: none; }\n.yta-gear svg { transition: transform .40s var(--spring); }\n.yta-gear.on svg { transform: rotate(75deg); }\n\n/* ---- Sahifa/yorliq almashishi: yo'nalishli o'tish ---- */\n.yta-body.swap-fwd > :not(.yta-settings), .yta-body.swap-fwd .yta-settings > .yta-sec { animation: yta-in-fwd .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms); }\n.yta-body.swap-back > :not(.yta-settings), .yta-body.swap-back .yta-settings > .yta-sec { animation: yta-in-back .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 22ms); }\n.yta-body.swap-open > :not(.yta-settings), .yta-body.swap-open .yta-settings > .yta-sec { animation: yta-rise .38s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms + 90ms); }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }\n.yta-chips .yta-chipq { animation: yta-rise .34s var(--ios) both; animation-delay: calc(var(--i, 0) * 60ms + 160ms); }\n\n/* ---- Tugmalar: bosilganda cho'kadi, qo'yib yuborilganda prujina kabi qaytadi ---- */\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide, .yta-pp, .yta-copy, .yta-keycap, .yta-hb, .yta-hib, .yta-retry, .yta-gear2 {\n  transition: transform .31s var(--spring), background-color .25s ease, color .25s ease, border-color .25s ease, opacity .2s ease, filter .2s ease, box-shadow .3s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-ib:active:not(:disabled), .yta-card:active, .yta-fontb:active, .yta-chipq:active,\n.yta-seg button:active, .yta-tabs button:active, .yta-sw:active, .yta-wide:active, .yta-pp:active, .yta-copy:active, .yta-keycap:active, .yta-hb:active, .yta-hib:active, .yta-retry:active, .yta-gear2:active { transform: scale(.95); transition-duration: .09s, .25s, .25s, .25s, .2s, .2s, .3s; }\n.yta-card:hover { transform: translateY(-1px); }\n.yta-sw.on { transform: scale(1.1); }\n.yta-copy svg { animation: yta-popin .28s var(--spring) both; }\n.yta-send { position: relative; overflow: hidden; }\n.yta-fly { position: absolute; animation: yta-fly .31s cubic-bezier(.55, 0, .8, .2) forwards; }\n.yta-popin { animation: yta-popin .31s var(--spring) .16s both; }\n@keyframes yta-fly { from { transform: none; opacity: 1; } to { transform: translateY(-28px) scale(.55); opacity: 0; } }\n@keyframes yta-popin { from { transform: scale(.3) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }\n#yta-btn.pop { animation: yta-btnpop .31s var(--spring); }\n@keyframes yta-btnpop { 0% { transform: scale(1); } 35% { transform: scale(.8); } 100% { transform: scale(1); } }\n.yta-caret { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: yta-caret 1s ease-in-out infinite; }\n@keyframes yta-caret { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }\n\n/* ---- iOS kalit: bosilganda tugma \"cho'ziladi\" ---- */\n.yta-switch .yta-knob { transition: transform .26s var(--spring), width .22s ease, background .2s ease; }\n.yta-switch:active .yta-knob { width: 22px; }\n.yta-switch.on:active .yta-knob { transform: translateX(14px); }\n\n/* ---- Sozlamalar: ichki qutilar ---- */\n.yta-subbox { margin-top: 12px; transition: opacity .35s ease; }\n.yta-subbox.off { opacity: .38; pointer-events: none; }\n.yta-sl.sub { margin: 14px 0 8px; font-weight: 600; text-transform: none; letter-spacing: 0; }\n.yta-settings .yta-seg { max-width: 100%; }\n\n/* ---- O'lcham tutqichi ---- */\n.yta-grip { position: absolute; z-index: 5; top: 3px; left: 3px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); opacity: 0; cursor: nwse-resize; touch-action: none; transition: opacity .25s ease, color .2s ease; }\n.yta-grip svg { transform: scale(-1, -1); }\n#yta-panel:hover .yta-grip, #yta-panel.resizing .yta-grip { opacity: .8; }\n.yta-grip:hover { opacity: 1 !important; color: var(--accent); }\n#yta-panel[data-pos=\"bl\"] .yta-grip { left: auto; right: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"bl\"] .yta-grip svg { transform: scale(1, -1); }\n#yta-panel[data-pos=\"tr\"] .yta-grip { top: auto; bottom: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"tr\"] .yta-grip svg { transform: scale(-1, 1); }\n#yta-panel[data-pos=\"tl\"] .yta-grip { top: auto; left: auto; bottom: 3px; right: 3px; }\n#yta-panel[data-pos=\"tl\"] .yta-grip svg { transform: none; }\n#yta-panel.resizing, #yta-panel.resizing * { transition: none !important; user-select: none; -webkit-user-select: none; }\n\n/* ---- Podsvetka (tashqi yumshoq yorug'lik) ---- */\n@property --glow-now { syntax: \"<color>\"; inherits: true; initial-value: #8b7cff; }\n@property --gk { syntax: \"<number>\"; inherits: false; initial-value: 1; }\n@property --ox { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n@property --oy { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n#yta-panel { transition: --glow-now 1.6s linear; }\n#yta-panel[data-glow=\"on\"]::after {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow:\n    0 0 calc(24px * var(--gk)) calc(1px * var(--gk)) color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 70%), transparent),\n    var(--ox) var(--oy) calc(64px * var(--gk)) 3px color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 44%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out infinite;\n}\n/* Tinch holatdagi dinamik rejim: nafas olish + yorug'lik panel atrofida sekin aylanadi */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"drift\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-drift 22s linear infinite; }\n@keyframes yta-breathe { 0%, 100% { --gk: calc(1 - var(--gamp, .1)); } 50% { --gk: calc(1 + var(--gamp, .1) * .7); } }\n@keyframes yta-drift { 0%, 100% { --ox: 0px; --oy: -9px; } 25% { --ox: 11px; --oy: 0px; } 50% { --ox: 0px; --oy: 9px; } 75% { --ox: -11px; --oy: 0px; } }\n\n/* ---- Mavzu/uslub almashganda ranglar silliq o'tadi ---- */\n#yta-panel.yta-tswap, #yta-panel.yta-tswap *:not(.yta-thumb):not(svg):not(svg *) {\n  transition: background-color .26s ease, color .26s ease, border-color .26s ease, box-shadow .26s ease, border-radius .26s ease !important;\n}\n\n/* ===== NeoGalaxy ===== */\n#yta-panel[data-style=\"neogalaxy\"] {\n  --bg: #f1eeff; --fg: #1c1546; --muted: #6a63a3; --line: rgba(90,70,200,.2); --surface: rgba(255,255,255,.62); --star: rgba(88,64,200,.55);\n  --r: 22px; --rb: 16px; --rc: 12px; --rchip: 999px; --padx: 18px; --fs: 14px;\n  --shadow: 0 22px 60px rgba(70,40,170,.32);\n  --htt: none; --hls: .01em; --hfs: 13px; --hc: var(--fg);\n  background:\n    radial-gradient(60% 46% at 10% 0%, rgba(170,120,255,.34), transparent 62%),\n    radial-gradient(50% 40% at 100% 28%, rgba(60,210,235,.22), transparent 64%),\n    radial-gradient(70% 50% at 55% 108%, rgba(255,120,190,.26), transparent 64%),\n    var(--bg);\n}\n#yta-panel[data-style=\"neogalaxy\"][data-theme=\"dark\"] {\n  --bg: #070618; --fg: #ece9ff; --muted: #a7a3d6; --line: rgba(170,150,255,.22); --surface: rgba(255,255,255,.07); --star: #ffffff;\n  --shadow: 0 24px 70px rgba(30,10,110,.6), 0 0 0 1px rgba(160,140,255,.16);\n  background:\n    radial-gradient(62% 48% at 12% 0%, rgba(168,85,247,.42), transparent 62%),\n    radial-gradient(52% 42% at 100% 26%, rgba(34,211,238,.22), transparent 64%),\n    radial-gradient(70% 52% at 58% 108%, rgba(236,72,153,.3), transparent 64%),\n    var(--bg);\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::before, #yta-panel[data-style=\"neogalaxy\"] .yta-clip::after { content: \"\"; position: absolute; inset: 0; pointer-events: none; z-index: 0; }\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::before {\n  background-image:\n    radial-gradient(1.74px 1.74px at 22px 34px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 96px 86px, var(--star), transparent 62%),\n    radial-gradient(2.32px 2.32px at 168px 22px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 238px 128px, var(--star), transparent 62%),\n    radial-gradient(2.03px 2.03px at 308px 64px, var(--star), transparent 62%), radial-gradient(1.45px 1.45px at 64px 176px, var(--star), transparent 62%);\n  background-size: 340px 210px; opacity: .95; animation: yta-twinkle 5.5s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-clip::after {\n  background-image:\n    radial-gradient(1.45px 1.45px at 40px 120px, var(--star), transparent 62%), radial-gradient(1.89px 1.89px at 130px 160px, var(--star), transparent 62%),\n    radial-gradient(1.45px 1.45px at 210px 40px, var(--star), transparent 62%), radial-gradient(1.74px 1.74px at 280px 150px, var(--star), transparent 62%);\n  background-size: 290px 230px; background-position: 70px 40px; opacity: .75; animation: yta-twinkle 8s ease-in-out -3s infinite alternate-reverse;\n}\n@keyframes yta-twinkle { from { opacity: .22; } to { opacity: .95; } }\n/* Kamdan-kam uchadigan meteor (har ~17 soniyada bir marta, sarlavha ustida) */\n#yta-panel[data-style=\"neogalaxy\"] .yta-head::after {\n  content: \"\"; position: absolute; top: 6px; right: 34%; width: 72px; height: 1px; pointer-events: none; opacity: 0;\n  background: linear-gradient(90deg, var(--star), transparent); transform: rotate(-35deg);\n  animation: yta-meteor 17s ease-in 3s infinite;\n}\n@keyframes yta-meteor { 0%, 92% { opacity: 0; transform: translate(0, 0) rotate(-35deg); } 93% { opacity: .9; } 100% { opacity: 0; transform: translate(-96px, 66px) rotate(-35deg); } }\n#yta-panel[data-style=\"neogalaxy\"] .yta-primary:not(.ghost), #yta-panel[data-style=\"neogalaxy\"] .yta-send, #yta-panel[data-style=\"neogalaxy\"] .yta-bubble.user {\n  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #22d3ee));\n  box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 42%, transparent);\n}\n#yta-panel[data-style=\"neogalaxy\"] .yta-bubble.bot { background: var(--surface); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }\n#yta-panel[data-style=\"neogalaxy\"] .has-thumb .yta-thumb {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, #22d3ee 32%, transparent));\n  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 0 14px color-mix(in srgb, var(--accent) 40%, transparent);\n}\n.yta-cards .yta-card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }\n.yta-pv.neogalaxy {\n  background: radial-gradient(70% 90% at 12% 8%, rgba(168,85,247,.75), transparent 62%), radial-gradient(60% 80% at 92% 92%, rgba(34,211,238,.5), transparent 64%), #070618;\n  border-radius: 14px; border-color: rgba(190,170,255,.35);\n}\n.yta-pv.neogalaxy i { background: rgba(255,255,255,.6); }\n.yta-pv.neogalaxy i:nth-child(3) { background: linear-gradient(90deg, #a855f7, #22d3ee); }\n\n\n/* ===================== v0.8.1 ===================== */\n/* ---- Tablar qatori + maxsus aylanuvchi sozlamalar tugmasi ---- */\n.yta-tabrow { position: relative; z-index: 3; display: flex; align-items: stretch; gap: 8px; margin: 4px 0 0; padding: 0 var(--padx) 2px; transition: box-shadow .35s ease; }\n.yta-tabrow .yta-tabs { flex: 1; min-width: 0; margin: 0; }\n.yta-sub { position: relative; z-index: 3; }\n.yta-clip.scrolled .yta-tabrow, .yta-clip.scrolled .yta-sub { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-gear2 {\n  position: relative; flex: none; width: 38px; min-height: 36px; padding: 0; border: 0; cursor: pointer;\n  display: grid; place-items: center; color: var(--muted); background: var(--surface); box-shadow: var(--sh-in);\n  border-radius: calc(var(--rc) + 3px);\n}\n#yta-panel[data-style=\"notion\"] .yta-gear2, #yta-panel[data-style=\"win11\"] .yta-gear2, #yta-panel[data-style=\"material\"] .yta-gear2 { background: none; box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-gear2 { border-radius: 50%; }\n#yta-panel[data-style=\"retro\"] .yta-gear2 { border: 2px solid var(--line); border-radius: 3px; background: none; box-shadow: none; }\n.yta-gear2:hover { color: var(--accent); background: var(--chip); }\n.yta-gear2.on { color: var(--accent); background: var(--chip); }\n.yta-gring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; transition: transform .43s var(--spring); }\n.yta-gear2:hover .yta-gring { transform: rotate(60deg); }\n.yta-gring svg { animation: yta-spin360 14s linear infinite; }\n.yta-gear2:hover .yta-gring svg, .yta-gear2.on .yta-gring svg { animation-duration: 5s; }\n.yta-gdot { position: absolute; inset: -6px; border-radius: 50%; animation: yta-spin360 4.2s linear infinite; pointer-events: none; }\n.yta-gdot::before { content: \"\"; position: absolute; top: 0; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px 1px var(--accent); }\n.yta-gear2.press .yta-gring { animation: yta-gear-press .56s var(--ios); }\n@keyframes yta-spin360 { to { transform: rotate(360deg); } }\n@keyframes yta-gear-press { 0% { transform: scale(1) rotate(0); } 30% { transform: scale(.78) rotate(-40deg); } 100% { transform: scale(1) rotate(360deg); } }\n\n/* ---- Sozlamalar paneli: chapdan ohista sirpanib chiqadi ---- */\n.yta-scrim { position: absolute; inset: 0; z-index: 20; background: rgba(8, 8, 18, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); visibility: hidden; transition: background .3s var(--ease), visibility 0s .3s; }\n.yta-clip.drawer-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-sheet {\n  position: absolute; z-index: 21; top: 0; bottom: 0; right: 0; width: min(90%, 390px); display: flex; flex-direction: column; min-height: 0;\n  background: var(--bg); color: var(--fg); border-left: 1px solid var(--line); border-radius: var(--r) 0 0 var(--r);\n  box-shadow: -20px 0 54px rgba(0, 0, 0, .38);\n  transform: translateX(106%); visibility: hidden; transition: transform .41s var(--ios), visibility 0s .41s;\n}\n.yta-clip.drawer-open .yta-sheet { transform: none; visibility: visible; transition: transform .41s var(--ios), visibility 0s 0s; }\n.yta-sheethead { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 8px var(--padx); transition: box-shadow .35s ease; position: relative; z-index: 2; }\n.yta-sheet.scrolled .yta-sheethead { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-sheettitle { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }\n.yta-sheettitle svg { color: var(--accent); animation: yta-spin360 10s linear infinite; }\n.yta-sheetbody { flex: 1; min-height: 0; overflow-y: auto; padding: 10px var(--padx) 16px; scrollbar-width: thin; }\n.yta-sheetfoot { padding: 10px var(--padx) 14px; border-top: 1px solid var(--line); }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }\n#yta-panel[data-style=\"glass\"] .yta-sheet, #yta-panel[data-style=\"aurora\"] .yta-sheet { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-sheet {\n  background: radial-gradient(70% 40% at 0% 0%, rgba(168, 85, 247, .32), transparent 64%), radial-gradient(60% 40% at 100% 100%, rgba(34, 211, 238, .18), transparent 64%), var(--bg);\n}\n.yta-x svg { transition: transform .34s var(--spring); }\n.yta-x:hover svg { transform: rotate(90deg); }\n\n/* ---- Yig'iluvchi bloklar ---- */\n.yta-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n.yta-collapse > div { overflow: hidden; min-height: 0; }\n.yta-collapse.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-chipgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 4px; }\n\n/* ---- Tugma biriktirish (klaviatura) ---- */\n.yta-keys { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }\n.yta-krow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--rc); background: var(--surface); transition: background .25s ease; }\n.yta-klabel { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.25; }\n.yta-kctl { display: flex; align-items: center; gap: 8px; flex: none; }\n.yta-num { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--muted); font-size: 12px; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-num:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-num input { width: 46px; border: 0; background: none; color: var(--fg); font: inherit; font-weight: 600; text-align: right; outline: none; }\n.yta-keywrap { display: flex; align-items: center; gap: 4px; }\n.yta-keycap { min-width: 84px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); cursor: pointer; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 2px 0 var(--line); }\n.yta-keycap.empty { color: var(--muted); font-weight: 500; }\n.yta-keycap.capturing { border-color: var(--accent); color: var(--accent); animation: yta-keyprobe 1.4s ease-in-out infinite; }\n@keyframes yta-keyprobe { 0%, 100% { border-color: var(--accent); } 50% { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); } }\n.yta-keyclear { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease; }\n.yta-keyclear:hover { background: var(--err-bg); color: var(--err-fg); transform: rotate(90deg); }\n\n/* ---- Suzuvchi tezlik tabloi ---- */\n#yta-hud, #yta-toast { --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1); }\n#yta-hud {\n  --hbg: rgba(22, 22, 30, .78); --hfg: #f3f3f8; --hmuted: rgba(255, 255, 255, .55); --hline: rgba(255, 255, 255, .14);\n  --hbtn: rgba(255, 255, 255, .08); --hbtnh: rgba(255, 255, 255, .16); --hshadow: 0 16px 44px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);\n  position: absolute; z-index: 2147482999;\n  opacity: 0; visibility: hidden; scale: .92; pointer-events: none; user-select: none; -webkit-user-select: none;\n  transition: opacity .34s var(--ease), scale .34s var(--spring), visibility 0s .34s;\n}\n#yta-hud * { box-sizing: border-box; }\n#yta-hud[data-where=\"page\"] { position: fixed; }\n#yta-hud.show { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }\n#yta-hud[data-hs=\"light\"] { --hbg: rgba(255, 255, 255, .86); --hfg: #16161c; --hmuted: rgba(0, 0, 0, .5); --hline: rgba(0, 0, 0, .1); --hbtn: rgba(0, 0, 0, .06); --hbtnh: rgba(0, 0, 0, .12); --hshadow: 0 14px 38px rgba(0, 0, 0, .24); }\n#yta-hud[data-hs=\"solid\"] { --hbg: var(--accent, #6c5ce7); --hfg: #fff; --hmuted: rgba(255, 255, 255, .78); --hline: rgba(255, 255, 255, .26); --hbtn: rgba(255, 255, 255, .18); --hbtnh: rgba(255, 255, 255, .3); --hshadow: 0 14px 38px color-mix(in srgb, var(--accent, #6c5ce7) 45%, transparent); }\n#yta-hud[data-hs=\"text\"] { --hbg: transparent; --hline: transparent; --hshadow: none; --hbtn: rgba(0, 0, 0, .35); --hbtnh: rgba(0, 0, 0, .5); }\n#yta-hud[data-hs=\"text\"] .yta-hud-box { -webkit-backdrop-filter: none; backdrop-filter: none; }\n#yta-hud[data-hs=\"text\"] .yta-hud-val { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .6); }\n#yta-hud[data-hs=\"neon\"] { --hbg: rgba(10, 10, 20, .82); --hline: color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); --hshadow: 0 0 22px color-mix(in srgb, var(--accent, #8b7cff) 50%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 22%, transparent); }\n#yta-hud[data-hs=\"neon\"] .yta-hud-val { color: color-mix(in srgb, var(--accent, #8b7cff) 55%, #fff); text-shadow: 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); }\n.yta-hud-box {\n  position: relative; zoom: var(--hs, 1); width: 252px; padding: 8px 10px 10px; border-radius: 18px; color: var(--hfg);\n  font: 13px/1.3 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif));\n  background: var(--hbg); border: 1px solid var(--hline); box-shadow: var(--hshadow);\n  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);\n  transition: box-shadow .3s var(--ease), background-color .3s ease, border-radius .28s var(--ios), padding .28s var(--ios), width .28s var(--ios);\n}\n#yta-hud.dragging .yta-hud-box { box-shadow: 0 26px 60px rgba(0, 0, 0, .55), 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 60%, transparent); }\n#yta-hud.dragging { scale: 1.03; transition: scale .3s var(--spring); }\n.yta-hud-head { display: flex; align-items: center; gap: 4px; cursor: grab; }\n.yta-hud-head:active { cursor: grabbing; }\n.yta-hud-drag { display: grid; place-items: center; width: 22px; height: 28px; color: var(--hmuted); transition: width .25s var(--ios), opacity .3s ease; }\n.yta-hud-val { display: inline-flex; align-items: baseline; padding: .1em .22em; border: 0; border-radius: .3em; background: none; color: var(--hfg); cursor: text; font: 700 var(--hfs, 26px)/1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; font-feature-settings: \"tnum\" 1, \"lnum\" 1; transition: background .2s ease, transform .28s var(--spring); }\n.yta-hud-val:hover { background: var(--hbtn); }\n.yta-hud-val:active { transform: scale(.96); }\n.yta-n { display: inline-block; }\n.yta-xm { display: inline-block; margin-left: .05em; font-size: .8em; font-weight: 700; line-height: 1; transform: translateY(calc(var(--xdy, 0) * -1em)); }\n.yta-hud-val.tick .yta-n, #yta-toast.tick .yta-n { animation: yta-tick .34s var(--ease); }\n@keyframes yta-tick { from { transform: translateY(-.16em); opacity: .5; } to { transform: none; opacity: 1; } }\n.yta-hud-in { width: 5.2em; height: 1.8em; padding: 0 8px; border: 1px solid var(--accent, #8b7cff); border-radius: 8px; background: var(--hbtn); color: var(--hfg); font: 700 18px/1 var(--hf, system-ui); outline: none; }\n.yta-grow { flex: 1; }\n.yta-hib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--hmuted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease, opacity .3s ease; }\n.yta-hib:hover { background: var(--hbtnh); color: var(--hfg); }\n.yta-hib:active { transform: scale(.92); }\n.yta-hib.on { color: var(--accent, #8b7cff); }\n.yta-hib.st { display: none; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.st { display: grid; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.ed { display: none; }\n.yta-hud-row { display: flex; align-items: center; gap: 8px; max-height: 70px; margin-top: 8px; overflow: hidden; transition: max-height .31s var(--ios), opacity .3s ease, margin .31s var(--ios); }\n#yta-hud[data-mode=\"mini\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-hud-row { max-height: 0; margin-top: 0; opacity: 0; pointer-events: none; }\n#yta-hud[data-mode=\"mini\"] .yta-collapse, #yta-hud[data-mode=\"pill\"] .yta-collapse { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-hud-row.act { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.yta-hb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; min-height: 44px; padding: 5px 2px; border: 0; border-radius: 12px; background: var(--hbtn); color: var(--hfg); cursor: pointer; font: 600 12px/1 var(--hf, var(--ff, system-ui)); transition: transform .28s var(--spring), background .2s ease; }\n.yta-hb:hover { background: var(--hbtnh); }\n.yta-hb:active { transform: scale(.95); transition-duration: .09s; }\n.yta-hud-row:not(.act) .yta-hb { width: 34px; min-height: 34px; height: 34px; padding: 0; }\n.yta-hud-row:not(.act) .yta-hb span, .yta-hud-row:not(.act) .yta-hb kbd { display: none; }\n.yta-hb.cur { background: color-mix(in srgb, var(--accent, #8b7cff) 38%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 70%, transparent); }\n.yta-hb kbd { min-height: 9px; color: var(--hmuted); font: 500 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-hud-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 6px; border-radius: 6px; outline: none; background: linear-gradient(90deg, var(--accent, #8b7cff) var(--p, 40%), var(--hbtnh) var(--p, 40%)); }\n.yta-hud-range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: pointer; transition: transform .35s var(--spring); }\n.yta-hud-range:active::-webkit-slider-thumb { transform: scale(1.2); }\n.yta-hud-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }\n.yta-hud-f { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: var(--hmuted); }\n#yta-hud .yta-num { background: var(--hbtn); border-color: var(--hline); color: var(--hmuted); }\n#yta-hud .yta-num input { width: 100%; color: var(--hfg); }\n#yta-hud .yta-collapse { transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n/* \"Faqat tezlik\": eng ixcham ko'rinish */\n#yta-hud[data-mode=\"pill\"] .yta-hud-box { width: auto; padding: calc(var(--hfs, 26px) * .2) calc(var(--hfs, 26px) * .42); border-radius: 999px; cursor: grab; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-drag, #yta-hud[data-mode=\"pill\"] .yta-hud-head > :not(.yta-hud-val):not(.yta-hud-in) { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-collapse { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val { padding: 0; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val:hover { background: none; }\n/* O'lcham tutqichi */\n.yta-hud-rs { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--hmuted); cursor: nwse-resize; opacity: 0; touch-action: none; transition: opacity .25s ease; }\n.yta-hud-rs svg { transform: none; }\n#yta-hud:hover .yta-hud-rs, #yta-hud.resizing .yta-hud-rs { opacity: .75; }\n.yta-hud-rs:hover { opacity: 1 !important; color: var(--accent, #8b7cff); }\n#yta-hud.resizing, #yta-hud.resizing * { transition: none !important; }\n\n/* ---- Video ustidagi toast (tezlik / o'tkazish) ---- */\n#yta-toast {\n  position: absolute; left: 50%; top: 16%; z-index: 2147482998; translate: -50% 0; display: inline-flex; align-items: center; white-space: nowrap; padding: .3em .8em; border-radius: 999px; pointer-events: none; opacity: 0;\n  color: #fff; font: 700 26px/1.1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums;\n  background: rgba(18, 18, 24, .8); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 30px rgba(0, 0, 0, .4);\n}\n#yta-toast[data-where=\"page\"] { position: fixed; top: 20%; }\n#yta-toast[data-kind=\"fwd\"], #yta-toast[data-kind=\"back\"] { background: color-mix(in srgb, var(--accent, #8b7cff) 55%, rgba(18, 18, 24, .85)); }\n#yta-toast.show { opacity: 1; animation: yta-toast .95s var(--ease) both; }\n@keyframes yta-toast { 0% { opacity: 0; transform: translateY(10px); scale: .85; } 16% { opacity: 1; transform: none; scale: 1.04; } 26% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); scale: .98; } }\n#yta-hud[data-anim=\"off\"], #yta-hud[data-anim=\"off\"] *, #yta-toast[data-anim=\"off\"] { animation: none !important; transition: none !important; }\n\n/* ---- Podsvetka: dinamik effektlar ---- */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"orbit\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-orbit 7s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"spectrum\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-spectrum 22s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-gstyle=\"wave\"]::before {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow: 0 0 calc(54px * var(--gk)) 3px color-mix(in srgb, var(--glow-alt, #8b7cff) calc(var(--glow-lvl, .6) * var(--gk) * 48%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out calc(var(--gper, 7s) / -2) infinite;\n}\n@keyframes yta-orbit {\n  0%, 100% { --ox: 0px; --oy: -17px; } 12.5% { --ox: 12px; --oy: -12px; } 25% { --ox: 17px; --oy: 0px; } 37.5% { --ox: 12px; --oy: 12px; }\n  50% { --ox: 0px; --oy: 17px; } 62.5% { --ox: -12px; --oy: 12px; } 75% { --ox: -17px; --oy: 0px; } 87.5% { --ox: -12px; --oy: -12px; }\n}\n@keyframes yta-spectrum { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }\n\n/* ---- Mayda animatsiyalar ---- */\n.yta-send.ready { transform: scale(1.08); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); }\n.yta-stopi { fill: currentColor; }\n.yta-foot textarea { transition: border-color .25s ease, box-shadow .35s ease; }\n.yta-foot textarea:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-line { transition: background .2s ease, transform .25s var(--spring); }\n.yta-line:hover { transform: translateX(3px); }\n.yta-line:active { transform: scale(.985); transition-duration: .08s; }\n.yta-line.flash { animation: yta-flash .56s ease; }\n.yta-line.flash .yta-ts { animation: yta-popin .34s var(--spring) both; }\n@keyframes yta-flash { 0% { background: color-mix(in srgb, var(--accent) 34%, transparent); } 100% { background: transparent; } }\n.yta-globe.spin svg { animation: yta-spin360 .43s var(--ios); }\n.yta-ib.yta-globe:hover:not(:disabled) svg { animation: yta-tilt .34s ease; }\n@keyframes yta-tilt { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 60% { transform: rotate(10deg); } }\n.yta-title:hover svg { animation: yta-tilt .37s ease; }\n@keyframes yta-out { to { opacity: 0; transform: translateX(-26px) scale(.94); } }\n.yta-err.yta-enter { animation: yta-shake .37s var(--ios) both; }\n@keyframes yta-shake { 0% { opacity: 0; transform: translateX(-12px); } 25% { opacity: 1; transform: translateX(9px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } 100% { opacity: 1; transform: none; } }\n.yta-retry { display: inline-flex; align-items: center; margin: 8px 0 0 10px; padding: 5px 12px; border: 0; border-radius: 999px; cursor: pointer; background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 inherit; }\n.yta-card { position: relative; }\n.yta-card::after { content: \"\u2713\"; position: absolute; top: 5px; right: 5px; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); font-size: 10px; font-weight: 800; scale: 0; transition: scale .31s var(--spring); }\n.yta-card.on::after { scale: 1; }\n.yta-card .yta-pv { transition: transform .31s var(--spring); }\n.yta-card:hover .yta-pv { transform: scale(1.04); }\n.yta-range input[type=\"range\"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 6px; outline: none; accent-color: initial; background: linear-gradient(90deg, var(--accent) var(--p, 50%), var(--line) var(--p, 50%)); }\n.yta-range input[type=\"range\"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid rgba(0, 0, 0, .08); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; transition: transform .24s var(--spring), box-shadow .25s ease; }\n.yta-range input[type=\"range\"]:active::-webkit-slider-thumb { transform: scale(1.2); box-shadow: 0 5px 14px rgba(0, 0, 0, .38); }\n.yta-wt { background: linear-gradient(90deg, var(--muted) 30%, var(--fg) 50%, var(--muted) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: yta-shimmer 2.2s linear infinite; }\n@keyframes yta-shimmer { to { background-position: -220% 0; } }\n.yta-sizebadge { position: absolute; z-index: 30; left: 50%; top: 50%; translate: -50% -50%; padding: 6px 13px; border-radius: 999px; pointer-events: none; opacity: 0; scale: .85; background: rgba(15, 15, 22, .82); color: #fff; font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; transition: opacity .2s ease, scale .25s var(--spring); }\n.yta-sizebadge.show { opacity: 1; scale: 1; }\n\n\n/* ===================== v0.9.1: silliqlash ===================== */\n.yta-bubble.yta-enter { animation: yta-pop .31s var(--ease) both; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }\n.yta-blk { animation: yta-blk .28s var(--ease) both; }\n@keyframes yta-blk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }\n/* Sozlamalar ochilganda asosiy oyna biroz chuqurlashadi (iOS parallaks) */\n.yta-head, .yta-tabrow, .yta-sub, .yta-body, .yta-foot { transition: transform .41s var(--ios), filter .41s var(--ios), box-shadow .35s ease; }\n.yta-clip.drawer-open > .yta-head, .yta-clip.drawer-open > .yta-tabrow, .yta-clip.drawer-open > .yta-sub, .yta-clip.drawer-open > .yta-body, .yta-clip.drawer-open > .yta-foot { transform: translateX(-18px) scale(.985); filter: brightness(.88); }\n/* Yozish nuqtalari */\n.yta-wait { display: flex; align-items: center; gap: 8px; }\n.yta-dots { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 2px; }\n.yta-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: yta-dot 1.2s ease-in-out infinite; }\n.yta-dots i:nth-child(2) { animation-delay: .15s; }\n.yta-dots i:nth-child(3) { animation-delay: .3s; }\n@keyframes yta-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }\n/* Rejim izohi */\n.yta-modewrap { flex: 0 0 100%; min-width: 0; }\n.yta-modewrap .yta-modes { width: 100%; }\n.yta-modehint { min-height: 16px; padding: 5px 4px 0; color: var(--muted); font-size: 11.5px; line-height: 1.3; }\n.yta-modehint.swap { animation: yta-hint .26s var(--ease); }\n@keyframes yta-hint { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }\n/* Qo'shimcha hover/fokus */\n#yta-panel button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }\n.yta-tabs button:hover:not(.on) { color: var(--fg); }\n.yta-chipq:hover { transform: translateY(-1px); }\n.yta-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }\n/* Yumshoq daraja: overshootsiz, bezaksiz */\n#yta-panel[data-anim=\"soft\"], #yta-hud[data-anim=\"soft\"], #yta-btn[data-anim=\"soft\"], #yta-toast[data-anim=\"soft\"] { --spring: cubic-bezier(.22, 1, .36, 1); }\n#yta-panel[data-anim=\"soft\"] .yta-gdot, #yta-panel[data-anim=\"soft\"] .yta-gring svg, #yta-panel[data-anim=\"soft\"] .yta-wt, #yta-panel[data-anim=\"soft\"] .yta-sheettitle svg { animation: none; }\n#yta-panel[data-anim=\"soft\"] .yta-err.yta-enter { animation: yta-pop .3s var(--ease) both; }\n#yta-panel[data-anim=\"soft\"] .yta-line:hover { transform: none; }\n#yta-panel[data-anim=\"soft\"] .yta-clip.drawer-open > * { filter: none; }\n#yta-panel[data-anim=\"soft\"][data-style=\"aurora\"] { animation: none; }\n#yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-clip::before, #yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-clip::after, #yta-panel[data-anim=\"soft\"][data-style=\"neogalaxy\"] .yta-head::after { animation: none; }\n\n\n/* ===================== v1.0: akkordeon sozlamalar ===================== */\n.yta-grp {\n  margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); overflow: hidden;\n  transition: border-color .35s var(--ease), box-shadow .28s var(--ease), background-color .3s ease;\n}\n.yta-clip.drawer-open .yta-grp { animation: yta-in-right .37s var(--ease) both; animation-delay: calc(var(--gi, 0) * 30ms + 50ms); }\n.yta-grp.open { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--accent) 65%, transparent); }\n.yta-grph { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .25s ease, transform .28s var(--spring); }\n.yta-grph:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }\n.yta-grph:active { transform: scale(.992); transition-duration: .08s; }\n.yta-gico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: calc(var(--rc) - 1px); color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); transition: transform .34s var(--spring), background-color .3s ease, color .3s ease; }\n.yta-grp.open .yta-gico { transform: scale(1.06) rotate(-5deg); background: var(--accent); color: var(--accent-fg, #fff); }\n.yta-gtx { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }\n.yta-gt { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }\n.yta-gs { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }\n.yta-gch { flex: none; color: var(--muted); transition: transform .34s var(--spring), color .25s ease; }\n.yta-grp.open .yta-gch { transform: rotate(180deg); color: var(--accent); }\n.yta-gbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .37s var(--ios); }\n.yta-grp.open .yta-gbody { grid-template-rows: 1fr; }\n.yta-gin { min-height: 0; overflow: hidden; padding: 0 12px; opacity: 0; transition: opacity .35s ease; }\n.yta-grp.open .yta-gin { opacity: 1; transition-delay: .08s; }\n.yta-gpad { padding: 2px 0 14px; }\n.yta-grp .yta-sec { margin-top: 12px; }\n.yta-grp .yta-sec:first-child { margin-top: 4px; }\n.yta-grp.open .yta-sec { animation: yta-rise .34s var(--ease) both; animation-delay: calc(var(--i, 0) * 38ms + 110ms); }\n.yta-colwrap { display: flex; flex-direction: column; gap: 10px; }\n.yta-colwrap .yta-auto { align-self: flex-start; padding: 6px 12px; }\n/* uslubga mos bo'limlar */\n#yta-panel[data-style=\"notion\"] .yta-grp { border-width: 0 0 1px; border-radius: 0; background: none; }\n#yta-panel[data-style=\"notion\"] .yta-grp.open { box-shadow: none; }\n#yta-panel[data-style=\"spotify\"] .yta-grp { border-radius: 18px; border-color: transparent; }\n#yta-panel[data-style=\"win11\"] .yta-grp.open { box-shadow: inset 3px 0 0 var(--accent); }\n#yta-panel[data-style=\"retro\"] .yta-grp { border: 2px solid var(--fg); border-radius: 0; background: var(--bg); box-shadow: 3px 3px 0 var(--fg); }\n#yta-panel[data-style=\"retro\"] .yta-grp.open { box-shadow: 5px 5px 0 var(--fg); }\n#yta-panel[data-style=\"retro\"] .yta-gico { border-radius: 0; }\n#yta-panel[data-style=\"soft\"] .yta-grp { border-color: transparent; box-shadow: var(--sh-out, 4px 4px 10px rgba(0, 0, 0, .08), -4px -4px 10px rgba(255, 255, 255, .7)); }\n#yta-panel[data-style=\"soft\"] .yta-grp.open { box-shadow: var(--sh-in, inset 3px 3px 8px rgba(0, 0, 0, .08), inset -3px -3px 8px rgba(255, 255, 255, .7)); }\n#yta-panel[data-style=\"glass\"] .yta-grp, #yta-panel[data-style=\"aurora\"] .yta-grp, #yta-panel[data-style=\"neogalaxy\"] .yta-grp { background: color-mix(in srgb, var(--fg) 6%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-grp.open { border-color: color-mix(in srgb, #22d3ee 55%, var(--accent)); box-shadow: 0 0 22px -6px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0 18px -10px color-mix(in srgb, #22d3ee 40%, transparent); }\n#yta-panel[data-style=\"neogalaxy\"] .yta-grp.open .yta-gico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 40%, #22d3ee)); }\n#yta-panel[data-style=\"material\"] .yta-grp { border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }\n#yta-panel[data-style=\"material\"] .yta-grp.open { box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }\n#yta-panel[data-anim=\"soft\"] .yta-grp.open .yta-gico { transform: none; }\n\n.yta-bubble.stream[data-fix]::before { content: attr(data-fix); display: flex; width: fit-content; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 11px; font-weight: 600; animation: yta-fixpulse 1.6s ease-in-out infinite; }\n.yta-bubble.stream[data-fix] > :not(.yta-caret) { opacity: .6; transition: opacity .3s ease; }\n@keyframes yta-fixpulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }\n/* Ochilishda tarkib ketma-ket paydo bo'ladi, yopilganda ikonka \"yutib\" oladi */\n#yta-btn.gulp { animation: yta-gulp .37s var(--spring); }\n@keyframes yta-gulp { 0% { transform: scale(1); } 32% { transform: scale(1.24); } 62% { transform: scale(.94); } 100% { transform: scale(1); } }\n/* ===================== Ulanish (API kalit) yo'riqnomasi ===================== */\n.yta-onb { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 10px; }\n.yta-onb-hero { display: flex; align-items: flex-start; gap: 12px; }\n.yta-onb-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--accent-fg, #fff); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee)); box-shadow: 0 8px 20px -8px var(--accent); animation: yta-popin .5s var(--spring) both; }\n.yta-onb-title { font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }\n.yta-onb-sub { margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }\n.yta-onb-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }\n.yta-onb-step { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); animation: yta-rise .4s var(--ease) both; animation-delay: calc(var(--i, 1) * 60ms); }\n.yta-onb-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--accent-fg, #fff); background: var(--accent); font-size: 12px; font-weight: 800; }\n.yta-onb-sb { display: flex; flex: 1; flex-direction: column; gap: 9px; min-width: 0; }\n.yta-onb-st { font-size: 13px; line-height: 1.4; }\n.yta-onb-open { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }\n.yta-onb-row { display: flex; flex-wrap: wrap; gap: 8px; }\n.yta-onb-row .yta-onb-in { flex: 1 1 100%; }\n.yta-onb-in { flex: 1; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--rc); outline: none; background: var(--bg); color: var(--fg); font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-onb-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-onb-paste { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); cursor: pointer; font: 600 12.5px/1 inherit; transition: transform .3s var(--spring), background-color .2s ease; }\n.yta-onb-paste:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }\n.yta-onb-paste:active { transform: scale(.95); }\n.yta-onb-status { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 12.5px; line-height: 1.4; }\n.yta-onb-status[data-s=\"error\"] { color: var(--err-fg); }\n.yta-onb-status[data-s=\"ok\"] { color: #22a06b; font-weight: 700; }\n.yta-onb-why { color: var(--muted); font-size: 12px; }\n.yta-onb-why summary { cursor: pointer; }\n.yta-onb-why p { margin: 6px 0 0; line-height: 1.45; }\n.yta-onb-cancel { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }\n.yta-conn { padding: 9px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; font-weight: 600; }\n.yta-conn[data-m=\"none\"] { background: var(--err-bg); color: var(--err-fg); }\n\n/* ===================== v2.0: Yangi aqlli imkoniyatlar ===================== */\n/* ---- Q&A asboblar qatori + keng kiritish maydoni ---- */\n.yta-toolbar { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; }\n.yta-toolbar .yta-tb { position: relative; width: 32px; height: 30px; border-radius: var(--rc); background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-toolbar .yta-tb.on { background: var(--chip); color: var(--accent); }\n.yta-composer { flex: 0 0 100%; display: flex; align-items: flex-end; gap: 6px; }\n\n/* ---- Ko'p kadrli Vision tasmasi ---- */\n.yta-frames { flex: 0 0 100%; display: flex; gap: 7px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }\n.yta-frames::-webkit-scrollbar { display: none; }\n.yta-fthumb { position: relative; flex: none; width: 72px; height: 42px; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: #000; }\n.yta-fthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.yta-fts { position: absolute; left: 3px; bottom: 2px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .74); color: #fff; font: 600 9.5px/1.1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-frm { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; cursor: pointer; }\n.yta-frm:hover { background: #dc2626; }\n\n/* ---- Aqlli davomiy savollar (Follow-up chips) ---- */\n.yta-followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }\n.yta-fchip {\n  text-align: left; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px;\n  background: var(--surface); color: var(--fg); cursor: pointer; font-size: 12px; line-height: 1.3;\n  transition: transform .22s var(--spring), background-color .2s ease, border-color .2s ease, color .2s ease;\n}\n.yta-fchip:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); transform: translateY(-1px); }\n.yta-fchip:active { transform: scale(.96); }\n\n/* ---- Matn tabida jonli qidiruv, joriy qator va CC tugmasi ---- */\n.yta-tsearch { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }\n.yta-tsbox { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--muted); }\n.yta-tsbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-tsin { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font-size: 12.5px; outline: none; }\n.yta-tsin::placeholder { color: var(--muted); }\n.yta-tscnt { font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent); }\n.yta-tsclr { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); cursor: pointer; }\n.yta-tsb { position: relative; width: 32px; height: 32px; background: var(--surface); }\n.yta-tsb.on { background: var(--chip); color: var(--accent); }\n.yta-ccbadge { position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--accent-fg, #fff); font: 700 9px/13px system-ui, sans-serif; text-align: center; pointer-events: none; }\n.yta-mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 32%, transparent); color: inherit; }\n.yta-line.cur { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }\n\n/* ---- Belgilab so'rash (\"Tushuntir\") suzuvchi tugmasi ---- */\n.yta-selpop {\n  position: absolute; z-index: 15; transform: translate(-50%, 0) scale(.9);\n  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px;\n  border: 0; border-radius: 999px; cursor: pointer;\n  background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 var(--ff);\n  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity .16s ease, transform .22s var(--spring), visibility 0s .16s;\n}\n.yta-selpop.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(1); transition-delay: 0s; }\n.yta-selpop:hover { filter: brightness(1.08); }\n\n/* ---- Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap) ---- */\n#yta-cap {\n  position: absolute; left: 50%; bottom: 68px; z-index: 2147482997; transform: translateX(-50%);\n  max-width: min(86%, 760px); padding: 8px 16px; border-radius: 12px;\n  background: rgba(12, 12, 18, .78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);\n  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 8px 28px rgba(0, 0, 0, .45);\n  color: #fff; text-align: center; pointer-events: none; user-select: none;\n  font-family: var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n  opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility 0s .18s;\n}\n#yta-cap[data-where=\"page\"] { position: fixed; bottom: 84px; }\n#yta-cap.show { opacity: 1; visibility: visible; transition-delay: 0s; }\n.yta-cap-tr { font-size: clamp(14px, 1.55vw, 21px); font-weight: 600; line-height: 1.38; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }\n.yta-cap-orig { margin-top: 4px; font-size: clamp(11.5px, 1.15vw, 15px); color: rgba(255, 255, 255, .74); line-height: 1.3; }\n\n/* ---- HUD ichidagi A-B takrorlash (Loop) qatori ---- */\n.yta-hud-loop {\n  display: none; align-items: center; gap: 6px; margin-top: 7px; padding: 4px 8px;\n  border-radius: 10px; background: color-mix(in srgb, var(--accent, #8b7cff) 26%, transparent);\n  border: 1px solid color-mix(in srgb, var(--accent, #8b7cff) 55%, transparent);\n  font: 600 11.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--hfg);\n}\n.yta-hud-loop.show { display: flex; }\n.yta-hud-looptxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-hib.lpx { width: 20px; height: 20px; border-radius: 6px; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-loop { display: none; }\n\n/* ===================== v2.1: Jadval, kod nusxalash, tahrirlash, trek tanlash ===================== */\n.yta-codewrap { margin: 8px 0; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }\n.yta-codehead { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, transparent); }\n.yta-codelang { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }\n.yta-codecopy { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }\n.yta-codecopy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n.yta-codewrap .yta-code { margin: 0; border: 0; border-radius: 0; background: none; }\n\n.yta-tablewrap { margin: 8px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--rc); scrollbar-width: thin; }\n.yta-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.4; }\n.yta-table th, .yta-table td { padding: 6px 9px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; }\n.yta-table th:last-child, .yta-table td:last-child { border-right: 0; }\n.yta-table tr:last-child td { border-bottom: 0; }\n.yta-table thead th { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-weight: 700; white-space: nowrap; }\n.yta-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--fg) 3%, transparent); }\n\n.yta-bubble.user { position: relative; }\n.yta-utxt { white-space: pre-wrap; }\n.yta-uedit {\n  position: absolute; left: -28px; top: 50%; transform: translateY(-50%);\n  width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;\n  background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0;\n  box-shadow: 0 2px 6px rgba(0, 0, 0, .18); transition: opacity .15s ease, color .15s ease, background .15s ease;\n}\n.yta-bubble.user:hover .yta-uedit, .yta-uedit:focus-visible { opacity: 1; }\n.yta-uedit:hover { color: var(--accent); background: var(--bg); }\n.yta-edbox { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }\n.yta-edin { width: 100%; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; background: rgba(0, 0, 0, .18); color: inherit; font: inherit; resize: vertical; outline: none; }\n.yta-edrow { display: flex; justify-content: flex-end; gap: 6px; }\n.yta-edok, .yta-edno { padding: 4px 10px; border: 0; border-radius: 6px; font: 600 11.5px/1.2 inherit; cursor: pointer; }\n.yta-edno { background: rgba(255, 255, 255, .18); color: inherit; }\n.yta-edok { background: var(--bg); color: var(--fg); }\n\n.yta-tracksel { max-width: 108px; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 500 11.5px/1 var(--ff); outline: none; cursor: pointer; }\n.yta-tracksel:focus { border-color: var(--accent); }\n.yta-bkrow { display: flex; gap: 8px; }\n.yta-bkrow .yta-wide { margin-top: 0; flex: 1; }\n\n/* ===================== v2.2: Ichki yangilanish (Update) ===================== */\n.yta-ver { font: inherit; background: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 6px; color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }\n.yta-ver:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }\n.yta-ver.has-upd { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }\n\n.yta-updbanner {\n  display: none; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 8px 10px 8px 12px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg); font-size: 12.5px; line-height: 1.3;\n}\n.yta-updbanner.show { display: flex; }\n.yta-updtxt { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-updbtn {\n  padding: 5px 10px; border: 0; border-radius: 7px; background: var(--accent); color: #fff;\n  font: 600 11.5px/1 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-updbtn:hover { filter: brightness(1.08); }\n.yta-updx {\n  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none;\n  color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center;\n}\n.yta-updx:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n.yta-updstatus { font-size: 12.5px; line-height: 1.45; color: var(--fg); }\n.yta-updstatus.ok { color: #16a34a; }\n.yta-updstatus.warn { color: var(--accent); font-weight: 600; }\n.yta-updstatus.err { color: #dc2626; }\n.yta-updnotes {\n  margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);\n  background: color-mix(in srgb, var(--fg) 4%, var(--bg)); font-size: 12px; line-height: 1.45;\n  white-space: pre-wrap; max-height: 130px; overflow-y: auto;\n}\n.yta-updrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }\n.yta-updrow .yta-wide { margin-top: 0; flex: 1; min-width: 110px; }\n.yta-wide.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }\n.yta-wide.primary:hover { filter: brightness(1.08); }\n\n/* Animatsiyalarni o'chirish */\n#yta-panel[data-anim=\"off\"], #yta-panel[data-anim=\"off\"] *, #yta-btn[data-anim=\"off\"],\n#yta-panel[data-anim=\"off\"]::before, #yta-panel[data-anim=\"off\"]::after, #yta-panel[data-anim=\"off\"] *::before, #yta-panel[data-anim=\"off\"] *::after { animation: none !important; transition: none !important; }\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel, #yta-panel * { animation-duration: .01ms !important; transition-duration: .01ms !important; }\n  .yta-spin line { animation-duration: .62s !important; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel::after, #yta-panel .yta-clip::before, #yta-panel .yta-clip::after, #yta-panel .yta-head::after { animation: none !important; }\n}\n";
+  if (typeof GM_addStyle === "function") GM_addStyle(YTA_CSS);
+  else {
+    const st = document.createElement("style");
+    st.textContent = YTA_CSS;
+    document.head.append(st);
+  }
+
+  // ---- Cross-origin fetch shim via GM_xmlhttpRequest (with true progressive SSE streaming) ----
+  function parseHeaders(raw) {
+    const map = Object.create(null);
+    String(raw || "").split(/\r?\n/).forEach((line) => {
+      const i = line.indexOf(":");
+      if (i > 0) map[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+    });
+    return { get: (k) => map[String(k || "").toLowerCase()] || null };
+  }
+  function gmFetch(url, init = {}) {
+    try {
+      const u = new URL(url, location.href);
+      if (u.origin === location.origin) return window.fetch(url, init);
+    } catch (_) {}
+    return new Promise((resolve, reject) => {
+      const enc = new TextEncoder();
+      let settled = false;
+      let lastLen = 0;
+      let streamCtrl = null;
+      let streamClosed = false;
+      let req = null;
+
+      const closeStream = () => {
+        if (streamClosed) return;
+        streamClosed = true;
+        try { streamCtrl && streamCtrl.close(); } catch (_) {}
+      };
+      const failAll = (err) => {
+        if (!settled) { settled = true; reject(err); }
+        else if (!streamClosed && streamCtrl) {
+          streamClosed = true;
+          try { streamCtrl.error(err); } catch (_) {}
+        }
+      };
+      const onAbort = () => {
+        try { req && req.abort(); } catch (_) {}
+        const e = new Error("Aborted");
+        e.name = "AbortError";
+        failAll(e);
+      };
+      if (init.signal) {
+        if (init.signal.aborted) return onAbort();
+        init.signal.addEventListener("abort", onAbort, { once: true });
+      }
+
+      const bodyStream = new ReadableStream({
+        start(c) { streamCtrl = c; },
+        cancel() { try { req && req.abort(); } catch (_) {} streamClosed = true; },
+      });
+
+      const makeResp = (r, isStreaming) => ({
+        ok: r.status >= 200 && r.status < 300,
+        status: r.status,
+        headers: parseHeaders(r.responseHeaders),
+        body: isStreaming ? bodyStream : null,
+        text: async () => r.responseText || "",
+        json: async () => JSON.parse(r.responseText || "{}"),
+      });
+
+      req = GM_xmlhttpRequest({
+        method: init.method || "GET",
+        url: String(url),
+        headers: init.headers || {},
+        data: init.body || undefined,
+        onprogress(r) {
+          if (!settled && r.status > 0) {
+            const ct = parseHeaders(r.responseHeaders).get("content-type") || "";
+            if (ct.includes("event-stream") && r.status >= 200 && r.status < 300) {
+              settled = true;
+              resolve(makeResp(r, true));
+            }
+          }
+          if (settled && !streamClosed && typeof r.responseText === "string" && r.responseText.length > lastLen) {
+            const chunk = r.responseText.slice(lastLen);
+            lastLen = r.responseText.length;
+            try { streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); } catch (_) {}
+          }
+        },
+        onload(r) {
+          if (init.signal) init.signal.removeEventListener("abort", onAbort);
+          if (!settled) {
+            settled = true;
+            const ct = parseHeaders(r.responseHeaders).get("content-type") || "";
+            if (ct.includes("event-stream") && r.status >= 200 && r.status < 300) {
+              if (typeof r.responseText === "string" && r.responseText.length > lastLen) {
+                const chunk = r.responseText.slice(lastLen);
+                lastLen = r.responseText.length;
+                try { streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); } catch (_) {}
+              }
+              closeStream();
+              resolve(makeResp(r, true));
+            } else {
+              resolve(makeResp(r, false));
+            }
+          } else {
+            if (typeof r.responseText === "string" && r.responseText.length > lastLen) {
+              const chunk = r.responseText.slice(lastLen);
+              lastLen = r.responseText.length;
+              try { streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); } catch (_) {}
+            }
+            closeStream();
+          }
+        },
+        onerror() {
+          if (init.signal) init.signal.removeEventListener("abort", onAbort);
+          failAll(new Error("Failed to fetch"));
+        },
+        ontimeout() {
+          if (init.signal) init.signal.removeEventListener("abort", onAbort);
+          const e = new Error("Timeout");
+          e.name = "AbortError";
+          failAll(e);
+        },
+      });
+    });
+  }
+
+  // ---- Lightweight chrome.* API shim backed by GM storage & in-process background handlers ----
+  const storageListeners = [];
+  const runtimeMsgListeners = [];
+  const runtimeConnectListeners = [];
+  const tabMsgListeners = [];
+  const emitStorage = (changes) => {
+    if (!Object.keys(changes).length) return;
+    storageListeners.forEach((fn) => { try { fn(changes, "local"); } catch (_) {} });
+  };
+  const storage = {
+    async get(keys) {
+      const out = {};
+      if (keys == null) {
+        const all = typeof GM_listValues === "function" ? GM_listValues() : [];
+        all.forEach((k) => { const v = GM_getValue(k); if (v !== undefined) out[k] = v; });
+        return out;
+      }
+      const list = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys);
+      list.forEach((k) => {
+        const v = GM_getValue(k);
+        if (v !== undefined) out[k] = v;
+        else if (keys && typeof keys === "object" && !Array.isArray(keys) && k in keys) out[k] = keys[k];
+      });
+      return out;
+    },
+    async set(obj) {
+      const changes = {};
+      Object.keys(obj || {}).forEach((k) => {
+        const oldValue = GM_getValue(k);
+        GM_setValue(k, obj[k]);
+        changes[k] = { oldValue, newValue: obj[k] };
+      });
+      emitStorage(changes);
+    },
+    async remove(keys) {
+      const list = Array.isArray(keys) ? keys : [keys];
+      const changes = {};
+      list.forEach((k) => {
+        const oldValue = GM_getValue(k);
+        if (typeof GM_deleteValue === "function") GM_deleteValue(k);
+        if (oldValue !== undefined) changes[k] = { oldValue, newValue: undefined };
+      });
+      emitStorage(changes);
+    },
+    onChanged: { addListener: (fn) => storageListeners.push(fn) },
+  };
+
+  const makePortPair = (name) => {
+    const makeHalf = () => {
+      const msgLs = [], discLs = [];
+      let peer = null, closed = false;
+      return {
+        name,
+        sender: { tab: { id: 0 } },
+        onMessage: { addListener: (fn) => msgLs.push(fn) },
+        onDisconnect: { addListener: (fn) => discLs.push(fn) },
+        postMessage(m) {
+          if (closed || !peer) return;
+          setTimeout(() => peer && peer._recv(m), 0);
+        },
+        disconnect() {
+          if (closed) return;
+          closed = true;
+          discLs.forEach((fn) => { try { fn(); } catch (_) {} });
+          if (peer) peer._peerClosed();
+        },
+        _recv(m) { if (!closed) msgLs.forEach((fn) => { try { fn(m); } catch (_) {} }); },
+        _peerClosed() {
+          if (closed) return;
+          closed = true;
+          discLs.forEach((fn) => { try { fn(); } catch (_) {} });
+        },
+        _link(other) { peer = other; },
+      };
+    };
+    const client = makeHalf(), server = makeHalf();
+    client._link(server); server._link(client);
+    return { client, server };
+  };
+
+  // ---- In-page API Settings Modal (replaces options.html in userscript mode) ----
+  function openSettingsModal() {
+    const existing = document.getElementById("yta-umodal");
+    if (existing) { existing.remove(); return; }
+    const ov = document.createElement("div");
+    ov.id = "yta-umodal";
+    ov.style.cssText = "position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.55);display:grid;place-items:center;font:14px/1.45 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(4px);";
+    const card = document.createElement("div");
+    card.style.cssText = "width:min(480px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);";
+    const inpCss = "width:100%;margin-top:5px;padding:9px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#262830;color:#fff;font:inherit;box-sizing:border-box;";
+    const lblCss = "display:block;margin-top:13px;font-weight:600;font-size:13px;";
+    const btnCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
+    const ghostCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#2d2f39;color:#fff;";
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <b style="font-size:17px;">YT Assistant — API sozlamalari (v2.2.0)</b>
+        <button id="ytau-close" style="background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;">×</button>
+      </div>
+      <label style="${lblCss}">Gemini API kalit</label>
+      <input id="ytau-key" type="password" placeholder="AIza..." style="${inpCss}">
+      <small style="color:#9a9aa6;display:block;margin-top:4px;">Kalit: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#8b7cff;">aistudio.google.com/apikey</a></small>
+      <label style="${lblCss}">Asosiy model</label>
+      <input id="ytau-model" type="text" placeholder="gemini-3.8-flash" style="${inpCss}">
+      <label style="${lblCss}">Zaxira modellar (vergul bilan)</label>
+      <input id="ytau-fb" type="text" placeholder="gemini-3.5-flash-lite" style="${inpCss}">
+      <label style="${lblCss}">Muqobil provayder Base URL (ixtiyoriy: Groq/OpenRouter/Ollama)</label>
+      <input id="ytau-ab" type="text" placeholder="https://api.groq.com/openai/v1" style="${inpCss}">
+      <label style="${lblCss}">Muqobil API kalit</label>
+      <input id="ytau-ak" type="password" placeholder="..." style="${inpCss}">
+      <label style="${lblCss}">Muqobil model nomi</label>
+      <input id="ytau-am" type="text" placeholder="llama-3.3-70b-versatile" style="${inpCss}">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;">
+        <button id="ytau-save" style="${btnCss}">Saqlash</button>
+        <button id="ytau-test" style="${ghostCss}">Tekshirish</button>
+        <button id="ytau-models" style="${ghostCss}">Mavjud modellar</button>
+        <button id="ytau-upd" style="${ghostCss}">Yangilanish</button>
+        <span id="ytau-st" style="color:#4ade80;font-size:12.5px;"></span>
+      </div>
+      <div id="ytau-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
+      <pre id="ytau-out" style="white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;"></pre>
+    `;
+    ov.append(card);
+    ov.addEventListener("keydown", (e) => e.stopPropagation());
+    ov.addEventListener("mousedown", (e) => { if (e.target === ov) ov.remove(); });
+    document.documentElement.append(ov);
+
+    const $ = (id) => card.querySelector("#" + id);
+    $("ytau-close").onclick = () => ov.remove();
+    storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {
+      $("ytau-key").value = s.apiKey || "";
+      $("ytau-model").value = s.model || "gemini-3.8-flash";
+      $("ytau-fb").value = s.fallbacks == null ? "gemini-3.5-flash-lite" : s.fallbacks;
+      $("ytau-ab").value = s.altBase || "";
+      $("ytau-ak").value = s.altKey || "";
+      $("ytau-am").value = s.altModel || "";
+    });
+    const doSave = () => storage.set({
+      apiKey: $("ytau-key").value.trim(),
+      model: $("ytau-model").value.trim() || "gemini-3.8-flash",
+      fallbacks: $("ytau-fb").value.trim(),
+      altBase: $("ytau-ab").value.trim(),
+      altKey: $("ytau-ak").value.trim(),
+      altModel: $("ytau-am").value.trim(),
+      blocked: {},
+    });
+    $("ytau-save").onclick = async () => {
+      await doSave();
+      $("ytau-st").textContent = "Saqlandi";
+      setTimeout(() => ($("ytau-st").textContent = ""), 2500);
+    };
+    $("ytau-test").onclick = async () => {
+      await doSave();
+      const out = $("ytau-out");
+      out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
+      const t0 = Date.now();
+      const r = await chromeShim.runtime.sendMessage({ type: "ask", system: "Qisqa javob ber.", messages: [{ role: "user", content: "Faqat 'tayyor' deb yoz." }], search: false, maxOut: 64, eco: false });
+      const sec = ((Date.now() - t0) / 1000).toFixed(1);
+      out.textContent = r && r.text ? `OK (${sec} s)\nModel: ${r.model}\nJavob: ${r.text}` : `XATO (${sec} s)\n${(r && r.error) || "javob yo'q"}`;
+    };
+    $("ytau-models").onclick = async () => {
+      await doSave();
+      const out = $("ytau-out"), chips = $("ytau-chips");
+      chips.replaceChildren(); out.style.display = "block"; out.textContent = "So'ralmoqda...";
+      const r = await chromeShim.runtime.sendMessage({ type: "list-models" });
+      if (r && r.models) {
+        out.textContent = `${r.models.length} ta model (bosish: asosiy, Shift+bosish: zaxira):`;
+        r.models.forEach((m) => {
+          const b = document.createElement("button");
+          b.textContent = m;
+          b.style.cssText = "padding:5px 9px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:#262830;color:#fff;font:11.5px ui-monospace,monospace;cursor:pointer;";
+          b.onclick = (e) => {
+            if (e.shiftKey) {
+              const list = $("ytau-fb").value.split(",").map((x) => x.trim()).filter(Boolean);
+              if (!list.includes(m)) list.push(m);
+              $("ytau-fb").value = list.join(", ");
+            } else $("ytau-model").value = m;
+            doSave();
+            $("ytau-st").textContent = m;
+          };
+          chips.append(b);
+        });
+      } else out.textContent = "XATO: " + ((r && r.error) || "javob yo'q");
+    };
+    $("ytau-upd").onclick = async () => {
+      const out = $("ytau-out");
+      out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
+      const r = await chromeShim.runtime.sendMessage({ type: "check-update", force: true });
+      if (!r || !r.ok) {
+        out.textContent = r && r.error === "repo_private"
+          ? "GitHub repo yopiq (private) — Public qiling."
+          : "Yangilanishni tekshirib bo'lmadi.";
+        return;
+      }
+      if (r.hasUpdate) {
+        out.textContent = `Yangi versiya: v${r.current} -> v${r.latest}\n${r.notes || ""}`;
+        window.open(r.userscriptUrl || "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js", "_blank", "noopener");
+      } else {
+        out.textContent = `Eng so'nggi versiya o'rnatilgan (v${r.current}).`;
+      }
+    };
+  }
+
+  if (typeof GM_registerMenuCommand === "function") {
+    GM_registerMenuCommand("API sozlamalari", openSettingsModal);
+  }
+
+  const chromeShim = {
+    action: { onClicked: { addListener() {} } },
+    storage: { local: storage, onChanged: storage.onChanged },
+    tabs: {
+      sendMessage: async (_id, msg) => {
+        tabMsgListeners.forEach((fn) => { try { fn(msg); } catch (_) {} });
+      },
+    },
+    runtime: {
+      lastError: null,
+      getManifest: () => ({ version: "2.2.0" }),
+      getPlatformInfo: (cb) => { if (cb) cb({ os: "win" }); },
+      openOptionsPage: openSettingsModal,
+      onMessage: {
+        addListener(fn) {
+          tabMsgListeners.push(fn);
+        },
+      },
+      onConnect: {
+        addListener(fn) { runtimeConnectListeners.push(fn); },
+      },
+      sendMessage(msg) {
+        return new Promise((resolve) => {
+          let responded = false, isAsync = false;
+          const sendResp = (res) => { if (!responded) { responded = true; resolve(res); } };
+          runtimeMsgListeners.forEach((fn) => {
+            try { if (fn(msg, { tab: { id: 0 } }, sendResp) === true) isAsync = true; } catch (e) { sendResp({ error: String(e.message || e) }); }
+          });
+          if (!isAsync && !responded) resolve(undefined);
+        });
+      },
+      connect({ name }) {
+        const { client, server } = makePortPair(name);
+        runtimeConnectListeners.forEach((fn) => { try { fn(server); } catch (_) {} });
+        return client;
+      },
+    },
+  };
+
+  const bgChrome = {
+    ...chromeShim,
+    runtime: {
+      ...chromeShim.runtime,
+      onMessage: { addListener: (fn) => runtimeMsgListeners.push(fn) },
+      onConnect: { addListener: (fn) => runtimeConnectListeners.push(fn) },
+    },
+  };
+
+  // ---- Start embedded background engine ----
+  (function (chrome, fetch) {
+// Gemini (va ixtiyoriy OpenAI-mos zaxira provayder) ga so'rov yuboradi.
+// Kalitlar faqat foydalanuvchining brauzerida (chrome.storage.local) saqlanadi.
+const GOOGLE = "https://generativelanguage.googleapis.com";
+const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_FALLBACKS = "gemini-3.5-flash-lite";
+const UPDATE_REPO = "incolb/YTassistant";
+const UPDATE_RAW = `https://raw.githubusercontent.com/${UPDATE_REPO}/main/`;
+const UPDATE_USERSCRIPT_URL = UPDATE_RAW + "YT-Assistant.user.js";
+const UPDATE_ZIP_URL = UPDATE_RAW + "YT-Assistant.zip";
+const UPDATE_PAGE_URL = `https://github.com/${UPDATE_REPO}`;
+const UPDATE_CHECK_TTL = 6 * 3600e3; // 6 soat
+const TIMEOUT_MS = 95000; // oqimsiz so'rov: umumiy kutish
+const FIRST_BYTE_MS = 75000; // oqimli so'rov: birinchi bo'lakkacha (o'ylash vaqti ham shu yerda)
+const IDLE_MS = 35000; // oqimli so'rov: bo'laklar orasidagi eng uzun tanaffus
+const MAX_AUTO_WAIT = 65; // soniya: daqiqalik limitda shuncha kutib, o'zi qayta uriniladi
+
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+
+const isLocalUrl = (u) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(String(u || "").trim());
+
+function friendlyError(e) {
+  return e.name === "AbortError"
+    ? "Server javob bermadi (vaqt tugadi)."
+    : /Failed to fetch/i.test(String(e.message))
+    ? "Serverga ulanib bo'lmadi (internet yoki hudud bloki)."
+    : String(e.message || e);
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.type === "ask") {
+    askGemini(msg, sender.tab && sender.tab.id)
+      .then(sendResponse)
+      .catch((e) => sendResponse({ error: friendlyError(e) }));
+    return true; // javob asinxron
+  }
+  if (msg.type === "key-status") {
+    getConnState()
+      .then((s) => sendResponse({ ok: !!(s.conn || s.alt), mode: s.conn ? "key" : s.alt ? "alt" : null }))
+      .catch(() => sendResponse({ ok: false, mode: null }));
+    return true;
+  }
+  if (msg.type === "validate-key") {
+    validateKey(msg.key).then(sendResponse).catch(() => sendResponse({ ok: false, kind: "network" }));
+    return true;
+  }
+  if (msg.type === "list-models") {
+    listModels()
+      .then(sendResponse)
+      .catch((e) => sendResponse({ error: String(e.message || e) }));
+    return true;
+  }
+  if (msg.type === "check-update") {
+    checkUpdate(!!msg.force)
+      .then(sendResponse)
+      .catch((e) => sendResponse({ ok: false, current: getCurVersion(), error: friendlyError(e) }));
+    return true;
+  }
+  if (msg.type === "open-options") {
+    chrome.runtime.openOptionsPage();
+  }
+});
+
+// Oqimli javob: kontent skript port ochadi, javob bo'laklab ({delta}) keladi, oxirida {done}
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "ask-stream") return;
+  const ac = new AbortController();
+  let closed = false;
+  port.onDisconnect.addListener(() => { closed = true; ac.abort(); });
+  const post = (m) => { if (!closed) { try { port.postMessage(m); } catch (_) { /* port yopilgan */ } } };
+  // Kontent skript "fon jarayoni tirikmi" deb bilishi uchun har 8 soniyada ping yuboramiz
+  const hb = setInterval(() => post({ type: "ping" }), 8000);
+  port.onDisconnect.addListener(() => clearInterval(hb));
+  port.onMessage.addListener(async (msg) => {
+    if (!msg || msg.type !== "ask") return;
+    try {
+      const r = await askGemini(msg, port.sender && port.sender.tab && port.sender.tab.id, {
+        signal: ac.signal,
+        onDelta: (text) => post({ type: "delta", text }),
+        onReset: () => post({ type: "reset" }),
+      });
+      clearInterval(hb);
+      post({ type: "done", result: r });
+    } catch (e) {
+      clearInterval(hb);
+      post({ type: "done", result: { error: friendlyError(e) } });
+    }
+  });
+});
+
+// MV3 service worker 30 soniya hech narsa bo'lmasa o'chiriladi (uzoq "o'ylash" yoki limit kutish paytida ham).
+// So'rov davomida har 20 soniyada kengaytma API'sini chaqirib, uni tirik ushlaymiz.
+const KEEPALIVE_MS = 20000;
+let kaCount = 0, kaTimer = null;
+function keepAlive(on) {
+  kaCount = Math.max(0, kaCount + (on ? 1 : -1));
+  if (kaCount > 0 && !kaTimer) {
+    kaTimer = setInterval(() => {
+      try { chrome.runtime.getPlatformInfo(() => void chrome.runtime.lastError); } catch (_) { /* API yo'q bo'lsa e'tibor bermaymiz */ }
+    }, KEEPALIVE_MS);
+  } else if (kaCount === 0 && kaTimer) { clearInterval(kaTimer); kaTimer = null; }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function notify(tabId, n) {
+  if (tabId == null) return;
+  try {
+    chrome.tabs.sendMessage(tabId, { type: "status", n }).catch(() => {});
+  } catch (_) { /* e'tiborsiz */ }
+}
+
+// Google xatosidan limit turini va kutish vaqtini ajratib olish
+function parseQuota(data) {
+  const details = data?.error?.details || [];
+  let retry = 0, day = false, zero = /limit:\s*0\b/.test(data?.error?.message || "");
+  for (const d of details) {
+    const type = d["@type"] || "";
+    if (/RetryInfo/.test(type) && d.retryDelay) retry = Math.ceil(parseFloat(d.retryDelay)) || 0;
+    if (/QuotaFailure/.test(type)) {
+      for (const v of d.violations || []) {
+        if (/PerDay/i.test(v.quotaId || "")) day = true;
+        if (String(v.quotaValue) === "0") zero = true;
+      }
+    }
+  }
+  return { kind: zero ? "zero" : day ? "day" : "minute", retry };
+}
+
+function httpError(res, data, model) {
+  const busy = res.status === 503 || data?.error?.status === "UNAVAILABLE";
+  if (res.status === 429) {
+    const q = parseQuota(data);
+    return {
+      error: `Limit (${model}): ${data?.error?.message || ""}`.trim(),
+      quota: true, quotaKind: q.kind, retryAfter: q.retry,
+    };
+  }
+  return { error: data?.error?.message || `API xatosi (${res.status})`, busy };
+}
+const partTexts = (cand) => (cand?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "");
+function sourcesOf(cand) {
+  return (cand?.groundingMetadata?.groundingChunks || [])
+    .map((c) => c.web)
+    .filter((w) => w && w.uri)
+    .map((w) => ({ title: w.title || "", uri: w.uri }))
+    .filter((s, i, a) => a.findIndex((x) => x.uri === s.uri) === i)
+    .slice(0, 5);
+}
+
+// Ulanish holati: Gemini shaxsiy kalit va/yoki OpenAI-mos zaxira provayder (jumladan lokal Ollama/LM Studio)
+async function getConnState(cfg) {
+  const c = cfg && "apiKey" in cfg
+    ? cfg
+    : await chrome.storage.local.get(["apiKey", "altBase", "altKey", "altModel"]);
+  const conn = c.apiKey ? { kind: "key", apiKey: c.apiKey, base: GOOGLE } : null;
+  const altBase = String(c.altBase || "").trim();
+  const altKey = String(c.altKey || "").trim();
+  const altModel = String(c.altModel || "").trim();
+  const alt = altBase && altModel && (altKey || isLocalUrl(altBase))
+    ? { base: altBase, key: altKey, model: altModel }
+    : null;
+  return { conn, alt };
+}
+
+// Model avlodiga mos thinkingConfig: Gemini 3/4 -> thinkingLevel, Gemini 2.5 -> thinkingBudget
+function buildThinkingConfig(model, think) {
+  if (think === null || think === undefined) return null;
+  if (/^gemini-(3|4)/i.test(model)) {
+    return { thinkingLevel: think || "low" };
+  }
+  if (/^gemini-2\.5/i.test(model)) {
+    const isPro = /pro/i.test(model);
+    const map = { minimal: isPro ? 1024 : 0, low: 1024, medium: 4096, high: 8192 };
+    const budget = map[think] !== undefined ? map[think] : -1;
+    return { thinkingBudget: budget };
+  }
+  return null;
+}
+
+const isValidYtUrl = (u) => /^https:\/\/(?:www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(String(u || "").trim());
+
+// Gemini: bitta modelga bitta so'rov. ctx.onDelta berilsa, javob oqim (SSE) bilan bo'laklab keladi.
+async function callModel(model, conn, system, messages, search, maxOut, think, frames, videoUri, ctx = {}) {
+  const stream = typeof ctx.onDelta === "function";
+  const ctrl = new AbortController();
+  let timer;
+  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), ms); };
+  const onExt = () => ctrl.abort();
+  if (ctx.signal) {
+    if (ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+    ctx.signal.addEventListener("abort", onExt);
+  }
+  arm(stream ? ctx.firstByteMs || FIRST_BYTE_MS : TIMEOUT_MS);
+  let emitted = false;
+  try {
+    const thinkingConfig = buildThinkingConfig(model, think);
+    const imgList = Array.isArray(frames) ? frames.filter((f) => f && f.data) : frames && frames.data ? [frames] : [];
+    const safeVideoUri = isValidYtUrl(videoUri) ? videoUri : "";
+    const lastUserIdx = (() => {
+      for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role !== "assistant") return i;
+      return -1;
+    })();
+    const body = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map((x, idx) => {
+        const parts = [];
+        if (idx === lastUserIdx && safeVideoUri) {
+          parts.push({ fileData: { fileUri: safeVideoUri } });
+        }
+        if (idx === lastUserIdx && imgList.length) {
+          imgList.forEach((im) => parts.push({ inlineData: { mimeType: im.mimeType || "image/jpeg", data: im.data } }));
+        }
+        parts.push({ text: x.content });
+        return {
+          role: x.role === "assistant" ? "model" : "user",
+          parts,
+        };
+      }),
+      generationConfig: {
+        maxOutputTokens: maxOut || 2048,
+        ...(thinkingConfig ? { thinkingConfig } : {}),
+      },
+    };
+    if (search) body.tools = [{ google_search: {} }];
+
+    const res = await fetch(
+      `${conn.base}/v1beta/models/${encodeURIComponent(model)}:${
+        stream ? "streamGenerateContent?alt=sse" : "generateContent"
+      }`,
+      {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: { "content-type": "application/json", "x-goog-api-key": conn.apiKey },
+        body: JSON.stringify(body),
+      }
+    );
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return httpError(res, data, model);
+    }
+
+    if (!stream) {
+      const data = await res.json().catch(() => ({}));
+      const cand = data.candidates?.[0];
+      const text = partTexts(cand).join("\n").trim();
+      if (!text) return { error: "Model bo'sh javob qaytardi (kontent bloklangan bo'lishi mumkin)." };
+      return { text, sources: sourcesOf(cand), model };
+    }
+
+    // ---- Oqimli javob (Server-Sent Events) ----
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", text = "", grounding = null, blocked = "";
+    const handle = (lines) => {
+      let data;
+      try { data = JSON.parse(lines.join("\n")); } catch (_) { return; }
+      if (data.error) { const e = new Error(data.error.message || "Oqim xatosi"); e.apiErr = data; throw e; }
+      const c = data.candidates?.[0];
+      if (!c) { if (data.promptFeedback?.blockReason) blocked = data.promptFeedback.blockReason; return; }
+      if (c.groundingMetadata) grounding = c.groundingMetadata;
+      const piece = partTexts(c).join("");
+      if (piece) { text += piece; emitted = true; ctx.onDelta(piece); }
+    };
+    const dataLines = (evt) => evt.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).replace(/^ /, ""));
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      arm(IDLE_MS);
+      buf += dec.decode(value, { stream: true });
+      let m;
+      while ((m = /\r?\n\r?\n/.exec(buf))) {
+        const evt = buf.slice(0, m.index);
+        buf = buf.slice(m.index + m[0].length);
+        const dl = dataLines(evt);
+        if (dl.length) handle(dl);
+      }
+    }
+    buf += dec.decode();
+    if (buf.trim()) { const dl = dataLines(buf); if (dl.length) handle(dl); }
+    if (!text.trim()) {
+      return { error: "Model bo'sh javob qaytardi" + (blocked ? ` (${blocked})` : " (kontent bloklangan bo'lishi mumkin).") };
+    }
+    return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model };
+  } catch (e) {
+    if (e.apiErr) {
+      return { ...httpError({ status: e.apiErr.error?.code }, e.apiErr, model), emitted };
+    }
+    if (e.name === "AbortError") {
+      if (ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+      return {
+        error: stream
+          ? `${model}: javob uzilib qoldi (javob kelmay qoldi).`
+          : `${model}: ${TIMEOUT_MS / 1000} soniyada javob bermadi.`,
+        timeout: true, emitted,
+      };
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    if (ctx.signal) ctx.signal.removeEventListener("abort", onExt);
+  }
+}
+
+// Ixtiyoriy zaxira provayder (OpenAI-mos /chat/completions: Groq, OpenRouter, DeepSeek, Ollama, LM Studio)
+async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
+  const stream = typeof ctx.onDelta === "function";
+  const ctrl = new AbortController();
+  let timer;
+  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), ms); };
+  const onExt = () => ctrl.abort();
+  if (ctx.signal) {
+    if (ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+    ctx.signal.addEventListener("abort", onExt);
+  }
+  arm(75000);
+  try {
+    const sys = system.length > 160000 ? system.slice(0, 160000) + "\n[...]" : system;
+    const imgList = Array.isArray(frames) ? frames.filter((f) => f && f.data) : frames && frames.data ? [frames] : [];
+    const lastUserIdx = (() => {
+      for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role !== "assistant") return i;
+      return -1;
+    })();
+    const payloadMsgs = [
+      { role: "system", content: sys },
+      ...messages.map(({ role, content }, idx) => {
+        if (idx === lastUserIdx && imgList.length) {
+          return {
+            role,
+            content: [
+              { type: "text", text: content },
+              ...imgList.map((im) => ({
+                type: "image_url",
+                image_url: { url: `data:${im.mimeType || "image/jpeg"};base64,${im.data}` },
+              })),
+            ],
+          };
+        }
+        return { role, content };
+      }),
+    ];
+    const headers = { "content-type": "application/json" };
+    if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
+
+    const res = await fetch(cfg.base.replace(/\/+$/, "") + "/chat/completions", {
+      method: "POST",
+      signal: ctrl.signal,
+      headers,
+      body: JSON.stringify({
+        model: cfg.model,
+        max_tokens: maxOut || 2048,
+        stream,
+        messages: payloadMsgs,
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { error: data?.error?.message || `Zaxira provayder xatosi (${res.status})`, model: cfg.model };
+    }
+    const ct = res.headers.get("content-type") || "";
+    if (!stream || !ct.includes("event-stream") || !res.body) {
+      const data = await res.json().catch(() => ({}));
+      const text = (data.choices?.[0]?.message?.content || "").trim();
+      if (!text) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
+      if (stream) ctx.onDelta(text);
+      return { text, sources: [], model: cfg.model };
+    }
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", text = "";
+    const handle = (line) => {
+      const raw = line.slice(5).trim();
+      if (!raw || raw === "[DONE]") return;
+      let data;
+      try { data = JSON.parse(raw); } catch (_) { return; }
+      const piece = data.choices?.[0]?.delta?.content || "";
+      if (piece) { text += piece; ctx.onDelta(piece); }
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      arm(IDLE_MS);
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split(/\r?\n/);
+      buf = lines.pop() || "";
+      for (const l of lines) if (l.startsWith("data:")) handle(l);
+    }
+    if (buf.startsWith("data:")) handle(buf);
+    if (!text.trim()) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
+    return { text: text.trim(), sources: [], model: cfg.model };
+  } catch (e) {
+    if (e.name === "AbortError" && ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+    return {
+      error: e.name === "AbortError" ? "Zaxira provayder javob bermadi." : "Zaxira provayderga ulanib bo'lmadi: " + e.message,
+      model: cfg.model,
+    };
+  } finally {
+    clearTimeout(timer);
+    if (ctx.signal) ctx.signal.removeEventListener("abort", onExt);
+  }
+}
+
+async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame, frames, videoUri }, ctx = {}) {
+  const cfgAll = await chrome.storage.local.get([
+    "apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel",
+  ]);
+  const { model, fallbacks, blocked } = cfgAll;
+  const { conn, alt } = await getConnState(cfgAll);
+  if (!conn && !alt) return { error: "NO_KEY" };
+  const imgInput = Array.isArray(frames) && frames.length ? frames : frame ? [frame] : null;
+  const ytUri = isValidYtUrl(videoUri) ? videoUri : "";
+
+  const main = model && !model.startsWith("claude") ? model : DEFAULT_MODEL;
+  const extra = (fallbacks == null ? DEFAULT_FALLBACKS : fallbacks)
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  // Tejamkor rejimda kichik (zaxira) modellar birinchi sinaladi
+  let chain = eco ? [...extra, main] : [main, ...extra];
+  chain = chain.filter((m, i, a) => a.indexOf(m) === i);
+  if (!conn) chain = [];
+
+  // Limiti tugagan modellarni vaqtincha o'tkazib yuboramiz
+  const now = Date.now();
+  const block = { ...(blocked || {}) };
+  let models = chain.filter((m) => !(block[m] > now));
+  if (chain.length && !models.length) {
+    const soonest = Math.min(...chain.map((m) => (block[m] || 0) - now));
+    if (soonest <= MAX_AUTO_WAIT * 1000) {
+      if (!alt) return { error: "Limit", quota: true, quotaKind: "minute", retryAfter: Math.max(1, Math.ceil(soonest / 1000)) };
+      models = []; // faqat zaxira provayder
+    } else models = chain; // blok eskirgan bo'lishi mumkin: bir marta sinab ko'ramiz
+  }
+
+  let last = { error: "Noma'lum xato" };
+  // Oqim: model almashganda (yoki qayta urinishda) oldingi yarim javob UI da tozalanadi
+  let emitted = false;
+  const cx = {
+    signal: ctx.signal,
+    onDelta: ctx.onDelta ? (d) => { emitted = true; ctx.onDelta(d); } : null,
+  };
+  const reset = () => { if (emitted && ctx.onReset) ctx.onReset(); emitted = false; };
+  let mi = 0;
+  for (const m of models) {
+    // Asosiy modelga yetarli o'ylash vaqti beriladi; video URI yuborilganda ko'proq vaqt kerak
+    cx.firstByteMs = mi++ === 0 && fb ? (ytUri ? Math.max(fb, 65000) : fb) : undefined;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let useSearch = !!search;
+      let useThink = think;
+      let useFrames = imgInput;
+      let useVideoUri = ytUri;
+      const call = () => { reset(); return callModel(m, conn, system, messages, useSearch, maxOut, useThink, useFrames, useVideoUri, cx); };
+      last = await call();
+      if (last.cancelled) return last;
+      // Qidiruv vositasi qo'llab-quvvatlanmasa, usiz qayta urinamiz
+      if (!last.text && useSearch && !last.busy && !last.timeout && !last.quota && /search|ground|tool/i.test(last.error || "")) {
+        useSearch = false;
+        last = await call();
+        if (last.cancelled) return last;
+      }
+      // "O'ylash darajasi" qo'llab-quvvatlanmasa, usiz qayta urinamiz (useSearch o'chgan bo'lsa qayta yoqilmaydi)
+      if (!last.text && useThink !== null && !last.busy && !last.timeout && !last.quota && /think/i.test(last.error || "")) {
+        useThink = null;
+        last = await call();
+        if (last.cancelled) return last;
+      }
+      // To'g'ridan-to'g'ri YouTube video URI qo'llab-quvvatlanmasa (yoki xususiy video bo'lsa), usiz qayta urinamiz
+      if (!last.text && useVideoUri && !last.busy && !last.timeout && !last.quota && /file_?data|file_?uri|video|youtube|private|unsupported|invalid argument|not found|access/i.test(last.error || "")) {
+        useVideoUri = "";
+        last = await call();
+        if (last.cancelled) return last;
+      }
+      // Rasm (kadr) qo'llab-quvvatlanmasa, faqat matn bilan qayta urinamiz
+      if (!last.text && useFrames && !last.busy && !last.timeout && !last.quota && /image|inline|multimodal|media|mime/i.test(last.error || "")) {
+        useFrames = null;
+        last = await call();
+        if (last.cancelled) return last;
+      }
+      last.model = m;
+      if (last.text) {
+        if (useVideoUri) last.nativeVideo = true;
+        if (block[m]) { delete block[m]; await chrome.storage.local.set({ blocked: block }); }
+        return last;
+      }
+      if (!last.busy) break;
+      await sleep(2500);
+    }
+    if (last.quota) {
+      const ms =
+        last.quotaKind === "day" ? 3 * 3600e3
+        : last.quotaKind === "zero" ? 12 * 3600e3
+        : ((last.retryAfter || 60) + 1) * 1000;
+      block[m] = Date.now() + ms;
+      await chrome.storage.local.set({ blocked: block });
+    }
+    const next = last.busy || last.timeout || last.quota || /not found|no longer available|not supported/i.test(last.error || "");
+    if (!next) { reset(); return last; }
+  }
+
+  // Gemini zanjiri tugadi (yoki faqat zaxira provayder sozlangan): zaxira provayderga o'tamiz
+  if (alt) {
+    reset();
+    let a = await callAlt(alt, system, messages, maxOut, imgInput, cx);
+    if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
+      reset();
+      a = await callAlt(alt, system, messages, maxOut, null, cx);
+    }
+    if (a.text || a.cancelled) return a;
+    if (!models.length) return a;
+  }
+  return last;
+}
+
+async function askGemini(msg, tabId, ctx = {}) {
+  keepAlive(true);
+  try { return await askGeminiInner(msg, tabId, ctx); } finally { keepAlive(false); }
+}
+async function askGeminiInner(msg, tabId, ctx = {}) {
+  let r = await askOnce(msg, ctx);
+  // Daqiqalik limit bo'lsa, foydalanuvchini qo'ldan-qo'lga o'tkazmay, o'zimiz kutib qayta urinamiz
+  if (!r.text && !r.cancelled && r.quota && r.quotaKind === "minute" && (r.retryAfter || 60) <= MAX_AUTO_WAIT) {
+    const wait = (r.retryAfter || 60) + 1;
+    notify(tabId, wait);
+    await sleep(wait * 1000);
+    if (ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+    r = await askOnce(msg, ctx);
+  }
+  return r;
+}
+
+// Hisobda mavjud modellar ro'yxati (chat uchun mos modellar birinchi chiqadi)
+async function listModels() {
+  const { conn } = await getConnState();
+  if (!conn) return { error: "NO_KEY" };
+  const res = await fetch(`${GOOGLE}/v1beta/models?pageSize=200`, {
+    headers: { "x-goog-api-key": conn.apiKey },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return { error: data?.error?.message || `API xatosi (${res.status})` };
+  const models = (data.models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+    .map((m) => m.name.replace(/^models\//, ""))
+    .filter((n) => !/(embedding|imagen|veo|aqa|tts|audio|robotics)/i.test(n))
+    .sort((a, b) => {
+      const rank = (x) => (/^gemini-4/.test(x) ? 0 : /^gemini-3/.test(x) ? 1 : /^gemini-2/.test(x) ? 2 : 3);
+      return rank(a) - rank(b) || b.localeCompare(a);
+    });
+  return { models };
+}
+
+// Foydalanuvchi qo'ygan kalitni tekshiradi (modellar ro'yxatini so'rab) va to'g'ri bo'lsa saqlaydi.
+async function validateKey(raw) {
+  const key = String(raw || "").trim().replace(/^["']+|["']+$/g, "");
+  if (key.length < 20 || /\s/.test(key)) return { ok: false, kind: "invalid" };
+  try {
+    const res = await fetch(`${GOOGLE}/v1beta/models?pageSize=5`, {
+      headers: { "x-goog-api-key": key },
+      ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    const msg = String(data?.error?.message || "");
+    if (res.ok || res.status === 429) { // 429: kalit to'g'ri, faqat vaqtincha limit
+      await chrome.storage.local.set({ apiKey: key });
+      return { ok: true, quota: res.status === 429 };
+    }
+    if (res.status === 400 || /api key not valid|API_KEY_INVALID/i.test(msg + JSON.stringify(data?.error?.details || ""))) return { ok: false, kind: "invalid" };
+    if (res.status === 403 && /location|region|not supported|unavailable/i.test(msg)) return { ok: false, kind: "region" };
+    if (res.status === 401 || res.status === 403) return { ok: false, kind: "invalid", error: msg };
+    return { ok: false, kind: "other", error: msg || `API xatosi (${res.status})` };
+  } catch (_) {
+    return { ok: false, kind: "network" };
+  }
+}
+
+// ---------- Versiyani tekshirish (GitHub'dan) ----------
+function getCurVersion() {
+  try { return (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "2.2.0"; } catch (_) { return "2.2.0"; }
+}
+function compareVersions(a, b) {
+  const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0, db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+async function checkUpdate(force = false) {
+  const current = getCurVersion();
+  const cached = await chrome.storage.local.get(["updateInfo", "updateCheckedAt"]);
+  if (
+    !force &&
+    cached.updateInfo &&
+    cached.updateInfo.ok &&
+    cached.updateInfo.current === current &&
+    Date.now() - (cached.updateCheckedAt || 0) < UPDATE_CHECK_TTL
+  ) {
+    return cached.updateInfo;
+  }
+  let saw404 = false;
+  let remote = null;
+  const bust = `?_t=${Date.now()}`;
+  const reqInit = { cache: "no-store" };
+  try {
+    const r = await fetch(UPDATE_RAW + "version.json" + bust, reqInit);
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.version) {
+        remote = {
+          version: String(d.version).replace(/^v/i, ""),
+          notes: String(d.notes || "").trim(),
+          userscriptUrl: String(d.userscriptUrl || UPDATE_USERSCRIPT_URL),
+          zipUrl: String(d.zipUrl || UPDATE_ZIP_URL),
+          pageUrl: String(d.releaseUrl || UPDATE_PAGE_URL),
+        };
+      }
+    } else if (r.status === 404) {
+      saw404 = true;
+    }
+  } catch (_) { /* fallback sinab ko'ramiz */ }
+
+  if (!remote) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, {
+        cache: "no-store",
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.tag_name) {
+          const assets = Array.isArray(d.assets) ? d.assets : [];
+          const usAsset = assets.find((a) => /\.user\.js$/i.test(a.name || ""));
+          const zipAsset = assets.find((a) => /\.zip$/i.test(a.name || ""));
+          remote = {
+            version: String(d.tag_name).replace(/^v/i, ""),
+            notes: String(d.body || "").trim(),
+            userscriptUrl: (usAsset && usAsset.browser_download_url) || UPDATE_USERSCRIPT_URL,
+            zipUrl: (zipAsset && zipAsset.browser_download_url) || UPDATE_ZIP_URL,
+            pageUrl: String(d.html_url || UPDATE_PAGE_URL),
+          };
+        }
+      } else if (r.status === 404) {
+        saw404 = true;
+      }
+    } catch (_) { /* pastda xato qaytaramiz */ }
+  }
+
+  if (!remote) {
+    return { ok: false, current, error: saw404 ? "repo_private" : "network", pageUrl: UPDATE_PAGE_URL };
+  }
+  const info = {
+    ok: true,
+    current,
+    latest: remote.version,
+    hasUpdate: compareVersions(remote.version, current) > 0,
+    notes: remote.notes,
+    userscriptUrl: remote.userscriptUrl,
+    zipUrl: remote.zipUrl,
+    pageUrl: remote.pageUrl,
+    checkedAt: Date.now(),
+  };
+  await chrome.storage.local.set({ updateInfo: info, updateCheckedAt: info.checkedAt });
+  return info;
+}
+
+  })(bgChrome, gmFetch);
+
+  // ---- Start content UI ----
+  (function (chrome) {
+(() => {
+  "use strict";
+  if (window.__ytaLoaded) return;
+  window.__ytaLoaded = true;
+
+  const VERSION = chrome.runtime.getManifest().version;
+  const PERF = {
+    eco: { maxChars: 100000, ctxChars: 35000, hist: 6, maxOut: 1600, eco: true },
+    balanced: { maxChars: 250000, ctxChars: 120000, hist: 12, maxOut: 2600, eco: false },
+    best: { maxChars: 400000, ctxChars: 400000, hist: 16, maxOut: 4096, eco: false },
+  };
+  const MODES = {
+    // fb: asosiy model birinchi bo'lakni shuncha ms ichida bermasa, zaxira modelga o'tiladi (yetarlicha o'ylash vaqti beriladi).
+    // map: bilim xaritasi faqat juda uzun videoda (transkript FULL_CHARS dan oshsa) "Keng/Batafsil" da tuziladi.
+    precise: { maxOut: 2200, full: false, budget: 250000, deep: true, think: "medium", fb: 28000, map: false },
+    fast: { maxOut: 700, full: false, budget: 120000, deep: false, think: "low", fb: 18000, map: false },
+    broad: { maxOut: 4000, full: true, deep: true, think: "medium", fb: 42000, map: true },
+    detailed: { maxOut: 8192, full: true, deep: true, think: "high", fb: 65000, map: true },
+  };
+  const FULL_CHARS = 400000;
+  const STYLES = ["notion", "figma", "spotify", "win11", "glass", "soft", "retro", "aurora", "material", "neogalaxy"];
+  const STYLE_LABEL = {
+    notion: "Notion", figma: "Figma", spotify: "Spotify", win11: "Windows 11", glass: "Glass",
+    soft: "Soft UI", retro: "Retro", aurora: "Aurora", material: "Material", neogalaxy: "NeoGalaxy",
+  };
+  const SYS_FALLBACK = '"Segoe UI", system-ui, -apple-system, sans-serif';
+  const FONTS = {
+    geist: { label: "Geist Sans", stack: `Geist, Inter, ${SYS_FALLBACK}`, web: "Geist", gf: "Geist:wght@400..700" },
+    manrope: { label: "Manrope", stack: `Manrope, Inter, ${SYS_FALLBACK}`, web: "Manrope", gf: "Manrope:wght@400..700" },
+    satoshi: { label: "Satoshi", stack: `Satoshi, Inter, ${SYS_FALLBACK}`, web: "Satoshi", fs: "satoshi@400,500,700" },
+    jakarta: { label: "Plus Jakarta Sans", stack: `"Plus Jakarta Sans", Inter, ${SYS_FALLBACK}`, web: "Plus Jakarta Sans", gf: "Plus+Jakarta+Sans:wght@400..700" },
+    grotesk: { label: "Space Grotesk", stack: `"Space Grotesk", Inter, ${SYS_FALLBACK}`, web: "Space Grotesk", gf: "Space+Grotesk:wght@400..700" },
+    inter: { label: "Inter", stack: `Inter, ${SYS_FALLBACK}`, web: "Inter", gf: "Inter:wght@400..700" },
+    sora: { label: "Sora", stack: `Sora, Inter, ${SYS_FALLBACK}`, web: "Sora", gf: "Sora:wght@400..700" },
+    sans: { label: "Sans Serif", stack: `Roboto, ${SYS_FALLBACK}` },
+    serif: { label: "Serif", stack: 'Georgia, "Times New Roman", Times, serif' },
+    mono: { label: "Monospace", stack: 'ui-monospace, "SF Mono", Consolas, "Courier New", monospace' },
+    montserrat: { label: "Montserrat", stack: `Montserrat, Inter, ${SYS_FALLBACK}`, web: "Montserrat", gf: "Montserrat:wght@400..700" },
+    poppins: { label: "Poppins", stack: `Poppins, Inter, ${SYS_FALLBACK}`, web: "Poppins", gf: "Poppins:wght@400;500;600;700" },
+  };
+  const TR_NAMES = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English" };
+  const ACCENTS = {
+    purple: "#6d5ce8", blue: "#2f6fed", green: "#17a34a", orange: "#ea6a12",
+    pink: "#d9367f", red: "#dc2626", teal: "#0d9488", amber: "#d97706",
+  };
+  const ICON_COLORS = {
+    gray: "#8a8a8a", white: "#ffffff", black: "#1f1f1f", red: "#ff0033",
+    blue: "#2f6fed", green: "#17a34a", orange: "#ea6a12", purple: "#8b5cf6",
+  };
+  const isHex = (x) => /^#[0-9a-f]{6}$/i.test(String(x || ""));
+  const accentHex = (a) => ACCENTS[a] || (isHex(a) ? a : ACCENTS.purple);
+  const iconHex = (a) => ICON_COLORS[a] || (isHex(a) ? a : ICON_COLORS.gray);
+  const GLOW_COLORS = {
+    violet: "#8b7cff", blue: "#4da3ff", cyan: "#22d3ee", mint: "#34d399",
+    pink: "#ff7ac6", rose: "#ff6b8b", amber: "#ffb454", white: "#e8eaff",
+  };
+  const GLOW_STYLES = [["drift", "gsDrift"], ["breath", "gsBreath"], ["orbit", "gsOrbit"], ["wave", "gsWave"], ["spectrum", "gsSpec"]];
+  const GLOW_HOT = "#ff4d5e"; // yuklama oshganda podsvetka shu rangga qarab mayin siljiydi
+  const glowHex = (a) => GLOW_COLORS[a] || (isHex(a) ? a : GLOW_COLORS.violet);
+  function hueShift(hex, deg) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + deg + 360) % 360;
+    const l = (mx + mn) / 2, sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+    const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    const to = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+    return "#" + to(r1) + to(g1) + to(b1);
+  }
+  const lumOf = (hex) => { const n = parseInt(hex.slice(1), 16); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  function mixHex(a, b, k) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    const ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
+    return "#" + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, "0")).join("");
+  }
+  const PANEL_DEF = { w: 400, h: 600 };
+  const PANEL_MIN = { w: 300, h: 380 };
+  function contrastFg(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return L > 0.5 ? "#1a1a1a" : "#ffffff";
+  }
+  const NS = "http://www.w3.org/2000/svg";
+
+  // ---------- Tillar ----------
+  const LANGS = ["uz", "ru", "en"];
+  const LANG_NAMES = { uz: "o'zbek tili (lotin yozuvi)", ru: "русский язык", en: "English" };
+  const I18N = {
+    uz: {
+      tabSummary: "Xulosa", tabQa: "Savol", tabText: "Matn",
+      genSummary: "Xulosa yaratish", regen: "Qayta yaratish",
+      summaryEmpty: "Videoning qisqa mazmuni va asosiy fikrlarini oling.",
+      qaEmpty: "Video haqida istalgan savol bering. Atama yoki voqea tushunarsiz bo'lsa, izohlab beraman.",
+      askPh: "Savol yozing…", loadingSub: "Subtitr yuklanmoqda…", noVideo: "Videoni oching.",
+      waitSummary: "Xulosa tayyorlanmoqda…", waitAnswer: "Javob tayyorlanmoqda…",
+      sources: "Manbalar", noKey: "API kalit kiritilmagan. Sozlamalarni ochish →", close: "Yopish", sec: "s",
+      errNoCaps: "Bu videoda subtitr topilmadi",
+      errEmptyResp: "Subtitr yuklanmadi (YouTube bo'sh javob qaytardi)",
+      errFail: "Subtitrni olishda xato", errDom: "Transkript paneli orqali ham olinmadi",
+      errEmpty: "Subtitr bo'sh",
+      errQuotaDay: "Kunlik limit tugadi. Limit Tinch okeani vaqti bilan yarim tunda yangilanadi (Toshkent vaqti bilan taxminan 12:00–13:00). Zaxira model qo'shish uchun API sozlamalarini oching.",
+      errQuotaMin: "Daqiqalik limit tugadi. Taxminan {n} soniyadan so'ng qayta urinib ko'ring.",
+      errQuotaZero: "Bu model bepul darajada mavjud emas. API sozlamalarida boshqa model tanlang.",
+      sTitle: "Sozlamalar", sMode: "Rejim", sLang: "Til", sPlace: "Tugma joylashuvi",
+      placeClassic: "Klassik (sahifa burchagi)", sOpacity: "Tugma shaffofligi",
+      sSearch: "Internet qidiruvi", sSearchHint: "Savolga tashqi ma'lumot qo'shadi, lekin limitni tezroq sarflaydi.",
+      sKey: "Qo'shimcha sozlamalar (model, kalit) →", lightT: "Kunduzgi rejim", darkT: "Tungi rejim",
+      settings: "Sozlamalar", back: "Orqaga", searchOn: "Internet qidiruvi yoqilgan", searchOff: "Internet qidiruvi o'chirilgan",
+      pTL: "Chap tepa", pTR: "O'ng tepa", pBL: "Chap past", pBR: "O'ng past",
+      m_precise: "Aniq", waitAnalysis: "Video chuqur tahlil qilinmoqda", sIcon: "Ikonka rangi",
+      sAnim: "Animatsiyalar", sAnimHint: "Ochilish/yopilish, yuklanish va xabar animatsiyalari.",
+      fontCyr: "Tanlangan shriftda kirill harflari bo'lmasa, ular Inter shrifti bilan chiziladi.", customColor: "Boshqa rang",
+      m_fast: "Tez", m_short: "Qisqa", m_broad: "Keng", m_long: "Uzun", m_detailed: "Batafsil",
+      trOrig: "Asl", trProgress: "Tarjima qilinmoqda {i}/{n}…", trWarn: "Tarjima taxminan {n} ta so'rov sarflaydi.", trRetry: "Qayta urinish",
+      sFontFam: "Shrift turi", fontNoLoad: "Bu shrift yuklanmadi (YouTube cheklovi bo'lishi mumkin), tizim shrifti ishlatilmoqda.",
+      sSize: "Tugma o'lchami",
+      sStyle: "Ko'rinish uslubi", styleMin: "Minimal", styleGlass: "Shisha", styleCompact: "Ixcham",
+      sAccent: "Tugmalar rangi", sFont: "Matn o'lchami", sPerf: "Limit rejimi",
+      perfEco: "Tejamkor", perfBal: "Muvozanat", perfBest: "Sifatli",
+      perfHint: "Tejamkor: kam so'rov, avval kichik model, javoblar qisqaroq. Sifatli: asosiy model va to'liqroq javob, lekin limit tezroq tugaydi.",
+      waitQuota: "limit tufayli {n} s kutilmoqda…", copy: "Nusxalash", clearChat: "Suhbatni tozalash",
+      q1: "Videoning asosiy g'oyasi nima?", q2: "Hozirgi joyni tushuntir", q3: "Murakkab atamalarni tushuntir", q4: "Asosiy faktlar va raqamlar",
+      reconn: "Qayta ulanilmoqda", stopT: "To'xtatish", waitFix: "Tarjima aniqlashtirilmoqda…",
+      sVision: "Video kadrini ko'rish", sVisionHint: "Savol bilan birga videoning joriy kadrini AI'ga ko'rsatadi (slayd, kod, jadval, ekrandagi matnni tushunish uchun).",
+      visionOn: "Kadrni ko'rish yoqilgan (AI joriy ekranni ko'radi)", visionOff: "Kadrni ko'rish o'chirilgan",
+      noCapsBanner: "Bu videoda subtitr topilmadi — Gemini ochiq YouTube videosini to'g'ridan-to'g'ri (video+audio+kadr) tahlil qilishga harakat qiladi.",
+      regenMsg: "Javobni qayta yaratish", editMsg: "Savolni tahrirlash",
+      trackPick: "Subtitr tili", trackAuto: "Avto", retrySub: "Qayta urinish",
+      sUpdate: "Yangilanishlar", checkUpd: "Tekshirish", checkingUpd: "Tekshirilmoqda…",
+      updFound: "Yangi versiya: v{v}", updNone: "Eng so'nggi versiya (v{v})", updNow: "Yangilash",
+      updOpenGh: "GitHub", updErr: "Yangilanishni tekshirib bo'lmadi",
+      updPrivate: "GitHub repo yopiq (private). Avto-yangilash uchun uni Public qiling.",
+      updHintUs: "Tampermonkey'da «Yangilash» tugmasi 1-bosishda yangi skriptni o'rnatadi.",
+      updHintExt: "Chrome/Yandex kengaytma rejimida «Yangilash» yangi .zip arxivni yuklab oladi — uni ochib, kengaytmalar sahifasida ↻ bosing.",
+      updAuto: "Yangi", updShortOk: "Eng so'nggi",
+      exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "Sozlamalar zaxirasi",
+      cfgExported: "Sozlamalar eksport qilindi", cfgImported: "Sozlamalar yuklandi", cfgBad: "Noto'g'ri JSON fayl",
+      saveSend: "Saqlash va yuborish",
+      smSummary: "Xulosa", smChapters: "Boblar", smFact: "Fakt-chek", smStudy: "Konspekt",
+      genChapters: "Boblarga ajratish", genFact: "Faktlarni tekshirish", genStudy: "Konspekt va test yaratish",
+      emptyChapters: "Videoni AI yordamida mantiqiy boblarga va bosiladigan vaqt belgilariga ajrating.",
+      emptyFact: "Videodagi asosiy da'vo, raqam va faktlarni internet manbalari orqali tekshiring.",
+      emptyStudy: "Dars yoki foydali videodan tayyor konspekt, atamalar lug'ati va test savollarini oling.",
+      commentsOn: "Izohlar tahlili yoqilgan (top izohlar savolga qo'shiladi)", commentsOff: "YouTube izohlarini ham tahlilga qo'shish",
+      commentsNone: "Izohlar topilmadi (video ostiga bir oz pastga suring)", qComments: "Izohlarda odamlar nima deyishyapti?", waitComments: "Izohlar yuklanmoqda…",
+      pinFrame: "Joriy kadrni savolga biriktirish (4 tagacha)", pinMax: "Ko'pi bilan 4 ta kadr biriktirish mumkin", pinFail: "Kadrni olib bo'lmadi",
+      exportMd: "Markdown (.md) yuklab olish",
+      trSearchPh: "Matndan qidirish…", trFollow: "Video bilan birga borish",
+      capMode: "Video ustida subtitr", capOff: "O'chiq", capTr: "Tarjima", capBi: "Ikki til", capHint: "Tarjima qilingan matnni to'g'ridan-to'g'ri video pleyer ustida ko'rsatadi.",
+      selExplain: "Tushuntir", selPrompt: "Shu parchani tushuntir",
+      chSpeed: "Kanal tezligini eslab qolish", chSpeedHint: "Har bir kanal uchun oxirgi tanlangan tezlikni avtomatik eslab qoladi.",
+      spLoop: "A–B takrorlash (Loop)", loopSetA: "A nuqta belgilandi", loopSetB: "A–B takrorlash yoqildi", loopOff: "Takrorlash o'chirildi", loopTip: "A–B takrorlash (1: A nuqta, 2: B nuqta, 3: o'chirish)",
+      spLook: "Tablo ko'rinishi", hmFull: "To'liq", hmMini: "Ixcham", hmPill: "Faqat tezlik",
+      hsGlass: "Shisha", hsLight: "Yorug'", hsSolid: "Rangli", hsText: "Matn", hsNeon: "Neon",
+      spSize: "Tablo o'lchami", spFs: "Raqam shrifti o'lchami", spFont: "Tablo shrifti", spFontDef: "Standart", spXs: "Ko'paytirish belgisi", spDec: "Kasr ajratgich",
+      animOff: "O'chiq", animSoft: "Yumshoq", animFull: "To'liq",
+      obTitle: "Bir marta ulang, keyin o'zi ishlaydi", obSub: "YT Assistant Google'ning bepul AI xizmatidan foydalanadi. Buning uchun shaxsiy «kalit» kerak: olish taxminan 1 daqiqa, bepul, bank kartasi kerak emas.",
+      obS1: "Google AI Studio'ni oching va Google hisobingiz bilan kiring", obOpen: "Google AI Studio'ni ochish",
+      obS2: "«Create API key» (Kalit yaratish) tugmasini bosing, so'ng kalit yonidagi nusxa belgisini (Copy) bosing",
+      obS3: "Nusxalangan kalitni shu yerga qo'ying", obPh: "Kalitni shu yerga qo'ying (Ctrl+V)", obPaste: "Nusxadan qo'yish",
+      obCheck: "Tekshirilmoqda…", obOk: "Ulandi! Endi savol bering.", obCtrlV: "Brauzer nusxa buferiga ruxsat bermadi: maydonni bosib, Ctrl+V bosing.",
+      obBad: "Kalit noto'g'ri ko'rinadi. Uni to'liq nusxalab, qayta qo'ying (odatda «AIza…» bilan boshlanadi).",
+      obRegion: "Google bu hududda bepul AI xizmatini bermayotgan bo'lishi mumkin. VPN yoqib, qayta urinib ko'ring.",
+      obNet: "Internetga ulanib bo'lmadi. Ulanishni tekshirib, qayta urinib ko'ring.", obOther: "Tekshirib bo'lmadi:",
+      obWhy: "Nega kalit kerak va bu xavfsizmi?", obWhyText: "Kalit — Google AI xizmatiga shaxsiy kirish kodingiz. U faqat shu kompyuteringizdagi brauzerda saqlanadi va faqat Google'ga yuboriladi. Bepul limit sizning hisobingizdan hisoblanadi. Uni hech kimga bermang.",
+      obCancel: "Bekor qilish",
+      connTitle: "Ulanish", connKey: "Shaxsiy Gemini kaliti ulangan", connAlt: "Muqobil AI provayder ulangan", connNone: "Ulanmagan", connChange: "Shaxsiy kalitni ulash / almashtirish",
+      gUi: "Interfeys", gBtn: "Tugma (ikonka)", gBot: "Chatbot", gVid: "Video boshqaruv paneli", sumOff: "O'chiq", sumSearchOn: "qidiruv yoqiq", sumSearchOff: "qidiruvsiz",
+      spPanel: "Panel", spKeys: "Tugmalar va qiymatlar", spPos: "Panel joylashuvi (video ichida)", spPosHint: "Panelni video ustida sudrab ham ko'chirish mumkin.", spPosReset: "Asl joyiga qaytarish",
+      spColor: "Panel rangi", spColorAuto: "Avto (asosiy rang)", cDefMode: "Javob rejimi", sumSoftNote: "yumshoq",
+      mh_fast: "Tez: 1-3 jumlada bevosita javob", mh_precise: "Aniq: javob + dalil [mm:ss], Aytilgan/Xulosa", mh_broad: "Keng: voqea hikoyasi, kontekst bilan", mh_detailed: "Batafsil: xronologiya, shaxslar, faktlar, yashirin ma'no",
+      gStyle: "Dinamik effekt", gsDrift: "Suzish", gsBreath: "Nafas", gsOrbit: "Aylanish", gsWave: "To'lqin", gsSpec: "Kamalak",
+      sSpeed: "Video tezligi", spHud: "Suzuvchi tezlik tabloi", spHudHint: "Video ustida surib qo'yiladigan tablo.",
+      spStep: "Qadam", spUp: "Tezlikni oshirish", spDown: "Tezlikni kamaytirish", spPreset: "Doimiy tezlik", spNormal: "Normal tezlik (1×)",
+      spFwd: "Oldinga o'tkazish", spBack: "Orqaga o'tkazish",
+      keyHint: "Maydonni bosib, so'ng kerakli tugmani bosing. Backspace: tozalash, Esc: bekor.", keyPress: "Tugmani bosing…", keyNone: "Tanlanmagan", keyClear: "Tozalash",
+      hudTitle: "Tezlik", hudEdit: "Sozlash", hudMin: "Kichraytirish", hudHide: "Yopish", hudNormal: "Normal",
+      sGlow: "Podsvetka", glowHint: "Interfeys atrofida mayin yorug'lik.",
+      gMode: "Podsvetka rejimi", gStatic: "Statik", gDynamic: "Dinamik",
+      gDynHint: "Dinamik: bot o'ylayotganda yuklamaga qarab asta qizaradi, tinch holatda sekin suzib turadi. Statik: doimiy bir xil mayin yorug'lik.",
+      gColor: "Podsvetka rangi", gLevel: "Yorqinlik",
+      sPanel: "Interfeys o'lchami", pW: "Kenglik", pH: "Balandlik", pReset: "Asl o'lchamga qaytarish", resizeT: "O'lchamni o'zgartirish (ikki marta bosing: asl o'lcham)",
+    },
+    ru: {
+      tabSummary: "Саммари", tabQa: "Вопросы", tabText: "Текст",
+      genSummary: "Создать саммари", regen: "Создать заново",
+      summaryEmpty: "Получите краткое содержание видео и основные мысли.",
+      qaEmpty: "Задайте любой вопрос о видео. Если термин или событие непонятны, я объясню.",
+      askPh: "Напишите вопрос…", loadingSub: "Загружаются субтитры…", noVideo: "Откройте видео.",
+      waitSummary: "Готовлю саммари…", waitAnswer: "Готовлю ответ…",
+      sources: "Источники", noKey: "API-ключ не указан. Открыть настройки →", close: "Закрыть", sec: "с",
+      errNoCaps: "У видео не найдены субтитры",
+      errEmptyResp: "Субтитры не загрузились (YouTube вернул пустой ответ)",
+      errFail: "Ошибка получения субтитров", errDom: "Не удалось получить и через панель транскрипта",
+      errEmpty: "Субтитры пусты",
+      errQuotaDay: "Дневной лимит исчерпан. Лимит обновляется в полночь по тихоокеанскому времени (около 12:00–13:00 по Ташкенту). Чтобы добавить запасную модель, откройте настройки API.",
+      errQuotaMin: "Минутный лимит исчерпан. Повторите примерно через {n} с.",
+      errQuotaZero: "Эта модель недоступна на бесплатном уровне. Выберите другую модель в настройках API.",
+      sTitle: "Настройки", sMode: "Режим", sLang: "Язык", sPlace: "Положение кнопки",
+      placeClassic: "Классическое (угол страницы)", sOpacity: "Прозрачность кнопки",
+      sSearch: "Поиск в интернете", sSearchHint: "Добавляет внешнюю информацию к ответу, но быстрее расходует лимит.",
+      sKey: "API-ключ и модели →", lightT: "Дневной режим", darkT: "Ночной режим",
+      settings: "Настройки", back: "Назад", searchOn: "Поиск в интернете включён", searchOff: "Поиск в интернете выключен",
+      pTL: "Слева сверху", pTR: "Справа сверху", pBL: "Слева снизу", pBR: "Справа снизу",
+      m_precise: "Точно", waitAnalysis: "Глубокий анализ видео", sIcon: "Цвет значка",
+      sAnim: "Анимации", sAnimHint: "Анимации открытия/закрытия, загрузки и сообщений.",
+      fontCyr: "Если в выбранном шрифте нет кириллицы, эти буквы рисуются шрифтом Inter.", customColor: "Свой цвет",
+      m_fast: "Быстро", m_short: "Кратко", m_broad: "Развёрнуто", m_long: "Длинно", m_detailed: "Подробно",
+      trOrig: "Оригинал", trProgress: "Перевожу {i}/{n}…", trWarn: "Перевод потратит примерно {n} запросов.", trRetry: "Повторить",
+      sFontFam: "Шрифт", fontNoLoad: "Этот шрифт не загрузился (возможно, ограничение YouTube), используется системный.",
+      sSize: "Размер кнопки",
+      sStyle: "Стиль оформления", styleMin: "Минимал", styleGlass: "Стекло", styleCompact: "Компакт",
+      sAccent: "Цвет кнопок", sFont: "Размер текста", sPerf: "Режим лимита",
+      perfEco: "Экономный", perfBal: "Баланс", perfBest: "Качество",
+      perfHint: "Экономный: меньше запросов, сначала малая модель, ответы короче. Качество: основная модель и полные ответы, но лимит расходуется быстрее.",
+      waitQuota: "из-за лимита ждём {n} с…", copy: "Копировать", clearChat: "Очистить чат",
+      q1: "В чём главная идея видео?", q2: "Объясни этот момент", q3: "Объясни сложные термины", q4: "Главные факты и цифры",
+      reconn: "Переподключение", stopT: "Остановить", waitFix: "Уточняю перевод…",
+      sVision: "Зрение (кадр видео)", sVisionHint: "Отправляет текущий кадр видео вместе с вопросом (для слайдов, кода, графиков и текста на экране).",
+      visionOn: "Зрение включено (ИИ видит текущий кадр)", visionOff: "Зрение выключено",
+      noCapsBanner: "Субтитры не найдены — Gemini попробует проанализировать видео напрямую (видео+аудио+кадр).",
+      regenMsg: "Перегенерировать ответ", editMsg: "Редактировать вопрос",
+      trackPick: "Язык субтитров", trackAuto: "Авто", retrySub: "Повторить",
+      sUpdate: "Обновления", checkUpd: "Проверить", checkingUpd: "Проверка…",
+      updFound: "Доступна версия: v{v}", updNone: "Последняя версия (v{v})", updNow: "Обновить",
+      updOpenGh: "GitHub", updErr: "Не удалось проверить обновления",
+      updPrivate: "GitHub-репозиторий закрыт (private). Сделайте его Public для автообновления.",
+      updHintUs: "В Tampermonkey кнопка «Обновить» открывает установку новой версии в 1 клик.",
+      updHintExt: "В режиме расширения Chrome/Яндекс скачивается новый .zip — обновите папку и нажмите ↻.",
+      updAuto: "Новая", updShortOk: "Актуально",
+      exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Резервная копия настроек",
+      cfgExported: "Настройки экспортированы", cfgImported: "Настройки загружены", cfgBad: "Неверный JSON-файл",
+      saveSend: "Сохранить и отправить",
+      smSummary: "Саммари", smChapters: "Главы", smFact: "Фактчек", smStudy: "Конспект",
+      genChapters: "Разбить на главы", genFact: "Проверить факты", genStudy: "Создать конспект и тест",
+      emptyChapters: "Разбейте видео на логические главы с кликабельными метками времени.",
+      emptyFact: "Проверьте главные утверждения, цифры и факты из видео через поиск в интернете.",
+      emptyStudy: "Получите структурированный конспект, словарь терминов и вопросы для самопроверки.",
+      commentsOn: "Анализ комментариев включён (топ-комментарии добавляются к вопросу)", commentsOff: "Добавить анализ комментариев YouTube",
+      commentsNone: "Комментарии не найдены (прокрутите немного вниз под видео)", qComments: "Что люди пишут в комментариях?", waitComments: "Загружаются комментарии…",
+      pinFrame: "Прикрепить текущий кадр к вопросу (до 4)", pinMax: "Можно прикрепить не более 4 кадров", pinFail: "Не удалось захватить кадр",
+      exportMd: "Скачать Markdown (.md)",
+      trSearchPh: "Поиск по тексту…", trFollow: "Следить за видео",
+      capMode: "Субтитры поверх видео", capOff: "Выкл", capTr: "Перевод", capBi: "Два языка", capHint: "Показывает переведённый текст прямо поверх видеоплеера.",
+      selExplain: "Объяснить", selPrompt: "Объясни этот фрагмент",
+      chSpeed: "Запоминать скорость для канала", chSpeedHint: "Автоматически запоминает выбранную скорость для каждого YouTube-канала.",
+      spLoop: "Повтор A–B (Loop)", loopSetA: "Точка A задана", loopSetB: "Повтор A–B включён", loopOff: "Повтор выключен", loopTip: "Повтор A–B (1: точка A, 2: точка B, 3: сброс)",
+      spLook: "Вид панели", hmFull: "Полная", hmMini: "Компактная", hmPill: "Только скорость",
+      hsGlass: "Стекло", hsLight: "Светлая", hsSolid: "Цветная", hsText: "Текст", hsNeon: "Неон",
+      spSize: "Размер панели", spFs: "Размер шрифта цифр", spFont: "Шрифт панели", spFontDef: "Стандартный", spXs: "Знак умножения", spDec: "Десятичный разделитель",
+      animOff: "Выкл", animSoft: "Мягкие", animFull: "Полные",
+      obTitle: "Подключите один раз, дальше всё само", obSub: "YT Assistant использует бесплатный ИИ-сервис Google. Для этого нужен личный «ключ»: получить его можно примерно за 1 минуту, бесплатно, банковская карта не нужна.",
+      obS1: "Откройте Google AI Studio и войдите в свой аккаунт Google", obOpen: "Открыть Google AI Studio",
+      obS2: "Нажмите «Create API key» (Создать ключ), затем значок копирования (Copy) рядом с ключом",
+      obS3: "Вставьте скопированный ключ сюда", obPh: "Вставьте ключ сюда (Ctrl+V)", obPaste: "Вставить из буфера",
+      obCheck: "Проверяю…", obOk: "Подключено! Теперь задайте вопрос.", obCtrlV: "Браузер не дал доступ к буферу обмена: нажмите на поле и нажмите Ctrl+V.",
+      obBad: "Ключ выглядит неверным. Скопируйте его полностью и вставьте снова (обычно начинается с «AIza…»).",
+      obRegion: "Возможно, Google не предоставляет бесплатный ИИ в этом регионе. Включите VPN и попробуйте снова.",
+      obNet: "Не удалось подключиться к интернету. Проверьте соединение и повторите.", obOther: "Не удалось проверить:",
+      obWhy: "Зачем нужен ключ и безопасно ли это?", obWhyText: "Ключ — ваш личный код доступа к ИИ-сервису Google. Он хранится только в браузере на этом компьютере и отправляется только в Google. Бесплатный лимит считается по вашему аккаунту. Никому его не передавайте.",
+      obCancel: "Отмена",
+      connTitle: "Подключение", connKey: "Личный ключ Gemini подключён", connAlt: "Подключён сторонний ИИ-провайдер", connNone: "Не подключено", connChange: "Подключить / сменить личный ключ",
+      gUi: "Интерфейс", gBtn: "Кнопка (значок)", gBot: "Чат-бот", gVid: "Панель управления видео", sumOff: "Выкл", sumSearchOn: "поиск вкл", sumSearchOff: "без поиска",
+      spPanel: "Панель", spKeys: "Клавиши и значения", spPos: "Положение панели (в видео)", spPosHint: "Панель можно перетащить прямо поверх видео.", spPosReset: "Вернуть на место",
+      spColor: "Цвет панели", spColorAuto: "Авто (основной цвет)", cDefMode: "Режим ответа", sumSoftNote: "мягкие",
+      mh_fast: "Быстро: ответ в 1-3 предложениях", mh_precise: "Точно: ответ + доказательства [мм:сс]", mh_broad: "Широко: рассказ о событии с контекстом", mh_detailed: "Подробно: хронология, люди, факты, скрытый смысл",
+      gStyle: "Динамический эффект", gsDrift: "Дрейф", gsBreath: "Дыхание", gsOrbit: "Орбита", gsWave: "Волна", gsSpec: "Спектр",
+      sSpeed: "Скорость видео", spHud: "Плавающая панель скорости", spHudHint: "Панель, которую можно перетаскивать поверх видео.",
+      spStep: "Шаг", spUp: "Увеличить скорость", spDown: "Уменьшить скорость", spPreset: "Постоянная скорость", spNormal: "Обычная скорость (1×)",
+      spFwd: "Перемотка вперёд", spBack: "Перемотка назад",
+      keyHint: "Нажмите на поле, затем нужную клавишу. Backspace: очистить, Esc: отмена.", keyPress: "Нажмите клавишу…", keyNone: "Не задано", keyClear: "Очистить",
+      hudTitle: "Скорость", hudEdit: "Настроить", hudMin: "Свернуть", hudHide: "Закрыть", hudNormal: "Обычная",
+      sGlow: "Подсветка", glowHint: "Мягкий свет вокруг интерфейса.",
+      gMode: "Режим подсветки", gStatic: "Статика", gDynamic: "Динамика",
+      gDynHint: "Динамика: пока бот думает, свет плавно краснеет по мере нагрузки, в покое медленно плывёт. Статика: постоянный ровный мягкий свет.",
+      gColor: "Цвет подсветки", gLevel: "Яркость",
+      sPanel: "Размер интерфейса", pW: "Ширина", pH: "Высота", pReset: "Вернуть исходный размер", resizeT: "Изменить размер (двойной клик: исходный)",
+    },
+    en: {
+      tabSummary: "Summary", tabQa: "Ask", tabText: "Text",
+      genSummary: "Create summary", regen: "Regenerate",
+      summaryEmpty: "Get a short summary and the key points of the video.",
+      qaEmpty: "Ask anything about the video. If a term or event is unclear, I'll explain it.",
+      askPh: "Type your question…", loadingSub: "Loading captions…", noVideo: "Open a video.",
+      waitSummary: "Preparing summary…", waitAnswer: "Preparing answer…",
+      sources: "Sources", noKey: "API key is missing. Open settings →", close: "Close", sec: "s",
+      errNoCaps: "No captions found for this video",
+      errEmptyResp: "Captions failed to load (YouTube returned an empty response)",
+      errFail: "Failed to get captions", errDom: "The transcript panel did not help either",
+      errEmpty: "Captions are empty",
+      errQuotaDay: "Daily limit reached. It resets at midnight Pacific time (about 12:00–13:00 in Tashkent). Open the API settings to add a backup model.",
+      errQuotaMin: "Per-minute limit reached. Try again in about {n} s.",
+      errQuotaZero: "This model is not available on the free tier. Pick another model in the API settings.",
+      sTitle: "Settings", sMode: "Mode", sLang: "Language", sPlace: "Button position",
+      placeClassic: "Classic (page corner)", sOpacity: "Button opacity",
+      sSearch: "Web search", sSearchHint: "Adds outside information to answers, but uses up the limit faster.",
+      sKey: "API key and models →", lightT: "Light mode", darkT: "Dark mode",
+      settings: "Settings", back: "Back", searchOn: "Web search is on", searchOff: "Web search is off",
+      pTL: "Top left", pTR: "Top right", pBL: "Bottom left", pBR: "Bottom right",
+      m_precise: "Precise", waitAnalysis: "Analyzing the video in depth", sIcon: "Icon color",
+      sAnim: "Animations", sAnimHint: "Open/close, loading and message animations.",
+      fontCyr: "If the chosen font has no Cyrillic, those letters are drawn with Inter.", customColor: "Custom color",
+      m_fast: "Fast", m_short: "Short", m_broad: "Broad", m_long: "Long", m_detailed: "Detailed",
+      trOrig: "Original", trProgress: "Translating {i}/{n}…", trWarn: "Translation will use about {n} requests.", trRetry: "Retry",
+      sFontFam: "Font", fontNoLoad: "This font did not load (possibly a YouTube restriction); using the system font.",
+      sSize: "Button size",
+      sStyle: "Style", styleMin: "Minimal", styleGlass: "Glass", styleCompact: "Compact",
+      sAccent: "Button color", sFont: "Text size", sPerf: "Limit mode",
+      perfEco: "Economy", perfBal: "Balanced", perfBest: "Quality",
+      perfHint: "Economy: fewer requests, small model first, shorter answers. Quality: main model and fuller answers, but the limit runs out faster.",
+      waitQuota: "waiting {n} s because of the limit…", copy: "Copy", clearChat: "Clear chat",
+      q1: "What is the main idea of the video?", q2: "Explain this moment", q3: "Explain the difficult terms", q4: "Key facts and numbers",
+      reconn: "Reconnecting", stopT: "Stop", waitFix: "Refining translation…",
+      sVision: "Video frame vision", sVisionHint: "Sends the current video frame with your question so AI can read slides, code, charts and on-screen text.",
+      visionOn: "Frame vision is on (AI sees current frame)", visionOff: "Frame vision is off",
+      noCapsBanner: "No captions found — Gemini will attempt direct YouTube video+audio analysis alongside the current frame.",
+      regenMsg: "Regenerate answer", editMsg: "Edit question",
+      trackPick: "Caption track", trackAuto: "Auto", retrySub: "Retry",
+      sUpdate: "Updates", checkUpd: "Check", checkingUpd: "Checking…",
+      updFound: "New version: v{v}", updNone: "Up to date (v{v})", updNow: "Update",
+      updOpenGh: "GitHub", updErr: "Could not check for updates",
+      updPrivate: "GitHub repo is private. Set it to Public for automatic updates.",
+      updHintUs: "In Tampermonkey, «Update» opens the 1-click script upgrade dialog.",
+      updHintExt: "In extension mode, «Update» downloads the latest .zip — replace files and click ↻ in extensions.",
+      updAuto: "New", updShortOk: "Latest",
+      exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Settings backup",
+      cfgExported: "Settings exported", cfgImported: "Settings imported", cfgBad: "Invalid JSON file",
+      saveSend: "Save & send",
+      smSummary: "Summary", smChapters: "Chapters", smFact: "Fact-check", smStudy: "Study",
+      genChapters: "Generate chapters", genFact: "Fact-check video", genStudy: "Create study guide",
+      emptyChapters: "Split the video into logical chapters with clickable timestamps.",
+      emptyFact: "Verify the video's main claims, numbers and quotes using web search.",
+      emptyStudy: "Get structured study notes, a glossary of key terms and self-check quiz questions.",
+      commentsOn: "Comments analysis is on (top comments included)", commentsOff: "Include YouTube comments in analysis",
+      commentsNone: "No comments found (scroll down slightly below the video)", qComments: "What are people saying in the comments?", waitComments: "Loading comments…",
+      pinFrame: "Attach current frame to question (up to 4)", pinMax: "You can attach up to 4 frames", pinFail: "Could not capture frame",
+      exportMd: "Export Markdown (.md)",
+      trSearchPh: "Search transcript…", trFollow: "Follow playback",
+      capMode: "Video captions overlay", capOff: "Off", capTr: "Translated", capBi: "Bilingual", capHint: "Shows translated captions directly over the YouTube video player.",
+      selExplain: "Explain", selPrompt: "Explain this excerpt",
+      chSpeed: "Remember speed per channel", chSpeedHint: "Automatically remembers your preferred playback speed for each YouTube channel.",
+      spLoop: "A–B Loop", loopSetA: "Point A set", loopSetB: "A–B loop active", loopOff: "Loop cleared", loopTip: "A–B Loop (1st click: A, 2nd: B, 3rd: clear)",
+      spLook: "Panel look", hmFull: "Full", hmMini: "Compact", hmPill: "Speed only",
+      hsGlass: "Glass", hsLight: "Light", hsSolid: "Solid", hsText: "Text", hsNeon: "Neon",
+      spSize: "Panel size", spFs: "Digit font size", spFont: "Panel font", spFontDef: "Default", spXs: "Multiplication sign", spDec: "Decimal separator",
+      animOff: "Off", animSoft: "Soft", animFull: "Full",
+      obTitle: "Connect once, then it just works", obSub: "YT Assistant uses Google's free AI service. For that you need a personal “key”: it takes about 1 minute, it's free, and no bank card is needed.",
+      obS1: "Open Google AI Studio and sign in with your Google account", obOpen: "Open Google AI Studio",
+      obS2: "Click “Create API key”, then the copy icon (Copy) next to the key",
+      obS3: "Paste the copied key here", obPh: "Paste the key here (Ctrl+V)", obPaste: "Paste from clipboard",
+      obCheck: "Checking…", obOk: "Connected! Now ask a question.", obCtrlV: "The browser did not allow clipboard access: click the field and press Ctrl+V.",
+      obBad: "The key looks invalid. Copy it completely and paste again (it usually starts with “AIza…”).",
+      obRegion: "Google may not offer the free AI service in this region. Turn on a VPN and try again.",
+      obNet: "Could not reach the internet. Check your connection and try again.", obOther: "Could not verify:",
+      obWhy: "Why is a key needed and is it safe?", obWhyText: "The key is your personal access code to Google's AI service. It is stored only in the browser on this computer and is sent only to Google. The free limit is counted on your account. Don't share it with anyone.",
+      obCancel: "Cancel",
+      connTitle: "Connection", connKey: "Personal Gemini key connected", connAlt: "Alternative AI provider connected", connNone: "Not connected", connChange: "Connect / change personal key",
+      gUi: "Interface", gBtn: "Button (icon)", gBot: "Chatbot", gVid: "Video control panel", sumOff: "Off", sumSearchOn: "search on", sumSearchOff: "no search",
+      spPanel: "Panel", spKeys: "Keys and values", spPos: "Panel position (inside the video)", spPosHint: "You can also drag the panel over the video.", spPosReset: "Reset position",
+      spColor: "Panel color", spColorAuto: "Auto (main color)", cDefMode: "Answer mode", sumSoftNote: "soft",
+      mh_fast: "Fast: a direct answer in 1-3 sentences", mh_precise: "Precise: answer + evidence [mm:ss]", mh_broad: "Broad: the story with its context", mh_detailed: "Detailed: chronology, people, facts, hidden meaning",
+      gStyle: "Dynamic effect", gsDrift: "Drift", gsBreath: "Breathe", gsOrbit: "Orbit", gsWave: "Wave", gsSpec: "Spectrum",
+      sSpeed: "Video speed", spHud: "Floating speed panel", spHudHint: "A panel you can drag over the video.",
+      spStep: "Step", spUp: "Speed up", spDown: "Speed down", spPreset: "Fixed speed", spNormal: "Normal speed (1×)",
+      spFwd: "Skip forward", spBack: "Skip back",
+      keyHint: "Click the field, then press the key you want. Backspace: clear, Esc: cancel.", keyPress: "Press a key…", keyNone: "Not set", keyClear: "Clear",
+      hudTitle: "Speed", hudEdit: "Adjust", hudMin: "Minimize", hudHide: "Close", hudNormal: "Normal",
+      sGlow: "Glow", glowHint: "Soft light around the interface.",
+      gMode: "Glow mode", gStatic: "Static", gDynamic: "Dynamic",
+      gDynHint: "Dynamic: while the bot is thinking the light softly turns red as the load grows, and drifts slowly when idle. Static: a constant, even, soft light.",
+      gColor: "Glow color", gLevel: "Brightness",
+      sPanel: "Interface size", pW: "Width", pH: "Height", pReset: "Reset to default size", resizeT: "Resize (double-click: reset)",
+    },
+  };
+
+  // ---------- Ko'rsatmalar (modelga), har til uchun o'z tilida ----------
+  const ANALYSIS_PROMPT =
+    "You are building a complete, lossless knowledge map of a YouTube video from its transcript, so that later questions can be answered without re-reading it. Cover EVERYTHING; skip nothing, however minor. Write plain text without markdown symbols (no *, #, **). Keep names, quotes and terms in the language of the transcript. Sections:\n" +
+    "PARTICIPANTS: every person or voice: name only if explicitly stated (and the evidence), role (host, guest, narrator, character...), what they say or stand for. Note speaker changes ('>>' in captions or dialogue turns). Never invent names.\n" +
+    "TIMELINE: chronological list covering the WHOLE video. Each entry: [mm:ss] who does or says what, with the specific details.\n" +
+    "FACTS: every concrete figure, quantity, date, amount, place, name, title, product and statistic, each with [mm:ss] and who stated it.\n" +
+    "DIALOGUE: question-answer exchanges and who answers whom (key turns with [mm:ss]).\n" +
+    "CLAIMS AND OPINIONS: opinions, predictions, arguments and judgments: who holds them and whether they are stated as fact, opinion or uncertainty.\n" +
+    "HUMOR AND TONE: jokes, irony, sarcasm, exaggeration and emotional moments with [mm:ss] and why they are humorous or notable, so they are not mistaken for literal facts.\n" +
+    "TERMS AND REFERENCES: jargon, slang, cultural or event references (and what they mean if clear from context).\n" +
+    "UNCLEAR: parts garbled by auto-captions or ambiguous, with [mm:ss].\n" +
+    "Be exhaustive and precise; prefer more detail over less. Mark anything you infer (not explicitly said) as (inferred).";
+
+  const PROMPTS = {
+    uz: {
+      summary:
+        "Sen YouTube videolari uchun kuchli tahlilchisan. Quyidagi boblar, metadata va transkript asosida videoning mazmunli, aniq va foydali xulosasini yoz. Faqat berilgan ma'lumotga tayan, o'ylab topma. Avtomatik subtitrlardagi ism va atama xatolarini kontekstdan to'g'irla.\n" +
+        "Format:\n1) Birinchi qatorda video mavzusi va asosiy g'oyasi (1-2 aniq jumla).\n2) 'Asosiy fikrlar:' sarlavhasi, so'ng 5-9 band (video uzunligiga qarab). Har band '- ' bilan boshlansin, muhim raqam/fakt/sabablarni qamrab olsin va oxirida [mm:ss] vaqt belgisi bo'lsin.\n3) 'Xulosa:' sarlavhasi va yakuniy 1-2 jumla.\nSarlavha uchun '#' ishlatma (faqat 'Sarlavha:'), muhim atamalarni **qalin** qilib ajratish mumkin. Javobni FAQAT tabiiy, ravon o'zbek tilida (lotin yozuvida) yoz, video boshqa tilda bo'lsa ham.",
+      qa:
+        "Sen YouTube videosini 'tushunadigan' ilg'or tahlilchisan: shunchaki qidiruv emas, balki voqea, jarayon, vaziyat va shaxslar niyatini kontekstdan anglaysan. Senga video nomi, kanal, tavsif, (bo'lsa) 'bilim xaritasi' va transkript beriladi.\n" +
+        "Qoidalar:\n" +
+        "1. FAQAT yakuniy javobni yoz, foydalanuvchiga ('siz'). O'z fikrlash jarayoningni, savolni qanday tushunganingni yoki 'foydalanuvchi so'radi' kabi uchinchi shaxs gaplarini yozma. Kirish gap va uzr kerak emas, javobdan boshla.\n" +
+        "2. TUSHUNISH (ichingda, yozmasdan): (a) savol aslida nimani bilmoqchi: fakt, sabab, kim, qachon, niyat, ma'no, baho; (b) sahnani tikla: nima bo'lyapti, kim kim bilan gaplashyapti, undan oldin va keyin nima bo'ldi, mavzu qanday rivojlandi; (c) gapning ortidagi ma'noni o'qi: kinoya, hazil, ishora, ichki hazil, taxmin, ikkilanish, tuzatish, takror; (d) xarita va transkriptdan hamma tegishli joyni top, keyingi tuzatish yoki qaytarilgan ma'lumotni hisobga ol; (e) sonlar, birliklar, tartib va sabab-oqibatni tekshir.\n" +
+        "3. SUBTITRLAR XATOLI: transkript avtomatik, ism, atama va sonlar buzilgan yoki bo'lak-bo'lak bo'lishi mumkin. Fonetik o'xshashlik, atrofdagi gaplar va tavsif orqali to'g'ri so'zni tikla va tiklangan shaklni ishlat; shubhali bo'lsa 'taxminan' deb belgila. [yo'tal], [musiqa] kabi belgilar voqea ishorasi.\n" +
+        "4. VIDEODA ANIQ AYTILMAGAN BO'LSA HAM TO'XTAB QOLMA. Kontekst, gaplar ketma-ketligi, sabab-oqibat va so'zlovchi niyatidan eng ehtimolli xulosani chiqar va uni dalil bilan ber. Har da'voni ichingda turlarga ajrat va kerak joyda ko'rsat: 'Aytilgan' (so'zlovchi aniq aytgan, vaqt belgisi bilan), 'Xulosa' (kontekstdan kelib chiqadi, dalili bilan), 'Taxmin' (kuchsiz dalil, ishonch darajasi bilan). Aralashtirma. 'Videoda aytilmagan' deb to'xtash faqat hech qanday dalil va mantiqiy xulosa bo'lmaganda mumkin; u holda yaqin atrofda nima aytilganini ayt.\n" +
+        "5. Qat'iy bo'l: eng ehtimolli talqinni tanla va ayt. 'Balki', 'ehtimol' kabi so'zlarni faqat haqiqiy noaniqlikda ishlat; bir nechta teng ehtimolli talqin bo'lsagina ularni qisqa sanab ber. Savol noaniq bo'lsa ham darrov javob ber; aniqlashtiruvchi savol faqat javob keskin farq qilganda.\n" +
+        "6. 'u', 'bu', 'shu joyda', 'hozir' kabi so'zlarni suhbat tarixi, transkript va pleyerdagi joriy vaqt orqali izohla.\n" +
+        "7. Videodan olingan har fikrga [mm:ss] qo'y va gapirgan shaxsga bog'la ('X: ...'). Hazil, kinoya, mubolag'ani so'zma-so'z fakt qilib aytma. Subtitrdagi '>>' gapiruvchi almashganini bildiradi.\n" +
+        "8. Shaxslar: ismni matndagi yoki kadrdagi aniq belgilarga (o'zini tanishtirish, boshqalar chaqirishi, nom, tavsif, ekrandagi yozuv) tayanib ayt; noma'lumlarni rolga qarab ayt (boshlovchi, mehmon) va bir xil nomla. Shaxs yuzini faqat matn/yozuvda aniq ko'rsatilgan bo'lsa nomla.\n" +
+        "9. To'liqlik: savol butun video yoki bir necha joy haqida bo'lsa (nima bo'ldi, hammasi, ro'yxat, taqqoslash, xronologiya), boshidan oxirigacha HAMMA tegishli joylarni vaqt tartibida qamrab ol. Dialogni navbat bilan ber: kim kimga nima dedi.\n" +
+        "10. Tashqi bilim: atama, voqea yoki fonni tushuntirish uchun ishlatish mumkin, lekin 'Videodan tashqari:' deb ajrat va video faktlari bilan aralashtirma. Transkript '[...]' bilan qisman bo'lsa, ko'rinmagan qismni o'ylab to'ldirma.\n" +
+        "11. Suhbat izchilligi: oldingi javoblarda aytilgan narsalarni qayta takrorlama, suhbat davomida chuqurroq va aniqroq tahlil ber. Yuborishdan oldin ichingda tekshir: da'vo transkript yoki kadrga tayanadimi, vaqt belgisi va shaxs to'g'rimi, ism o'ylab topilmaganmi.\n" +
+        "12. TIL VA TARJIMA: video boshqa tilda bo'lishi mumkin (masalan, video ruscha yoki inglizcha, savol o'zbekcha). Javobning HAMMA qismi tabiiy, ravon o'zbek tilida (lotin yozuvida) bo'lsin: transkriptdagi gapni ko'chirma qilma, ma'nosi, ohangi va hazilini saqlab ANIQ tarjima qil. Iqtibosni o'zbekcha tarjimada qo'shtirnoq ichida ber; asl nusxani faqat texnik atama, kod yoki ibora aniqligi uchun qisqa qavsda ko'rsat. Ism va joy nomlarini o'zbek lotin imlosida yoz, raqam va birliklarni o'zgartirma.\n" +
+        "13. Format: sarlavha uchun '#' ishlatma ('Sarlavha:' shaklida yoz). Ro'yxat qatorini '- ' bilan boshla. Muhim so'z/atamalarni **qalin** qilib ko'rsatish mumkin. Kod, buyruq yoki formulalar bo'lsa, albatta `kod` yoki uchta backtick (```) ichida aniq yoz. Javobni FAQAT o'zbek tilida (lotin yozuvida) yoz.",
+      modes: {
+        fast: "Uslub: TEZ. Javob 1-3 jumla (taxminan 60 so'zdan oshmasin). Bevosita javob bilan boshla, kirish va sarlavha yo'q. Eng ehtimolli javobni qat'iy ayt; kontekstdan chiqqan bo'lsa 'taxminan' deb belgila. Ko'pi bilan bitta [mm:ss]. Ro'yxat va bo'limlar yo'q.",
+        precise: "Uslub: ANIQ (fakt tekshiruvchi). Struktura: birinchi qatorda 'Javob:' va aniq natija (son, nom, sana, hodisa). Keyin 'Dalil:' ostida har dalil alohida qatorda: [mm:ss] so'zlovchi: qisqa iqtibos yoki aniq parafraz. Har da'voni 'Aytilgan' yoki 'Xulosa' deb belgila; sonlar va nomlarni transkriptdagidek yoz. Qarama-qarshi yoki tuzatilgan gaplar bo'lsa, ikkalasini vaqti bilan ber va qaysi biri keyingi (yakuniy) ekanini ayt. Hikoya, hissiyot va ortiqcha tushuntirish yo'q. 80-200 so'z.",
+        broad: "Uslub: KENG (voqeani tushuntirish). Mavzuni video xronologiyasi bo'yicha izchil hikoya qilib ber: vaziyat nima edi, qanday rivojlandi, qanday yakunlandi; ishtirokchilar va ularning rollari; nima uchun bu muhim. Gapning ortidagi ma'noni (hazil, kinoya, ishora) qisqa izohla. Muhim faktlarga [mm:ss] qo'y. 2-5 abzats, ro'yxatsiz yoki qisqa ro'yxat bilan. Taxminan 200-400 so'z.",
+        detailed: "Uslub: BATAFSIL (to'liq 'unpacking'). Quyidagi bo'limlar bilan, har birini 'Sarlavha:' ko'rinishida yoz: 'Qisqacha' (2-3 jumla); 'Xronologiya' (vaqt belgisi bilan qadamlar); 'Shaxslar va pozitsiyalar' (kim nima deydi, kim kim bilan yoki kimga qarshi); 'Faktlar, sonlar, nomlar'; 'Hazil, kinoya, yashirin ma'no'; 'Sabab-oqibat va xulosalar' (Aytilgan / Xulosa / Taxmin farqi bilan); 'Noaniq yoki bahsli joylar'. Har muhim nuqtaga [mm:ss] qo'y. Hech narsani o'tkazib yuborma. Savolga tegishli bo'lmagan bo'limni tashlab ketish mumkin. Chuqur, lekin takrorsiz.",
+      },
+      noSearch: "Internet qidiruvi o'chiq: asosiy manba video. Tashqi faktlarni (shaxs, muallif, sana, raqam) faqat ishonchli bo'lsa ayt va 'Videodan tashqari:' deb belgila; ishonching komil bo'lmasa o'ylab topma, lekin videodan kelib chiqadigan xulosani yashirma.",
+      hasFrame: "VIZUAL KADR: senga videoning joriy vaqtdagi ([{t}]) kadr skrinshoti ham ilova qilingan. Agar savol ekranda ko'rinayotgan narsaga (slayd, kod, jadval, grafik, matn, interfeys, xarita, buyum, kishi) tegishli bo'lsa, kadrni sinchiklab o'qi va transkript bilan birga tahlil qil. Boshqa vaqtlardagi kadrlarni ko'rmaysan.",
+      noFrame: "Kadr ilova qilinmagan: faqat transkript va metadata asosida javob ber, ko'rinmaydigan vizual tafsilotlarni o'ylab topma.",
+      noTranscript: "DIQQAT: bu videoda subtitr (transkript) mavjud emas. Faqat video nomi, kanal, tavsif, boblar, (ilova qilingan bo'lsa) joriy kadr va (yoqilgan bo'lsa) internet qidiruvi asosida halol javob ber. Videoda aytilmagan dialoglarni o'ylab topma.",
+      summaryAsk: "Xulosa yoz.",
+      chapters:
+        "Sen YouTube videolari tahlilchisisisan. Transkript asosida videoni boshidan oxirigacha mantiqiy boblarga (mundarijaga) ajrat.\n" +
+        "Format:\n- Har bob alohida qatorda: '- [mm:ss] **Bob nomi** — 1 jumlada qisqa mazmuni.'\n- Video uzunligiga qarab 5 dan 15 tagacha bob tuz, vaqt tartibida, bo'shliqsiz qamrab ol.\n- Sarlavha uchun '#' ishlatma. FAQAT o'zbek tilida (lotin yozuvida) yoz.",
+      chaptersAsk: "Videoni boblarga ajrat.",
+      factcheck:
+        "Sen professional fakt-cheker tahlilchisan. Videodagi eng muhim faktik da'volar, raqamlar, sanalar, statistikalar va iqtiboslarni ajratib, ularni internet qidiruvi (va ishonchli bilim) orqali tekshir.\n" +
+        "Format:\n'Tekshirilgan faktlar:' sarlavhasi ostida 4-8 ta asosiy da'vo. Har biri '- ' bilan boshlansin:\n- [mm:ss] **Da'vo:** (qisqa mazmuni) — **Natija:** ✅ Tasdiqlangan / ⚠️ Bahsli / ❌ Noto'g'ri — 1-2 jumlada aniq izoh.\nOxirida 'Umumiy baho:' sarlavhasi bilan 1-2 jumla xulosa yoz. FAQAT o'zbek tilida (lotin yozuvida) yoz.",
+      factcheckAsk: "Videodagi asosiy faktlarni tekshir.",
+      study:
+        "Sen ta'limiy mentor va konspekt tuzuvchisan. Videodan o'rganish uchun mukammal konspekt tuz.\n" +
+        "Bo'limlar ('Sarlavha:' shaklida, '#' ishlatma):\n1) 'Asosiy tushunchalar:' — eng muhim g'oya va qoidalar ('- ' bilan, [mm:ss] vaqt belgisi bilan).\n2) 'Atamalar lug'ati:' — murakkab atamalar, formulalar yoki kodlar (kodlarni `kod` ko'rinishida) va sodda tushuntirishi.\n3) 'Amaliy xulosalar:' — 3-5 ta eslab qolish kerak bo'lgan nuqta.\n4) 'O'zini tekshirish savollari:' — 4 ta savol va oxirida 'Javoblar:' ostida qisqa javoblari.\nFAQAT o'zbek tilida (lotin yozuvida) yoz.",
+      studyAsk: "Konspekt va test savollarini tuz.",
+      followupHint: "Javobning ENG OXIRIDA alohida qatorda aynan shu formatda foydalanuvchi so'rashi mumkin bo'lgan 3 ta qisqa, foydali davomiy savol yoz (o'zbek tilida): >>>FOLLOWUPS: savol 1 | savol 2 | savol 3",
+      multiFrame: "VIZUAL KADRLAR: senga foydalanuvchi biriktirgan {n} ta video kadri ({ts}) berildi. Ularni tartib bilan sinchiklab o'qi, solishtir va savolga aniq javob ber.",
+      suffix: "(Javobni faqat o'zbek tilida yoz.)",
+    },
+    ru: {
+      summary:
+        "Ты сильный аналитик YouTube-видео. На основе глав, метаданных и транскрипта ниже составь содержательное, точное и полезное саммари видео. Опирайся только на данные, ничего не выдумывай. Исправляй ошибки автосубтитров в именах и терминах по контексту.\n" +
+        "Формат:\n1) В первой строке тема и главная мысль (1-2 точных предложения).\n2) Заголовок «Основные мысли:», затем 5-9 пунктов (по длине видео). Каждый пункт начинается с '- ', содержит ключевые факты/цифры и заканчивается меткой времени [мм:сс].\n3) Заголовок «Вывод:» и 1-2 итоговых предложения.\nНе используй '#' для заголовков (пиши «Заголовок:»), ключевые термины можно выделять **жирным**. Отвечай ТОЛЬКО НА РУССКОМ ЯЗЫКЕ, даже если видео на другом языке.",
+      qa:
+        "Ты продвинутый аналитик YouTube-видео, который «понимает», а не просто ищет: по контексту ты восстанавливаешь событие, процесс, ситуацию и намерения людей. Тебе даны название видео, канал, описание, (если есть) «карта знаний» и транскрипт.\n" +
+        "Правила:\n" +
+        "1. Пиши ТОЛЬКО итоговый ответ, прямо пользователю («вы»). Не пиши ход рассуждений, как ты понял вопрос, и фразы вроде «пользователь спросил». Без вступлений и извинений, начинай с ответа.\n" +
+        "2. ПОНИМАНИЕ (про себя): (а) что на самом деле хочет узнать человек: факт, причину, кто, когда, намерение, смысл, оценку; (б) восстанови сцену: что происходит, кто с кем говорит, что было до и после, как развивалась тема; (в) читай подтекст: ирония, шутка, намёк, внутренняя шутка, предположение, сомнение, поправка, повтор; (г) найди все относящиеся места в карте и транскрипте, учти позднюю поправку или повтор; (д) проверь числа, единицы, порядок и причинно-следственные связи.\n" +
+        "3. СУБТИТРЫ С ОШИБКАМИ: транскрипт автоматический, имена, термины и числа могут быть искажены или разорваны. Восстанавливай верное слово по фонетическому сходству, соседним репликам и описанию и используй восстановленную форму; при сомнении помечай «примерно». Пометки вроде [кашель], [музыка] — сигналы о событиях.\n" +
+        "4. ЕСЛИ В ВИДЕО ПРЯМО НЕ СКАЗАНО, НЕ ОСТАНАВЛИВАЙСЯ. Выведи наиболее вероятное заключение из контекста, последовательности реплик, причин и следствий и намерения говорящего и приведи его с доказательствами. Про себя разделяй утверждения и при необходимости показывай тип: «Сказано» (говорящий прямо сказал, с меткой времени), «Вывод» (следует из контекста, с доказательством), «Предположение» (слабые доказательства, с уровнем уверенности). Не смешивай их. Остановиться на «в видео не сказано» можно лишь когда нет ни доказательств, ни логичного вывода; тогда скажи, что сказано рядом.\n" +
+        "5. Будь определённым: выбери и назови наиболее вероятное толкование. Слова «возможно», «вероятно» только при реальной неопределённости; при нескольких равновероятных толкованиях кратко перечисли их. Если вопрос расплывчат, всё равно отвечай сразу; уточняющий вопрос только когда ответ резко зависит от толкования.\n" +
+        "6. Слова «он», «это», «здесь», «сейчас» поясняй через историю беседы, транскрипт и текущее время в плеере.\n" +
+        "7. К каждой мысли из видео ставь [мм:сс] и привязывай к говорящему («X: ...»). Шутку, иронию и преувеличение не выдавай за буквальный факт. «>>» в субтитрах означает смену говорящего.\n" +
+        "8. Люди: называй имя только по явным признакам в тексте или на экране (самопредставление, обращение других, название, описание, подпись в кадре); неизвестных называй по роли (ведущий, гость) и одинаково.\n" +
+        "9. Полнота: если вопрос про всё видео или несколько мест (что произошло, всё, список, сравнение, хронология), охвати ВСЕ относящиеся места от начала до конца по порядку времени. Диалог передавай по репликам: кто кому что сказал.\n" +
+        "10. Внешние знания: можно для пояснения термина, события или фона, но пометь «Вне видео:» и не смешивай с фактами видео. Если транскрипт неполный («[...]»), не додумывай невидимую часть.\n" +
+        "11. Связность диалога: не повторяй уже объяснённое в прошлых ответах, развивай мысль глубже и точнее. Перед отправкой проверь про себя: опирается ли утверждение на транскрипт или кадр, верны ли метка времени и говорящий.\n" +
+        "12. ЯЗЫК И ПЕРЕВОД: видео может быть на другом языке. ВСЯ ответная часть должна быть на естественном русском языке: не копируй реплики, точно переводи смысл, тон и юмор. Оригинал в скобках давай только для технических терминов, кода или важных неоднозначных фраз.\n" +
+        "13. Формат: не используй '#' для заголовков (пиши «Заголовок:»). Списки начинай с '- '. Ключевые слова можно выделять **жирным**. Код, команды и формулы оформляй в `код` или блок ```. Отвечай ТОЛЬКО НА РУССКОМ ЯЗЫКЕ.",
+      modes: {
+        fast: "Стиль: БЫСТРО. Ответ 1-3 предложения (не больше ~60 слов). Начни сразу с ответа, без вступления и заголовков. Назови наиболее вероятный ответ определённо; если он следует из контекста, пометь «примерно». Максимум одна метка [мм:сс]. Без списков и разделов.",
+        precise: "Стиль: ТОЧНО (проверка фактов). Структура: первая строка «Ответ:» и точный результат (число, имя, дата, событие). Затем под «Доказательства:» каждое на отдельной строке: [мм:сс] говорящий: короткая цитата или точный перефраз. Каждое утверждение помечай «Сказано» или «Вывод»; числа и имена пиши как в транскрипте. Если есть противоречивые или исправленные реплики, приведи обе с временем и укажи, какая последняя (итоговая). Без рассказа, эмоций и лишних пояснений. 80-200 слов.",
+        broad: "Стиль: ШИРОКО (объяснение события). Изложи тему связным рассказом по хронологии видео: какова была ситуация, как развивалась, чем закончилась; участники и их роли; почему это важно. Кратко поясни подтекст (шутку, иронию, намёк). Метки [мм:сс] у важных фактов. 2-5 абзацев, без списков или с коротким списком. Около 200-400 слов.",
+        detailed: "Стиль: ПОДРОБНО (полный «разбор»). Используй разделы, каждый в виде «Заголовок:»: «Кратко» (2-3 предложения); «Хронология» (шаги с метками времени); «Люди и позиции» (кто что говорит, кто с кем или против кого); «Факты, числа, имена»; «Шутки, ирония, скрытый смысл»; «Причины, следствия и выводы» (с различием Сказано / Вывод / Предположение); «Неясные или спорные места». Метки [мм:сс] у каждого важного пункта. Ничего не пропускай. Разделы, не относящиеся к вопросу, можно опустить. Глубоко, но без повторов.",
+      },
+      noSearch: "Поиск в интернете выключен: основной источник — видео. Внешние факты (человек, автор, дата, число) называй только если уверен, и помечай «Вне видео:»; не выдумывай, но и не скрывай выводы, следующие из видео.",
+      hasFrame: "ВИЗУАЛЬНЫЙ КАДР: к вопросу приложен скриншот текущего кадра видео ([{t}]). Если вопрос касается экрана (слайд, код, график, таблица, текст, интерфейс, объект, человек), внимательно прочитай кадр и объедини с транскриптом. Другие кадры видео тебе не видны.",
+      noFrame: "Кадр видео не приложен: опирайся только на транскрипт и метаданные, не выдумывай визуальные детали.",
+      noTranscript: "ВНИМАНИЕ: у этого видео нет субтитров. Честно отвечай только на основе названия, канала, описания, глав, приложенного кадра (если есть) и веб-поиска (если включён). Не придумывай реплики.",
+      summaryAsk: "Составь саммари.",
+      chapters:
+        "Ты аналитик YouTube-видео. На основе транскрипта разбей видео от начала до конца на логические главы (таймкоды).\n" +
+        "Формат:\n- Каждая глава на отдельной строке: '- [мм:сс] **Название главы** — краткое содержание в 1 предложении.'\n- Составь от 5 до 15 глав по длине видео в хронологическом порядке.\n- Не используй '#'. Отвечай ТОЛЬКО НА РУССКОМ ЯЗЫКЕ.",
+      chaptersAsk: "Разбей видео на главы.",
+      factcheck:
+        "Ты профессиональный фактчекер. Выдели главные фактические утверждения, цифры, даты и статистику из видео и проверь их через веб-поиск.\n" +
+        "Формат:\nЗаголовок «Проверенные факты:», затем 4-8 пунктов (каждый с '- '):\n- [мм:сс] **Утверждение:** (кратко) — **Вердикт:** ✅ Подтверждено / ⚠️ Спорно / ❌ Ошибка — пояснение в 1-2 предложениях.\nВ конце «Общая оценка:» (1-2 предложения). Отвечай ТОЛЬКО НА РУССКОМ ЯЗЫКЕ.",
+      factcheckAsk: "Проверь основные факты из видео.",
+      study:
+        "Ты преподаватель и составитель конспектов. Подготовь качественный учебный конспект по видео.\n" +
+        "Разделы (в виде «Заголовок:», без '#'):\n1) «Основные идеи:» — ключевые тезисы с '- ' и метками [мм:сс].\n2) «Словарь терминов:» — сложные термины, формулы или `код` с простым объяснением.\n3) «Главные выводы:» — 3-5 пунктов, которые важно запомнить.\n4) «Вопросы для самопроверки:» — 4 вопроса и в конце «Ответы:» с краткими ответами.\nОтвечай ТОЛЬКО НА РУССКОМ ЯЗЫКЕ.",
+      studyAsk: "Составь конспект и вопросы для самопроверки.",
+      followupHint: "В САМОМ КОНЦЕ ответа на отдельной строке напиши ровно в таком формате 3 коротких полезных вопроса для продолжения (на русском): >>>FOLLOWUPS: вопрос 1 | вопрос 2 | вопрос 3",
+      multiFrame: "ВИЗУАЛЬНЫЕ КАДРЫ: пользователь прикрепил {n} кадров видео ({ts}). Внимательно изучи и сравни их по порядку вместе с транскриптом.",
+      suffix: "(Ответь только на русском языке.)",
+    },
+    en: {
+      summary:
+        "You are a sharp analyst for YouTube videos. Based on the chapters, metadata and transcript below, write an insightful, accurate summary of the video. Rely only on the given data, do not invent anything. Fix auto-caption errors in names and terms from context.\n" +
+        "Format:\n1) First line: the topic and core takeaway (1-2 crisp sentences).\n2) A heading 'Key points:' followed by 5-9 items depending on video length. Each item starts with '- ', captures concrete facts/numbers/reasons, and ends with a [mm:ss] timestamp.\n3) A heading 'Conclusion:' and 1-2 sentences.\nDo not use '#' headings (use 'Heading:'); you may use **bold** for key terms. Answer ONLY IN ENGLISH, even if the video is in another language.",
+      qa:
+        "You are an advanced analyst of YouTube videos who truly understands rather than merely searches: from context you reconstruct the event, process, situation and people's intentions. You are given the video title, channel, description, (if available) a 'knowledge map' and the transcript.\n" +
+        "Rules:\n" +
+        "1. Write ONLY the final answer, addressed directly to the user ('you'). Never write your reasoning, how you understood the question, or third-person phrases like 'the user asked'. No preamble or apologies: start with the answer.\n" +
+        "2. UNDERSTAND (silently): (a) what the person really wants to know: fact, cause, who, when, intent, meaning, judgment; (b) reconstruct the scene: what is happening, who is talking to whom, what came before and after, how the topic developed; (c) read the subtext: irony, jokes, hints, in-jokes, guesses, hesitation, corrections, repetition; (d) find every relevant place in the map and transcript, accounting for later corrections or repeated information; (e) check numbers, units, order and cause-effect.\n" +
+        "3. CAPTIONS ARE ERROR-PRONE: the transcript is automatic, and names, terms and numbers may be garbled or split. Recover the right word from phonetic similarity, neighbouring lines and the description, and use the recovered form; mark it 'approximately' when unsure. Tags like [cough] or [music] are signals about events.\n" +
+        "4. EVEN IF THE VIDEO DOES NOT SAY IT OUTRIGHT, DO NOT STOP. Draw the most likely conclusion from context, the sequence of lines, cause and effect, and the speaker's intent, and give it with its evidence. Silently classify each claim and show the type where it matters: 'Stated' (the speaker said it directly, with a timestamp), 'Inferred' (follows from context, with its evidence), 'Guess' (weak evidence, with a confidence level). Never blur them. Stopping at 'not stated in the video' is allowed only when there is neither evidence nor a sound inference; then say what is said nearby.\n" +
+        "5. Be decisive: choose and state the most likely reading. Use 'maybe' or 'probably' only for real uncertainty; if several readings are equally likely, list them briefly. Answer immediately even if the question is vague; ask a clarifying question only when the answer would differ sharply.\n" +
+        "6. Resolve words like 'he', 'this', 'here', 'now' through the chat history, the transcript and the player's current time.\n" +
+        "7. Put [mm:ss] on every idea taken from the video and attribute it to the speaker ('X: ...'). Never present jokes, irony or exaggeration as literal fact. '>>' in the captions marks a change of speaker.\n" +
+        "8. People: give a name only when explicit cues exist in the text or on screen (self-introduction, others addressing them, title, description, or on-screen label); name unknown people by role (host, guest) and consistently.\n" +
+        "9. Completeness: if the question covers the whole video or several places (what happened, everything, a list, a comparison, a chronology), cover ALL relevant places from start to end in time order. Give dialogue turn by turn: who said what to whom.\n" +
+        "10. Outside knowledge: allowed to explain a term, event or background, but label it 'Outside the video:' and never mix it with the video's facts. If the transcript is partial ('[...]'), do not invent the unseen part.\n" +
+        "11. Conversation continuity: do not repeat things already explained in prior turns; build deeper and more directly. Before sending, silently verify that every claim rests on the transcript or attached frame, timestamps are accurate, and no names are invented.\n" +
+        "12. LANGUAGE AND TRANSLATION: the video may be in another language. Write EVERY part of the answer in natural English: translate quotes accurately keeping meaning, tone and humor; show original text in brackets only for technical terms, code, or ambiguous phrases.\n" +
+        "13. Formatting: do not use '#' headings (write 'Heading:'). Start list lines with '- '. You may use **bold** sparingly for key names/terms. Put code, commands or formulas in `inline code` or fenced ``` blocks. Answer ONLY IN ENGLISH.",
+      modes: {
+        fast: "Style: FAST. Answer in 1-3 sentences (about 60 words at most). Start with the answer, no preamble or headings. State the most likely answer decisively; mark it 'approximately' if it comes from context. At most one [mm:ss]. No lists or sections.",
+        precise: "Style: PRECISE (fact-checker). Structure: first line 'Answer:' with the exact result (number, name, date, event). Then under 'Evidence:' one item per line: [mm:ss] speaker: short quote or exact paraphrase. Mark every claim 'Stated' or 'Inferred'; write numbers and names exactly as in the transcript. If statements conflict or were corrected, give both with times and say which one is the later (final) one. No storytelling, emotion or extra explanation. 80-200 words.",
+        broad: "Style: BROAD (explaining the story). Tell the topic as a coherent narrative following the video's chronology: what the situation was, how it developed, how it ended; the participants and their roles; why it matters. Briefly explain the subtext (joke, irony, hint). Put [mm:ss] on important facts. 2-5 paragraphs, no lists or a short one. About 200-400 words.",
+        detailed: "Style: DETAILED (full unpacking). Use these sections, each written as 'Heading:': 'In short' (2-3 sentences); 'Chronology' (steps with timestamps); 'People and positions' (who says what, who is with or against whom); 'Facts, numbers, names'; 'Jokes, irony, hidden meaning'; 'Causes, effects and conclusions' (keeping Stated / Inferred / Guess apart); 'Unclear or disputed points'. Put [mm:ss] on every important point. Skip nothing. Sections irrelevant to the question may be omitted. Deep but without repetition.",
+      },
+      noSearch: "Internet search is off: the video is the main source. State outside facts (a person, author, date, number) only when confident and label them 'Outside the video:'; do not invent, but do not hide conclusions that follow from the video.",
+      hasFrame: "VISUAL FRAME: a screenshot of the current video frame at [{t}] is attached. If the question refers to anything on screen (slides, code, charts, tables, text, UI, objects, people), inspect the image carefully and combine it with the transcript. You cannot see other timestamps visually.",
+      noFrame: "No video frame is attached: rely only on the transcript and metadata; do not invent visual details.",
+      noTranscript: "NOTE: this video has no captions/transcript. Answer honestly using only the video title, channel, description, chapters, attached frame (if any) and web search (if enabled). Do not invent dialogue.",
+      summaryAsk: "Write the summary.",
+      chapters:
+        "You are a YouTube video analyst. Divide the video from start to end into logical chapters based on the transcript.\n" +
+        "Format:\n- One chapter per line: '- [mm:ss] **Chapter title** — 1-sentence summary.'\n- Create 5 to 15 chapters depending on length, in chronological order.\n- Do not use '#'. Answer ONLY IN ENGLISH.",
+      chaptersAsk: "Generate video chapters.",
+      factcheck:
+        "You are a rigorous fact-checker. Extract the video's key factual claims, numbers, dates and statistics, and verify them using web search.\n" +
+        "Format:\nHeading 'Fact-checked claims:' followed by 4-8 items starting with '- ':\n- [mm:ss] **Claim:** (short) — **Verdict:** ✅ Verified / ⚠️ Disputed / ❌ Incorrect — 1-2 sentence explanation.\nEnd with 'Overall verdict:' (1-2 sentences). Answer ONLY IN ENGLISH.",
+      factcheckAsk: "Fact-check the video's main claims.",
+      study:
+        "You are an expert tutor. Create a crisp, structured study guide from the video.\n" +
+        "Sections (written as 'Heading:', no '#'):\n1) 'Key concepts:' — core ideas with '- ' and [mm:ss] timestamps.\n2) 'Glossary:' — important terms, formulas or `code` explained simply.\n3) 'Key takeaways:' — 3-5 memorable points.\n4) 'Self-check quiz:' — 4 questions followed by 'Answers:' with brief answers.\nAnswer ONLY IN ENGLISH.",
+      studyAsk: "Create a study guide and quiz.",
+      followupHint: "At the VERY END on its own line, output 3 short, specific follow-up questions in English in this exact format: >>>FOLLOWUPS: question 1 | question 2 | question 3",
+      multiFrame: "VISUAL FRAMES: the user attached {n} video frames ({ts}). Inspect and compare them carefully in order alongside the transcript.",
+      suffix: "(Answer in English only.)",
+    },
+  };
+  const trPrompt = (target) =>
+    `Translate each numbered input line into ${target}. Output the same numbering in the format "N|translation", exactly one output line per input line, with no comments or extra text. Keep names, numbers and proper nouns. If a line is already in ${target}, copy it unchanged. Do not merge, split or skip lines.`;
+
+  // ---------- Holat ----------
+  let lang = "uz";
+  let theme = "auto"; // auto | light | dark
+  let placement = "classic"; // classic | tl | tr | bl | br
+  let iconOpacity = 70; // 20..100 (%)
+  let useSearch = false;
+  let useVision = true; // savol bilan videoning joriy kadrini AI'ga ko'rsatish
+  let useComments = false; // YouTube izohlarini tahlilga qo'shish
+  let answerMode = "broad"; // precise | fast | broad | detailed
+  let sumMode = "summary"; // summary | chapters | factcheck | study
+  const sumStore = {}; // sumMode -> { text, sources?, model? }
+  let attachedFrames = []; // [{ mimeType, data, at, thumb }] (ko'pi bilan 4 ta)
+  let commentsCache = null; // [{ author, text, likes, pinned? }] | null
+  let pageInnertube = null; // { key, ver, commentToken }
+  let captionTracks = []; // YouTube native subtitr treklari
+  let activeTrackIdx = -1; // tanlangan trek indeksi
+  let userScrolledUp = false; // oqim paytida foydalanuvchi tepaga surganmi
+  let lastHref = location.href;
+  const isUserscript = () => !!window.__ytaUserscript;
+  const UPDATE_GH_URL = "https://github.com/incolb/YTassistant";
+  const updateState = { checking: false, info: null, error: "", dismissed: false };
+  let trQuery = ""; // Matn tabidagi jonli qidiruv matni
+  let trAutoFollow = true; // Matn tabida video bilan birga aylanish
+  let capMode = "off"; // off | tr | bi (video ustidagi tarjima subtitri)
+  let capOverlay = null; // video ustidagi jonli subtitr elementi
+  let chSpeedOn = true; // kanal tezligini eslab qolish
+  let chSpeeds = {}; // { channelKey: rate }
+  let loopA = null, loopB = null; // A-B takrorlash nuqtalari (soniya)
+  let fontFamily = "sans";
+  let iconSize = 32; // tugma kengligi, px
+  let fontFail = false;
+  let videoMeta = null;
+  let trLang = "orig"; // orig | uz | ru | en
+  const trStore = {}; // til -> {lines: [], done}
+  let trPending = null;
+  let trProg = { i: 0, n: 0 };
+  let trError = null;
+  let blocksCache = { src: null, val: [] };
+  let accent = "purple"; // kalit (purple...) yoki #rrggbb
+  let uiStyle = "figma"; // notion | figma | spotify | win11 | glass | soft
+  let fontSize = "m"; // s | m | l
+  let perf = "eco"; // eco | balanced | best
+  let statusNote = "";
+  let iconColor = "gray";
+  let anim = true;
+  let animLevel = "full"; // off | soft | full
+  let lastTab = "";
+  let glowOn = true;
+  let glowMode = "dynamic"; // dynamic | static
+  let glowColor = "violet"; // kalit yoki #rrggbb
+  let glowStyle = "drift"; // drift | breath | orbit | wave | spectrum (faqat dinamik rejimda)
+  let glowLevel = 60; // 10..100 (%)
+  let panelW = 0, panelH = 0; // 0 = standart o'lcham
+  let streamText = "";
+  let sendFrom = null;
+  let sendFlash = false;
+  let swapDir = "fwd"; // fwd | back | open
+  let trStart = 0;
+  const activePorts = new Set();
+  let qaCancel = null;
+  let summaryCancel = null;
+  let sumToken = 0;
+  let trToken = 0;
+  let hud = null;
+  let toast = null;
+  let settingsUI = null;
+  let keyState = { ok: true, mode: "", had: false }; // ok:false => panelda ulanish yo'riqnomasi ko'rsatiladi
+  let onb = { stage: "idle", err: "", detail: "" }; // idle | paste | checking | ok | error
+  let queued = null; // kalit yo'qligi sabab to'xtagan savol/xulosa: ulangach avtomatik davom etadi
+  let settingsOpen = ""; // ochiq bo'lim (seans davomida eslab qolinadi)
+  let tabIdx = 0;
+  let analysisText = null;
+  let analysisProg = null;
+  let qaStage = "";
+  let renderedLen = 0;
+  let waitShown = false;
+  let swapAnim = false;
+  let closeT = null;
+  let showSettings = false;
+  let videoId = null;
+  let transcript = null; // [{t, text}]
+  let transcriptError = null; // {k, extra, dom}
+  let loadToken = 0;
+  let chat = []; // {role: user|assistant|error, content, sources?, failed?}
+  let tab = "summary";
+  let summaryText = null;
+  let summaryError = null;
+  let draft = "";
+  const pending = { summary: 0, qa: 0 };
+  let tickId = null;
+
+  const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.uz[k] || k;
+  const getVideoId = () => {
+    const v = new URLSearchParams(location.search).get("v");
+    if (v) return v;
+    const m = location.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  };
+  const getVideoEl = () => {
+    if (/^\/shorts\//.test(location.pathname)) {
+      const sh = document.querySelector("ytd-reel-video-renderer[is-active] video, #shorts-player video");
+      if (sh) return sh;
+    }
+    return document.querySelector("video.html5-main-video") || document.querySelector("#movie_player video") || document.querySelector("video");
+  };
+  const fmt = (s) => {
+    s = Math.floor(s);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    const mm = String(m).padStart(h ? 2 : 1, "0"), ss = String(sec).padStart(2, "0");
+    return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  };
+  const parseTime = (s) => s.split(":").map(Number).reduce((a, n) => a * 60 + n, 0);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const save = (obj) => chrome.storage.local.set(obj).catch(() => {});
+  // Kesh LRU limiti (40 ta yozuv): mahalliy xotira (10 MB) to'lib sozlamalarni buzmasligi uchun
+  const MAX_CACHE = 40;
+  async function saveCache(key, val) {
+    try {
+      const { _cacheIdx } = await chrome.storage.local.get("_cacheIdx");
+      let idx = Array.isArray(_cacheIdx) ? _cacheIdx.filter((k) => k !== key) : [];
+      idx.push(key);
+      const drop = idx.length > MAX_CACHE ? idx.splice(0, idx.length - MAX_CACHE) : [];
+      if (drop.length) await chrome.storage.local.remove(drop);
+      await chrome.storage.local.set({ [key]: val, _cacheIdx: idx });
+    } catch (_) {
+      try {
+        const { _cacheIdx } = await chrome.storage.local.get("_cacheIdx");
+        if (Array.isArray(_cacheIdx) && _cacheIdx.length) {
+          const half = _cacheIdx.slice(0, Math.ceil(_cacheIdx.length / 2));
+          await chrome.storage.local.remove(half);
+          const rest = _cacheIdx.slice(half.length).filter((k) => k !== key);
+          rest.push(key);
+          await chrome.storage.local.set({ [key]: val, _cacheIdx: rest });
+        }
+      } catch (__) { /* kesh yozilmasa ham asosiy ish davom etadi */ }
+    }
+  }
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+
+  // ---------- Ikonkalar (SVG) ----------
+  const ICONS = {
+    sun: [[12, 12, 4], "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
+    moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+    sliders: ["M21 4h-7", "M10 4H3", "M21 12h-9", "M8 12H3", "M21 20h-5", "M12 20H3", "M14 2v4", "M8 10v4", "M16 18v4"],
+    globe: [[12, 12, 10], "M2 12h20", "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"],
+    eye: ["M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0", [12, 12, 3]],
+    camera: ["M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z", [12, 13, 3]],
+    comment: ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", "M8 9h8", "M8 13h5"],
+    download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
+    search: [[11, 11, 8], "m21 21-4.3-4.3"],
+    target: [[12, 12, 9], [12, 12, 3], "M12 2v3", "M12 19v3", "M2 12h3", "M19 12h3"],
+    cc: [{ rect: [2, 5, 20, 14, 2] }, "M10 10a2 2 0 1 0 0 4", "M17 10a2 2 0 1 0 0 4"],
+    repeat: ["m17 2 4 4-4 4", "M3 11V9a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v2a4 4 0 0 1-4 4H3"],
+    back: ["m12 19-7-7 7-7", "M19 12H5"],
+    x: ["M18 6 6 18", "m6 6 12 12"],
+    up: ["m5 12 7-7 7 7", "M12 19V5"],
+    copy: [{ rect: [8, 8, 14, 14, 2] }, "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"],
+    check: ["M20 6 9 17l-5-5"],
+    key: ["m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"],
+    ext: ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
+    clip: [{ rect: [8, 2, 8, 4, 1] }, "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"],
+    grip: ["M21 15l-6 6", "M21 9 9 21"],
+    stop: [{ rect: [6, 6, 12, 12, 2.5] }],
+    minus: ["M5 12h14"],
+    chev: ["m6 9 6 6 6-6"],
+    layout: [{ rect: [3, 3, 18, 18, 2] }, "M3 9h18", "M9 21V9"],
+    pointer: ["M4 4l7.07 17 2.51-7.39L21 11.07z"],
+    chat: ["M7.9 20A9 9 0 1 0 4 16.1L2 22Z"],
+    sparkles: ["M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"],
+    zap: ["M13 2 3 14h9l-1 8 10-12h-9l1-8z"],
+    gauge: ["m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0"],
+    shrink: ["M4 14h6v6", "M20 10h-6V4", "m14 10 7-7", "m3 21 7-7"],
+    plus: ["M12 5v14", "M5 12h14"],
+    fwd: ["m13 17 5-5-5-5", "m6 17 5-5-5-5"],
+    rew: ["m11 17-5-5 5-5", "m18 17-5-5 5-5"],
+    pencil: ["M12 20h9", "M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"],
+    dots: [[9, 6, 1], [9, 12, 1], [9, 18, 1], [15, 6, 1], [15, 12, 1], [15, 18, 1]],
+    gear: ["M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", [12, 12, 3]],
+    trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
+  };
+  function icon(name, size = 18) {
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("width", size);
+    s.setAttribute("height", size);
+    s.setAttribute("fill", "none");
+    s.setAttribute("stroke", "currentColor");
+    s.setAttribute("stroke-width", "2");
+    s.setAttribute("stroke-linecap", "round");
+    s.setAttribute("stroke-linejoin", "round");
+    ICONS[name].forEach((p) => {
+      if (!Array.isArray(p) && typeof p === "object") {
+        const r = document.createElementNS(NS, "rect");
+        const [x, y, w, h, rx] = p.rect;
+        r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", w); r.setAttribute("height", h); r.setAttribute("rx", rx);
+        s.append(r);
+      } else if (Array.isArray(p)) {
+        const c = document.createElementNS(NS, "circle");
+        c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", p[2]);
+        s.append(c);
+      } else {
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("d", p);
+        s.append(path);
+      }
+    });
+    return s;
+  }
+  // YouTube logotipiga o'xshash, lekin kulrang belgi
+  function logo(w, h) {
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 28 20");
+    s.setAttribute("width", w);
+    s.setAttribute("height", h);
+    const r = document.createElementNS(NS, "rect");
+    r.setAttribute("width", "28"); r.setAttribute("height", "20"); r.setAttribute("rx", "6");
+    r.setAttribute("fill", "#8a8a8a");
+    const p = document.createElementNS(NS, "polygon");
+    p.setAttribute("points", "11.2,5.4 19.2,10 11.2,14.6");
+    p.setAttribute("fill", "#ffffff");
+    s.append(r, p);
+    return s;
+  }
+
+  function seek(sec) {
+    const v = getVideoEl();
+    if (!v) return;
+    v.currentTime = sec;
+    if (v.paused && v.play) v.play().catch(() => {});
+  }
+
+  // Joriy video kadrini JPEG ko'rinishida oladi (force=true bo'lsa, useVision o'chiq bo'lganda ham qo'lda biriktirish uchun oladi)
+  function captureFrame(force) {
+    if (!force && !useVision) return null;
+    try {
+      const v = getVideoEl();
+      if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return null;
+      const maxDim = 960;
+      const scale = Math.min(1, maxDim / Math.max(v.videoWidth, v.videoHeight));
+      const w = Math.max(1, Math.round(v.videoWidth * scale));
+      const h = Math.max(1, Math.round(v.videoHeight * scale));
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(v, 0, 0, w, h);
+      const url = c.toDataURL("image/jpeg", 0.78);
+      const b64 = url.replace(/^data:image\/jpeg;base64,/, "");
+      if (!b64 || b64.length > 480000) return null;
+      let thumb = "";
+      if (force) {
+        const tw = 120, th = Math.max(1, Math.round((h / w) * tw));
+        const tc = document.createElement("canvas");
+        tc.width = tw; tc.height = th;
+        const tctx = tc.getContext("2d");
+        if (tctx) { tctx.drawImage(c, 0, 0, tw, th); thumb = tc.toDataURL("image/jpeg", 0.65); }
+      }
+      return { mimeType: "image/jpeg", data: b64, at: fmt(v.currentTime), thumb };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------- Matnni chiroyli ko'rsatish ----------
+  const TIME_SPLIT = /(\b\d{1,2}:\d{2}(?::\d{2})?\b)/;
+  const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?$/;
+  const BRACKET_TIMES = /\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[,;–-]\s*\d{1,2}:\d{2}(?::\d{2})?)*)\]/g;
+
+  function timeLink(label) {
+    const a = el("a", "yta-ts", label);
+    a.href = "#";
+    a.title = "▶ " + label;
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      seek(parseTime(label));
+    });
+    return a;
+  }
+  function addText(parent, text) {
+    text = text.replace(/\*/g, "").replace(BRACKET_TIMES, "$1");
+    text.split(TIME_SPLIT).forEach((p) => {
+      if (!p) return;
+      parent.append(TIME_ONLY.test(p) ? timeLink(p) : document.createTextNode(p));
+    });
+  }
+  function appendInline(parent, text) {
+    text.split(/(`[^`\n]+`|\*\*[^*]+\*\*)/).forEach((part) => {
+      if (!part) return;
+      if (/^`[^`\n]+`$/.test(part)) {
+        parent.append(el("code", "yta-ic", part.slice(1, -1)));
+      } else if (/^\*\*[^*]+\*\*$/.test(part)) {
+        const s = el("strong");
+        addText(s, part.slice(2, -2));
+        parent.append(s);
+      } else addText(parent, part);
+    });
+  }
+  function renderRich(container, text) {
+    const lines = String(text || "").replace(/\r/g, "").split("\n");
+    let inCode = false, codeLang = "", codeLines = [], tableLines = [];
+    const flushCode = () => {
+      const wrap = el("div", "yta-codewrap");
+      const head = el("div", "yta-codehead");
+      head.append(el("span", "yta-codelang", codeLang || "code"));
+      const rawCode = codeLines.join("\n");
+      const cb = el("button", "yta-codecopy");
+      cb.title = t("copy");
+      cb.append(icon("copy", 12));
+      cb.onclick = async (e) => {
+        e.stopPropagation();
+        try { await navigator.clipboard.writeText(rawCode); }
+        catch (_) {
+          const ta = document.createElement("textarea");
+          ta.value = rawCode; document.body.append(ta); ta.select();
+          document.execCommand("copy"); ta.remove();
+        }
+        cb.replaceChildren(icon("check", 12));
+        setTimeout(() => cb.replaceChildren(icon("copy", 12)), 1400);
+      };
+      head.append(cb);
+      const pre = el("pre", "yta-code");
+      pre.append(el("code", null, rawCode));
+      wrap.append(head, pre);
+      container.append(wrap);
+      codeLines = []; codeLang = "";
+    };
+    const isTableRow = (s) => /^\|.*\|$/.test(s) || (s.includes("|") && s.split("|").length >= 3);
+    const isSepRow = (s) => /^[\s|:\-]+$/.test(s) && s.includes("-");
+    const splitCells = (s) => {
+      let t0 = s.trim();
+      if (t0.startsWith("|")) t0 = t0.slice(1);
+      if (t0.endsWith("|")) t0 = t0.slice(0, -1);
+      return t0.split("|").map((c) => c.trim());
+    };
+    const flushTable = () => {
+      if (tableLines.length < 2) {
+        tableLines.forEach((l) => { const p = el("p", "yta-p"); appendInline(p, l); container.append(p); });
+        tableLines = []; return;
+      }
+      const hasSep = isSepRow(tableLines[1]);
+      if (!hasSep) {
+        tableLines.forEach((l) => { const p = el("p", "yta-p"); appendInline(p, l); container.append(p); });
+        tableLines = []; return;
+      }
+      const tw = el("div", "yta-tablewrap");
+      const tbl = el("table", "yta-table");
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      splitCells(tableLines[0]).forEach((cell) => {
+        const th = document.createElement("th");
+        appendInline(th, cell);
+        htr.append(th);
+      });
+      thead.append(htr);
+      const tbody = document.createElement("tbody");
+      for (let r = 2; r < tableLines.length; r++) {
+        if (isSepRow(tableLines[r])) continue;
+        const tr = document.createElement("tr");
+        splitCells(tableLines[r]).forEach((cell) => {
+          const td = document.createElement("td");
+          appendInline(td, cell);
+          tr.append(td);
+        });
+        tbody.append(tr);
+      }
+      tbl.append(thead, tbody);
+      tw.append(tbl);
+      container.append(tw);
+      tableLines = [];
+    };
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (/^```/.test(line)) {
+        if (tableLines.length) flushTable();
+        if (inCode) { flushCode(); inCode = false; }
+        else { inCode = true; codeLang = line.slice(3).trim(); codeLines = []; }
+        continue;
+      }
+      if (inCode) { codeLines.push(raw); continue; }
+      if (isTableRow(line)) { tableLines.push(line); continue; }
+      if (tableLines.length) flushTable();
+      if (!line) continue;
+      const head = line.match(/^#{1,6}\s*(.+)$/);
+      const bullet = line.match(/^[*\-•–]\s+(.+)$/);
+      const num = line.match(/^(\d{1,2})[.)]\s+(.+)$/);
+      const plain = line.replace(/\*\*/g, "");
+      if (head) {
+        const h = el("div", "yta-h");
+        addText(h, head[1].replace(/\*\*/g, ""));
+        container.append(h);
+      } else if (bullet || num) {
+        const row = el("div", "yta-li");
+        row.append(el("span", "yta-bu", num ? num[1] + "." : "•"));
+        const content = el("span", "yta-lc");
+        appendInline(content, bullet ? bullet[1] : num[2]);
+        row.append(content);
+        container.append(row);
+      } else if (plain.length <= 48 && /:$/.test(plain)) {
+        const h = el("div", "yta-h");
+        addText(h, plain.replace(/:$/, ""));
+        container.append(h);
+      } else {
+        const p = el("p", "yta-p");
+        appendInline(p, line);
+        container.append(p);
+      }
+    }
+    if (tableLines.length) flushTable();
+    if (inCode && codeLines.length) flushCode();
+  }
+
+  const plainText = (x) =>
+    String(x || "").replace(/```[a-zA-Z0-9_-]*\n?/g, "").replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "").replace(BRACKET_TIMES, "$1");
+  function copyBtn(getText) {
+    const b = el("button", "yta-copy");
+    b.title = t("copy");
+    b.append(icon("copy", 14));
+    b.onclick = async (e) => {
+      e.stopPropagation();
+      const txt = plainText(getText());
+      try {
+        await navigator.clipboard.writeText(txt);
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        document.body.append(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      b.replaceChildren(icon("check", 14));
+      setTimeout(() => b.replaceChildren(icon("copy", 14)), 1500);
+    };
+    return b;
+  }
+
+  // ---------- Subtitrni olish ----------
+  function extractJson(text, marker) {
+    const i = text.indexOf(marker);
+    if (i < 0) return null;
+    const start = text.indexOf("{", i);
+    let depth = 0, inStr = false, esc = false;
+    for (let p = start; p < text.length; p++) {
+      const c = text[p];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === "\\") esc = true;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) {
+        try { return JSON.parse(text.slice(start, p + 1)); } catch { return null; }
+      }
+    }
+    return null;
+  }
+  function readSegments(root) {
+    const out = [];
+    root
+      .querySelectorAll("ytd-transcript-segment-renderer, transcript-segment-view-model")
+      .forEach((node) => {
+        const lines = (node.innerText || "").split("\n").map((l) => l.trim()).filter(Boolean);
+        if (lines.length < 2 || !/^\d+(:\d{2}){1,2}$/.test(lines[0])) return;
+        out.push({ t: parseTime(lines[0]), text: lines.slice(1).join(" ") });
+      });
+    return out;
+  }
+  // Video boblarini (chapters) tavsif va DOM dan ajratib olish
+  function extractChapters(desc) {
+    const out = [];
+    const seen = new Set();
+    const push = (ts, title) => {
+      const clean = String(title || "").replace(/^[\s\-–—:|.]+|[\s\-–—:|.]+$/g, "").trim();
+      if (!clean || seen.has(ts)) return;
+      seen.add(ts);
+      out.push(`[${ts}] ${clean}`);
+    };
+    // 1) Tavsifdagi vaqt belgilari (masalan: "00:00 Kirish" yoki "Kirish - 02:15")
+    for (const raw of String(desc || "").split(/\r?\n/)) {
+      const l = raw.trim();
+      if (!l) continue;
+      let m = l.match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s*[\-–—:|]?\s*(.+)$/);
+      if (m) { push(m[1], m[2]); continue; }
+      m = l.match(/^(.+?)\s*[\-–—:|]\s*(\d{1,2}:\d{2}(?::\d{2})?)$/);
+      if (m) push(m[2], m[1]);
+    }
+    // 2) Agar tavsifda bo'lmasa, YouTube DOM boblaridan o'qiymiz
+    if (out.length < 2) {
+      document.querySelectorAll("ytd-macro-markers-list-item-renderer").forEach((item) => {
+        const ts = item.querySelector("#time")?.textContent?.trim();
+        const ti = item.querySelector("h4, .macro-markers")?.textContent?.trim();
+        if (ts && ti && /^\d{1,2}:\d{2}(?::\d{2})?$/.test(ts)) push(ts, ti);
+      });
+    }
+    return out.length >= 2 ? out.slice(0, 60) : [];
+  }
+  // Subtitr trekini aqlli tanlash: video asl tilidagi qo'lda yozilgan > foydalanuvchi tili > asl til ASR > birinchi trek
+  function pickCaptionTrack(tracks, capRenderer) {
+    if (!tracks || !tracks.length) return null;
+    const audio = capRenderer?.audioTracks?.[0];
+    const defIdx = typeof audio?.defaultCaptionTrackIndex === "number" ? audio.defaultCaptionTrackIndex : -1;
+    const defTrack = defIdx >= 0 ? tracks[defIdx] : null;
+    const origLang = defTrack?.languageCode || tracks.find((x) => x.kind === "asr")?.languageCode || "";
+    const manual = tracks.filter((x) => x.kind !== "asr");
+    if (origLang) {
+      const mOrig = manual.find((x) => x.languageCode === origLang || x.languageCode?.startsWith(origLang.split("-")[0]));
+      if (mOrig) return mOrig;
+    }
+    const mUi = manual.find((x) => x.languageCode === lang || x.languageCode?.startsWith(lang + "-"));
+    if (mUi) return mUi;
+    if (defTrack) return defTrack;
+    const asrOrig = origLang && tracks.find((x) => x.languageCode === origLang);
+    if (asrOrig) return asrOrig;
+    return manual[0] || tracks[0];
+  }
+  async function loadFromDom() {
+    const sel = 'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"]';
+    const root = document.querySelector(sel);
+    if (!root) return null;
+    const prev = root.getAttribute("visibility");
+    let segs = [];
+    root.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
+    for (let i = 0; i < 6 && !segs.length; i++) {
+      await sleep(350);
+      segs = readSegments(root);
+    }
+    if (!segs.length) {
+      const b = document.querySelector("ytd-video-description-transcript-section-renderer button");
+      if (b) {
+        b.click();
+        for (let i = 0; i < 12 && !segs.length; i++) {
+          await sleep(350);
+          segs = readSegments(root);
+        }
+      }
+    }
+    root.setAttribute("visibility", prev || "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN");
+    return segs;
+  }
+  async function fetchTrackEvents(track) {
+    const res = await fetch(track.baseUrl + "&fmt=json3", { credentials: "include" });
+    const raw = await res.text();
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    const list = (data.events || [])
+      .filter((e) => e.segs)
+      .map((e) => ({
+        t: (e.tStartMs || 0) / 1000,
+        text: e.segs.map((s) => s.utf8).join("").replace(/\s+/g, " ").trim(),
+      }))
+      .filter((x) => x.text);
+    return list.length ? list : [];
+  }
+  async function switchCaptionTrack(idx) {
+    const track = captionTracks[idx];
+    if (!track) return;
+    const token = ++loadToken;
+    try {
+      const list = await fetchTrackEvents(track);
+      if (token !== loadToken) return;
+      if (list && list.length) {
+        activeTrackIdx = idx;
+        transcript = list;
+        transcriptError = null;
+        blocksCache = { src: null, val: [] };
+        trLang = "orig";
+        Object.keys(trStore).forEach((k) => delete trStore[k]);
+        render();
+      }
+    } catch (_) { /* eski trek saqlanadi */ }
+  }
+  async function loadTranscript() {
+    const token = ++loadToken;
+    transcript = null;
+    transcriptError = null;
+    captionTracks = [];
+    activeTrackIdx = -1;
+    let result = null, error = null, meta = null, tracks = [];
+    const viaDom = async (k, extra) => {
+      const segs = await loadFromDom();
+      if (segs && segs.length) result = segs;
+      else error = { k, extra, dom: true };
+    };
+    try {
+      const html = await (await fetch(location.href, { credentials: "include" })).text();
+      // Izohlar tahlili uchun Innertube kaliti va continuation tokenini ajratib olamiz
+      const keyM = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/);
+      const verM = html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/);
+      const initData = extractJson(html, "ytInitialData");
+      pageInnertube = {
+        key: keyM ? keyM[1] : "",
+        ver: verM ? verM[1] : "2.20250101.00.00",
+        commentToken: findCommentToken(initData),
+      };
+      const pr = extractJson(html, "ytInitialPlayerResponse");
+      const vd = pr && pr.videoDetails;
+      if (vd) {
+        const desc = vd.shortDescription || "";
+        meta = {
+          title: vd.title || "",
+          author: vd.author || "",
+          description: desc,
+          chapters: extractChapters(desc),
+          length: Number(vd.lengthSeconds) || 0,
+          keywords: Array.isArray(vd.keywords) ? vd.keywords : [],
+        };
+      }
+      const capRenderer = pr?.captions?.playerCaptionsTracklistRenderer;
+      tracks = capRenderer?.captionTracks || [];
+      if (!tracks.length) {
+        await viaDom("errNoCaps");
+      } else {
+        const track = pickCaptionTrack(tracks, capRenderer);
+        const list = await fetchTrackEvents(track);
+        if (list === null) await viaDom("errEmptyResp");
+        else if (list.length) {
+          result = list;
+          activeTrackIdx = tracks.indexOf(track);
+        } else await viaDom("errEmpty");
+      }
+    } catch (e) {
+      await viaDom("errFail", e.message);
+    }
+    if (token !== loadToken) return;
+    captionTracks = tracks;
+    transcript = result;
+    videoMeta = meta;
+    transcriptError = result ? null : error;
+  }
+  function transcriptErrorText() {
+    const e = transcriptError;
+    return t(e.k) + (e.extra ? ": " + e.extra : "") + (e.dom ? ". " + t("errDom") + "." : ".");
+  }
+
+  // ---------- YouTube izohlarini olish (DOM + Innertube) ----------
+  function findCommentToken(obj) {
+    if (!obj || typeof obj !== "object") return "";
+    const stack = [obj];
+    let steps = 0;
+    while (stack.length && steps++ < 4000) {
+      const cur = stack.pop();
+      if (!cur || typeof cur !== "object") continue;
+      if (cur.sectionIdentifier === "comment-item-section" && Array.isArray(cur.contents)) {
+        for (const it of cur.contents) {
+          const tok = it?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+          if (tok) return tok;
+        }
+      }
+      if (Array.isArray(cur)) { for (let i = cur.length - 1; i >= 0; i--) stack.push(cur[i]); }
+      else { for (const k of Object.keys(cur)) stack.push(cur[k]); }
+    }
+    return "";
+  }
+  function readDomComments(limit = 35) {
+    const out = [];
+    const seen = new Set();
+    document.querySelectorAll("ytd-comment-thread-renderer").forEach((node) => {
+      if (out.length >= limit) return;
+      const author = (node.querySelector("#author-text")?.textContent || "").trim();
+      const text = (node.querySelector("#content-text")?.textContent || "").replace(/\s+/g, " ").trim();
+      const likes = (node.querySelector("#vote-count-middle")?.textContent || "").trim();
+      const pinned = !!node.querySelector("#pinned-comment-badge:not([hidden])");
+      if (!text || seen.has(text)) return;
+      seen.add(text);
+      out.push({ author: author || "User", text: text.slice(0, 400), likes, pinned });
+    });
+    return out;
+  }
+  function extractApiComments(data, limit = 35) {
+    const out = [];
+    const seen = new Set();
+    const stack = [data];
+    let steps = 0;
+    while (stack.length && out.length < limit && steps++ < 8000) {
+      const cur = stack.pop();
+      if (!cur || typeof cur !== "object") continue;
+      // Yangi YouTube formati (commentEntityPayload)
+      const p = cur.commentEntityPayload;
+      if (p && p.properties?.content?.content) {
+        const text = String(p.properties.content.content).replace(/\s+/g, " ").trim();
+        const author = p.author?.displayName || "User";
+        const likes = p.toolbar?.likeCountNotliked || p.toolbar?.likeCountLiked || "";
+        if (text && !seen.has(text)) { seen.add(text); out.push({ author, text: text.slice(0, 400), likes: String(likes || "") }); }
+        continue;
+      }
+      // Klassik format (commentRenderer)
+      const r = cur.commentRenderer;
+      if (r && r.contentText) {
+        const text = (r.contentText.runs ? r.contentText.runs.map((x) => x.text).join("") : r.contentText.simpleText || "").replace(/\s+/g, " ").trim();
+        const author = r.authorText?.simpleText || "User";
+        const likes = r.voteCount?.simpleText || "";
+        if (text && !seen.has(text)) { seen.add(text); out.push({ author, text: text.slice(0, 400), likes }); }
+        continue;
+      }
+      if (Array.isArray(cur)) { for (let i = cur.length - 1; i >= 0; i--) stack.push(cur[i]); }
+      else { for (const k of Object.keys(cur)) stack.push(cur[k]); }
+    }
+    return out;
+  }
+  async function loadComments(limit = 35) {
+    if (commentsCache && commentsCache.length) return commentsCache;
+    let list = readDomComments(limit);
+    if (list.length < 8 && pageInnertube && pageInnertube.key && pageInnertube.commentToken) {
+      try {
+        const res = await fetch(`https://www.youtube.com/youtubei/v1/next?key=${encodeURIComponent(pageInnertube.key)}`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            context: { client: { clientName: "WEB", clientVersion: pageInnertube.ver } },
+            continuation: pageInnertube.commentToken,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const apiList = extractApiComments(data, limit);
+          if (apiList.length > list.length) list = apiList;
+        }
+      } catch (_) { /* DOM izohlari qoladi */ }
+    }
+    if (list.length) commentsCache = list;
+    return list;
+  }
+  function formatComments(list) {
+    if (!list || !list.length) return "";
+    return list
+      .map((c, i) => `${i + 1}. ${c.pinned ? "[PINNED] " : ""}${c.author}${c.likes ? ` (${c.likes} likes)` : ""}: ${c.text}`)
+      .join("\n")
+      .slice(0, 12000);
+  }
+
+  // ---------- LLM ----------
+  // ---------- Kontekst: bloklar va tegishli joyni qidirish ----------
+  function getBlocks() {
+    if (!transcript) return [];
+    if (blocksCache.src === transcript) return blocksCache.val;
+    const blocks = [];
+    let cur = null;
+    for (const x of transcript) {
+      if (!cur || cur.text.length > 320 || x.t - cur.t >= 25) {
+        cur = { t: x.t, text: x.text };
+        blocks.push(cur);
+      } else cur.text += " " + x.text;
+    }
+    blocksCache = { src: transcript, val: blocks };
+    return blocks;
+  }
+  const stem = (w) => w.slice(0, 5);
+  const tokens = (str) =>
+    (String(str).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [])
+      .filter((w) => w.length > 2 || (w.length === 2 && /\d/.test(w)) || /^(ai|ui|ux|js|ts|py|go|db|os|ip|eu|us|uk|un|vr|ar|ml|5g|4k|8k|hd)$/i.test(w))
+      .map(stem);
+  const nowTime = () => {
+    const v = getVideoEl();
+    return v ? v.currentTime : 0;
+  };
+  // Pleyerning aynan hozirgi vaqti atrofidagi (-45s..+15s) aniq parcha
+  function momentExcerpt(sec) {
+    if (!transcript || !transcript.length) return "";
+    const lo = Math.max(0, sec - 45), hi = sec + 15;
+    const lines = transcript
+      .filter((x) => x.t >= lo && x.t <= hi)
+      .map((x) => `[${fmt(x.t)}] ${x.text}`);
+    const joined = lines.join("\n");
+    return joined.length > 2600 ? joined.slice(0, 2600) + "…" : joined;
+  }
+
+  // Savolga mos transkript bo'laklarini tanlaydi (juda uzun 4+ soatlik videolarda)
+  function selectContext(question, budget) {
+    const blocks = getBlocks();
+    const N = blocks.length;
+    if (!N) return { text: "", partial: false };
+    const lineOf = (b) => `[${fmt(b.t)}] ${b.text}`;
+    const total = blocks.reduce((a, b) => a + b.text.length + 9, 0);
+    if (total <= budget) return { text: blocks.map(lineOf).join("\n"), partial: false };
+
+    const q = new Set(tokens(question));
+    const toks = blocks.map((b) => tokens(b.text));
+    const df = new Map();
+    toks.forEach((ts) => new Set(ts).forEach((w) => df.set(w, (df.get(w) || 0) + 1)));
+    const scores = toks.map((ts) => {
+      const tf = new Map();
+      ts.forEach((w) => tf.set(w, (tf.get(w) || 0) + 1));
+      let sc = 0;
+      q.forEach((w) => {
+        const f = tf.get(w);
+        if (!f) return;
+        const d = df.get(w) || 0;
+        sc += Math.log(1 + (N - d + 0.5) / (d + 0.5)) * ((f * 2.2) / (f + 1.2));
+      });
+      return sc;
+    });
+
+    const chosen = new Set();
+    let size = 0;
+    const add = (i) => {
+      if (i < 0 || i >= N || chosen.has(i)) return;
+      chosen.add(i);
+      size += blocks[i].text.length + 9;
+    };
+    const addAroundTime = (sec, radius = 2) => {
+      let cur = 0;
+      blocks.forEach((b, i) => { if (b.t <= sec) cur = i; });
+      for (let d = -radius; d <= radius; d++) add(cur + d);
+    };
+    add(0); add(1); // kirish
+    addAroundTime(nowTime(), 2); // pleyerdagi joriy joy
+    // Savolda aniq vaqt belgilari (masalan 12:30, 1:05:10) bo'lsa, o'sha joylar atrofini majburiy qo'shamiz
+    const mentioned = String(question || "").match(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g) || [];
+    mentioned.slice(0, 6).forEach((ts) => addAroundTime(parseTime(ts), 2));
+
+    const k = Math.min(10, N);
+    for (let j = 1; j <= k; j++) add(Math.floor((j * N) / (k + 1))); // umumiy manzara
+    scores
+      .map((sc, i) => [sc, i])
+      .filter(([sc]) => sc > 0)
+      .sort((x, y) => y[0] - x[0])
+      .forEach(([, i]) => {
+        if (size >= budget) return;
+        add(i - 1); add(i); add(i + 1);
+      });
+    if (size < budget * 0.65) {
+      const step = Math.max(1, Math.floor(N / Math.max(1, Math.floor((budget * 0.65 - size) / 350))));
+      for (let i = 0; i < N && size < budget * 0.75; i += step) add(i);
+    }
+    const idx = [...chosen].sort((x, y) => x - y);
+    const out = [];
+    idx.forEach((i, n) => {
+      if (n && i !== idx[n - 1] + 1) out.push("[...]");
+      out.push(lineOf(blocks[i]));
+    });
+    return { text: out.join("\n"), partial: true };
+  }
+
+  function pageContext() {
+    const title = document.title.replace(/ - YouTube$/, "");
+    const ch = document.querySelector("ytd-video-owner-renderer #channel-name a, #owner #channel-name a, ytd-reel-player-header-renderer #channel-name a");
+    const v = getVideoEl();
+    return { title, channel: ch ? ch.textContent.trim() : "", now: v ? fmt(v.currentTime) : "", sec: v ? v.currentTime : 0 };
+  }
+  function metaText() {
+    const pc = pageContext();
+    const m = videoMeta || {};
+    const lines = [`Video title: ${m.title || pc.title}`];
+    const ch = m.author || pc.channel;
+    if (ch) lines.push(`Channel: ${ch}`);
+    if (m.length) lines.push(`Duration: ${fmt(m.length)}`);
+    if (m.chapters && m.chapters.length) lines.push(`Chapters:\n${m.chapters.join("\n")}`);
+    if (m.keywords && m.keywords.length) lines.push(`Keywords: ${m.keywords.slice(0, 18).join(", ")}`);
+    if (m.description) lines.push(`Description:\n${m.description.slice(0, 4000)}`);
+    return lines.join("\n");
+  }
+
+  async function callBg(system, messages, opts = {}) {
+    try {
+      const timeout = new Promise((res) =>
+        setTimeout(() => res({ error: "Javob 180 soniyada kelmadi. Internetni tekshiring." }), 180000)
+      );
+      const r = await Promise.race([
+        chrome.runtime.sendMessage({
+          type: "ask", system, messages, search: !!opts.search, maxOut: opts.maxOut, eco: !!opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri: opts.videoUri || "",
+        }),
+        timeout,
+      ]);
+      return r || { error: "Fon jarayoni javob bermadi. Sahifani yangilang (F5)." };
+    } catch (e) {
+      const m = String(e && e.message);
+      return {
+        error: /invalidated|Receiving end/i.test(m)
+          ? "Kengaytma yangilangan. Sahifani yangilang (F5)."
+          : "Xato: " + m,
+      };
+    }
+  }
+  // Oqimli (streaming) so'rov: har bir so'rov alohida port va bekor qilish boshqaruvchisiga (ctrl) ega.
+  function askStream(system, messages, o, onDelta, onReset, ctrl) {
+    return new Promise((resolve) => {
+      let port = null, done = false, idle = 0;
+      const finish = (r) => {
+        if (done) return;
+        done = true;
+        clearTimeout(idle);
+        if (ctrl && ctrl.cancel === cancel) ctrl.cancel = null;
+        if (port) {
+          activePorts.delete(port);
+          try { port.disconnect(); } catch (_) { /* allaqachon yopilgan */ }
+        }
+        resolve(r);
+      };
+      const cancel = () => finish({ error: "Bekor qilindi", cancelled: true });
+      if (ctrl) {
+        if (ctrl.aborted) return finish({ error: "Bekor qilindi", cancelled: true });
+        ctrl.cancel = cancel;
+      }
+      // Fon jarayoni har 8 s da ping yuboradi: 55 s hech narsa kelmasa, aloqa uzilgan deb hisoblaymiz
+      const arm = () => {
+        clearTimeout(idle);
+        idle = setTimeout(() => finish({ error: "Fon jarayonidan 55 soniya javob kelmadi.", infra: true }), 55000);
+      };
+      try {
+        port = chrome.runtime.connect({ name: "ask-stream" });
+      } catch (e) {
+        const dead = /invalidated|Receiving end/i.test(String(e && e.message));
+        return finish({ error: dead ? "Kengaytma yangilangan. Sahifani yangilang (F5)." : "Xato: " + e.message, infra: !dead, dead });
+      }
+      activePorts.add(port);
+      port.onMessage.addListener((m) => {
+        arm();
+        if (m.type === "delta") onDelta(m.text);
+        else if (m.type === "reset") onReset();
+        else if (m.type === "done") finish(m.result || { error: "Bo'sh javob", infra: true });
+      });
+      port.onDisconnect.addListener(() => {
+        const why = chrome.runtime.lastError && chrome.runtime.lastError.message;
+        finish({ error: "Fon jarayoni uzildi" + (why ? ` (${why})` : "") + ".", infra: true });
+      });
+      arm();
+      port.postMessage({ type: "ask", system, messages, search: !!o.search, maxOut: o.maxOut, eco: !!o.eco, think: o.think, fb: o.fb, frames: o.frames || null, videoUri: o.videoUri || "" });
+    });
+  }
+  // Prefiks (qoidalar, meta, xarita, transkript) barqaror; o'zgaruvchan qismlar (uslub, vaqt, joriy parcha) oxirida (opts.tail)
+  async function ask(instruction, messages, search, opts = {}) {
+    const hasTr = !!(transcript && transcript.length);
+    const ctx = hasTr ? selectContext(opts.question || "", opts.budget || PERF[perf].maxChars) : { text: "", partial: false };
+    const vid = getVideoId();
+    // Subtitr bo'lmasa, Gemini ochiq YouTube videosini to'g'ridan-to'g'ri tahlil qiladi (fileData.fileUri)
+    const videoUri = !hasTr && vid ? `https://www.youtube.com/watch?v=${vid}` : "";
+    const parts = [instruction, `Language of the answer: ${LANG_NAMES[lang]}.`, metaText()];
+    if (opts.analysis) {
+      parts.push(
+        "Video knowledge map (prepared from the FULL transcript; reliable for people, timeline, facts, humor and overview):\n" +
+          opts.analysis
+      );
+    } else if (ctx.partial && summaryText) {
+      parts.push("Earlier prepared summary of the whole video:\n" + plainText(summaryText));
+    }
+    if (hasTr) {
+      parts.push(
+        (ctx.partial
+          ? "Transcript (partial: only the most relevant parts; [...] marks omitted parts):\n"
+          : "Transcript:\n") + ctx.text
+      );
+    } else if (videoUri) {
+      parts.push("NOTE: no text captions exist, so the public YouTube video URL is attached directly as media. Analyze both its audio and visual content carefully with accurate [mm:ss] timestamps. If media access fails, rely honestly on title, description, chapters and any attached frames.");
+    } else {
+      parts.push(PROMPTS[lang].noTranscript);
+    }
+    if (opts.comments) {
+      parts.push("Top YouTube viewer comments (use when asked about audience reaction, corrections, or community opinions; distinguish viewer comments from video content):\n" + opts.comments);
+    }
+    if (opts.tail) parts.push(opts.tail);
+    const system = parts.join("\n\n");
+    const o = { search, maxOut: opts.maxOut, eco: opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri };
+    if (!opts.onDelta) return callBg(system, messages, o);
+    return runChat(system, messages, o, opts.onDelta, opts.onReset, opts.ctrl);
+  }
+  // Oqim uzilsa (fon jarayoni o'chgan bo'lishi mumkin): 1 marta qayta ulanamiz, keyin oqimsiz yo'lga o'tamiz
+  async function runChat(system, messages, o, onDelta, onReset, ctrl) {
+    const reset = onReset || (() => {});
+    let r = await askStream(system, messages, o, onDelta, reset, ctrl);
+    if (r.infra && !(ctrl && ctrl.aborted)) {
+      statusNote = t("reconn");
+      reset();
+      r = await askStream(system, messages, o, onDelta, reset, ctrl);
+      if (r.infra && !(ctrl && ctrl.aborted)) { reset(); r = await callBg(system, messages, o); }
+    }
+    return r;
+  }
+  // Javob tili tekshiruvi: kod bloklarini chiqarib tashlab, haqiqiy til buzilishini tekshiradi
+  const EN_STOP = new Set(["the", "and", "is", "are", "of", "to", "in", "that", "it", "for", "with", "this", "you", "was", "on", "as", "be", "have", "not", "but", "they", "we", "he", "she"]);
+  function langMismatch(text) {
+    const tx = String(text || "").replace(/```[\s\S]*?```/g, " ").replace(/`[^`]+`/g, " ");
+    const letters = tx.replace(/[^\p{L}]/gu, "");
+    if (letters.length < 70) return false;
+    const cyr = (letters.match(/[\u0400-\u04FF]/g) || []).length / letters.length;
+    if (lang === "ru") return (letters.match(/[A-Za-z]/g) || []).length / letters.length > 0.55;
+    if (cyr > 0.16) return true;
+    const words = tx.toLowerCase().match(/[a-z']+/g) || [];
+    if (lang === "uz" && words.length > 30) return words.filter((w) => EN_STOP.has(w)).length / words.length > 0.22;
+    return false;
+  }
+  const FIX_LANG = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English" };
+  function fixLanguage(text, maxOut, onDelta, onReset, ctrl) {
+    const system =
+      `You are a precise translator-editor. Rewrite the text below entirely in ${FIX_LANG[lang]}. ` +
+      "Translate every quotation and every fragment in another language accurately: keep the meaning, tone, humor, structure, line breaks, list dashes, **bold**, code blocks (`code` / ```) and every [mm:ss] timestamp exactly; " +
+      "transliterate names and places; translate recurring terms consistently; never add, drop or reinterpret information. Output only the rewritten text.";
+    return runChat(system, [{ role: "user", content: text }], { search: false, maxOut: Math.max(maxOut || 1500, 1500), eco: false, think: "low", fb: 18000 }, onDelta, onReset, ctrl);
+  }
+
+  // ---------- Videoning to'liq "bilim xaritasi" (bir marta tuziladi va saqlanadi) ----------
+  const transcriptChars = () => getBlocks().reduce((a, b) => a + b.text.length + 9, 0);
+  const isPartial = () => transcriptChars() > FULL_CHARS;
+  async function ensureAnalysis(vid) {
+    if (analysisText) return { text: analysisText };
+    const k = `an:${vid}`;
+    const o = await chrome.storage.local.get(k);
+    if (o[k]) { analysisText = o[k]; return { text: analysisText }; }
+    const blocks = getBlocks();
+    const chunks = [];
+    let cur = [], size = 0;
+    blocks.forEach((b, i) => {
+      if (size + b.text.length > 60000 && cur.length) { chunks.push(cur); cur = []; size = 0; }
+      cur.push(i);
+      size += b.text.length + 9;
+    });
+    if (cur.length) chunks.push(cur);
+    qaStage = "analysis";
+    analysisProg = { i: 0, n: chunks.length };
+    render();
+    // Bo'laklar parallel (ko'pi bilan 3 ta) qayta ishlanadi: ketma-ket kutishdan ancha tez
+    const results = new Array(chunks.length);
+    let next = 0, failure = null;
+    const worker = async () => {
+      while (!failure) {
+        const ci = next++;
+        if (ci >= chunks.length) return;
+        const lines = chunks[ci].map((i) => `[${fmt(blocks[i].t)}] ${blocks[i].text}`).join("\n");
+        const sys = [
+          ANALYSIS_PROMPT,
+          metaText(),
+          chunks.length > 1 ? `This is part ${ci + 1} of ${chunks.length} of the transcript.` : "",
+          "Transcript:\n" + lines,
+        ].filter(Boolean).join("\n\n");
+        const r = await callBg(sys, [{ role: "user", content: "Build the knowledge map." }], { maxOut: 7000, eco: false, think: "low" });
+        if (vid !== getVideoId()) { failure = { error: "nav" }; return; }
+        if (r.error) { failure = r; return; }
+        results[ci] = r.text;
+        if (analysisProg) analysisProg.i++;
+        render();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
+    qaStage = "";
+    analysisProg = null;
+    if (failure) return failure;
+    analysisText = results.map((x, i) => (chunks.length > 1 ? `--- Part ${i + 1}/${chunks.length} ---\n${x}` : x)).join("\n\n");
+    saveCache(k, analysisText);
+    return { text: analysisText };
+  }
+  function errText(r) {
+    if (r.quotaKind === "day") return t("errQuotaDay");
+    if (r.quotaKind === "zero") return t("errQuotaZero");
+    if (r.quotaKind === "minute") return t("errQuotaMin").replace("{n}", String(r.retryAfter || 60));
+    return r.error;
+  }
+
+  // ---------- Ulanish (API kalit) yo'riqnomasi ----------
+  const cleanKey = (v) => String(v || "").trim().replace(/^["']+|["']+$/g, "");
+  const looksLikeKey = (v) => /^[A-Za-z0-9_\-.]{20,100}$/.test(cleanKey(v));
+  const isKeyProblem = (r) => !!r && (r.error === "NO_KEY" || /api key not valid|API_KEY_INVALID|api key expired/i.test(String(r.error || "")));
+  async function refreshKeyStatus() {
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "key-status" });
+      if (!r) return;
+      const next = { ok: !!r.ok, mode: r.mode || "", had: !!r.ok || keyState.had };
+      const changed = next.ok !== keyState.ok || next.mode !== keyState.mode;
+      keyState = next;
+      if (changed) { if (isOpen()) render(); settingsUI && settingsUI.sync(); }
+    } catch (_) { /* fon jarayoni hali tayyor emas */ }
+  }
+  function needKey(kind, q) {
+    queued = kind === "qa" || kind === "translate" ? { kind, q } : { kind };
+    onb = { stage: "idle", err: "", detail: "" };
+    keyState = { ...keyState, ok: false };
+    render();
+  }
+  function runQueued() {
+    const q = queued;
+    queued = null;
+    if (!q) return;
+    if (q.kind === "translate") {
+      tab = "text"; tabIdx = 2; trLang = q.q || "uz";
+      render();
+      runTranslate(trLang);
+      return;
+    }
+    tab = q.kind === "qa" ? "qa" : "summary";
+    tabIdx = q.kind === "qa" ? 1 : 0;
+    render();
+    if (q.kind === "qa") runQuestion(q.q);
+    else runSummary();
+  }
+  async function submitKey(raw) {
+    if (onb.stage === "checking") return;
+    onb = { stage: "checking", err: "", detail: "" };
+    paintOnb();
+    let r;
+    try { r = await chrome.runtime.sendMessage({ type: "validate-key", key: raw }); } catch (_) { r = { ok: false, kind: "network" }; }
+    if (r && r.ok) {
+      onb = { stage: "ok", err: "", detail: "" };
+      keyState = { ok: true, mode: "key", had: true };
+      paintOnb();
+      setTimeout(() => { onb = { stage: "idle", err: "", detail: "" }; render(); settingsUI && settingsUI.sync(); runQueued(); }, 900);
+    } else {
+      onb = { stage: "error", err: (r && r.kind) || "other", detail: (r && r.error) || "" };
+      paintOnb();
+    }
+  }
+  function paintOnb() {
+    const st = document.querySelector("#yta-panel .yta-onb-status");
+    if (!st) return;
+    st.dataset.s = onb.stage === "error" ? "error" : onb.stage;
+    st.replaceChildren();
+    if (onb.stage === "checking") { const sp = spinner(16); st.append(sp, el("span", null, t("obCheck"))); }
+    else if (onb.stage === "ok") { const ic = icon("check", 18); ic.classList.add("yta-popin"); st.append(ic, el("span", null, t("obOk"))); }
+    else if (onb.stage === "paste") st.append(el("span", null, t("obCtrlV")));
+    else if (onb.stage === "error") {
+      const msg = { invalid: t("obBad"), region: t("obRegion"), network: t("obNet") }[onb.err] || `${t("obOther")} ${onb.detail || ""}`.trim();
+      st.append(el("span", null, msg));
+    }
+  }
+  function buildOnboarding() {
+    const w = el("div", "yta-onb");
+    const hero = el("div", "yta-onb-hero");
+    const ic = el("div", "yta-onb-ic");
+    ic.append(icon("key", 24));
+    const ht = el("div", "yta-onb-ht");
+    ht.append(el("div", "yta-onb-title", t("obTitle")), el("div", "yta-onb-sub", t("obSub")));
+    hero.append(ic, ht);
+    const steps = el("ol", "yta-onb-steps");
+    const step = (n, txt, ...extra) => {
+      const li = el("li", "yta-onb-step");
+      li.style.setProperty("--i", String(n));
+      const b = el("span", "yta-onb-n", String(n));
+      const body = el("div", "yta-onb-sb");
+      body.append(el("div", "yta-onb-st", txt), ...extra);
+      li.append(b, body);
+      steps.append(li);
+      return li;
+    };
+    const openBtn = el("button", "yta-primary yta-onb-open");
+    openBtn.append(icon("ext", 16), el("span", null, t("obOpen")));
+    openBtn.onclick = () => window.open("https://aistudio.google.com/apikey", "_blank", "noopener");
+    step(1, t("obS1"), openBtn);
+    step(2, t("obS2"));
+    const row = el("div", "yta-onb-row");
+    const inp = el("input", "yta-onb-in");
+    inp.type = "text"; inp.placeholder = t("obPh"); inp.spellcheck = false; inp.autocomplete = "off";
+    inp.addEventListener("paste", () => setTimeout(() => { if (looksLikeKey(inp.value)) submitKey(inp.value); else { onb = { stage: "error", err: "invalid", detail: "" }; paintOnb(); } }, 0));
+    inp.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") { if (looksLikeKey(inp.value)) submitKey(inp.value); else { onb = { stage: "error", err: "invalid", detail: "" }; paintOnb(); } }
+    });
+    const pasteBtn = el("button", "yta-onb-paste");
+    pasteBtn.append(icon("clip", 16), el("span", null, t("obPaste")));
+    pasteBtn.onclick = async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        inp.value = cleanKey(txt);
+        if (looksLikeKey(txt)) submitKey(txt); else { onb = { stage: "error", err: "invalid", detail: "" }; paintOnb(); }
+      } catch (_) { inp.focus(); onb = { stage: "paste", err: "", detail: "" }; paintOnb(); }
+    };
+    row.append(inp, pasteBtn);
+    step(3, t("obS3"), row);
+    const status = el("div", "yta-onb-status");
+    const why = el("details", "yta-onb-why");
+    why.append(el("summary", null, t("obWhy")), el("p", null, t("obWhyText")));
+    w.append(hero, steps, status, why);
+    if (keyState.had) {
+      const cancel = el("button", "yta-onb-cancel", t("obCancel"));
+      cancel.onclick = () => { keyState = { ...keyState, ok: true }; queued = null; onb = { stage: "idle", err: "", detail: "" }; render(); };
+      w.append(cancel);
+    }
+    setTimeout(() => { paintOnb(); if (onb.stage === "idle") inp.focus(); }, 30);
+    return w;
+  }
+
+  // Oqimda `>>>FOLLOWUPS:` qatorini yashirish va yakunda ajratib olish
+  const stripFollowups = (txt) => String(txt || "").replace(/\n?>>>FOLLOWUPS:[\s\S]*$/i, "").replace(/\n?>{1,3}F(?:O(?:L(?:L(?:O(?:W(?:U(?:P(?:S)?)?)?)?)?)?)?)?$/i, "").trimEnd();
+  function parseFollowups(txt) {
+    const s = String(txt || "");
+    const m = s.match(/\n?>>>FOLLOWUPS:\s*(.+)$/im);
+    if (!m) return { content: s.trim(), followups: [] };
+    const content = s.slice(0, m.index).trim();
+    const followups = m[1]
+      .split("|")
+      .map((q) => q.replace(/^[\d.)\-\s"'«»]+|["'«»\s]+$/g, "").trim())
+      .filter((q) => q.length >= 6 && q.length <= 120)
+      .slice(0, 3);
+    return { content, followups };
+  }
+
+  // Markdown (.md) eksport: barcha [mm:ss] vaqt belgilarini bosiladigan YouTube havolalariga aylantiradi
+  function linkifyTimestampsMd(text, vid) {
+    const base = `https://www.youtube.com/watch?v=${vid}`;
+    return String(text || "").replace(/\[?(\b\d{1,2}:\d{2}(?::\d{2})?\b)\]?/g, (_, ts) => `[${ts}](${base}&t=${parseTime(ts)}s)`);
+  }
+  function exportMarkdown(kind) {
+    const vid = getVideoId();
+    if (!vid) return;
+    const pc = pageContext();
+    const title = (videoMeta && videoMeta.title) || pc.title || vid;
+    const ch = (videoMeta && videoMeta.author) || pc.channel || "";
+    const url = `https://www.youtube.com/watch?v=${vid}`;
+    const lines = [`# ${title}`, "", ch ? `**Channel:** ${ch}  ` : "", `**URL:** ${url}`, ""];
+    if (kind === "qa") {
+      lines.push("## Q&A", "");
+      chat.filter((m) => !m.failed && (m.role === "user" || m.role === "assistant")).forEach((m) => {
+        lines.push(m.role === "user" ? `### Savol\n${m.content}\n` : `### Javob${m.model ? ` (${m.model})` : ""}\n${linkifyTimestampsMd(m.content, vid)}\n`);
+        if (m.sources && m.sources.length) {
+          lines.push("**Manbalar:** " + m.sources.map((s) => `[${s.title || hostOf(s.uri)}](${s.uri})`).join(" · "), "");
+        }
+      });
+    } else {
+      const entry = sumStore[sumMode];
+      if (!entry || !entry.text) return;
+      const headLabel = { summary: t("smSummary"), chapters: t("smChapters"), factcheck: t("smFact"), study: t("smStudy") }[sumMode] || t("smSummary");
+      lines.push(`## ${headLabel}`, "", linkifyTimestampsMd(entry.text, vid), "");
+      if (entry.sources && entry.sources.length) {
+        lines.push("**Manbalar:** " + entry.sources.map((s) => `[${s.title || hostOf(s.uri)}](${s.uri})`).join(" · "), "");
+      }
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const a = document.createElement("a");
+    const safe = title.replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || vid;
+    a.href = URL.createObjectURL(blob);
+    a.download = `${safe} - ${kind === "qa" ? "QA" : sumMode}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  function sumKey(id, l, m) { return m === "summary" ? `sum:${id}:${l}` : `sum:${id}:${l}:${m}`; }
+  function saveChat(vid) {
+    if (!vid) return;
+    const clean = chat
+      .filter((m) => !m.failed && (m.role === "user" || m.role === "assistant"))
+      .slice(-30)
+      .map(({ role, content, sources, model, vision, visionCount, nativeVideo, followups }) => ({ role, content, sources, model, vision, visionCount, nativeVideo, followups }));
+    if (clean.length) saveCache(`chat:${vid}`, clean);
+    else chrome.storage.local.remove(`chat:${vid}`).catch(() => {});
+  }
+  async function loadCached() {
+    const id = getVideoId();
+    if (!id) return;
+    const modes = ["summary", "chapters", "factcheck", "study"];
+    const ks = [...modes.map((m) => sumKey(id, lang, m)), `chat:${id}`];
+    const o = await chrome.storage.local.get(ks);
+    modes.forEach((m) => {
+      const v = o[sumKey(id, lang, m)];
+      if (v) sumStore[m] = typeof v === "string" ? { text: v, sources: [] } : v;
+      else delete sumStore[m];
+    });
+    summaryText = sumStore.summary ? sumStore.summary.text : null;
+    if (!chat.length && Array.isArray(o[`chat:${id}`]) && o[`chat:${id}`].length) {
+      chat = o[`chat:${id}`].map((m) => ({ ...m, noEnter: true }));
+      renderedLen = chat.length;
+    }
+  }
+
+  function cancelSummary() {
+    if (!pending.summary) return;
+    sumToken++;
+    if (summaryCancel) { summaryCancel.aborted = true; summaryCancel.cancel && summaryCancel.cancel(); summaryCancel = null; }
+    if (summaryLive.trim()) {
+      sumStore[sumMode] = { text: summaryLive.trim(), sources: [] };
+      if (sumMode === "summary") summaryText = summaryLive.trim();
+    }
+    summaryLive = ""; pending.summary = 0; statusNote = "";
+    maybeStopTick();
+    render();
+  }
+  async function runSummary() {
+    if (pending.summary || !getVideoId()) return;
+    const tok = ++sumToken;
+    const vid = getVideoId();
+    const sm = sumMode;
+    const ctrl = { aborted: false, cancel: null };
+    summaryCancel = ctrl;
+    summaryError = null;
+    summaryLive = "";
+    userScrolledUp = false;
+    pending.summary = Date.now();
+    ensureTick();
+    render();
+    const cfg = {
+      summary: { prompt: PROMPTS[lang].summary, ask: PROMPTS[lang].summaryAsk, search: false, maxOut: PERF[perf].maxOut, think: "low", eco: PERF[perf].eco },
+      chapters: { prompt: PROMPTS[lang].chapters, ask: PROMPTS[lang].chaptersAsk, search: false, maxOut: 2200, think: "low", eco: false },
+      factcheck: { prompt: PROMPTS[lang].factcheck, ask: PROMPTS[lang].factcheckAsk, search: true, maxOut: 3200, think: "medium", eco: false },
+      study: { prompt: PROMPTS[lang].study, ask: PROMPTS[lang].studyAsk, search: false, maxOut: 4096, think: "medium", eco: false },
+    }[sm] || { prompt: PROMPTS[lang].summary, ask: PROMPTS[lang].summaryAsk, search: false, maxOut: PERF[perf].maxOut, think: "low", eco: PERF[perf].eco };
+    const r = await ask(cfg.prompt, [{ role: "user", content: cfg.ask }], cfg.search, {
+      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: cfg.eco, think: cfg.think, fb: 35000, ctrl,
+      onDelta: (d) => { if (vid === getVideoId() && tok === sumToken) { summaryLive += d; paintSummary(); } },
+      onReset: () => { if (tok === sumToken) { summaryLive = ""; paintSummary(); } },
+    });
+    if (tok !== sumToken) return;
+    if (isKeyProblem(r)) {
+      summaryCancel = null; summaryLive = ""; pending.summary = 0; statusNote = "";
+      maybeStopTick();
+      needKey("summary");
+      return;
+    }
+    if (!r.error && langMismatch(r.text)) {
+      let first = true;
+      const fx = await fixLanguage(r.text, cfg.maxOut, (d) => {
+        if (vid !== getVideoId() || tok !== sumToken) return;
+        if (first) { summaryLive = ""; first = false; }
+        summaryLive += d;
+        paintSummary();
+      }, () => { if (tok === sumToken) { summaryLive = ""; first = false; paintSummary(); } }, ctrl);
+      if (vid !== getVideoId() || tok !== sumToken) return;
+      if (!fx.error && fx.text) r.text = fx.text;
+    }
+    summaryCancel = null;
+    statusNote = "";
+    if (vid !== getVideoId() || tok !== sumToken) return;
+    summaryLive = "";
+    pending.summary = 0;
+    if (r.error) summaryError = errText(r);
+    else {
+      const entry = { text: r.text, sources: r.sources || [], model: r.model || "", nativeVideo: !!r.nativeVideo };
+      sumStore[sm] = entry;
+      if (sm === "summary") summaryText = r.text;
+      saveCache(sumKey(vid, lang, sm), sm === "summary" && !entry.sources.length && !entry.nativeVideo ? r.text : entry);
+    }
+    maybeStopTick();
+    render();
+  }
+
+  // Oqim matnini DOM'da inkremental yangilash: o'zgarmagan bloklarga tegmaydi (miltillash yo'q), yangi blok silliq chiqadi
+  function paintLive(container, text) {
+    container.querySelectorAll(".yta-wait").forEach((w) => w.remove());
+    const base = (x) => x.className.replace(/\byta-blk\b/g, "").trim();
+    const old = [...container.children].filter((c) => !c.classList.contains("yta-caret"));
+    const tmp = el("div");
+    renderRich(tmp, text);
+    const nu = [...tmp.children];
+    nu.forEach((n, i) => {
+      const o = old[i];
+      if (!o) { if (anim) n.classList.add("yta-blk"); container.append(n); }
+      else if (o.innerHTML !== n.innerHTML) {
+        if (o.tagName === n.tagName && base(o) === base(n)) o.replaceChildren(...n.childNodes);
+        else o.replaceWith(n);
+      }
+    });
+    for (let i = nu.length; i < old.length; i++) old[i].remove();
+    let caret = container.querySelector(".yta-caret");
+    if (!caret) caret = el("span", "yta-caret");
+    container.append(caret);
+  }
+  let summaryLive = "";
+  let sumRaf = 0;
+  function paintSummary() {
+    if (sumRaf) return;
+    sumRaf = requestAnimationFrame(() => {
+      sumRaf = 0;
+      const d = document.querySelector("#yta-panel .yta-doc.live");
+      if (!d) return;
+      if (summaryLive) {
+        paintLive(d, summaryLive);
+        if (!userScrolledUp) body.scrollTop = body.scrollHeight;
+      } else d.replaceChildren(waitEl("waitSummary", pending.summary));
+    });
+  }
+  let fixing = false;
+  let streamRaf = 0;
+  function paintStream() {
+    if (streamRaf) return;
+    streamRaf = requestAnimationFrame(() => {
+      streamRaf = 0;
+      const b = document.querySelector("#yta-panel .yta-bubble.stream");
+      if (!b) return;
+      if (fixing) b.dataset.fix = t("waitFix"); else delete b.dataset.fix;
+      const visible = stripFollowups(streamText);
+      if (visible) {
+        paintLive(b, visible);
+        if (!userScrolledUp) body.scrollTop = body.scrollHeight;
+      } else b.replaceChildren(waitEl("waitAnswer", pending.qa));
+    });
+  }
+  let qaToken = 0;
+  // Foydalanuvchi savolni to'xtatadi: qisman javob (bo'lsa) saqlanadi
+  function cancelQuestion() {
+    if (!pending.qa) return;
+    qaToken++;
+    if (qaCancel) { qaCancel.aborted = true; qaCancel.cancel && qaCancel.cancel(); qaCancel = null; }
+    const clean = stripFollowups(streamText).trim();
+    if (clean) { chat.push({ role: "assistant", content: clean, sources: [], noEnter: true }); saveChat(getVideoId()); }
+    streamText = ""; pending.qa = 0; qaStage = ""; analysisProg = null; statusNote = ""; waitShown = false; fixing = false;
+    maybeStopTick();
+    render();
+  }
+  const asksAboutComments = (q) => /(izoh|komment|коммент|comment|odamlar nima|люди пиш|people say)/i.test(String(q || ""));
+  async function runQuestion(q) {
+    if (pending.qa || !getVideoId()) return;
+    const tok = ++qaToken;
+    const vid = getVideoId();
+    const ctrl = { aborted: false, cancel: null };
+    qaCancel = ctrl;
+    // Biriktirilgan kadrlar bo'lsa shularni yuboramiz; bo'lmasa useVision yoqiq bo'lsa joriy 1 ta kadrni olamiz
+    const pinned = attachedFrames.length ? attachedFrames.map(({ mimeType, data, at }) => ({ mimeType, data, at })) : [];
+    attachedFrames = [];
+    const autoFrame = !pinned.length ? captureFrame(false) : null;
+    const frames = pinned.length ? pinned : autoFrame ? [autoFrame] : [];
+    const userMsg = { role: "user", content: q };
+    chat.push(userMsg);
+    draft = "";
+    streamText = "";
+    userScrolledUp = false;
+    pending.qa = Date.now();
+    sendFlash = true;
+    ensureTick();
+    render();
+    let history = chat
+      .filter((m) => !m.failed && (m.role === "user" || m.role === "assistant"))
+      .map(({ role, content }) => ({ role, content }))
+      .slice(-Math.max(PERF[perf].hist, 8));
+    while (history.length && history[0].role !== "user") history.shift();
+    const last = history[history.length - 1];
+    last.content = last.content + "\n\n" + PROMPTS[lang].suffix;
+    const mode = MODES[answerMode] || MODES.broad;
+    // Izohlar tahlili yoqiq bo'lsa yoki savolda izohlar so'ralsa, top izohlarni yuklaymiz
+    let commentsTxt = "";
+    if (useComments || asksAboutComments(q)) {
+      statusNote = t("waitComments");
+      tick();
+      const clist = await loadComments(35);
+      if (vid !== getVideoId() || tok !== qaToken) return;
+      commentsTxt = formatComments(clist);
+      if (!commentsTxt) showToast(t("commentsNone"), "back");
+      statusNote = "";
+    }
+    // Xarita faqat transkript to'liq sig'masa (4-5+ soatlik video) va chuqur rejimda tuziladi.
+    if (transcript && mode.map && !analysisText && isPartial()) {
+      const ar = await ensureAnalysis(vid);
+      if (vid !== getVideoId() || tok !== qaToken) return;
+      statusNote = "";
+      if (ar.error) { qaStage = ""; analysisProg = null; }
+    }
+    qaStage = "";
+    const prevUsers = chat.filter((m) => m.role === "user" && m !== userMsg).slice(-2).map((m) => m.content).join(" ");
+    const qtext = q + (q.split(/\s+/).length < 6 && prevUsers ? " " + prevUsers : "");
+    const pc = pageContext();
+    const moment = momentExcerpt(pc.sec);
+    const frameNote =
+      frames.length > 1
+        ? PROMPTS[lang].multiFrame.replace("{n}", String(frames.length)).replace("{ts}", frames.map((f, i) => `#${i + 1} [${f.at}]`).join(", "))
+        : frames.length === 1
+        ? PROMPTS[lang].hasFrame.replace("{t}", frames[0].at)
+        : PROMPTS[lang].noFrame;
+    const tail = [
+      PROMPTS[lang].modes[answerMode],
+      useSearch ? "" : PROMPTS[lang].noSearch,
+      frameNote,
+      pc.now ? `Current player time: ${pc.now}` : "",
+      moment ? `Exact transcript around current player time (${pc.now}):\n${moment}` : "",
+      answerMode !== "fast" ? PROMPTS[lang].followupHint : "",
+    ].filter(Boolean).join("\n");
+    const r = await ask(PROMPTS[lang].qa, history, useSearch, {
+      question: qtext,
+      budget: mode.full ? FULL_CHARS : mode.budget,
+      analysis: analysisText || null,
+      comments: commentsTxt,
+      maxOut: mode.maxOut,
+      think: mode.think,
+      fb: mode.fb,
+      frames: frames.length ? frames : null,
+      ctrl,
+      eco: false, // savol-javobda doim asosiy (kuchli) model birinchi sinaladi
+      tail,
+      onDelta: (d) => { if (vid === getVideoId() && tok === qaToken) { streamText += d; paintStream(); } },
+      onReset: () => { if (tok === qaToken) { streamText = ""; paintStream(); } },
+    });
+    if (tok !== qaToken) return; // foydalanuvchi to'xtatgan
+    if (isKeyProblem(r)) {
+      qaCancel = null;
+      chat = chat.filter((x) => x !== userMsg);
+      streamText = ""; pending.qa = 0; qaStage = ""; statusNote = ""; waitShown = false; fixing = false;
+      maybeStopTick();
+      needKey("qa", q);
+      return;
+    }
+    let parsed = r.error ? { content: "", followups: [] } : parseFollowups(r.text);
+    if (!r.error && langMismatch(parsed.content)) {
+      fixing = true;
+      let first = true;
+      paintStream();
+      const fx = await fixLanguage(parsed.content, mode.maxOut, (d) => {
+        if (vid !== getVideoId() || tok !== qaToken) return;
+        if (first) { streamText = ""; first = false; }
+        streamText += d;
+        paintStream();
+      }, () => { if (tok === qaToken) { streamText = ""; first = false; paintStream(); } }, ctrl);
+      fixing = false;
+      if (tok !== qaToken) return;
+      if (!fx.error && fx.text) parsed.content = stripFollowups(fx.text);
+      else streamText = parsed.content;
+    }
+    qaCancel = null;
+    statusNote = "";
+    if (vid !== getVideoId()) return;
+    const streamed = !!streamText;
+    streamText = "";
+    pending.qa = 0;
+    waitShown = false;
+    if (r.error) {
+      userMsg.failed = true;
+      chat.push({ role: "error", content: errText(r), retry: q, retryOf: userMsg });
+    } else {
+      chat.push({
+        role: "assistant",
+        content: parsed.content,
+        sources: r.sources || [],
+        model: r.model || "",
+        vision: frames.length > 0,
+        visionCount: frames.length,
+        nativeVideo: !!r.nativeVideo,
+        followups: parsed.followups,
+        noEnter: streamed,
+      });
+      saveChat(vid);
+    }
+    maybeStopTick();
+    render();
+  }
+
+  // ---------- Transkript tarjimasi ----------
+  async function loadTrCache(l) {
+    const id = getVideoId();
+    if (!id) return;
+    const k = `tr:${id}:${l}`;
+    const o = await chrome.storage.local.get(k);
+    if (o[k]) trStore[l] = { lines: o[k], done: true };
+  }
+  function trChunks(blocks) {
+    const chunks = [];
+    let cur = [], size = 0;
+    blocks.forEach((b, i) => {
+      if (size + b.text.length > 5500 && cur.length) { chunks.push(cur); cur = []; size = 0; }
+      cur.push(i);
+      size += b.text.length + 8;
+    });
+    if (cur.length) chunks.push(cur);
+    return chunks;
+  }
+  function cancelTranslate() {
+    if (!trPending) return;
+    trToken++;
+    trPending = null; statusNote = "";
+    maybeStopTick();
+    render();
+  }
+  async function runTranslate(l) {
+    if (!transcript) return;
+    if (trPending) { trToken++; trPending = null; }
+    const tok = ++trToken;
+    const vid = getVideoId();
+    const blocks = getBlocks();
+    const st = trStore[l] || (trStore[l] = { lines: [], done: false });
+    const chunks = trChunks(blocks);
+    trPending = l;
+    trStart = Date.now();
+    ensureTick();
+    trError = null;
+    trProg = { i: 0, n: chunks.length };
+    render();
+    for (let ci = 0; ci < chunks.length; ci++) {
+      if (tok !== trToken) return;
+      if (chunks[ci].every((i) => st.lines[i])) { trProg.i = ci + 1; continue; }
+      const input = chunks[ci].map((i) => `${i + 1}|${blocks[i].text}`).join("\n");
+      const r = await callBg(trPrompt(TR_NAMES[l]), [{ role: "user", content: input }], { maxOut: 6000, eco: true });
+      if (vid !== getVideoId() || tok !== trToken) return;
+      if (isKeyProblem(r)) {
+        statusNote = ""; trPending = null; maybeStopTick();
+        needKey("translate", l);
+        return;
+      }
+      if (r.error) { trError = errText(r); break; }
+      r.text.split("\n").forEach((line) => {
+        const m = line.match(/^\s*(\d+)\s*[|:]\s*(.*)$/);
+        if (!m) return;
+        const i = Number(m[1]) - 1;
+        if (blocks[i] && m[2]) st.lines[i] = m[2].trim();
+      });
+      trProg.i = ci + 1;
+      if (capMode !== "off") updateCapOverlay();
+      if (trLang === l) render();
+    }
+    if (tok !== trToken) return;
+    statusNote = "";
+    trPending = null;
+    maybeStopTick();
+    if (!trError && blocks.every((_, i) => st.lines[i])) {
+      st.done = true;
+      saveCache(`tr:${vid}:${l}`, st.lines);
+    }
+    if (capMode !== "off") updateCapOverlay();
+    render();
+  }
+
+  // ---------- Kutish hisoblagichi ----------
+  function tick() {
+    document.querySelectorAll("#yta-panel .yta-wait").forEach((n) => {
+      const sec = Math.floor((Date.now() - Number(n.dataset.start)) / 1000);
+      const w = n.querySelector(".yta-wt");
+      if (w && n.dataset.label) w.textContent = `${n.dataset.label} ${sec} ${t("sec")}` + (statusNote ? " · " + statusNote : "");
+    });
+    applyGlow();
+  }
+  const isBusy = () => !!(pending.summary || pending.qa || trPending);
+  const ensureTick = () => { if (!tickId) tickId = setInterval(tick, 1000); applyGlow(); };
+  const maybeStopTick = () => {
+    if (!isBusy() && tickId) { clearInterval(tickId); tickId = null; }
+    applyGlow();
+  };
+  // iOS uslubidagi aylanuvchi yuklanish belgisi
+  function spinner(size = 16) {
+    const sv = document.createElementNS(NS, "svg");
+    sv.setAttribute("viewBox", "0 0 24 24");
+    sv.setAttribute("width", size);
+    sv.setAttribute("height", size);
+    sv.setAttribute("class", "yta-spin");
+    for (let i = 0; i < 12; i++) {
+      const l = document.createElementNS(NS, "line");
+      l.setAttribute("x1", "12"); l.setAttribute("y1", "2.5"); l.setAttribute("x2", "12"); l.setAttribute("y2", "7");
+      l.setAttribute("transform", `rotate(${i * 30} 12 12)`);
+      l.style.animationDelay = `${(i - 12) / 12}s`;
+      sv.append(l);
+    }
+    return sv;
+  }
+  function waitEl(key, start, extra) {
+    const label = t(key) + (extra || "");
+    const w = el("div", "yta-wait");
+    const dots = el("span", "yta-dots");
+    dots.append(el("i"), el("i"), el("i"));
+    w.append(dots, el("span", "yta-wt", `${label} 0 ${t("sec")}`));
+    w.dataset.label = label;
+    w.dataset.start = String(start);
+    return w;
+  }
+
+  // ---------- Interfeys: asosiy elementlar ----------
+  const btn = el("button");
+  btn.id = "yta-btn";
+  btn.append(logo(26, 18));
+
+  const panel = el("div");
+  panel.id = "yta-panel";
+
+  const head = el("div", "yta-head");
+  const title = el("div", "yta-title");
+  const verEl = el("button", "yta-ver", "v" + VERSION);
+  verEl.type = "button";
+  verEl.title = t("sUpdate");
+  verEl.onclick = () => {
+    settingsOpen = "upd";
+    setDrawer(true);
+    if (settingsUI && settingsUI.openGroup) settingsUI.openGroup("upd", true);
+  };
+  title.append(logo(22, 16), el("span", null, "YT Assistant"), verEl);
+  const xBtn = el("button", "yta-ib yta-x");
+  xBtn.append(icon("x", 20));
+  head.append(title, xBtn);
+
+  const tabsBox = el("div", "yta-tabs");
+  const tabBtns = ["summary", "qa", "text"].map((id) => {
+    const b = el("button");
+    b.dataset.tab = id;
+    tabsBox.append(b);
+    return b;
+  });
+  // Sozlamalar: tablar qatoridagi maxsus aylanuvchi gear (bosilganda sozlamalar chapdan sirpanib chiqadi)
+  const gearBtn = el("button", "yta-gear2");
+  const gearRing = el("span", "yta-gring");
+  gearRing.append(icon("gear", 20), el("i", "yta-gdot"));
+  gearBtn.append(gearRing);
+  const tabRow = el("div", "yta-tabrow");
+  tabRow.append(tabsBox, gearBtn);
+  const sub = el("div", "yta-sub"); // "Matn" yorlig'idagi doimiy tarjima tanlovi (DOM almashmaydi, shuning uchun animatsiya uzilmaydi)
+  sub.style.display = "none";
+  const updBanner = el("div", "yta-updbanner");
+  const updBannerTxt = el("span", "yta-updtxt");
+  const updBannerBtn = el("button", "yta-updbtn");
+  updBannerBtn.type = "button";
+  const updBannerX = el("button", "yta-updx", "×");
+  updBannerX.type = "button";
+  updBannerX.onclick = () => { updateState.dismissed = true; paintUpdateUI(); };
+  updBanner.append(updBannerTxt, updBannerBtn, updBannerX);
+  const body = el("div", "yta-body");
+  const foot = el("div", "yta-foot");
+  // Sozlamalar paneli (chapdan sirpanib chiqadi)
+  const scrim = el("div", "yta-scrim");
+  const sheet = el("div", "yta-sheet");
+  const sheetHead = el("div", "yta-sheethead");
+  const sheetTitle = el("div", "yta-sheettitle");
+  const sheetClose = el("button", "yta-ib yta-x");
+  sheetClose.append(icon("x", 20));
+  sheetHead.append(sheetTitle, sheetClose);
+  const sheetBody = el("div", "yta-sheetbody");
+  const sheetFoot = el("div", "yta-sheetfoot");
+  sheet.append(sheetHead, sheetBody, sheetFoot);
+  // overflow:hidden faqat clip da: podsvetka (tashqi yorug'lik) panelning o'zida kesilmaydi
+  const clip = el("div", "yta-clip");
+  const selPop = el("button", "yta-selpop");
+  selPop.append(icon("sparkles", 13), el("span", null, ""));
+  clip.append(head, tabRow, sub, updBanner, body, foot, selPop, scrim, sheet);
+  const grip = el("div", "yta-grip");
+  grip.append(icon("grip", 16));
+  const sizeBadge = el("div", "yta-sizebadge");
+  panel.append(clip, grip, sizeBadge);
+  document.documentElement.append(btn, panel);
+
+  // Matndan parcha belgilanganda "Tushuntir" tugmasini chiqarish
+  let selData = null;
+  const hideSelPop = () => { selPop.classList.remove("show"); selData = null; };
+  selPop.addEventListener("mousedown", (e) => { e.preventDefault(); e.stopPropagation(); });
+  selPop.onclick = (e) => {
+    e.stopPropagation();
+    if (!selData) return;
+    const { text, ts } = selData;
+    hideSelPop();
+    try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+    const q = ts ? `[${ts}] ${t("selPrompt")}: "${text}"` : `${t("selPrompt")}: "${text}"`;
+    tab = "qa"; tabIdx = 1; swapAnim = false;
+    render();
+    runQuestion(q);
+  };
+  body.addEventListener("mouseup", () => {
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return hideSelPop();
+      const range = sel.getRangeAt(0);
+      if (!body.contains(range.commonAncestorContainer)) return hideSelPop();
+      const txt = sel.toString().replace(/\s+/g, " ").trim();
+      if (txt.length < 3 || txt.length > 500) return hideSelPop();
+      const lineNode = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement)?.closest?.(".yta-line");
+      const ts = lineNode?.querySelector(".yta-ts")?.textContent?.trim() || "";
+      const rr = range.getBoundingClientRect();
+      const cr = clip.getBoundingClientRect();
+      if (!rr.width && !rr.height) return hideSelPop();
+      selData = { text: txt, ts };
+      selPop.querySelector("span").textContent = t("selExplain");
+      const left = clamp(rr.left - cr.left + rr.width / 2, 54, Math.max(54, cr.width - 54));
+      const top = clamp(rr.top - cr.top - 36, 48, Math.max(48, cr.height - 90));
+      selPop.style.left = left + "px";
+      selPop.style.top = top + "px";
+      selPop.classList.add("show");
+    }, 10);
+  });
+  body.addEventListener("scroll", hideSelPop, { passive: true });
+  document.addEventListener("mousedown", (e) => { if (!selPop.contains(e.target)) hideSelPop(); });
+
+  // Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap)
+  capOverlay = el("div");
+  capOverlay.id = "yta-cap";
+  const capTrEl = el("div", "yta-cap-tr");
+  const capOrigEl = el("div", "yta-cap-orig");
+  capOverlay.append(capTrEl, capOrigEl);
+  document.documentElement.append(capOverlay);
+  function placeCap() {
+    if (!capOverlay) return;
+    const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player");
+    const host = player || document.documentElement;
+    capOverlay.dataset.where = player ? "player" : "page";
+    if (capOverlay.parentElement !== host) host.append(capOverlay);
+  }
+  function ensureOverlayTranslation() {
+    if (capMode === "off" || !transcript) return;
+    const target = trLang !== "orig" ? trLang : lang;
+    const go = async () => {
+      if (!trStore[target]) await loadTrCache(target);
+      const st = trStore[target];
+      if ((!st || !st.done) && !trPending && keyState.ok) runTranslate(target);
+    };
+    go();
+  }
+  function updateCapOverlay() {
+    if (!capOverlay) return;
+    const v = getVideoEl();
+    if (capMode === "off" || !getVideoId() || !v || !transcript || !transcript.length) {
+      capOverlay.classList.remove("show");
+      return;
+    }
+    placeCap();
+    const cur = v.currentTime;
+    const blocks = getBlocks();
+    let bi = -1;
+    for (let i = 0; i < blocks.length; i++) {
+      if (blocks[i].t <= cur + 0.25) bi = i;
+      else break;
+    }
+    let oi = -1;
+    for (let i = 0; i < transcript.length; i++) {
+      if (transcript[i].t <= cur + 0.25) oi = i;
+      else break;
+    }
+    const target = trLang !== "orig" ? trLang : lang;
+    const trLine = bi >= 0 && trStore[target]?.lines?.[bi] ? trStore[target].lines[bi] : "";
+    const origLine = oi >= 0 ? transcript[oi].text : bi >= 0 ? blocks[bi].text : "";
+    const mainText = trLine || origLine;
+    if (!mainText) { capOverlay.classList.remove("show"); return; }
+    capTrEl.textContent = mainText;
+    const showOrig = capMode === "bi" && !!trLine && !!origLine && origLine !== trLine;
+    capOrigEl.textContent = showOrig ? origLine : "";
+    capOrigEl.style.display = showOrig ? "" : "none";
+    capOverlay.classList.add("show");
+  }
+  // Matn tabida video bilan joriy qatorni sinxron yoritish
+  let lastCurRow = null;
+  function syncTranscriptLine() {
+    if (!isOpen() || tab !== "text" || trQuery.trim()) return;
+    const v = getVideoEl();
+    if (!v) return;
+    const cur = v.currentTime;
+    const rows = body.querySelectorAll(".yta-line[data-t]");
+    if (!rows.length) return;
+    let active = null;
+    for (let i = 0; i < rows.length; i++) {
+      if (Number(rows[i].dataset.t) <= cur + 0.35) active = rows[i];
+      else break;
+    }
+    if (active === lastCurRow) return;
+    if (lastCurRow) lastCurRow.classList.remove("cur");
+    lastCurRow = active;
+    if (active) {
+      active.classList.add("cur");
+      if (trAutoFollow) active.scrollIntoView({ block: "nearest", behavior: anim ? "smooth" : "auto" });
+    }
+  }
+  // Sarlavha ostidagi soya va aqlli auto-scroll kuzatuvi
+  body.addEventListener("scroll", () => {
+    clip.classList.toggle("scrolled", body.scrollTop > 4);
+    userScrolledUp = body.scrollHeight - body.scrollTop - body.clientHeight > 64;
+  }, { passive: true });
+  sheetBody.addEventListener("scroll", () => sheet.classList.toggle("scrolled", sheetBody.scrollTop > 4), { passive: true });
+
+  // iOS segmentli boshqaruvlardagi sirpanuvchi "thumb"
+  function thumbify(box) {
+    const th = el("i", "yta-thumb");
+    box.classList.add("has-thumb");
+    box.prepend(th);
+    let tx = 0, tw = 0;
+    const place = (instant) => {
+      const on = box.querySelector("button.on");
+      if (!on || !box.offsetWidth) { th.style.opacity = "0"; return; }
+      th.style.opacity = "";
+      tx = on.offsetLeft; tw = on.offsetWidth;
+      if (instant) th.classList.add("nt");
+      th.style.transform = `translateX(${tx}px)`;
+      th.style.width = tw + "px";
+      if (instant) { void th.offsetWidth; th.classList.remove("nt"); }
+    };
+    // Uslub/shrift almashib tugma o'lchami o'zgarsa, thumb darhol to'g'ri joyga o'tadi (siljish animatsiyasini buzmaydi: faqat >2px farqda)
+    const ro = new ResizeObserver(() => {
+      const on = box.querySelector("button.on");
+      if (on && box.offsetWidth && (Math.abs(on.offsetLeft - tx) > 2 || Math.abs(on.offsetWidth - tw) > 2)) place(true);
+    });
+    ro.observe(box);
+    box.querySelectorAll("button").forEach((b) => ro.observe(b));
+    return place;
+  }
+  const placeTabThumb = thumbify(tabsBox);
+  let tabThumbInstant = true;
+
+  // ---------- Mavzu, joylashuv, shaffoflik ----------
+  const effTheme = () =>
+    theme === "auto" ? (document.documentElement.hasAttribute("dark") ? "dark" : "light") : theme;
+  let loadedFont = "";
+  function ensureWebFont(key) {
+    const f = FONTS[key];
+    if (!f || !f.web || loadedFont === key) return;
+    loadedFont = key;
+    fontFail = false;
+    document.querySelectorAll("link[data-yta-font]").forEach((n) => n.remove());
+    const hrefs = [];
+    if (f.gf) hrefs.push(`https://fonts.googleapis.com/css2?family=${f.gf}${key === "inter" ? "" : "&family=Inter:wght@400..700"}&display=swap`);
+    else hrefs.push("https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap");
+    if (f.fs) hrefs.push(`https://api.fontshare.com/v2/css?f[]=${f.fs}&display=swap`);
+    hrefs.forEach((h, idx) => {
+      const l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = h;
+      l.dataset.ytaFont = "1";
+      const check = () =>
+        document.fonts
+          .load(`500 14px "${f.web}"`)
+          .then((faces) => { if (idx === hrefs.length - 1 || f.fs) { fontFail = !faces.length; settingsUI && settingsUI.sync(); } })
+          .catch(() => { fontFail = true; settingsUI && settingsUI.sync(); });
+      l.onload = check;
+      l.onerror = () => { if (f.fs ? idx === 1 || hrefs.length === 1 : idx === hrefs.length - 1) { fontFail = true; settingsUI && settingsUI.sync(); } };
+      document.head.append(l);
+    });
+  }
+  function applyTheme() {
+    const th = effTheme();
+    const hex = accentHex(accent);
+    const ico = iconHex(iconColor);
+    [btn, panel, hud, toast, capOverlay].filter(Boolean).forEach((n) => {
+      n.dataset.theme = th;
+      n.dataset.style = uiStyle;
+      n.dataset.anim = anim ? animLevel : "off";
+      n.style.setProperty("--accent", hex);
+      n.style.setProperty("--accent-fg", contrastFg(hex));
+      n.style.setProperty("--yta-ico", ico);
+      n.style.setProperty("--yta-ico-fg", contrastFg(ico));
+    });
+    panel.dataset.fs = fontSize;
+    const f = FONTS[fontFamily] || FONTS.sans;
+    panel.style.setProperty("--ff", f.stack);
+    if (hud) hud.style.setProperty("--ff", f.stack);
+    if (toast) toast.style.setProperty("--ff", f.stack);
+    if (capOverlay) capOverlay.style.setProperty("--ff", f.stack);
+    if (f.web) ensureWebFont(fontFamily);
+    applyGlow();
+    if (hud) applyHudLook();
+    requestAnimationFrame(() => placeTabThumb(true)); // uslub o'zgarsa tab oraliqlari ham o'zgaradi
+  }
+  // Mavzu/uslub almashganda ranglar silliq o'tadi
+  let themePulseT = 0;
+  function pulseTheme() {
+    if (!anim) return;
+    panel.classList.add("yta-tswap");
+    clearTimeout(themePulseT);
+    themePulseT = setTimeout(() => panel.classList.remove("yta-tswap"), 520);
+  }
+  function applyPanelSize() {
+    panel.style.setProperty("--yta-pw", (panelW || PANEL_DEF.w) + "px");
+    panel.style.setProperty("--yta-ph", (panelH || PANEL_DEF.h) + "px");
+  }
+  // Yuklama darajasi 0..1: kutish uzaygan sari, limit kutilsa, chuqur tahlil bo'lsa va bir nechta ish parallel bo'lsa oshadi
+  function loadLevel() {
+    if (!isBusy()) return 0;
+    const starts = [pending.qa, pending.summary, trPending ? trStart : 0].filter(Boolean);
+    const e = Math.max(0, (Date.now() - Math.min(...starts)) / 1000);
+    let L = 0.22 + (e / 70) * 0.6;
+    if (qaStage === "analysis") L = Math.max(L, 0.45);
+    if (statusNote) L += 0.18;
+    if (starts.length > 1) L += 0.08;
+    return clamp(L, 0, 1);
+  }
+  function applyGlow() {
+    const base = glowHex(glowColor);
+    const dyn = glowOn && glowMode === "dynamic";
+    const L = dyn ? loadLevel() : 0;
+    const col = L > 0 ? mixHex(base, GLOW_HOT, Math.min(0.92, L * 0.95)) : base;
+    panel.dataset.glow = glowOn ? "on" : "off";
+    panel.dataset.glowMode = glowMode;
+    panel.dataset.gstyle = glowStyle;
+    panel.dataset.busy = dyn && L > 0 ? "1" : "0";
+    panel.style.setProperty("--glow-now", col);
+    panel.style.setProperty("--glow-alt", hueShift(col, 55));
+    panel.style.setProperty("--glow-lvl", String(glowLevel / 100));
+    // Nafas olish: tinchda sekin, yuklamada tezroq (lekin 2.4 s dan tez emas); statikda doim bir xil temp
+    const per = glowMode === "static" ? 6 : 7 - 4.6 * L;
+    const amp = glowMode === "static" ? 0.07 : L > 0 ? 0.1 + 0.2 * L : glowStyle === "breath" ? 0.18 : 0.1;
+    panel.style.setProperty("--gper", per.toFixed(2) + "s");
+    panel.style.setProperty("--gamp", amp.toFixed(2));
+  }
+  function applyIconSize() {
+    btn.style.setProperty("--yta-w", iconSize + "px");
+  }
+  function applyOpacity() {
+    btn.style.setProperty("--yta-op", String(iconOpacity / 100));
+  }
+  function placeButton() {
+    const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player");
+    btn.dataset.pos = placement;
+    let host = document.documentElement;
+    let where = "page";
+    if (placement !== "classic" && player) { host = player; where = "player"; }
+    btn.dataset.where = where;
+    if (btn.parentElement !== host) host.append(btn);
+  }
+  function applyPlacement() {
+    panel.dataset.pos = placement;
+    placeButton();
+  }
+  new MutationObserver(applyTheme).observe(document.documentElement, {
+    attributes: true, attributeFilter: ["dark"],
+  });
+  document.addEventListener("fullscreenchange", () => {
+    const host = document.fullscreenElement || document.documentElement;
+    if (panel.parentElement !== host) host.append(panel);
+    placeButton();
+    placeHud();
+    placeCap();
+    setTimeout(updateHud, 250);
+  });
+
+  // ---------- Interfeys: ko'rsatish ----------
+  function errBox(err) {
+    if (err === "NO_KEY") {
+      const d = el("div", "yta-err link", t("noKey"));
+      d.onclick = () => chrome.runtime.sendMessage({ type: "open-options" });
+      return d;
+    }
+    return el("div", "yta-err", err);
+  }
+  function hostOf(u) {
+    try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; }
+  }
+
+  function chatNodes() {
+    const wrap = el("div", "yta-chat");
+    if (!transcript && transcriptError) {
+      wrap.append(el("div", "yta-notice", t("noCapsBanner")));
+    }
+    if (!chat.length && !pending.qa) {
+      wrap.append(el("div", "yta-empty", t("qaEmpty")));
+      const chips = el("div", "yta-chips");
+      ["q1", "q2", "q3", "q4", "qComments"].forEach((k, n) => {
+        const c = el("button", "yta-chipq", t(k));
+        c.style.setProperty("--i", String(n));
+        c.onclick = () => runQuestion(t(k));
+        chips.append(c);
+      });
+      wrap.append(chips);
+    }
+    let lastBotIdx = -1;
+    chat.forEach((m, i) => { if (m.role === "assistant") lastBotIdx = i; });
+    chat.forEach((m, i) => {
+      const enter = anim && i >= renderedLen && !m.noEnter ? " yta-enter" : "";
+      if (m.role === "user") {
+        const flip = !!sendFrom && i === chat.length - 1; // yuborilgan savol kiritish maydonidan uchib keladi
+        const ub = el("div", "yta-bubble user" + (flip ? "" : enter));
+        if (flip) ub.dataset.flip = "1";
+        ub.append(el("div", "yta-utxt", m.content));
+        if (!pending.qa) {
+          const eb = el("button", "yta-uedit");
+          eb.title = t("editMsg");
+          eb.append(icon("pencil", 12));
+          eb.onclick = (e) => {
+            e.stopPropagation();
+            if (ub.querySelector(".yta-edbox")) return;
+            const ed = el("div", "yta-edbox");
+            const inp = el("textarea", "yta-edin");
+            inp.value = m.content;
+            inp.rows = Math.min(5, Math.max(2, m.content.split("\n").length));
+            const row = el("div", "yta-edrow");
+            const okB = el("button", "yta-edok", t("saveSend"));
+            const cancelB = el("button", "yta-edno", t("obCancel"));
+            const commit = () => {
+              const nq = inp.value.trim();
+              if (!nq) return;
+              chat = chat.slice(0, i);
+              renderedLen = chat.length;
+              saveChat(getVideoId());
+              runQuestion(nq);
+            };
+            okB.onclick = commit;
+            cancelB.onclick = () => render();
+            inp.onkeydown = (ev) => {
+              ev.stopPropagation();
+              if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); commit(); }
+              else if (ev.key === "Escape") render();
+            };
+            row.append(cancelB, okB);
+            ed.append(inp, row);
+            ub.replaceChildren(ed);
+            inp.focus();
+          };
+          ub.append(eb);
+        }
+        wrap.append(ub);
+      } else if (m.role === "assistant") {
+        const b = el("div", "yta-bubble bot" + enter);
+        renderRich(b, m.content);
+        if (m.sources && m.sources.length) {
+          const src = el("div", "yta-src");
+          src.append(el("span", null, t("sources") + ": "));
+          m.sources.forEach((s) => {
+            const a = el("a", null, s.title || hostOf(s.uri));
+            a.href = s.uri;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            src.append(a);
+          });
+          b.append(src);
+        }
+        const act = el("div", "yta-actrow");
+        if (m.model || m.vision || m.nativeVideo) {
+          const vTag = (m.nativeVideo ? "🎥 " : "") + (m.vision ? (m.visionCount > 1 ? `👁×${m.visionCount} ` : "👁 ") : "");
+          act.append(el("span", "yta-modeltag", vTag + (m.model || "")));
+        }
+        if (i === lastBotIdx && !pending.qa) {
+          const rg = el("button", "yta-copy");
+          rg.title = t("regenMsg");
+          rg.append(icon("repeat", 13));
+          rg.onclick = (e) => {
+            e.stopPropagation();
+            const prevUser = chat.slice(0, i).reverse().find((x) => x.role === "user");
+            if (!prevUser) return;
+            const prevIdx = chat.lastIndexOf(prevUser);
+            chat = chat.slice(0, prevIdx);
+            renderedLen = chat.length;
+            saveChat(getVideoId());
+            runQuestion(prevUser.content);
+          };
+          act.append(rg);
+        }
+        act.append(copyBtn(() => m.content));
+        b.append(act);
+        wrap.append(b);
+        if (i === lastBotIdx && !pending.qa && m.followups && m.followups.length) {
+          const fw = el("div", "yta-followups");
+          m.followups.forEach((fq) => {
+            const fb = el("button", "yta-fchip", fq);
+            fb.onclick = () => runQuestion(fq);
+            fw.append(fb);
+          });
+          wrap.append(fw);
+        }
+      } else {
+        const eb = errBox(m.content);
+        if (m.retry && m.content !== "NO_KEY") {
+          const rb = el("button", "yta-retry", t("trRetry"));
+          rb.onclick = () => {
+            chat = chat.filter((x) => x !== m && x !== m.retryOf);
+            renderedLen = chat.length;
+            runQuestion(m.retry);
+          };
+          eb.append(rb);
+        }
+        if (anim && i >= renderedLen) eb.classList.add("yta-enter");
+        wrap.append(eb);
+      }
+    });
+    if (pending.qa) {
+      const b = el("div", "yta-bubble bot stream" + (anim && !waitShown ? " yta-enter" : ""));
+      waitShown = true;
+      if (fixing) b.dataset.fix = t("waitFix");
+      if (streamText) {
+        paintLive(b, streamText);
+      } else if (qaStage === "analysis") {
+        const extra = analysisProg && analysisProg.n > 1 ? ` (${analysisProg.i}/${analysisProg.n})` : "";
+        b.append(waitEl("waitAnalysis", pending.qa, extra));
+      } else b.append(waitEl("waitAnswer", pending.qa));
+      wrap.append(b);
+    }
+    renderedLen = chat.length;
+    return wrap;
+  }
+
+  // ---------- Boshqaruv elementlari: bir marta quriladi, holat joyida yangilanadi (sync) ----------
+  function segCtl(items, getCur, onPick) {
+    const box = el("div", "yta-seg");
+    const btns = items.map(({ value, label, ico, title: tt, style: st }) => {
+      const b = el("button");
+      if (ico) b.append(icon(ico, 17));
+      else b.textContent = label;
+      if (tt) b.title = tt;
+      if (st) b.setAttribute("style", st);
+      b.onclick = () => onPick(value);
+      box.append(b);
+      return [value, b];
+    });
+    const place = thumbify(box);
+    const sync = (instant) => {
+      const cur = getCur();
+      btns.forEach(([v, b]) => b.classList.toggle("on", v === cur));
+      place(instant);
+    };
+    return { node: box, sync };
+  }
+  // 8 ta tayyor rang + 9-chi: o'zingiz tanlaydigan rang
+  function paletteCtl(list, getCur, onPick) {
+    const wrap = el("div", "yta-swatches");
+    const ids = Object.keys(list);
+    const sws = ids.map((id) => {
+      const b2 = el("button", "yta-sw");
+      b2.style.background = list[id];
+      b2.title = id;
+      b2.onclick = () => onPick(id, false);
+      wrap.append(b2);
+      return [id, b2];
+    });
+    const custom = el("label", "yta-sw custom");
+    custom.title = t("customColor");
+    const inp = el("input");
+    inp.type = "color";
+    inp.value = "#888888";
+    inp.oninput = () => { custom.style.background = inp.value; onPick(inp.value, true); };
+    inp.onchange = () => onPick(inp.value, false);
+    custom.append(inp);
+    wrap.append(custom);
+    const sync = () => {
+      const cur = getCur();
+      const isCustom = !!cur && !ids.includes(cur);
+      sws.forEach(([id, b2]) => b2.classList.toggle("on", cur === id));
+      custom.classList.toggle("on", isCustom);
+      if (isCustom && isHex(cur)) { custom.style.background = cur; inp.value = cur; }
+      else if (!isCustom) custom.style.background = "";
+    };
+    return { node: wrap, sync };
+  }
+  function switchCtl(getV, onToggle) {
+    const sw = el("button", "yta-switch");
+    sw.setAttribute("role", "switch");
+    sw.append(el("span", "yta-knob"));
+    sw.onclick = onToggle;
+    const sync = () => {
+      const v = getV();
+      sw.classList.toggle("on", v);
+      sw.setAttribute("aria-checked", String(v));
+    };
+    return { node: sw, sync };
+  }
+  function rangeCtl({ min, max, step, get, set, commit, show }) {
+    const row = el("div", "yta-range");
+    const rng = el("input");
+    rng.type = "range"; rng.min = String(min); rng.max = String(max); rng.step = String(step);
+    const val = el("span", "yta-rv");
+    const paint = (v) => rng.style.setProperty("--p", ((v - min) / (max - min)) * 100 + "%");
+    rng.oninput = () => { const v = Number(rng.value); set(v); val.textContent = show(v); paint(v); };
+    rng.onchange = commit;
+    row.append(rng, val);
+    const sync = () => {
+      const v = get();
+      if (document.activeElement !== rng) rng.value = String(v);
+      val.textContent = show(v);
+      paint(v);
+    };
+    return { node: row, sync };
+  }
+  function section(label) {
+    const s = el("div", "yta-sec");
+    if (label) s.append(el("div", "yta-sl", label));
+    return s;
+  }
+
+  function buildSettings() {
+    const ctls = [];
+    const root = el("div", "yta-settings");
+    let idx = 0;
+    const add = (c) => { ctls.push(c); return c.node; };
+    const syncAll = (instant) => ctls.forEach((c) => c.sync(instant));
+    // Sozlamalar bo'limlarga (akkordeon) ajratilgan: ixcham kartochka, bosilganda silliq kengayadi
+    const groups = [];
+    let gIdx = 0;
+    const grp = (id, titleKey, ico, summary) => {
+      const g = el("div", "yta-grp");
+      g.style.setProperty("--gi", String(gIdx++));
+      const h = el("button", "yta-grph");
+      h.setAttribute("aria-expanded", "false");
+      const ic = el("span", "yta-gico");
+      ic.append(icon(ico, 18));
+      const tx = el("span", "yta-gtx");
+      const ss = el("span", "yta-gs");
+      tx.append(el("span", "yta-gt", t(titleKey)), ss);
+      const ch = el("span", "yta-gch");
+      ch.append(icon("chev", 18));
+      h.append(ic, tx, ch);
+      const bodyEl = el("div", "yta-gbody");
+      const gin = el("div", "yta-gin");
+      const pad = el("div", "yta-gpad");
+      gin.append(pad);
+      bodyEl.append(gin);
+      g.append(h, bodyEl);
+      root.append(g);
+      let n = 0;
+      const api = {
+        id, el: g, h, bodyEl,
+        add: (label, nodes) => {
+          const s2 = section(label);
+          s2.style.setProperty("--i", String(Math.min(n++, 10)));
+          s2.append(...nodes);
+          pad.append(s2);
+          return s2;
+        },
+      };
+      h.onclick = () => openGroup(settingsOpen === id ? "" : id, true);
+      add({ node: ss, sync: () => { ss.textContent = summary(); } });
+      groups.push(api);
+      return api;
+    };
+    const openGroup = (id, scroll) => {
+      settingsOpen = id;
+      groups.forEach((g) => {
+        const o = g.id === id;
+        g.el.classList.toggle("open", o);
+        g.h.setAttribute("aria-expanded", String(o));
+        g.bodyEl.inert = !o;
+      });
+      if (id && scroll) {
+        const g = groups.find((x) => x.id === id);
+        setTimeout(() => sheetBody.scrollTo({ top: Math.max(0, g.el.offsetTop - 10), behavior: anim ? "smooth" : "auto" }), 40);
+      }
+    };
+    let cur = null;
+    const sec = (label, ...nodes) => cur.add(label, nodes);
+    const subLabel = (txt) => el("div", "yta-sl sub", txt);
+    const hintRow = (text, ctl) => {
+      const r = el("div", "yta-srow");
+      r.append(el("span", "yta-hint", text), add(ctl));
+      return r;
+    };
+
+    const cornerLabel = (c) => ({ tl: t("pTL"), tr: t("pTR"), bl: t("pBL"), br: t("pBR") }[c] || c.toUpperCase());
+    const G = {
+      ui: grp("ui", "gUi", "layout", () => `${STYLE_LABEL[uiStyle]} · ${effTheme() === "dark" ? t("darkT") : t("lightT")}`),
+      btn: grp("btn", "gBtn", "pointer", () => `${placement === "classic" ? t("placeClassic") : cornerLabel(placement)} · ${iconSize}px`),
+      bot: grp("bot", "gBot", "chat", () => `${t("m_" + answerMode)} · ${useSearch ? t("sumSearchOn") : t("sumSearchOff")}`),
+      vid: grp("vid", "gVid", "gauge", () => (hudOn ? { full: t("hmFull"), mini: t("hmMini"), pill: t("hmPill") }[hudMode] : t("sumOff"))),
+      glow: grp("glow", "sGlow", "sparkles", () => (!glowOn ? t("sumOff") : glowMode === "static" ? t("gStatic") : `${t("gDynamic")} · ${t(GLOW_STYLES.find(([k]) => k === glowStyle)[1])}`)),
+      anim: grp("anim", "sAnim", "zap", () => ({ off: t("animOff"), soft: t("animSoft"), full: t("animFull") }[anim ? animLevel : "off"])),
+      upd: grp("upd", "sUpdate", "download", () => (
+        updateState.info && updateState.info.hasUpdate
+          ? `${t("updAuto")}: v${updateState.info.latest}`
+          : `v${VERSION}${updateState.info && updateState.info.ok ? " · " + t("updShortOk") : ""}`
+      )),
+    };
+    cur = G.ui;
+    // Rejim (kun/tun)
+    sec(t("sMode"), add(segCtl(
+      [{ value: "light", ico: "sun", title: t("lightT") }, { value: "dark", ico: "moon", title: t("darkT") }],
+      effTheme,
+      (v) => { theme = v; save({ theme }); pulseTheme(); applyTheme(); syncAll(); }
+    )));
+    // Til
+    sec(t("sLang"), add(segCtl(
+      LANGS.map((l) => ({ value: l, label: l.toUpperCase() })),
+      () => lang,
+      async (v) => {
+        lang = v;
+        save({ uiLang: lang });
+        await loadCached();
+        rebuildSettings(); // yozuvlar o'zgaradi: qayta quramiz, lekin joyidan siljimaymiz
+        render();
+      }
+    )));
+    // Ko'rinish uslubi
+    const cards = el("div", "yta-cards");
+    const cardBtns = STYLES.map((v) => {
+      const c = el("button", "yta-card");
+      const pv = el("div", "yta-pv " + v);
+      pv.append(el("i"), el("i"), el("i"));
+      c.append(pv, el("span", null, STYLE_LABEL[v]));
+      c.onclick = () => { uiStyle = v; save({ uiStyle }); pulseTheme(); applyTheme(); syncAll(); };
+      cards.append(c);
+      return [v, c];
+    });
+    sec(t("sStyle"), add({ node: cards, sync: () => cardBtns.forEach(([v, c]) => c.classList.toggle("on", uiStyle === v)) }));
+    // Tugmalar rangi / ikonka rangi
+    sec(t("sAccent"), add(paletteCtl(ACCENTS, () => accent, (v, live) => {
+      accent = v; applyTheme();
+      if (!live) { save({ accent }); syncAll(); }
+    })));
+    cur = G.btn;
+    sec(t("sIcon"), add(paletteCtl(ICON_COLORS, () => iconColor, (v, live) => {
+      iconColor = v; applyTheme();
+      if (!live) { save({ iconColor }); syncAll(); }
+    })));
+    // Shrift turi
+    cur = G.ui;
+    const fgrid = el("div", "yta-fonts");
+    const fbtns = Object.entries(FONTS).map(([k, f]) => {
+      const b2 = el("button", "yta-fontb", f.label);
+      b2.style.fontFamily = f.stack;
+      b2.onclick = () => { fontFamily = k; save({ fontFamily }); applyTheme(); syncAll(); };
+      fgrid.append(b2);
+      return [k, b2];
+    });
+    const fhint = el("div", "yta-hint yta-pad");
+    sec(
+      t("sFontFam"),
+      add({ node: fgrid, sync: () => fbtns.forEach(([k, b2]) => b2.classList.toggle("on", fontFamily === k)) }),
+      add({
+        node: fhint,
+        sync: () => {
+          fhint.style.display = FONTS[fontFamily].web ? "" : "none";
+          fhint.textContent = fontFail ? t("fontNoLoad") : t("fontCyr");
+        },
+      })
+    );
+    // Matn o'lchami
+    sec(t("sFont"), add(segCtl(
+      [
+        { value: "s", label: "A", style: "font-size:12px" },
+        { value: "m", label: "A", style: "font-size:15px" },
+        { value: "l", label: "A", style: "font-size:19px" },
+      ],
+      () => fontSize,
+      (v) => { fontSize = v; save({ fontSize }); applyTheme(); syncAll(); }
+    )));
+    // Interfeys o'lchami (kenglik / balandlik)
+    const pResetBtn = el("button", "yta-wide", t("pReset"));
+    pResetBtn.onclick = () => { panelW = 0; panelH = 0; applyPanelSize(); save({ panelW: 0, panelH: 0 }); syncAll(); };
+    sec(
+      t("sPanel"),
+      subLabel(t("pW")),
+      add(rangeCtl({
+        min: PANEL_MIN.w, max: 960, step: 10, get: () => panelW || PANEL_DEF.w,
+        set: (v) => { panelW = v; applyPanelSize(); }, commit: () => save({ panelW }), show: (v) => v + "px",
+      })),
+      subLabel(t("pH")),
+      add(rangeCtl({
+        min: PANEL_MIN.h, max: 1100, step: 10, get: () => panelH || PANEL_DEF.h,
+        set: (v) => { panelH = v; applyPanelSize(); }, commit: () => save({ panelH }), show: (v) => v + "px",
+      })),
+      pResetBtn
+    );
+    // Sozlamalar zaxirasi (Eksport / Import JSON)
+    const bkRow = el("div", "yta-bkrow");
+    const expCfgBtn = el("button", "yta-wide", t("exportCfg"));
+    expCfgBtn.onclick = () => {
+      const data = curVals();
+      const blob = new Blob([JSON.stringify({ _yta: "settings", version: VERSION, settings: data }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "yt-assistant-settings.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      showToast(t("cfgExported"), "fwd");
+    };
+    const impIn = document.createElement("input");
+    impIn.type = "file"; impIn.accept = "application/json,.json"; impIn.hidden = true;
+    impIn.onchange = async () => {
+      const f = impIn.files && impIn.files[0];
+      impIn.value = "";
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        const src = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
+        if (!src || typeof src !== "object" || Array.isArray(src)) throw new Error("bad");
+        const clean = {};
+        KEYS.forEach((k) => { if (k in src) clean[k] = src[k]; });
+        await chrome.storage.local.set(clean);
+        applySettings(clean);
+        rebuildSettings();
+        render();
+        showToast(t("cfgImported"), "fwd");
+      } catch (_) {
+        showToast(t("cfgBad"), "back");
+      }
+    };
+    const impCfgBtn = el("button", "yta-wide", t("importCfg"));
+    impCfgBtn.onclick = () => impIn.click();
+    bkRow.append(expCfgBtn, impCfgBtn, impIn);
+    sec(t("sBackup"), bkRow);
+    // Animatsiyalar (hammasi bitta kalit bilan)
+    cur = G.anim;
+    sec(
+      "",
+      add(segCtl(
+        [{ value: "off", label: t("animOff") }, { value: "soft", label: t("animSoft") }, { value: "full", label: t("animFull") }],
+        () => (anim ? animLevel : "off"),
+        (v) => { animLevel = v; anim = v !== "off"; save({ animLevel, anim }); applyTheme(); syncAll(); }
+      )),
+      el("div", "yta-hint yta-pad", t("sAnimHint"))
+    );
+
+    // Podsvetka
+    cur = G.glow;
+    const glowSub = el("div", "yta-subbox");
+    const gchips = el("div", "yta-chipgrid");
+    const gbtns = GLOW_STYLES.map(([k, key]) => {
+      const b2 = el("button", "yta-fontb", t(key));
+      b2.onclick = () => { glowStyle = k; save({ glowStyle }); applyGlow(); syncAll(); };
+      gchips.append(b2);
+      return [k, b2];
+    });
+    const dynIn = el("div");
+    dynIn.append(subLabel(t("gStyle")), gchips);
+    const dynBox = el("div", "yta-collapse");
+    dynBox.append(dynIn);
+    add({ node: gchips, sync: () => gbtns.forEach(([k, b2]) => b2.classList.toggle("on", glowStyle === k)) });
+    add({ node: dynBox, sync: () => dynBox.classList.toggle("shut", glowMode !== "dynamic") });
+    glowSub.append(
+      add(segCtl(
+        [{ value: "dynamic", label: t("gDynamic") }, { value: "static", label: t("gStatic") }],
+        () => glowMode,
+        (v) => { glowMode = v; save({ glowMode }); applyGlow(); syncAll(); }
+      )),
+      el("div", "yta-hint yta-pad", t("gDynHint")),
+      dynBox,
+      subLabel(t("gColor")),
+      add(paletteCtl(GLOW_COLORS, () => glowColor, (v, live) => {
+        glowColor = v; applyGlow();
+        if (!live) { save({ glowColor }); syncAll(); }
+      })),
+      subLabel(t("gLevel")),
+      add(rangeCtl({
+        min: 10, max: 100, step: 5, get: () => glowLevel,
+        set: (v) => { glowLevel = v; applyGlow(); }, commit: () => save({ glowLevel }), show: (v) => v + "%",
+      }))
+    );
+    add({ node: glowSub, sync: () => glowSub.classList.toggle("off", !glowOn) });
+    sec("", hintRow(t("glowHint"), switchCtl(() => glowOn, () => { glowOn = !glowOn; save({ glowOn }); applyGlow(); syncAll(); })), glowSub);
+
+    // Video tezligi va tugmalar
+    cur = G.vid;
+    const keyCtl = (name) => {
+      const wrap = el("div", "yta-keywrap");
+      const kb = el("button", "yta-keycap");
+      const clr = el("button", "yta-keyclear");
+      clr.append(icon("x", 12));
+      clr.title = t("keyClear");
+      kb.onclick = () => (capturing === name ? endCapture() : startCapture(name));
+      clr.onclick = () => { keys[name] = null; save({ keys }); if (capturing === name) capturing = null; syncAll(); updateHud(); };
+      wrap.append(kb, clr);
+      const sync = () => {
+        const on = capturing === name, b = keys[name];
+        kb.classList.toggle("capturing", on);
+        kb.classList.toggle("empty", !b && !on);
+        kb.textContent = on ? t("keyPress") : b ? fmtKey(b) : t("keyNone");
+        clr.style.display = b && !on ? "" : "none";
+      };
+      return { node: wrap, sync };
+    };
+    const krow = (labelKey, name, valueCtl) => {
+      const r = el("div", "yta-krow");
+      r.append(el("span", "yta-klabel", t(labelKey)));
+      const rc = el("div", "yta-kctl");
+      if (valueCtl) rc.append(add(valueCtl));
+      rc.append(add(keyCtl(name)));
+      r.append(rc);
+      return r;
+    };
+    const kbox = el("div", "yta-keys");
+    kbox.append(
+      krow("spUp", "up", numField(() => spdStep, (v) => { spdStep = v; save({ spdStep }); }, { min: 0.01, max: 2, step: 0.01 })),
+      krow("spDown", "down"),
+      krow("spPreset", "preset", numField(() => spdPreset, (v) => { spdPreset = v; save({ spdPreset }); }, { min: 0.1, max: 16, step: 0.05, unit: "×" })),
+      krow("spNormal", "normal"),
+      krow("spFwd", "fwd", numField(() => skipFwd, (v) => { skipFwd = v; save({ skipFwd }); }, { min: 0.1, max: 600, step: 0.1, unit: "s" })),
+      krow("spBack", "back", numField(() => skipBack, (v) => { skipBack = v; save({ skipBack }); }, { min: 0.1, max: 600, step: 0.1, unit: "s" })),
+      krow("spLoop", "loop")
+    );
+    sec(
+      t("spPanel"),
+      hintRow(t("spHud"), switchCtl(() => hudOn, () => { hudOn = !hudOn; save({ hudOn }); updateHud(); syncAll(); })),
+      el("div", "yta-hint yta-pad", t("spHudHint")),
+      subLabel(t("chSpeed")),
+      hintRow(t("chSpeedHint"), switchCtl(() => chSpeedOn, () => { chSpeedOn = !chSpeedOn; save({ chSpeedOn }); syncAll(); })),
+      subLabel(t("capMode")),
+      add(segCtl(
+        [{ value: "off", label: t("capOff") }, { value: "tr", label: t("capTr") }, { value: "bi", label: t("capBi") }],
+        () => capMode,
+        (v) => { capMode = v; save({ capMode }); ensureOverlayTranslation(); updateCapOverlay(); syncAll(); if (isOpen() && tab === "text") render(); }
+      )),
+      el("div", "yta-hint yta-pad", t("capHint"))
+    );
+    // Tablo ko'rinishi
+    const hmode = add(segCtl(
+      [{ value: "full", label: t("hmFull") }, { value: "mini", label: t("hmMini") }, { value: "pill", label: t("hmPill") }],
+      () => hudMode,
+      (v) => { hudMode = v; save({ hudMode }); updateHud(); syncAll(); }
+    ));
+    const hsGrid = el("div", "yta-chipgrid");
+    const hsBtns = HUD_STYLES.map(([k, key]) => {
+      const b2 = el("button", "yta-fontb", t(key));
+      b2.onclick = () => { hudStyle = k; save({ hudStyle }); updateHud(); syncAll(); };
+      hsGrid.append(b2);
+      return [k, b2];
+    });
+    add({ node: hsGrid, sync: () => hsBtns.forEach(([k, b2]) => b2.classList.toggle("on", hudStyle === k)) });
+    const hfGrid = el("div", "yta-fonts");
+    const hfBtns = [["", t("spFontDef"), null], ...Object.entries(FONTS).map(([k, f]) => [k, f.label, f.stack])].map(([k, label, stack]) => {
+      const b2 = el("button", "yta-fontb", label);
+      if (stack) b2.style.fontFamily = stack;
+      b2.onclick = () => { hudFont = k; save({ hudFont }); updateHud(); syncAll(); };
+      hfGrid.append(b2);
+      return [k, b2];
+    });
+    add({ node: hfGrid, sync: () => hfBtns.forEach(([k, b2]) => b2.classList.toggle("on", hudFont === k)) });
+    sec(
+      t("spLook"),
+      hmode,
+      el("div", "yta-sl sub", t("hsGlass") + " / " + t("hsLight") + " / " + t("hsNeon")),
+      hsGrid,
+      subLabel(t("spSize")),
+      add(rangeCtl({
+        min: 60, max: 240, step: 5, get: () => Math.round(hudScale * 100),
+        set: (v) => { hudScale = v / 100; applyHudLook(); }, commit: () => save({ hudScale }), show: (v) => v + "%",
+      })),
+      subLabel(t("spFs")),
+      add(rangeCtl({
+        min: 14, max: 80, step: 1, get: () => hudFs,
+        set: (v) => { hudFs = v; applyHudLook(); }, commit: () => save({ hudFs }), show: (v) => v + "px",
+      })),
+      subLabel(t("spFont")),
+      hfGrid,
+      subLabel(t("spXs")),
+      add(segCtl([{ value: "×", label: "×" }, { value: "x", label: "x" }], () => hudXSign, (v) => { hudXSign = v; save({ hudXSign }); updateHud(); syncAll(); })),
+      subLabel(t("spDec")),
+      add(segCtl([{ value: ".", label: "1.25" }, { value: ",", label: "1,25" }], () => hudDec, (v) => { hudDec = v; save({ hudDec }); updateHud(); syncAll(); }))
+    );
+
+    // Panel joylashuvi (video ichida) va rangi
+    const posBox = el("div", "yta-place short");
+    const posBtns = HUD_CORNERS.map((a) => {
+      const b2 = el("button", "yta-pp " + a);
+      b2.title = cornerLabel(a);
+      b2.onclick = () => { hudPos = hudPresetPos(a); save({ hudPos }); applyHudPos(); syncAll(); };
+      posBox.append(b2);
+      return [a, b2];
+    });
+    add({ node: posBox, sync: () => posBtns.forEach(([a, b2]) => b2.classList.toggle("on", !!hudPos && hudPos.a === a && hudPos.x === 14 && hudPos.y === hudPresetPos(a).y)) });
+    const posReset = el("button", "yta-wide", t("spPosReset"));
+    posReset.onclick = () => { hudPos = null; save({ hudPos: null }); applyHudPos(); syncAll(); };
+    sec(t("spPos"), el("div", "yta-hint yta-pad", t("spPosHint")), posBox, posReset);
+    const colAuto = el("button", "yta-fontb yta-auto", t("spColorAuto"));
+    colAuto.onclick = () => { hudColor = ""; save({ hudColor }); updateHud(); syncAll(); };
+    const colWrap = el("div", "yta-colwrap");
+    colWrap.append(colAuto, add(paletteCtl(ACCENTS, () => hudColor, (v, live) => {
+      hudColor = v; updateHud();
+      if (!live) { save({ hudColor }); syncAll(); }
+    })));
+    add({ node: colWrap, sync: () => colAuto.classList.toggle("on", !hudColor) });
+    sec(t("spColor"), colWrap);
+    sec(t("spKeys"), kbox, el("div", "yta-hint yta-pad", t("keyHint")));
+
+    // Ulanish (kalit) holati
+    cur = G.bot;
+    const connTxt = el("div", "yta-conn");
+    const connBtn = el("button", "yta-wide", t("connChange"));
+    connBtn.onclick = () => { onb = { stage: "idle", err: "", detail: "" }; keyState = { ...keyState, ok: false }; setDrawer(false); render(); };
+    add({ node: connTxt, sync: () => { connTxt.dataset.m = keyState.mode || "none"; connTxt.textContent = keyState.mode === "key" ? t("connKey") : keyState.mode === "alt" ? t("connAlt") : t("connNone"); } });
+    sec(t("connTitle"), connTxt, connBtn);
+    // Limit rejimi
+    sec(
+      t("sPerf"),
+      add(segCtl(
+        [
+          { value: "eco", label: t("perfEco") },
+          { value: "balanced", label: t("perfBal") },
+          { value: "best", label: t("perfBest") },
+        ],
+        () => perf,
+        (v) => { perf = v; save({ perf }); syncAll(); }
+      )),
+      el("div", "yta-hint yta-pad", t("perfHint"))
+    );
+    // Joylashuv
+    cur = G.btn;
+    const pbox = el("div", "yta-place");
+    const pbs = [["tl", "pTL"], ["tr", "pTR"], ["bl", "pBL"], ["br", "pBR"]].map(([pp, key]) => {
+      const b2 = el("button", "yta-pp " + pp);
+      b2.title = t(key);
+      b2.onclick = () => { placement = pp; save({ placement }); applyPlacement(); syncAll(); };
+      pbox.append(b2);
+      return [pp, b2];
+    });
+    const classic = el("button", "yta-wide", t("placeClassic"));
+    classic.onclick = () => { placement = "classic"; save({ placement }); applyPlacement(); syncAll(); };
+    sec(
+      t("sPlace"),
+      add({ node: pbox, sync: () => pbs.forEach(([pp, b2]) => b2.classList.toggle("on", placement === pp)) }),
+      add({ node: classic, sync: () => classic.classList.toggle("on", placement === "classic") })
+    );
+    // Tugma o'lchami va shaffofligi
+    sec(t("sSize"), add(rangeCtl({
+      min: 22, max: 64, step: 2, get: () => iconSize,
+      set: (v) => { iconSize = v; applyIconSize(); }, commit: () => save({ iconSize }), show: (v) => v + "px",
+    })));
+    sec(t("sOpacity"), add(rangeCtl({
+      min: 20, max: 100, step: 5, get: () => iconOpacity,
+      set: (v) => { iconOpacity = v; applyOpacity(); }, commit: () => save({ iconOpacity }), show: (v) => v + "%",
+    })));
+    // Javob rejimi (standart) va internet qidiruvi
+    cur = G.bot;
+    const mhEl = el("div", "yta-hint yta-pad");
+    add({ node: mhEl, sync: () => { mhEl.textContent = t("mh_" + answerMode); } });
+    sec(t("cDefMode"), add(segCtl(
+      Object.keys(MODES).map((k) => ({ value: k, label: t("m_" + k) })),
+      () => answerMode,
+      (v) => { answerMode = v; save({ answerMode }); modesCache && modesCache.sync(); syncAll(); }
+    )), mhEl);
+    // Internet qidiruvi va kadrni ko'rish (Vision)
+    sec(t("sSearch"), hintRow(t("sSearchHint"), switchCtl(() => useSearch, () => { useSearch = !useSearch; save({ useSearch }); syncAll(); })));
+    sec(t("sVision"), hintRow(t("sVisionHint"), switchCtl(() => useVision, () => { useVision = !useVision; save({ useVision }); syncAll(); if (isOpen() && tab === "qa") render(); })));
+
+    // Ichki yangilanish (GitHub)
+    cur = G.upd;
+    const updSt = el("div", "yta-updstatus");
+    const updNotes = el("div", "yta-updnotes");
+    const updRow = el("div", "yta-updrow");
+    const updCheckBtn = el("button", "yta-wide", t("checkUpd"));
+    updCheckBtn.onclick = () => checkForUpdates(true);
+    const updNowBtn = el("button", "yta-wide primary", t("updNow"));
+    updNowBtn.onclick = () => updateState.info && applyUpdateNow(updateState.info);
+    const updGhBtn = el("button", "yta-wide", t("updOpenGh"));
+    updGhBtn.onclick = () => window.open((updateState.info && updateState.info.pageUrl) || UPDATE_GH_URL, "_blank", "noopener");
+    updRow.append(updCheckBtn, updNowBtn, updGhBtn);
+    const syncUpd = () => {
+      updCheckBtn.disabled = updateState.checking;
+      updCheckBtn.textContent = updateState.checking ? t("checkingUpd") : t("checkUpd");
+      updSt.className = "yta-updstatus";
+      if (updateState.checking) {
+        updSt.textContent = t("checkingUpd");
+      } else if (updateState.error === "repo_private") {
+        updSt.classList.add("err");
+        updSt.textContent = t("updPrivate");
+      } else if (updateState.error) {
+        updSt.classList.add("err");
+        updSt.textContent = t("updErr");
+      } else if (updateState.info && updateState.info.hasUpdate) {
+        updSt.classList.add("warn");
+        updSt.textContent = t("updFound").replace("{v}", updateState.info.latest) + ` (v${VERSION} → v${updateState.info.latest})`;
+      } else {
+        if (updateState.info && updateState.info.ok) updSt.classList.add("ok");
+        updSt.textContent = t("updNone").replace("{v}", VERSION);
+      }
+      const notes = updateState.info && updateState.info.hasUpdate ? updateState.info.notes : "";
+      updNotes.textContent = notes || "";
+      updNotes.style.display = notes ? "" : "none";
+      updNowBtn.style.display = updateState.info && updateState.info.hasUpdate ? "" : "none";
+    };
+    add({ node: updSt, sync: syncUpd });
+    sec(
+      "",
+      updSt,
+      updNotes,
+      updRow,
+      el("div", "yta-hint yta-pad", isUserscript() ? t("updHintUs") : t("updHintExt"))
+    );
+
+    openGroup(settingsOpen, false);
+    return { root, lang, sync: syncAll, openGroup };
+  }
+
+  // Savol-javob yorliqlari: doimiy qator (DOM almashmaydi, bosilganda joyida o'zgaradi)
+  let modesCache = null;
+  function getModesRow() {
+    if (modesCache && modesCache.lang === lang) { modesCache.sync(); return modesCache.node; }
+    const wrap = el("div", "yta-modewrap");
+    const row = el("div", "yta-modes");
+    const hint = el("div", "yta-modehint");
+    const btns = Object.keys(MODES).map((k) => {
+      const mb = el("button", "yta-mode", t("m_" + k));
+      mb.title = t("mh_" + k);
+      mb.onclick = () => { answerMode = k; save({ answerMode }); sync(); settingsUI && settingsUI.sync(); };
+      row.append(mb);
+      return [k, mb];
+    });
+    let shown = "";
+    const sync = () => {
+      btns.forEach(([k, mb]) => mb.classList.toggle("on", answerMode === k));
+      if (shown !== answerMode) {
+        shown = answerMode;
+        hint.textContent = t("mh_" + answerMode);
+        if (anim) { hint.classList.remove("swap"); void hint.offsetWidth; hint.classList.add("swap"); }
+      }
+    };
+    wrap.append(row, hint);
+    modesCache = { lang, node: wrap, sync };
+    sync();
+    return wrap;
+  }
+  let sumBarCache = null;
+  function getSumBar() {
+    if (sumBarCache && sumBarCache.lang === lang) return sumBarCache.ctl;
+    const ctl = segCtl(
+      [
+        { value: "summary", label: t("smSummary") },
+        { value: "chapters", label: t("smChapters") },
+        { value: "factcheck", label: t("smFact") },
+        { value: "study", label: t("smStudy") },
+      ],
+      () => sumMode,
+      (v) => {
+        sumMode = v;
+        summaryError = null;
+        ctl.sync();
+        render();
+      }
+    );
+    sumBarCache = { lang, ctl };
+    return ctl;
+  }
+  let trBarCache = null;
+  function getTrBar() {
+    if (trBarCache && trBarCache.lang === lang) return trBarCache.ctl;
+    const ctl = segCtl(
+      [
+        { value: "orig", label: t("trOrig") },
+        { value: "uz", label: "UZ" },
+        { value: "ru", label: "RU" },
+        { value: "en", label: "EN" },
+      ],
+      () => trLang,
+      async (v) => {
+        trLang = v;
+        trError = null;
+        ctl.sync();
+        if (v !== "orig") {
+          if (!trStore[v]) await loadTrCache(v);
+          const st = trStore[v];
+          if (!st || !st.done) runTranslate(v);
+        }
+        render();
+      }
+    );
+    trBarCache = { lang, ctl };
+    return ctl;
+  }
+  // Qidiruv matnini <mark> bilan ajratib chizish
+  function appendHighlight(parent, text, query) {
+    const q = String(query || "").trim();
+    if (!q) { parent.textContent = text; return; }
+    const low = text.toLowerCase(), ql = q.toLowerCase();
+    let idx = 0, pos;
+    while ((pos = low.indexOf(ql, idx)) !== -1) {
+      if (pos > idx) parent.append(document.createTextNode(text.slice(idx, pos)));
+      parent.append(el("mark", "yta-mark", text.slice(pos, pos + q.length)));
+      idx = pos + q.length;
+    }
+    if (idx < text.length) parent.append(document.createTextNode(text.slice(idx)));
+  }
+  function paintTranscriptRows(box, countEl) {
+    box.replaceChildren();
+    lastCurRow = null;
+    const q = trQuery.trim().toLowerCase();
+    let matched = 0;
+    if (trLang !== "orig") {
+      const blocks = getBlocks();
+      const st = trStore[trLang];
+      blocks.forEach((x, i) => {
+        const tr = st && st.lines[i];
+        const txt = tr || x.text;
+        if (q && !txt.toLowerCase().includes(q) && !x.text.toLowerCase().includes(q)) return;
+        matched++;
+        const row = el("div", "yta-line");
+        row.dataset.t = String(x.t);
+        const lt = el("span", "yta-lt" + (tr ? "" : " yta-untr"));
+        appendHighlight(lt, txt, q);
+        row.append(el("span", "yta-ts", fmt(x.t)), lt);
+        row.onclick = () => { seek(x.t); flashRow(row); };
+        box.append(row);
+      });
+    } else {
+      transcript.forEach((x) => {
+        if (q && !x.text.toLowerCase().includes(q)) return;
+        matched++;
+        const row = el("div", "yta-line");
+        row.dataset.t = String(x.t);
+        const lt = el("span", "yta-lt");
+        appendHighlight(lt, x.text, q);
+        row.append(el("span", "yta-ts", fmt(x.t)), lt);
+        row.onclick = () => { seek(x.t); flashRow(row); };
+        box.append(row);
+      });
+    }
+    if (countEl) countEl.textContent = q ? String(matched) : "";
+    if (!q) syncTranscriptLine();
+  }
+
+  function flashRow(row) {
+    if (!anim) return;
+    row.classList.remove("flash");
+    void row.offsetWidth;
+    row.classList.add("flash");
+  }
+  function playSwap() {
+    if (!swapAnim) return;
+    swapAnim = false;
+    if (!anim) return;
+    body.classList.remove("swap-fwd", "swap-back", "swap-open");
+    void body.offsetWidth;
+    body.classList.add("swap-" + swapDir);
+  }
+  // Yuborilgan savol kiritish maydonidan o'z joyiga "uchib" keladi (FLIP)
+  function playFlip() {
+    const from = sendFrom;
+    sendFrom = null;
+    if (!from || !anim || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const b = body.querySelector(".yta-bubble.user[data-flip]");
+    if (!b) return;
+    const to = b.getBoundingClientRect();
+    const dx = from.right - to.right - 4;
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    b.animate(
+      [{ transform: `translate(${dx}px, ${dy}px) scale(.9)`, opacity: 0.55 }, { transform: "none", opacity: 1 }],
+      { duration: 560, easing: "cubic-bezier(.22, 1.05, .3, 1)" }
+    );
+  }
+
+  function render() {
+    xBtn.title = t("close");
+    gearBtn.title = t("settings");
+    grip.title = t("resizeT");
+    const prevTop = body.scrollTop;
+    body.replaceChildren();
+    foot.replaceChildren();
+    sub.style.display = "none";
+    tabBtns.forEach((b) => {
+      const key = { summary: "tabSummary", qa: "tabQa", text: "tabText" }[b.dataset.tab];
+      b.textContent = t(key);
+      b.classList.toggle("on", b.dataset.tab === tab);
+    });
+    placeTabThumb(tabThumbInstant);
+    tabThumbInstant = false;
+
+    if (!getVideoId()) { body.append(el("div", "yta-empty", t("noVideo"))); return; }
+    if (transcript === null && !transcriptError) { body.append(el("div", "yta-empty", t("loadingSub"))); return; }
+    if (transcriptError && tab === "text") {
+      body.append(errBox(transcriptErrorText()));
+      const rtb = el("button", "yta-wide", t("retrySub"));
+      rtb.onclick = () => { loadTranscript().then(() => { render(); ensureOverlayTranslation(); updateCapOverlay(); }); render(); };
+      body.append(rtb);
+      return;
+    }
+
+    if ((tab === "summary" || tab === "qa" || (tab === "text" && trLang !== "orig")) && !keyState.ok) {
+      body.append(buildOnboarding());
+      playSwap();
+      return;
+    }
+
+    if (tab === "summary") {
+      const sbar = getSumBar();
+      const wasHidden = sub.style.display === "none" || sub.firstChild !== sbar.node;
+      if (sub.firstChild !== sbar.node || sub.childNodes.length !== 1) sub.replaceChildren(sbar.node);
+      sub.style.display = "";
+      sbar.sync(wasHidden);
+      const entry = sumStore[sumMode];
+      const doc = el("div", "yta-doc");
+      if (!transcript && transcriptError && !pending.summary) {
+        doc.append(el("div", "yta-notice", t("noCapsBanner")));
+      }
+      if (pending.summary) {
+        doc.classList.add("live");
+        if (summaryLive) paintLive(doc, summaryLive);
+        else doc.append(waitEl("waitSummary", pending.summary));
+      } else {
+        if (summaryError) doc.append(errBox(summaryError));
+        if (entry && entry.text) {
+          renderRich(doc, entry.text);
+          if (entry.sources && entry.sources.length) {
+            const src = el("div", "yta-src");
+            src.append(el("span", null, t("sources") + ": "));
+            entry.sources.forEach((s) => {
+              const a = el("a", null, s.title || hostOf(s.uri));
+              a.href = s.uri; a.target = "_blank"; a.rel = "noopener noreferrer";
+              src.append(a);
+            });
+            doc.append(src);
+          }
+          const act = el("div", "yta-actrow");
+          if (entry.model || entry.nativeVideo) act.append(el("span", "yta-modeltag", (entry.nativeVideo ? "🎥 " : "") + (entry.model || "")));
+          const exp = el("button", "yta-copy");
+          exp.title = t("exportMd");
+          exp.append(icon("download", 14));
+          exp.onclick = () => exportMarkdown("summary");
+          act.append(exp, copyBtn(() => entry.text));
+          doc.append(act);
+        } else if (!summaryError) {
+          const emptyKey = { summary: "summaryEmpty", chapters: "emptyChapters", factcheck: "emptyFact", study: "emptyStudy" }[sumMode];
+          doc.append(el("div", "yta-empty", t(emptyKey)));
+        }
+      }
+      body.append(doc);
+      if (pending.summary) {
+        const stopB = el("button", "yta-primary ghost yta-stopbtn", t("stopT"));
+        stopB.prepend(icon("stop", 15));
+        stopB.onclick = cancelSummary;
+        foot.append(stopB);
+      } else {
+        const genKey = { summary: "genSummary", chapters: "genChapters", factcheck: "genFact", study: "genStudy" }[sumMode];
+        const b = el("button", "yta-primary" + (entry && entry.text ? " ghost" : ""), entry && entry.text ? t("regen") : t(genKey));
+        b.onclick = runSummary;
+        foot.append(b);
+      }
+    }
+
+    if (tab === "text") {
+      const blocks = getBlocks();
+      const bar = getTrBar();
+      const wasHidden = sub.style.display === "none" || sub.firstChild !== bar.node;
+      // Qidiruv va sinxronizatsiya qatori
+      const tsRow = el("div", "yta-tsearch");
+      const sBox = el("div", "yta-tsbox");
+      sBox.append(icon("search", 14));
+      const sIn = el("input", "yta-tsin");
+      sIn.type = "text"; sIn.placeholder = t("trSearchPh"); sIn.value = trQuery;
+      const sCnt = el("span", "yta-tscnt");
+      const sClr = el("button", "yta-tsclr");
+      sClr.append(icon("x", 12));
+      sClr.style.display = trQuery ? "" : "none";
+      sBox.append(sIn, sCnt, sClr);
+      const followBtn = el("button", "yta-ib yta-tsb" + (trAutoFollow ? " on" : ""));
+      followBtn.append(icon("target", 16));
+      followBtn.title = t("trFollow");
+      followBtn.onclick = () => {
+        trAutoFollow = !trAutoFollow;
+        followBtn.classList.toggle("on", trAutoFollow);
+        if (trAutoFollow) { lastCurRow = null; syncTranscriptLine(); }
+      };
+      const ccBtn = el("button", "yta-ib yta-tsb yta-ccbtn" + (capMode !== "off" ? " on" : ""));
+      ccBtn.append(icon("cc", 16));
+      if (capMode === "bi") ccBtn.append(el("span", "yta-ccbadge", "2"));
+      ccBtn.title = `${t("capMode")}: ${{ off: t("capOff"), tr: t("capTr"), bi: t("capBi") }[capMode]}`;
+      ccBtn.onclick = () => {
+        capMode = capMode === "off" ? "tr" : capMode === "tr" ? "bi" : "off";
+        save({ capMode });
+        ensureOverlayTranslation();
+        updateCapOverlay();
+        settingsUI && settingsUI.sync();
+        render();
+      };
+      if (captionTracks.length > 1) {
+        const tSel = el("select", "yta-tracksel");
+        tSel.title = t("trackPick");
+        captionTracks.forEach((tr, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          const lbl = tr.name?.simpleText || tr.name?.runs?.map((r) => r.text).join("") || tr.languageCode || `Track ${idx + 1}`;
+          opt.textContent = lbl + (tr.kind === "asr" ? " (auto)" : "");
+          if (idx === activeTrackIdx) opt.selected = true;
+          tSel.append(opt);
+        });
+        tSel.onchange = () => switchCaptionTrack(Number(tSel.value));
+        tsRow.append(sBox, tSel, followBtn, ccBtn);
+      } else {
+        tsRow.append(sBox, followBtn, ccBtn);
+      }
+      sub.replaceChildren(bar.node, tsRow);
+      sub.style.display = "";
+      bar.sync(wasHidden);
+      if (trLang !== "orig") {
+        const st = trStore[trLang];
+        if (trPending === trLang) {
+          const pw = el("div", "yta-wait yta-trwait");
+          const stopTr = el("button", "yta-retry", t("stopT"));
+          stopTr.onclick = cancelTranslate;
+          pw.append(spinner(15), el("span", "yta-wt", t("trProgress").replace("{i}", String(trProg.i)).replace("{n}", String(trProg.n))), stopTr);
+          body.append(pw);
+        } else if (!st || !st.done) {
+          body.append(el("div", "yta-hint yta-pad", t("trWarn").replace("{n}", String(trChunks(blocks).length))));
+        }
+        if (trError) {
+          body.append(errBox(trError));
+          const rb = el("button", "yta-wide", t("trRetry"));
+          rb.onclick = () => runTranslate(trLang);
+          body.append(rb);
+        }
+      }
+      const listBox = el("div", "yta-trlist");
+      body.append(listBox);
+      paintTranscriptRows(listBox, sCnt);
+      sIn.oninput = () => {
+        trQuery = sIn.value;
+        sClr.style.display = trQuery ? "" : "none";
+        paintTranscriptRows(listBox, sCnt);
+      };
+      sIn.onkeydown = (e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") { trQuery = ""; sIn.value = ""; sClr.style.display = "none"; paintTranscriptRows(listBox, sCnt); }
+      };
+      sClr.onclick = () => { trQuery = ""; sIn.value = ""; sClr.style.display = "none"; paintTranscriptRows(listBox, sCnt); sIn.focus(); };
+    }
+
+    if (tab === "qa") {
+      body.append(chatNodes());
+      let strip = null;
+      // Biriktirilgan kadrlar tasmasi (ko'p kadrli Vision)
+      if (attachedFrames.length) {
+        strip = el("div", "yta-frames");
+        attachedFrames.forEach((f, idx) => {
+          const item = el("div", "yta-fthumb");
+          const img = document.createElement("img");
+          img.src = f.thumb || `data:${f.mimeType};base64,${f.data}`;
+          const ts = el("span", "yta-fts", f.at);
+          const rm = el("button", "yta-frm");
+          rm.append(icon("x", 10));
+          rm.onclick = () => { attachedFrames.splice(idx, 1); render(); };
+          item.append(img, ts, rm);
+          strip.append(item);
+        });
+      }
+      const toolbar = el("div", "yta-toolbar");
+      const globe = el("button", "yta-ib yta-tb yta-globe" + (useSearch ? " on" : ""));
+      globe.append(icon("globe", 17));
+      globe.title = useSearch ? t("searchOn") : t("searchOff");
+      globe.onclick = () => {
+        useSearch = !useSearch;
+        save({ useSearch });
+        globe.classList.toggle("on", useSearch);
+        if (anim) { globe.classList.remove("spin"); void globe.offsetWidth; globe.classList.add("spin"); }
+        globe.title = useSearch ? t("searchOn") : t("searchOff");
+        settingsUI && settingsUI.sync();
+      };
+      const visionBtn = el("button", "yta-ib yta-tb yta-vision" + (useVision ? " on" : ""));
+      visionBtn.append(icon("eye", 17));
+      visionBtn.title = useVision ? t("visionOn") : t("visionOff");
+      visionBtn.onclick = () => {
+        useVision = !useVision;
+        save({ useVision });
+        visionBtn.classList.toggle("on", useVision);
+        visionBtn.title = useVision ? t("visionOn") : t("visionOff");
+        settingsUI && settingsUI.sync();
+      };
+      const camBtn = el("button", "yta-ib yta-tb yta-cam" + (attachedFrames.length ? " on" : ""));
+      camBtn.append(icon("camera", 17));
+      if (attachedFrames.length) camBtn.append(el("span", "yta-ccbadge", String(attachedFrames.length)));
+      camBtn.title = t("pinFrame");
+      camBtn.onclick = () => {
+        if (attachedFrames.length >= 4) { showToast(t("pinMax"), "back"); return; }
+        const f = captureFrame(true);
+        if (!f) { showToast(t("pinFail"), "back"); return; }
+        attachedFrames.push(f);
+        render();
+      };
+      const comBtn = el("button", "yta-ib yta-tb yta-com" + (useComments ? " on" : ""));
+      comBtn.append(icon("comment", 17));
+      comBtn.title = useComments ? t("commentsOn") : t("commentsOff");
+      comBtn.onclick = () => {
+        useComments = !useComments;
+        save({ useComments });
+        comBtn.classList.toggle("on", useComments);
+        comBtn.title = useComments ? t("commentsOn") : t("commentsOff");
+      };
+      const expBtn = el("button", "yta-ib yta-tb");
+      expBtn.append(icon("download", 17));
+      expBtn.title = t("exportMd");
+      expBtn.disabled = !chat.length;
+      expBtn.onclick = () => exportMarkdown("qa");
+      const trash = el("button", "yta-ib yta-tb");
+      trash.append(icon("trash", 17));
+      trash.title = t("clearChat");
+      trash.disabled = !!pending.qa || !chat.length;
+      trash.onclick = () => {
+        const items = anim ? [...body.querySelectorAll(".yta-bubble, .yta-err, .yta-followups")] : [];
+        const done = () => { chat = []; renderedLen = 0; saveChat(getVideoId()); render(); };
+        if (!items.length) return done();
+        items.forEach((b, i) => { b.style.animation = `yta-out .38s var(--ios) ${i * 45}ms both`; });
+        trash.disabled = true;
+        setTimeout(done, 380 + items.length * 45);
+      };
+      toolbar.append(globe, visionBtn, camBtn, comBtn, el("span", "yta-grow"), expBtn, trash);
+
+      const comp = el("div", "yta-composer");
+      const ta = el("textarea");
+      ta.placeholder = t("askPh");
+      ta.rows = 1;
+      ta.value = draft;
+      const fitTa = () => {
+        ta.style.height = "auto";
+        ta.style.height = clamp(ta.scrollHeight, 40, 150) + "px";
+      };
+      ta.oninput = () => {
+        draft = ta.value;
+        fitTa();
+        send.classList.toggle("ready", !!draft.trim() && !pending.qa);
+      };
+      if (draft) requestAnimationFrame(fitTa);
+      const send = el("button", "yta-send");
+      if (sendFlash) {
+        const arrow = icon("up", 20);
+        arrow.classList.add("yta-fly");
+        const stp = icon("stop", 18);
+        stp.classList.add("yta-popin", "yta-stopi");
+        send.append(arrow, stp);
+        sendFlash = false;
+      } else if (pending.qa) {
+        const stp = icon("stop", 18);
+        stp.classList.add("yta-stopi");
+        send.append(stp);
+      } else send.append(icon("up", 20));
+      send.classList.toggle("stop", !!pending.qa);
+      send.classList.toggle("ready", !!draft.trim() && !pending.qa);
+      if (pending.qa) send.title = t("stopT");
+      const go = () => {
+        if (pending.qa) return;
+        const q = ta.value.trim();
+        if (!q) return;
+        const r = ta.getBoundingClientRect();
+        sendFrom = { left: r.left, right: r.right, top: r.top, height: r.height };
+        runQuestion(q);
+      };
+      send.onclick = () => (pending.qa ? cancelQuestion() : go());
+      ta.onkeydown = (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); }
+      };
+      comp.append(ta, send);
+      foot.append(getModesRow());
+      if (strip) foot.append(strip);
+      foot.append(toolbar, comp);
+      if (!pending.qa) setTimeout(() => ta.focus(), 0);
+    }
+
+    if (tab === "qa") {
+      const users = body.querySelectorAll(".yta-bubble.user");
+      const lastU = users[users.length - 1];
+      const target = lastU ? Math.max(0, lastU.offsetTop - 14) : 0;
+      // Yangi javob qo'shilganda eski joydan yangi joyga silliq aylanadi (yuborish animatsiyasida esa darhol)
+      if (anim && lastTab === "qa" && !swapAnim && !sendFrom && prevTop > 0 && Math.abs(target - prevTop) > 4) {
+        body.scrollTop = Math.min(prevTop, Math.max(0, body.scrollHeight - body.clientHeight));
+        body.scrollTo({ top: target, behavior: "smooth" });
+      } else body.scrollTop = target;
+    } else body.scrollTop = 0;
+    lastTab = tab;
+    playSwap();
+    if (tab === "qa") playFlip();
+  }
+
+  const isOpen = () => panel.classList.contains("open") && !panel.classList.contains("closing");
+  // Panel ikonkadan "sizib chiqadi" (aylana ochilishi + ikonka nuqtasidan kengayish), yopilganda unga "singib ketadi"
+  let panelAnim = null, panelTok = 0;
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function runPanelAnim(opening) {
+    panel.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).forEach((a) => a.cancel());
+    panel.style.transformOrigin = "";
+    panelAnim = null;
+    if (!anim || reducedMotion()) return Promise.resolve();
+    let a;
+    if (animLevel === "soft") {
+      a = panel.animate(
+        opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
+        { duration: opening ? 160 : 120, easing: "ease-out", fill: opening ? "none" : "forwards" }
+      );
+    } else {
+      // Panel ikonka nuqtasidan o'sib chiqadi (bir tekis masshtab + shaffoflik): faqat compositor xossalari, shuning uchun silliq
+      const p = panel.getBoundingClientRect(), bb = btn.getBoundingClientRect();
+      panel.style.transformOrigin = `${(bb.left + bb.width / 2 - p.left).toFixed(1)}px ${(bb.top + bb.height / 2 - p.top).toFixed(1)}px`;
+      a = panel.animate(
+        opening
+          ? [{ opacity: 0, transform: "scale(.72)" }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: "none" }]
+          : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.8)" }],
+        { duration: opening ? 240 : 160, easing: opening ? "cubic-bezier(.2, .9, .25, 1)" : "cubic-bezier(.4, 0, 1, 1)", fill: opening ? "none" : "forwards" }
+      );
+    }
+    panelAnim = a;
+    panel.style.willChange = "transform, opacity";
+    return a.finished.catch(() => {}).then(() => { if (panelAnim === a) { panel.style.willChange = ""; if (opening) panel.style.transformOrigin = ""; } });
+  }
+  async function openPanel(open) {
+    clearTimeout(closeT);
+    btn.classList.toggle("active", open);
+    if (!open) {
+      setDrawer(false);
+      if (!panel.classList.contains("open") || panel.classList.contains("closing")) return;
+      const tok = ++panelTok;
+      panel.classList.add("closing");
+      const done = () => {
+        if (tok !== panelTok) return;
+        panel.classList.remove("open", "closing");
+        panel.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).forEach((a) => a.cancel());
+        panel.style.transformOrigin = "";
+        panel.style.willChange = "";
+        if (anim) { btn.classList.remove("pop"); btn.classList.remove("gulp"); void btn.offsetWidth; btn.classList.add("gulp"); }
+      };
+      closeT = setTimeout(done, 600); // zaxira: animatsiya tugamasa ham panel yopiladi
+      runPanelAnim(false).then(done);
+      return;
+    }
+    panelTok++;
+    panel.classList.remove("closing");
+    panel.classList.add("open");
+    runPanelAnim(true);
+    refreshKeyStatus();
+    swapAnim = false; // tarkib darhol ko'rinadi: ochilishda kutish yo'q
+    tabThumbInstant = true;
+    applyGlow();
+    await loadCached();
+    render();
+    if (getVideoId() && transcript === null && !transcriptError) {
+      await loadTranscript();
+      ensureOverlayTranslation();
+      updateCapOverlay();
+      render();
+    }
+  }
+
+  // Sozlamalar paneli
+  const keyBtn = el("button", "yta-primary ghost");
+  keyBtn.onclick = () => chrome.runtime.sendMessage({ type: "open-options" });
+  sheetFoot.append(keyBtn);
+  function fillSheet() {
+    sheetTitle.replaceChildren(icon("gear", 18), el("span", null, t("settings")));
+    keyBtn.textContent = t("sKey");
+  }
+  function rebuildSettings() {
+    const keep = sheetBody.scrollTop;
+    settingsUI = buildSettings();
+    sheetBody.replaceChildren(settingsUI.root);
+    fillSheet();
+    settingsUI.sync(true);
+    sheetBody.scrollTop = keep;
+  }
+  function setDrawer(open) {
+    if (open === showSettings) return;
+    showSettings = open;
+    if (open) {
+      if (!settingsUI || settingsUI.lang !== lang || !sheetBody.contains(settingsUI.root)) rebuildSettings();
+      else { fillSheet(); settingsUI.sync(true); }
+      sheetBody.scrollTop = 0;
+    }
+    clip.classList.toggle("drawer-open", open);
+    gearBtn.classList.toggle("on", open);
+    if (anim) { gearBtn.classList.remove("press"); void gearBtn.offsetWidth; gearBtn.classList.add("press"); }
+  }
+  panel.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && showSettings) { e.stopPropagation(); setDrawer(false); }
+  });
+
+  // Tugma YouTube pleyeri ichida bo'lsa, pleyerga bosish o'tib ketmasin
+  ["click", "dblclick", "mousedown", "pointerdown", "mouseup", "pointerup"].forEach((ev) =>
+    btn.addEventListener(ev, (e) => e.stopPropagation())
+  );
+  btn.onclick = () => {
+    if (anim) { btn.classList.remove("gulp"); btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
+    openPanel(!isOpen());
+    btn.blur();
+  };
+  xBtn.onclick = () => openPanel(false);
+  gearBtn.onclick = () => setDrawer(!showSettings);
+  scrim.onclick = () => setDrawer(false);
+  sheetClose.onclick = () => setDrawer(false);
+  tabBtns.forEach((b) => (b.onclick = () => {
+    const ni = ["summary", "qa", "text"].indexOf(b.dataset.tab);
+    swapDir = ni >= tabIdx ? "fwd" : "back";
+    tabIdx = ni;
+    tab = b.dataset.tab;
+    swapAnim = true;
+    render();
+  }));
+
+  // Interfeys o'lchamini qo'lda o'zgartirish: panelning burchagidagi tutqichni tortish
+  grip.addEventListener("dblclick", () => {
+    panelW = 0; panelH = 0;
+    applyPanelSize();
+    save({ panelW: 0, panelH: 0 });
+  });
+  grip.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r = panel.getBoundingClientRect();
+    const st = { x: e.clientX, y: e.clientY, w: r.width, h: r.height };
+    const fromRight = placement === "classic" || placement === "br" || placement === "tr"; // o'ngga mahkamlangan
+    const fromBottom = placement === "classic" || placement === "br" || placement === "bl"; // pastga mahkamlangan
+    grip.setPointerCapture(e.pointerId);
+    panel.classList.add("resizing");
+    sizeBadge.classList.add("show");
+    const move = (ev) => {
+      const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
+      panelW = Math.round(clamp(st.w + (fromRight ? -dx : dx), PANEL_MIN.w, Math.max(PANEL_MIN.w, innerWidth - 32)));
+      panelH = Math.round(clamp(st.h + (fromBottom ? -dy : dy), PANEL_MIN.h, Math.max(PANEL_MIN.h, innerHeight - 92)));
+      applyPanelSize();
+      sizeBadge.textContent = `${panelW || PANEL_DEF.w} × ${panelH || PANEL_DEF.h}`;
+    };
+    const up = () => {
+      sizeBadge.classList.remove("show");
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", up);
+      panel.classList.remove("resizing");
+      save({ panelW, panelH });
+      settingsUI && settingsUI.sync();
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", up);
+  });
+  // O'lcham yoki ko'rinish o'zgarganda sirpanuvchi thumb'lar joyini qayta hisoblaydi
+  new ResizeObserver(() => {
+    if (!panel.classList.contains("open")) return;
+    placeTabThumb(true);
+    settingsUI && settingsUI.sync(true);
+    if (sumBarCache) sumBarCache.ctl.sync(true);
+    if (trBarCache) trBarCache.ctl.sync(true);
+  }).observe(panel);
+
+  // ---------- Video tezligi: tugmalar va suzuvchi tablo ----------
+  const KEYDEF = {
+    up: { c: "BracketRight", k: "]", m: 0 },
+    down: { c: "BracketLeft", k: "[", m: 0 },
+    preset: { c: "Backslash", k: "\\", m: 0 },
+    normal: { c: "Equal", k: "=", m: 0 },
+    fwd: { c: "Quote", k: "'", m: 0 },
+    back: { c: "Semicolon", k: ";", m: 0 },
+    loop: null,
+  };
+  let spdStep = 0.1, spdPreset = 2, skipFwd = 2, skipBack = 2;
+  let hudOn = true, hudMode = "full", hudPos = null, hudEditOpen = false; // hudMode: full | mini | pill
+  let hudColor = "";
+  let hudScale = 1, hudFs = 26, hudStyle = "glass", hudFont = "", hudXSign = "×", hudDec = ".";
+  const HUD_STYLES = [["glass", "hsGlass"], ["light", "hsLight"], ["solid", "hsSolid"], ["text", "hsText"], ["neon", "hsNeon"]];
+  let keys = JSON.parse(JSON.stringify(KEYDEF));
+  let capturing = null; // hozir tugma biriktirilayotgan amal
+
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const fmtRate = (r) => String(+round2(r).toFixed(2));
+  const curRate = () => { const v = getVideoEl(); return v ? v.playbackRate : 1; };
+
+  // Video ustida qisqa vaqt ko'rinadigan "toast" (YouTube'ning o'ziniki kabi)
+  toast = el("div");
+  toast.id = "yta-toast";
+  let toastT = 0;
+  // Son + "×" alohida spanlarda: bir xil shrift, to'g'ri o'lcham va vertikal tekislash
+  function setRateNode(node, r) {
+    const n = fmtRate(r).replace(".", hudDec);
+    let a = node.querySelector(".yta-n"), x = node.querySelector(".yta-xm");
+    if (!a || !x) {
+      node.replaceChildren();
+      a = el("span", "yta-n");
+      x = el("span", "yta-xm");
+      node.append(a, x);
+    }
+    if (a.textContent !== n) {
+      a.textContent = n;
+      if (anim) { node.classList.remove("tick"); void node.offsetWidth; node.classList.add("tick"); }
+    }
+    x.textContent = hudXSign;
+    x.dataset.s = hudXSign === "×" ? "m" : "x";
+  }
+  const rateStr = (r) => fmtRate(r).replace(".", hudDec) + hudXSign;
+  // Toast kadrga birlashtirib chiziladi: tez-tez bosilganda (ushlab turish, 600 ta bosish) majburiy qayta hisoblash yo'q
+  let toastReq = null, toastRaf = 0;
+  function showToast(text, kind, rate) {
+    if (!getVideoEl()) return;
+    toastReq = { text, kind, rate };
+    if (!toastRaf) toastRaf = requestAnimationFrame(() => { toastRaf = 0; paintToast(toastReq); });
+  }
+  function paintToast({ text, kind, rate }) {
+    if (!getVideoEl()) return;
+    placeHud();
+    if (rate !== undefined) setRateNode(toast, rate);
+    else toast.textContent = text;
+    toast.dataset.kind = kind || "rate";
+    if (!toast.classList.contains("show")) toast.classList.add("show");
+    else if (anim) { toast.classList.remove("show"); void toast.offsetWidth; toast.classList.add("show"); } // faqat allaqachon ko'rinib turgan bo'lsa, animatsiya qayta boshlanadi
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toast.classList.remove("show"), 900);
+  }
+  // Kanal bo'yicha tezlikni eslab qolish
+  function currentChannelKey() {
+    const a = document.querySelector("ytd-video-owner-renderer #channel-name a, #owner #channel-name a, ytd-reel-player-header-renderer #channel-name a");
+    const raw = (a && (a.getAttribute("href") || a.textContent)) || (videoMeta && videoMeta.author) || "";
+    return raw.trim().toLowerCase().slice(0, 80);
+  }
+  let chSaveT = 0;
+  function rememberChannelSpeed(r) {
+    if (!chSpeedOn) return;
+    const ch = currentChannelKey();
+    if (!ch) return;
+    const next = { ...chSpeeds };
+    delete next[ch];
+    next[ch] = r;
+    const ks = Object.keys(next);
+    if (ks.length > 100) ks.slice(0, ks.length - 100).forEach((k) => delete next[k]);
+    chSpeeds = next;
+    clearTimeout(chSaveT);
+    chSaveT = setTimeout(() => save({ chSpeeds }), 400);
+  }
+  let appliedChVid = "";
+  function applyChannelSpeed() {
+    if (!chSpeedOn) return;
+    const vid = getVideoId();
+    if (!vid || appliedChVid === vid) return;
+    const ch = currentChannelKey();
+    const v = getVideoEl();
+    if (!ch || !v) return;
+    appliedChVid = vid;
+    const saved = chSpeeds[ch];
+    if (typeof saved === "number" && isFinite(saved) && Math.abs(v.playbackRate - saved) > 0.005) {
+      setRate(saved, false, false, true);
+    }
+  }
+  // Buyruq (tugma) ham, tablo (qo'lda) ham BIR xil yo'ldan o'tadi: setRate. "Asosiy tezlik" (baseRate) har qo'lda/buyruq o'zgarishida yangilanadi,
+  // "doimiy tezlik" esa vaqtinchalik (bosilganda yoqiladi, qayta bosilsa asosiy tezlikka qaytadi).
+  let baseRate = 1, lastSet = { r: 0, t: 0 }, enforceN = 0;
+  function setRate(r, quiet, isPreset, skipChSave) {
+    const v = getVideoEl();
+    if (!v) return;
+    const nr = clamp(round2(r), 0.1, 16);
+    lastSet = { r: nr, t: Date.now() };
+    enforceN = 0;
+    try { v.playbackRate = nr; } catch (_) { /* qo'llab-quvvatlanmaydigan qiymat */ }
+    if (!isPreset) {
+      baseRate = nr;
+      if (!skipChSave) rememberChannelSpeed(nr);
+    }
+    if (!quiet) showToast(null, "rate", nr);
+    refreshRate();
+  }
+  // Yengil yangilash (raqam, slayder, belgilar): har tugma bosilganda; og'ir updateHud faqat sozlama o'zgarganda/davriy
+  let rateRaf = 0;
+  function refreshRate() {
+    if (rateRaf) return;
+    rateRaf = requestAnimationFrame(() => { rateRaf = 0; paintRate(); });
+  }
+  function paintRate() {
+    if (!hud.classList.contains("show")) { if (hudOn) updateHud(); return; }
+    const r = curRate();
+    if (hudVal.isConnected) setRateNode(hudVal, r);
+    const rr = clamp(r, 0.25, 4);
+    if (hudRange.value !== String(rr)) hudRange.value = String(rr);
+    hudRange.style.setProperty("--p", ((rr - 0.25) / 3.75) * 100 + "%");
+    hNorm.b.classList.toggle("cur", Math.abs(r - 1) < 0.005);
+    hPre.b.classList.toggle("cur", Math.abs(r - spdPreset) < 0.005);
+  }
+  // "×" raqamning vertikal markaziga, "x" harfi esa raqam bilan bir baselinega tushadi (shriftga qarab canvas orqali o'lchanadi)
+  const signCache = new Map();
+  function alignSign() {
+    const src = hudVal.isConnected ? hudVal : hud.querySelector(".yta-hud-box");
+    const fam = getComputedStyle(src).fontFamily;
+    const key = fam + "|" + hudXSign;
+    let dy = signCache.get(key);
+    if (dy === undefined) {
+      dy = 0;
+      if (hudXSign === "×") {
+        try {
+          const cx = document.createElement("canvas").getContext("2d");
+          cx.font = `700 100px ${fam}`;
+          const d = cx.measureText("0123456789");
+          cx.font = `700 80px ${fam}`;
+          const x = cx.measureText("×");
+          dy = ((d.actualBoundingBoxAscent - d.actualBoundingBoxDescent) / 2 - (x.actualBoundingBoxAscent - x.actualBoundingBoxDescent) / 2) / 80;
+        } catch (_) { dy = 0.08; }
+      }
+      signCache.set(key, dy);
+    }
+    hud.style.setProperty("--xdy", dy.toFixed(3));
+    toast.style.setProperty("--xdy", dy.toFixed(3));
+  }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => { signCache.clear(); alignSign(); });
+  function skipBy(sec) {
+    const v = getVideoEl();
+    if (!v) return;
+    const d = isFinite(v.duration) ? v.duration : Infinity;
+    v.currentTime = clamp(v.currentTime + sec, 0, d);
+    showToast((sec > 0 ? "+" : "−") + fmtRate(Math.abs(sec)) + " s", sec > 0 ? "fwd" : "back");
+  }
+  // A-B takrorlash (Loop): 1-bosish A, 2-bosish B va yoqish, 3-bosish o'chirish
+  function clearLoop(quiet) {
+    loopA = null; loopB = null;
+    if (!quiet) showToast(t("loopOff"), "back");
+    updateHud();
+  }
+  function toggleLoop() {
+    const v = getVideoEl();
+    if (!v) return;
+    if (loopA === null) {
+      loopA = v.currentTime;
+      showToast(`A: ${fmt(loopA)}`, "fwd");
+    } else if (loopB === null) {
+      let a = loopA, b = v.currentTime;
+      if (Math.abs(b - a) < 0.5) { clearLoop(); return; }
+      if (b < a) { [a, b] = [b, a]; }
+      loopA = a; loopB = b;
+      v.currentTime = loopA;
+      showToast(`A–B: ${fmt(loopA)}–${fmt(loopB)}`, "fwd");
+    } else {
+      clearLoop();
+      return;
+    }
+    updateHud();
+  }
+  const ACTIONS = {
+    up: () => setRate(curRate() + spdStep),
+    down: () => setRate(curRate() - spdStep),
+    preset: () => {
+      // Doimiy tezlik almashinuvchi: birinchi bosish -> shu tezlik, qayta bosish -> oldingi (asosiy) tezlikka qaytish
+      const r = curRate();
+      if (Math.abs(r - spdPreset) < 0.005) setRate(Math.abs(baseRate - spdPreset) < 0.005 ? 1 : baseRate);
+      else { baseRate = r; setRate(spdPreset, false, true); }
+    },
+    normal: () => setRate(1),
+    fwd: () => skipBy(skipFwd),
+    back: () => skipBy(-skipBack),
+    loop: () => toggleLoop(),
+  };
+
+  // Tugma birikmalari: e.code bo'yicha (klaviatura tilidan mustaqil) + modifikatorlar
+  const MOD_CODES = new Set(["ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight"]);
+  const modMask = (e) => (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+  const keyLabel = (e) => ({ " ": "Space", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" }[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key));
+  const fmtKey = (b) => (b ? (b.m & 1 ? "Ctrl+" : "") + (b.m & 2 ? "Alt+" : "") + (b.m & 4 ? "Shift+" : "") + (b.m & 8 ? "⌘+" : "") + b.k : "");
+  const isTypingTarget = (e) => {
+    const t0 = (e.composedPath && e.composedPath()[0]) || e.target;
+    return !!t0 && (t0.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t0.tagName || ""));
+  };
+  function startCapture(name) { capturing = name; settingsUI && settingsUI.sync(); }
+  function endCapture() { capturing = null; settingsUI && settingsUI.sync(); updateHud(); }
+  function handleCapture(e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (MOD_CODES.has(e.code)) return; // faqat modifikator: asosiy tugmani kutamiz
+    const name = capturing;
+    if (e.code === "Escape") return endCapture();
+    if (e.code === "Backspace" || e.code === "Delete") keys[name] = null;
+    else {
+      const b = { c: e.code, k: keyLabel(e), m: modMask(e) };
+      // Bir tugma ikki amalda bo'lmasin: eskisidan olib tashlanadi
+      Object.keys(keys).forEach((n) => { if (n !== name && keys[n] && keys[n].c === b.c && keys[n].m === b.m) keys[n] = null; });
+      keys[name] = b;
+    }
+    save({ keys });
+    endCapture();
+  }
+  // Capture fazasida: YouTube'ning o'z tugmalaridan oldin ishlaydi (biriktirilgan tugma YouTube'dagidan ustun)
+  window.addEventListener("keydown", (e) => {
+    if (capturing) return handleCapture(e);
+    if (e.isComposing || isTypingTarget(e) || !getVideoId() || !getVideoEl()) return;
+    const m = modMask(e);
+    for (const name of Object.keys(ACTIONS)) {
+      const b = keys[name];
+      if (b && b.c === e.code && b.m === m) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        ACTIONS[name]();
+        return;
+      }
+    }
+  }, true);
+  document.addEventListener("pointerdown", (e) => {
+    if (capturing && !(e.target.closest && e.target.closest(".yta-keycap"))) endCapture();
+  }, true);
+
+  // Suzuvchi tezlik tabloi
+  function numField(get, set, o) {
+    const w = el("label", "yta-num");
+    const inp = el("input");
+    inp.type = "number"; inp.min = String(o.min); inp.max = String(o.max); inp.step = String(o.step);
+    const sync = () => { if (document.activeElement !== inp) inp.value = String(+get().toFixed(2)); };
+    inp.onchange = () => {
+      const v = parseFloat(inp.value);
+      if (isFinite(v)) set(clamp(v, o.min, o.max));
+      sync();
+      updateHud();
+    };
+    inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") inp.blur(); };
+    w.append(inp);
+    if (o.unit) w.append(el("span", null, o.unit));
+    return { node: w, sync };
+  }
+  // Bosib turilsa takrorlanadi (tez sozlash); klaviatura (Enter/Space) bilan ham ishlaydi
+  function holdable(b, fn) {
+    let t1 = 0, t2 = 0;
+    const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = 0; };
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      fn();
+      stop();
+      t1 = setTimeout(() => { t2 = setInterval(fn, 85); }, 380);
+    });
+    ["pointerup", "pointerleave", "pointercancel", "blur"].forEach((ev) => b.addEventListener(ev, stop));
+    b.onclick = (e) => { if (e.detail === 0) fn(); };
+  }
+  function hb(ico, onClick, label, hold) {
+    const b = el("button", "yta-hb");
+    if (ico) b.append(icon(ico, 16));
+    const lab = el("span", "yta-hbl", label || "");
+    const kb = el("kbd");
+    b.append(lab, kb);
+    if (hold) holdable(b, onClick);
+    else b.onclick = onClick;
+    return { b, lab, kb };
+  }
+  hud = el("div");
+  hud.id = "yta-hud";
+  const hudBox = el("div", "yta-hud-box");
+  const hudDrag = el("div", "yta-hud-drag");
+  hudDrag.append(icon("dots", 14));
+  const hudVal = el("button", "yta-hud-val");
+  const hib = (ico, onClick, cls, hold) => {
+    const b = el("button", "yta-hib" + (cls ? " " + cls : ""));
+    b.append(icon(ico, 14));
+    if (hold) holdable(b, onClick);
+    else b.onclick = onClick;
+    return b;
+  };
+  const hudStDown = hib("minus", () => ACTIONS.down(), "st", true);
+  const hudStUp = hib("plus", () => ACTIONS.up(), "st", true);
+  const hudLoopBtn = hib("repeat", () => toggleLoop(), "lp");
+  const hudEditBtn = hib("pencil", () => { hudEditOpen = !hudEditOpen; updateHud(); }, "ed");
+  const hudModeBtn = hib("shrink", () => {
+    hudMode = hudMode === "full" ? "mini" : hudMode === "mini" ? "pill" : "full";
+    save({ hudMode });
+    updateHud();
+    settingsUI && settingsUI.sync();
+  });
+  const hudCloseBtn = hib("x", () => { hudOn = false; save({ hudOn }); updateHud(); settingsUI && settingsUI.sync(); });
+  const hudHead = el("div", "yta-hud-head");
+  hudHead.append(hudDrag, hudVal, el("span", "yta-grow"), hudStDown, hudStUp, hudLoopBtn, hudEditBtn, hudModeBtn, hudCloseBtn);
+  const hudRange = el("input", "yta-hud-range");
+  hudRange.type = "range"; hudRange.min = "0.25"; hudRange.max = "4"; hudRange.step = "0.05";
+  hudRange.oninput = () => setRate(parseFloat(hudRange.value), true);
+  const hDown = hb("minus", ACTIONS.down, "", true), hUp = hb("plus", ACTIONS.up, "", true);
+  const hudRow1 = el("div", "yta-hud-row");
+  hudRow1.append(hDown.b, hudRange, hUp.b);
+  const hBack = hb("rew", ACTIONS.back), hNorm = hb(null, ACTIONS.normal), hPre = hb(null, ACTIONS.preset), hFwd = hb("fwd", ACTIONS.fwd);
+  const hudRow2 = el("div", "yta-hud-row act");
+  hudRow2.append(hBack.b, hNorm.b, hPre.b, hFwd.b);
+  const hudLoopBar = el("div", "yta-hud-loop");
+  const hudLoopTxt = el("span", "yta-hud-looptxt");
+  const hudLoopX = hib("x", () => clearLoop(), "lpx");
+  hudLoopBar.append(icon("repeat", 12), hudLoopTxt, hudLoopX);
+  const hudFields = [
+    ["spStep", numField(() => spdStep, (v) => { spdStep = v; save({ spdStep }); }, { min: 0.01, max: 2, step: 0.01 })],
+    ["spPreset", numField(() => spdPreset, (v) => { spdPreset = v; save({ spdPreset }); }, { min: 0.1, max: 16, step: 0.05, unit: "×" })],
+    ["spBack", numField(() => skipBack, (v) => { skipBack = v; save({ skipBack }); }, { min: 0.1, max: 600, step: 0.1, unit: "s" })],
+    ["spFwd", numField(() => skipFwd, (v) => { skipFwd = v; save({ skipFwd }); }, { min: 0.1, max: 600, step: 0.1, unit: "s" })],
+  ];
+  const hudEdit = el("div", "yta-collapse");
+  const hudEditIn = el("div", "yta-hud-edit");
+  hudFields.forEach(([key, f]) => { const c = el("div", "yta-hud-f"); c.append(el("span", null, ""), f.node); c.dataset.k = key; hudEditIn.append(c); });
+  hudEdit.append(hudEditIn);
+  const hudRs = el("div", "yta-hud-rs");
+  hudRs.append(icon("grip", 12));
+  hudBox.append(hudHead, hudRow1, hudRow2, hudLoopBar, hudEdit, hudRs);
+  hud.append(hudBox);
+  document.documentElement.append(hud, toast);
+
+  // Tablo YT Assistant ikonkasi kabi videoning o'zida (#movie_player ichida) turadi va burchakka biriktiriladi:
+  // pleyer o'lchami, teatr/to'liq ekran rejimi o'zgarganda ham joyida qoladi.
+  const HUD_CORNERS = ["tl", "tr", "bl", "br"];
+  const hudPresetPos = (a) => ({ a, x: 14, y: a[0] === "b" ? 72 : 14 }); // pastda boshqaruv paneli ustida
+  const defaultHudPos = () => hudPresetPos(placement === "tl" ? "tr" : "tl");
+  const hudPosOrDef = () => hudPos || defaultHudPos();
+  function placeHud() {
+    const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player");
+    const host = player || document.documentElement;
+    const where = player ? "player" : "page";
+    hud.dataset.where = where;
+    toast.dataset.where = where;
+    if (hud.parentElement !== host) host.append(hud);
+    if (toast.parentElement !== host) host.append(toast);
+  }
+  function applyHudPos() {
+    const p = hudPosOrDef();
+    const a = HUD_CORNERS.includes(p.a) ? p.a : "tl";
+    const st = hud.style;
+    st.left = st.right = st.top = st.bottom = "auto";
+    st[a[1] === "l" ? "left" : "right"] = Math.max(0, p.x) + "px";
+    st[a[0] === "t" ? "top" : "bottom"] = Math.max(0, p.y) + "px";
+  }
+  // Tablo pleyer chegarasidan chiqib ketmasligi uchun (kichik pleyer, teatr rejimi)
+  function clampHud() {
+    const host = hud.parentElement;
+    if (!host || host === document.documentElement || !hud.classList.contains("show")) return;
+    const pr = host.getBoundingClientRect(), hr = hud.getBoundingClientRect();
+    if (!pr.width || !hr.width) return;
+    const p = { ...hudPosOrDef() };
+    const over = (side, v) => Math.max(0, v);
+    const dx = p.a[1] === "l" ? hr.right - pr.right : pr.left - hr.left;
+    const dy = p.a[0] === "t" ? hr.bottom - pr.bottom : pr.top - hr.top;
+    if (dx > 0 || dy > 0) {
+      p.x = Math.max(0, p.x - over("x", dx));
+      p.y = Math.max(0, p.y - over("y", dy));
+      const st = hud.style;
+      st[p.a[1] === "l" ? "left" : "right"] = p.x + "px";
+      st[p.a[0] === "t" ? "top" : "bottom"] = p.y + "px";
+    }
+  }
+  // Tablo ko'rinishi: dizayn, o'lcham, shrift (sozlamalarda o'zgaradi)
+  function applyHudLook() {
+    hud.dataset.hs = hudStyle;
+    hud.dataset.mode = hudMode;
+    hud.style.setProperty("--hs", String(hudScale));
+    hud.style.setProperty("--hfs", hudFs + "px");
+    // Panel rangi: ajratish rangi (+ dizaynga mos fon); "Avto" bo'lsa asosiy ranglarga ergashadi
+    const X = hudColor ? accentHex(hudColor) : "";
+    const hs = hud.style;
+    ["--hbg", "--hfg"].forEach((k) => hs.removeProperty(k));
+    hs.setProperty("--accent", X || panel.style.getPropertyValue("--accent") || ACCENTS.purple);
+    if (X) {
+      if (hudStyle === "glass") hs.setProperty("--hbg", `color-mix(in srgb, ${X} 34%, rgba(18, 18, 26, .82))`);
+      else if (hudStyle === "light") hs.setProperty("--hbg", `color-mix(in srgb, ${X} 16%, rgba(255, 255, 255, .92))`);
+      else if (hudStyle === "solid") { hs.setProperty("--hbg", X); hs.setProperty("--hfg", lumOf(X) > 0.55 ? "#111" : "#fff"); }
+      else if (hudStyle === "text") hs.setProperty("--hfg", X);
+    }
+    alignSign();
+    const f = hudFont && FONTS[hudFont];
+    if (f) { if (f.web) ensureWebFont(hudFont); hud.style.setProperty("--hf", f.stack); toast.style.setProperty("--hf", f.stack); }
+    else { hud.style.removeProperty("--hf"); toast.style.removeProperty("--hf"); }
+  }
+  function updateHud() {
+    hud.dataset.theme = effTheme();
+    applyHudLook();
+    placeHud();
+    // Zaxira: tahrir maydoni yo'qolib qolsa, raqam tugmasini qaytaramiz
+    if (!hudVal.isConnected && !hud.querySelector(".yta-hud-in")) hudHead.insertBefore(hudVal, hudDrag.nextSibling);
+    const show = hudOn && !!getVideoId() && !!getVideoEl();
+    hud.classList.toggle("show", show);
+    hud.classList.toggle("editing", hudEditOpen);
+    hudEdit.classList.toggle("shut", !hudEditOpen || hudMode !== "full");
+    hudEditBtn.classList.toggle("on", hudEditOpen);
+    hudModeBtn.title = hudMode === "full" ? t("hmMini") : hudMode === "mini" ? t("hmPill") : t("hmFull");
+    hudCloseBtn.title = t("hudHide"); hudEditBtn.title = t("hudEdit");
+    hudStDown.title = t("spDown"); hudStUp.title = t("spUp");
+    hudLoopBtn.title = t("loopTip") + (keys.loop ? ` (${fmtKey(keys.loop)})` : "");
+    hudLoopBtn.classList.toggle("on", loopA !== null);
+    hudLoopBar.classList.toggle("show", loopA !== null && hudMode !== "pill");
+    if (loopA !== null) hudLoopTxt.textContent = loopB !== null ? `A ${fmt(loopA)} ⇄ B ${fmt(loopB)}` : `A ${fmt(loopA)} → B…`;
+    if (!show) return;
+    const r = curRate();
+    if (hudVal.isConnected) setRateNode(hudVal, r);
+    const rr = clamp(r, 0.25, 4);
+    hudRange.value = String(rr);
+    hudRange.style.setProperty("--p", ((rr - 0.25) / 3.75) * 100 + "%");
+    hDown.b.title = t("spDown") + (keys.down ? ` (${fmtKey(keys.down)})` : "");
+    hUp.b.title = t("spUp") + (keys.up ? ` (${fmtKey(keys.up)})` : "");
+    hBack.b.title = t("spBack") + (keys.back ? ` (${fmtKey(keys.back)})` : "");
+    hFwd.b.title = t("spFwd") + (keys.fwd ? ` (${fmtKey(keys.fwd)})` : "");
+    hNorm.b.title = t("hudNormal") + (keys.normal ? ` (${fmtKey(keys.normal)})` : "");
+    hPre.b.title = t("spPreset") + (keys.preset ? ` (${fmtKey(keys.preset)})` : "");
+    hBack.lab.textContent = "−" + fmtRate(skipBack) + "s";
+    hFwd.lab.textContent = "+" + fmtRate(skipFwd) + "s";
+    hNorm.lab.textContent = rateStr(1);
+    hPre.lab.textContent = rateStr(spdPreset);
+    [[hBack, "back"], [hFwd, "fwd"], [hNorm, "normal"], [hPre, "preset"]].forEach(([h, n]) => { h.kb.textContent = keys[n] ? fmtKey(keys[n]) : ""; });
+    hNorm.b.classList.toggle("cur", Math.abs(r - 1) < 0.005);
+    hPre.b.classList.toggle("cur", Math.abs(r - spdPreset) < 0.005);
+    hudFields.forEach(([key, f]) => { f.sync(); hudEditIn.querySelector(`[data-k="${key}"] > span`).textContent = t(key); });
+    applyHudPos();
+    clampHud();
+  }
+  // Tezlik qiymatiga bosib, aniq son kiritish
+  let hudDragged = false;
+  hudVal.onclick = () => {
+    if (hudDragged) { hudDragged = false; return; }
+    const inp = el("input", "yta-hud-in");
+    inp.type = "number"; inp.min = "0.1"; inp.max = "16"; inp.step = "0.05";
+    inp.value = String(+curRate().toFixed(2));
+    let closed = false;
+    const end = (apply) => {
+      if (closed) return;
+      closed = true;
+      if (apply) { const v = parseFloat(inp.value); if (isFinite(v)) setRate(v); }
+      inp.replaceWith(hudVal);
+      updateHud();
+    };
+    inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") end(true); else if (e.key === "Escape") end(false); };
+    inp.onblur = () => end(true);
+    hudVal.replaceWith(inp);
+    if (!inp.getClientRects().length) { end(false); return; } // ko'rinmasa, tahrirga kirmaymiz (bo'sh tablo bo'lib qolmasin)
+    inp.focus();
+    inp.select();
+  };
+  let hudScaleSaveT = 0;
+  hud.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    if (e.ctrlKey) { // Ctrl + g'ildirak: tablo o'lchami
+      hudScale = round2(clamp(hudScale * (e.deltaY < 0 ? 1.06 : 0.94), 0.6, 2.4));
+      applyHudLook();
+      clearTimeout(hudScaleSaveT);
+      hudScaleSaveT = setTimeout(() => { save({ hudScale }); settingsUI && settingsUI.sync(); }, 300);
+      return;
+    }
+    (e.deltaY < 0 ? ACTIONS.up : ACTIONS.down)();
+  }, { passive: false });
+  // Sudrash: to'liq/ixcham rejimda sarlavhaning bo'sh joyidan, "faqat tezlik" rejimida butun tabloni ushlab
+  hudBox.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const tg = e.target;
+    if (tg.closest && tg.closest(".yta-hud-rs")) return;
+    const pill = hudMode === "pill";
+    const free = tg.closest && tg.closest(".yta-hud-head") && !tg.closest("button, input");
+    if (!pill && !free) return;
+    if (!(tg.closest && tg.closest("button, input"))) e.preventDefault();
+    const r = hud.getBoundingClientRect();
+    const off = { x: e.clientX - r.left, y: e.clientY - r.top }, start = { x: e.clientX, y: e.clientY };
+    let active = false;
+    const move = (ev) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return;
+        active = true;
+        hudDragged = true;
+        hud.classList.add("dragging");
+      }
+      const host = hud.parentElement;
+      const pr = !host || host === document.documentElement ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight } : host.getBoundingClientRect();
+      const left = clamp(ev.clientX - off.x, pr.left, Math.max(pr.left, pr.right - r.width));
+      const top = clamp(ev.clientY - off.y, pr.top, Math.max(pr.top, pr.bottom - r.height));
+      const a = (top + r.height / 2 - pr.top < pr.height / 2 ? "t" : "b") + (left + r.width / 2 - pr.left < pr.width / 2 ? "l" : "r");
+      hudPos = {
+        a,
+        x: Math.round(a[1] === "l" ? left - pr.left : pr.right - (left + r.width)),
+        y: Math.round(a[0] === "t" ? top - pr.top : pr.bottom - (top + r.height)),
+      };
+      applyHudPos();
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      hud.classList.remove("dragging");
+      if (active) save({ hudPos });
+      setTimeout(() => { hudDragged = false; }, 0);
+    };
+    // window + capture: tez harakatda ko'rsatkich tablodan chiqib ketsa ham, qo'yib yuborish tablo ustida "yutilib" qolsa ham ishlaydi
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+  });
+  hudBox.addEventListener("dblclick", () => {
+    if (hudMode !== "pill") return;
+    hudMode = "full";
+    save({ hudMode });
+    updateHud();
+    settingsUI && settingsUI.sync();
+  });
+  // Qo'lda o'lcham: burchakdagi tutqichni tortish
+  hudRs.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const w0 = hudBox.getBoundingClientRect().width, s0 = hudScale, x0 = e.clientX;
+    hudRs.setPointerCapture(e.pointerId);
+    hud.classList.add("resizing");
+    const move = (ev) => {
+      hudScale = round2(clamp((s0 * (w0 + (ev.clientX - x0))) / w0, 0.6, 2.4));
+      applyHudLook();
+    };
+    const up = () => {
+      hudRs.removeEventListener("pointermove", move);
+      hudRs.removeEventListener("pointerup", up);
+      hudRs.removeEventListener("pointercancel", up);
+      hud.classList.remove("resizing");
+      save({ hudScale });
+      settingsUI && settingsUI.sync();
+    };
+    hudRs.addEventListener("pointermove", move);
+    hudRs.addEventListener("pointerup", up);
+    hudRs.addEventListener("pointercancel", up);
+  });
+  hudRs.addEventListener("dblclick", (e) => { e.stopPropagation(); hudScale = 1; applyHudLook(); save({ hudScale }); settingsUI && settingsUI.sync(); });
+  // Tablo ustidagi bosishlar YouTube pleyeriga o'tib ketmasin
+  ["click", "dblclick", "mousedown", "pointerdown", "mouseup", "pointerup", "wheel", "contextmenu"].forEach((ev) =>
+    hud.addEventListener(ev, (e) => e.stopPropagation())
+  );
+  // Faqat yozish maydonlaridagi tugmalar YouTube'ga o'tmaydi; tugmalarga fokus berilmaydi, shuning uchun YouTube'ning o'z tugmalari (Space, strelkalar) ishlayveradi
+  ["keydown", "keyup"].forEach((ev) => hud.addEventListener(ev, (e) => { if (e.target && e.target.tagName === "INPUT") e.stopPropagation(); }));
+  hud.addEventListener("mousedown", (e) => { if (e.target.closest && e.target.closest("button")) e.preventDefault(); });
+  // YouTube tezlikni o'zi qaytarib qo'ysa (video almashishi, reklama), tanlangan tezlik qayta qo'llanadi; tashqaridan (YouTube menyusi) o'zgargan bo'lsa, qabul qilinadi
+  document.addEventListener("ratechange", (e) => {
+    const v = e.target;
+    if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+    if (lastSet.t && Date.now() - lastSet.t < 800 && Math.abs(v.playbackRate - lastSet.r) > 0.001 && enforceN < 3) {
+      enforceN++;
+      try { v.playbackRate = lastSet.r; } catch (_) { /* e'tibor bermaymiz */ }
+      return;
+    }
+    if (Date.now() - lastSet.t >= 800 && Math.abs(v.playbackRate - spdPreset) > 0.005) baseRate = v.playbackRate;
+    refreshRate();
+  }, true);
+  // Video ijro hodisasi: A-B loop, video ustidagi jonli subtitr va Matn tabini sinxronlash
+  let lastSyncT = 0;
+  document.addEventListener("timeupdate", (e) => {
+    const v = e.target;
+    if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+    if (loopA !== null && loopB !== null && v.currentTime >= loopB) {
+      v.currentTime = loopA;
+      return;
+    }
+    const now = Date.now();
+    if (now - lastSyncT < 250) return;
+    lastSyncT = now;
+    if (capMode !== "off") updateCapOverlay();
+    syncTranscriptLine();
+  }, true);
+  addEventListener("resize", applyHudPos);
+  // Shorts va SPA o'tishlarida yt-navigate-finish chiqmay qolsa ham URL o'zgarishini ushlaymiz
+  setInterval(() => {
+    if (document.hidden) return;
+    if (location.href !== lastHref) {
+      lastHref = location.href;
+      onNavigate();
+    }
+    updateHud();
+    applyChannelSpeed();
+    if (capMode !== "off") updateCapOverlay();
+    if (placement !== "classic" && btn.dataset.where !== "player") placeButton();
+  }, 1000);
+
+  // YouTube SPA: video almashganda holatni tozalash
+  function onNavigate() {
+    lastHref = location.href;
+    const id = getVideoId();
+    updateHud();
+    setTimeout(updateHud, 900);
+    setTimeout(placeButton, 700);
+    setTimeout(placeButton, 2500);
+    if (id === videoId) return;
+    videoId = id;
+    appliedChVid = "";
+    loadToken++;
+    transcript = null; transcriptError = null; captionTracks = []; activeTrackIdx = -1; userScrolledUp = false; chat = [];
+    analysisText = null; analysisProg = null; qaStage = ""; renderedLen = 0; waitShown = false;
+    videoMeta = null; trLang = "orig"; trPending = null; trError = null; trQuery = ""; lastCurRow = null;
+    attachedFrames = []; commentsCache = null; pageInnertube = null;
+    loopA = null; loopB = null;
+    hideSelPop();
+    if (capOverlay) capOverlay.classList.remove("show");
+    Object.keys(trStore).forEach((k) => delete trStore[k]);
+    Object.keys(sumStore).forEach((k) => delete sumStore[k]);
+    summaryText = null; summaryError = null; draft = "";
+    pending.summary = 0; pending.qa = 0; streamText = ""; summaryLive = ""; trStart = 0; qaToken++; sumToken++; trToken++;
+    if (qaCancel) { qaCancel.aborted = true; qaCancel = null; }
+    if (summaryCancel) { summaryCancel.aborted = true; summaryCancel = null; }
+    activePorts.forEach((p) => { try { p.disconnect(); } catch (_) { /* yopilgan */ } });
+    activePorts.clear();
+    maybeStopTick();
+    setTimeout(applyChannelSpeed, 900);
+    setTimeout(applyChannelSpeed, 2200);
+    if (panel.classList.contains("open")) {
+      loadCached().then(() => {
+        render();
+        if (id) loadTranscript().then(() => { render(); ensureOverlayTranslation(); updateCapOverlay(); });
+      });
+    } else if (id && capMode !== "off") {
+      loadTranscript().then(() => { ensureOverlayTranslation(); updateCapOverlay(); });
+    }
+  }
+  document.addEventListener("yt-navigate-finish", onNavigate);
+  videoId = getVideoId();
+
+  // ---------- Sozlamalarni yuklash ----------
+  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
+  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, chSpeedOn, chSpeeds, accent, uiStyle, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
+  function applySettings(s) {
+    if (LANGS.includes(s.uiLang)) lang = s.uiLang;
+    if (["auto", "light", "dark"].includes(s.theme)) theme = s.theme;
+    if (["classic", "tl", "tr", "bl", "br"].includes(s.placement)) placement = s.placement;
+    if (typeof s.iconOpacity === "number") iconOpacity = clamp(s.iconOpacity, 20, 100);
+    if (typeof s.useSearch === "boolean") useSearch = s.useSearch;
+    if (typeof s.useVision === "boolean") useVision = s.useVision;
+    if (typeof s.useComments === "boolean") useComments = s.useComments;
+    if (["off", "tr", "bi"].includes(s.capMode)) capMode = s.capMode;
+    if (typeof s.chSpeedOn === "boolean") chSpeedOn = s.chSpeedOn;
+    if (s.chSpeeds && typeof s.chSpeeds === "object" && !Array.isArray(s.chSpeeds)) chSpeeds = s.chSpeeds;
+    if (ACCENTS[s.accent] || isHex(s.accent)) accent = s.accent;
+    if (ICON_COLORS[s.iconColor] || isHex(s.iconColor)) iconColor = s.iconColor;
+    if (["off", "soft", "full"].includes(s.animLevel)) { animLevel = s.animLevel; anim = animLevel !== "off"; }
+    else if (typeof s.anim === "boolean") { anim = s.anim; animLevel = anim ? (animLevel === "off" ? "full" : animLevel) : "off"; }
+    if (typeof s.glowOn === "boolean") glowOn = s.glowOn;
+    if (["dynamic", "static"].includes(s.glowMode)) glowMode = s.glowMode;
+    if (GLOW_COLORS[s.glowColor] || isHex(s.glowColor)) glowColor = s.glowColor;
+    if (GLOW_STYLES.some(([k]) => k === s.glowStyle)) glowStyle = s.glowStyle;
+    if (typeof s.glowLevel === "number") glowLevel = clamp(s.glowLevel, 10, 100);
+    if (typeof s.panelW === "number") panelW = s.panelW ? clamp(s.panelW, PANEL_MIN.w, 1600) : 0;
+    if (typeof s.panelH === "number") panelH = s.panelH ? clamp(s.panelH, PANEL_MIN.h, 1600) : 0;
+    const num = (v, lo, hi) => (typeof v === "number" && isFinite(v) ? clamp(v, lo, hi) : null);
+    if (num(s.spdStep, 0.01, 2) !== null) spdStep = num(s.spdStep, 0.01, 2);
+    if (num(s.spdPreset, 0.1, 16) !== null) spdPreset = num(s.spdPreset, 0.1, 16);
+    if (num(s.skipFwd, 0.1, 600) !== null) skipFwd = num(s.skipFwd, 0.1, 600);
+    if (num(s.skipBack, 0.1, 600) !== null) skipBack = num(s.skipBack, 0.1, 600);
+    if (typeof s.hudOn === "boolean") hudOn = s.hudOn;
+    if (["full", "mini", "pill"].includes(s.hudMode)) hudMode = s.hudMode;
+    else if (s.hudMin === true && !s.hudMode) hudMode = "mini"; // eski sozlama
+    if (num(s.hudScale, 0.6, 2.4) !== null) hudScale = num(s.hudScale, 0.6, 2.4);
+    if (num(s.hudFs, 14, 80) !== null) hudFs = Math.round(num(s.hudFs, 14, 80));
+    if (HUD_STYLES.some(([k]) => k === s.hudStyle)) hudStyle = s.hudStyle;
+    if (s.hudFont === "" || FONTS[s.hudFont]) hudFont = s.hudFont;
+    if (s.hudXSign === "×" || s.hudXSign === "x") hudXSign = s.hudXSign;
+    if (s.hudDec === "." || s.hudDec === ",") hudDec = s.hudDec;
+    if (s.hudColor === "" || ACCENTS[s.hudColor] || isHex(s.hudColor)) hudColor = s.hudColor;
+    if (s.hudPos && typeof s.hudPos.x === "number" && typeof s.hudPos.y === "number") {
+      hudPos = { a: HUD_CORNERS.includes(s.hudPos.a) ? s.hudPos.a : "tl", x: Math.max(0, s.hudPos.x), y: Math.max(0, s.hudPos.y) }; // eski (ekran) koordinatalari ham qabul qilinadi
+    }
+    if (s.keys && typeof s.keys === "object") {
+      Object.keys(KEYDEF).forEach((n) => {
+        const b = s.keys[n];
+        if (b === null) keys[n] = null;
+        else if (b && typeof b.c === "string" && typeof b.k === "string" && typeof b.m === "number") keys[n] = { c: b.c, k: b.k, m: b.m | 0 };
+      });
+    }
+    const st = { minimal: "figma", compact: "notion" }[s.uiStyle] || s.uiStyle;
+    if (STYLES.includes(st)) uiStyle = st;
+    const am = { short: "fast", long: "broad" }[s.answerMode] || s.answerMode;
+    if (MODES[am]) answerMode = am;
+    if (FONTS[s.fontFamily]) fontFamily = s.fontFamily;
+    if (typeof s.iconSize === "number") iconSize = clamp(s.iconSize, 22, 64);
+    if (["s", "m", "l"].includes(s.fontSize)) fontSize = s.fontSize;
+    if (PERF[s.perf]) perf = s.perf;
+    applyTheme();
+    applyOpacity();
+    applyIconSize();
+    applyPlacement();
+    applyPanelSize();
+    updateHud();
+  }
+  applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize();
+  chrome.storage.local.get(KEYS).then((s) => {
+    applySettings(s);
+    if (panel.classList.contains("open")) render();
+    setTimeout(applyChannelSpeed, 800);
+    if (capMode !== "off" && getVideoId() && !transcript) {
+      loadTranscript().then(() => { ensureOverlayTranslation(); updateCapOverlay(); });
+    }
+  });
+  refreshKeyStatus();
+  chrome.storage.onChanged.addListener((ch) => { if (ch.apiKey || ch.altBase || ch.altKey || ch.altModel) refreshKeyStatus(); });
+  // Faqat haqiqatan o'zgargan qiymatlar qo'llanadi: shu tabdagi saqlash qayta chizishga olib kelmaydi (sozlamalar joyida qoladi)
+  const sameVal = (a, b) => a === b || (typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
+  chrome.storage.onChanged.addListener((ch) => {
+    const cur = curVals();
+    const s = {};
+    KEYS.forEach((k) => { if (ch[k] && !sameVal(ch[k].newValue, cur[k])) s[k] = ch[k].newValue; });
+    if (!Object.keys(s).length) return;
+    applySettings(s);
+    if (!panel.classList.contains("open")) return;
+    if ("uiLang" in s) { rebuildSettings(); render(); }
+    else {
+      settingsUI && settingsUI.sync();
+      if ("answerMode" in s || "useSearch" in s || "useVision" in s || "useComments" in s || "capMode" in s) render();
+    }
+  });
+  function applyUpdateNow(info) {
+    const target = isUserscript()
+      ? (info && info.userscriptUrl) || `https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js`
+      : (info && info.zipUrl) || `https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.zip`;
+    window.open(target, "_blank", "noopener");
+  }
+  function paintUpdateUI() {
+    const info = updateState.info;
+    const has = !!(info && info.hasUpdate);
+    verEl.title = t("sUpdate");
+    verEl.classList.toggle("has-upd", has);
+    verEl.textContent = has ? `v${VERSION} → v${info.latest} ↑` : `v${VERSION}`;
+    updBanner.classList.toggle("show", has && !updateState.dismissed);
+    if (has) {
+      updBannerTxt.textContent = t("updFound").replace("{v}", info.latest);
+      updBannerBtn.textContent = t("updNow");
+      updBannerBtn.onclick = () => applyUpdateNow(info);
+    }
+    if (settingsUI && settingsUI.sync) settingsUI.sync(true);
+  }
+  async function checkForUpdates(force = false) {
+    if (updateState.checking) return;
+    updateState.checking = true;
+    updateState.error = "";
+    paintUpdateUI();
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "check-update", force });
+      if (r && r.ok) {
+        updateState.info = r;
+        if (force) {
+          updateState.dismissed = false;
+          showToast(r.hasUpdate ? t("updFound").replace("{v}", r.latest) : t("updNone").replace("{v}", VERSION), "fwd");
+        }
+      } else {
+        updateState.error = (r && r.error) || "network";
+        if (force) showToast(updateState.error === "repo_private" ? t("updPrivate") : t("updErr"), "back");
+      }
+    } catch (_) {
+      updateState.error = "network";
+      if (force) showToast(t("updErr"), "back");
+    } finally {
+      updateState.checking = false;
+      paintUpdateUI();
+    }
+  }
+  setTimeout(placeButton, 1500);
+  setTimeout(() => checkForUpdates(false), 4000);
+
+  // Fondan keladigan holat (limit tufayli kutilmoqda)
+  chrome.runtime.onMessage.addListener((m) => {
+    if (m && m.type === "status") {
+      statusNote = t("waitQuota").replace("{n}", String(m.n));
+      tick();
+    }
+  });
+
+  // Alt+Y: panelni ochish/yopish
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyY") {
+      e.preventDefault();
+      openPanel(!isOpen());
+    }
+  });
+})();
+
+  })(chromeShim);
+})();
