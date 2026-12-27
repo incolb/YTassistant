@@ -18,11 +18,15 @@
     detailed: { maxOut: 8192, full: true, deep: true, think: "high", fb: 65000, map: true },
   };
   const FULL_CHARS = 400000;
-  const STYLES = ["notion", "figma", "spotify", "win11", "glass", "soft", "retro", "aurora", "material", "neogalaxy"];
-  const STYLE_LABEL = {
-    notion: "Notion", figma: "Figma", spotify: "Spotify", win11: "Windows 11", glass: "Glass",
-    soft: "Soft UI", retro: "Retro", aurora: "Aurora", material: "Material", neogalaxy: "NeoGalaxy",
+  const PRESET_API = window.__YTA_PRESETS || {
+    PRESET_CATALOG: [{ id: "fluent-2", code: "D09", name: "Fluent Design 2", tone: "light", r: 8, p: 16, h: 40, colors: { bg: "#F0F4F9", surface: "#FFFFFF", text: "#1C222B", muted: "#536173", accent: "#005FB8", onAccent: "#FFFFFF" }, desc: { uz: "Standart uslub", ru: "Стандартный стиль", en: "Default style" } }],
+    DEFAULT_PRESET_ID: "fluent-2",
+    resolvePresetId: () => "fluent-2",
+    getPreset: () => ({ id: "fluent-2", code: "D09", name: "Fluent Design 2", tone: "light", colors: { accent: "#005FB8", onAccent: "#FFFFFF" } }),
+    renderPresetMiniPreview: () => document.createElement("div"),
   };
+  const STYLES = PRESET_API.PRESET_CATALOG.map((p) => p.id);
+  const STYLE_LABEL = Object.fromEntries(PRESET_API.PRESET_CATALOG.map((p) => [p.id, p.name]));
   const SYS_FALLBACK = '"Segoe UI", system-ui, -apple-system, sans-serif';
   const FONTS = {
     geist: { label: "Geist Sans", stack: `Geist, Inter, ${SYS_FALLBACK}`, web: "Geist", gf: "Geist:wght@400..700" },
@@ -158,6 +162,21 @@
       sSponsor: "SponsorBlock (reklama o'tkazish)", sbAuto: "Avto o'tkazish", sbHint: "Videodagi homiy reklamalari va keraksiz kirishlarni avtomatik o'tkazib yuboradi.",
       sbSkipped: "{cat} o'tkazildi (+{s}s)", sbUndo: "Qaytarish", sbSkipBtn: "{cat} ni o'tkazish →",
       sbSponsor: "Reklama", sbSelfpromo: "O'z reklamasi", sbIntro: "Kirish", sbOutro: "Xayrlashuv", sbInteraction: "Like/obuna",
+      tabAnalyze: "Tahlil", anMusic: "Qo'shiq", anDeep: "Chuqur", anScore: "Baho",
+      genAnMusic: "Qo'shiqni chuqur tahlil qilish", genAnDeep: "Videoni chuqur tahlil qilish", genAnScore: "Tuzilma va baho kartasi",
+      emptyAnMusic: "Qo'shiqning yashirin ma'nosi, metaforalari, sleng lug'ati, tuzilmasi hamda so'zma-so'z + badiiy tarjimasini oling.",
+      emptyAnDeep: "Spikerning maqsadi, argumentlar kuchi, ritorika/manipulyatsiya, qarshi dalillar va vizual-audio ohangni chuqur tahlil qiling.",
+      emptyAnScore: "Videoning turi, kayfiyati, murakkabligi, ishonchlilik bahosi va kuchli/zaif tomonlarini kartochkalar shaklida ko'ring.",
+      musicDetected: "Qo'shiq aniqlandi", findLyrics: "Qo'shiq matni (LRCLIB)", findingLyrics: "Qo'shiq matni qidirilmoqda…",
+      lyricsFoundLrc: "Sinxron qo'shiq matni topildi (LRCLIB)", lyricsNotFound: "LRCLIB'da topilmadi — Gemini audio orqali yaratilmoqda…",
+      lyricsBadge: "Sinxron Lyrics", capKaraoke: "Karaoke", expLrc: ".LRC", expSrt: ".SRT",
+      aiSubAutoCont: "To'liq video (avto-davom)", aiSubProg: "Yaratilmoqda ({n} qator · {t} gacha)…",
+      galActive: "Faol", galPreview: "Ko'rib chiqish:", galApply: "Qo'llash", galCancel: "Bekor qilish", galReset: "Standart",
+      galSaved: "Uslub qo'llandi", galReverted: "Avvalgi uslub tiklandi", galResetOk: "Tashqi ko'rinish standartga qaytarildi",
+      galSaveErr: "Saqlashda xato — avvalgi uslub saqlandi", galHint: "Kartochkani bosib jonli ko'rib chiqing, so'ng «Qo'llash» bosing.",
+      sEffects: "Vizual effektlar", effAuto: "Avto", effReduced: "Yengil", sMotion: "Harakat", motSys: "Tizim", motReduced: "Kamaytirilgan",
+      accentPreset: "Uslub rangi", cmdTitle: "Tezkor buyruqlar", cmdPh: "Buyruq yoki uslub qidirish… (Alt+K)", cmdEmpty: "Mos buyruq topilmadi",
+      cmdStylePrefix: "Uslub:", splitTrTitle: "Matn / Lyrics",
       exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "Sozlamalar zaxirasi",
       cfgExported: "Sozlamalar eksport qilindi", cfgImported: "Sozlamalar yuklandi", cfgBad: "Noto'g'ri JSON fayl",
       saveSend: "Saqlash va yuborish",
@@ -270,6 +289,21 @@
       sSponsor: "SponsorBlock (пропуск рекламы)", sbAuto: "Автопропуск", sbHint: "Автоматически пропускает спонсорские вставки, интро и призывы подписаться.",
       sbSkipped: "Пропущено: {cat} (+{s}с)", sbUndo: "Вернуть", sbSkipBtn: "Пропустить: {cat} →",
       sbSponsor: "Реклама", sbSelfpromo: "Самореклама", sbIntro: "Интро", sbOutro: "Концовка", sbInteraction: "Лайк/подписка",
+      tabAnalyze: "Анализ", anMusic: "Песня", anDeep: "Глубокий", anScore: "Оценка",
+      genAnMusic: "Глубокий разбор песни", genAnDeep: "Глубокий анализ видео", genAnScore: "Карта структуры и оценки",
+      emptyAnMusic: "Скрытый смысл, метафоры, словарь сленга, музыкальная структура и дословный + художественный перевод.",
+      emptyAnDeep: "Цель автора, сила аргументов, риторика/манипуляции, контраргументы и аудиовизуальный разбор.",
+      emptyAnScore: "Тип контента, тон, сложность, оценка глубины и сильные/слабые стороны в наглядных карточках.",
+      musicDetected: "Обнаружена песня", findLyrics: "Текст песни (LRCLIB)", findingLyrics: "Поиск текста песни…",
+      lyricsFoundLrc: "Найден синхронный текст (LRCLIB)", lyricsNotFound: "Нет в LRCLIB — создаю через Gemini…",
+      lyricsBadge: "Синхр. текст", capKaraoke: "Караоке", expLrc: ".LRC", expSrt: ".SRT",
+      aiSubAutoCont: "Всё видео (авто-продолжение)", aiSubProg: "Создание ({n} строк · до {t})…",
+      galActive: "Активен", galPreview: "Предпросмотр:", galApply: "Применить", galCancel: "Отмена", galReset: "Сброс",
+      galSaved: "Стиль применён", galReverted: "Предыдущий стиль восстановлен", galResetOk: "Оформление сброшено к стандарту",
+      galSaveErr: "Ошибка сохранения — восстановлен прежний стиль", galHint: "Нажмите карточку для предпросмотра, затем «Применить».",
+      sEffects: "Эффекты", effAuto: "Авто", effReduced: "Лёгкий", sMotion: "Анимация", motSys: "Система", motReduced: "Минимум",
+      accentPreset: "Цвет стиля", cmdTitle: "Быстрые команды", cmdPh: "Поиск команды или стиля… (Alt+K)", cmdEmpty: "Команды не найдены",
+      cmdStylePrefix: "Стиль:", splitTrTitle: "Текст / Lyrics",
       exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Резервная копия настроек",
       cfgExported: "Настройки экспортированы", cfgImported: "Настройки загружены", cfgBad: "Неверный JSON-файл",
       saveSend: "Сохранить и отправить",
@@ -382,6 +416,21 @@
       sSponsor: "SponsorBlock (skip sponsors)", sbAuto: "Auto-skip", sbHint: "Automatically skips sponsor segments, intros, outros and subscribe reminders.",
       sbSkipped: "Skipped {cat} (+{s}s)", sbUndo: "Undo", sbSkipBtn: "Skip {cat} →",
       sbSponsor: "Sponsor", sbSelfpromo: "Self-promo", sbIntro: "Intro", sbOutro: "Outro", sbInteraction: "Reminder",
+      tabAnalyze: "Analyze", anMusic: "Song", anDeep: "Deep", anScore: "Scorecard",
+      genAnMusic: "Deep Song & Lyrics Analysis", genAnDeep: "Deep Video Analysis", genAnScore: "Structure & Scorecard",
+      emptyAnMusic: "Uncover hidden meanings, metaphors, slang glossary, musical structure, plus literal & poetic translation.",
+      emptyAnDeep: "Analyze speaker intent, argument strength, rhetoric/bias, counterpoints and audiovisual tone.",
+      emptyAnScore: "Structured visual cards for content type, tone, complexity, reliability score, pros & cons.",
+      musicDetected: "Song detected", findLyrics: "Find Lyrics (LRCLIB)", findingLyrics: "Searching synced lyrics…",
+      lyricsFoundLrc: "Synced lyrics loaded (LRCLIB)", lyricsNotFound: "Not in LRCLIB — transcribing with Gemini…",
+      lyricsBadge: "Synced Lyrics", capKaraoke: "Karaoke", expLrc: ".LRC", expSrt: ".SRT",
+      aiSubAutoCont: "Full video (auto-continue)", aiSubProg: "Transcribing ({n} lines · up to {t})…",
+      galActive: "Active", galPreview: "Previewing:", galApply: "Apply", galCancel: "Cancel", galReset: "Default",
+      galSaved: "Style applied", galReverted: "Previous style restored", galResetOk: "Appearance reset to default",
+      galSaveErr: "Save failed — restored previous style", galHint: "Click a card to live-preview, then click Apply to save.",
+      sEffects: "Visual effects", effAuto: "Auto", effReduced: "Reduced", sMotion: "Motion", motSys: "System", motReduced: "Reduced",
+      accentPreset: "Preset color", cmdTitle: "Command Palette", cmdPh: "Search command or style… (Alt+K)", cmdEmpty: "No matching commands",
+      cmdStylePrefix: "Style:", splitTrTitle: "Transcript / Lyrics",
       exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Settings backup",
       cfgExported: "Settings exported", cfgImported: "Settings imported", cfgBad: "Invalid JSON file",
       saveSend: "Save & send",
@@ -492,6 +541,10 @@
       followupHint: "Javobning ENG OXIRIDA alohida qatorda aynan shu formatda foydalanuvchi so'rashi mumkin bo'lgan 3 ta qisqa, foydali davomiy savol yoz (o'zbek tilida): >>>FOLLOWUPS: savol 1 | savol 2 | savol 3",
       multiFrame: "VIZUAL KADRLAR: senga foydalanuvchi biriktirgan {n} ta video kadri ({ts}) berildi. Ularni tartib bilan sinchiklab o'qi, solishtir va savolga aniq javob ber.",
       transcribe: "Sen aniq audio-subtitr tuzuvchisan. Berilgan YouTube videosidagi nutqni boshidan oxirigacha tinglab, har bir jumla/qisqa bo'lakni aniq vaqt belgisi bilan quyidagi formatda yoz:\n[mm:ss] Matn\nQoidalar:\n- Faqat '[mm:ss] matn' qatorlarini chiqar, izoh, sarlavha yoki markdown yozma.\n- Vaqt tartibiga qat'iy rioya qil (har 4-10 soniyada yangi qator).\n- Matnni so'ralgan tilda aniq va tabiiy yoz.",
+      transcribeMusic: "Sen professional qo'shiq matni (lyrics) va vaqt-sinxron (LRC) mutaxassisisan. Berilgan YouTube qo'shig'ini diqqat bilan tinglab, har bir vokal/rep qatorini aniq vaqt belgisi bilan chiqar.\nFormat:\n[mm:ss] Qo'shiq qatori\nQoidalar:\n- Har kuplet va naqarot qatorlarini to'liq yoz, [Music] deb tashlab ketma.\n- Instrumental tanaffus bo'lsa faqat '[mm:ss] ♪ Instrumental' yoz.\n- Agar qo'shiq boshqa tilda bo'lsa, original qatorni saqlab, yoniga ' — <o'zbekcha ma'nosi>' emas, faqat so'ralgan tilda aniq qatorni yoz. Faqat '[mm:ss] matn' qatorlarini chiqar, ortiqcha izoh yozma.",
+      anMusic: "Sen Genius uslubidagi professional musiqa va qo'shiq matni tahlilchisisisan. Berilgan qo'shiqning (matni yoki audio+videosi asosida) chuqur tahlilini FAQAT o'zbek tilida (lotin) yoz.\nBirinchi qatorda aynan shu formatda 4 ta qisqa ko'rsatkich ber:\n>>>METRICS: Janr/Vibe=<qisqa> | Kayfiyat=<qisqa> | Til/Usul=<qisqa> | Asosiy mavzu=<qisqa>\nSo'ng quyidagi bo'limlarni ('Sarlavha:' shaklida, '#' ishlatma) yoz:\n1) 'Yashirin ma'no va g'oya:' — qo'shiq nima haqida, asosiy hikoya va emotsional markaz.\n2) 'Tuzilma va vaqt xaritasi:' — [mm:ss] bilan Intro / Kuplet / Naqarot / Bridge / Outro va kayfiyat o'zgarishi.\n3) 'Metaforalar, sleng va muhim qatorlar:' — eng kuchli qatorlar, sleng, idioma va madaniy ishoralar sharhi.\n4) 'Ma'noviy va badiiy tarjima:' — eng muhim bandlarning aniq o'zbekcha tarjimasi.",
+      anDeep: "Sen kuchli media-analitik, tanqidiy fikrlovchi va ritorika ekspertisan. Videoni (transkript va/yoki to'g'ridan-to'g'ri audio+video asosida) chuqur tahlil qil.\nBirinchi qatorda aynan shu formatda 4 ta qisqa ko'rsatkich ber:\n>>>METRICS: Maqsad=<qisqa> | Ton=<qisqa> | Dalil kuchi=<1-10/10> | Xolislik=<Yuqori/O'rta/Past>\nSo'ng ('Sarlavha:' shaklida, '#' ishlatma):\n1) 'Asosiy tezis va yashirin maqsad:' — muallif aslida nimani isbotlamoqchi yoki sotmoqchi.\n2) 'Kuchli dalillar va faktlar:' — eng asosli nuqtalar ([mm:ss] bilan).\n3) 'Ritorika, hissiy ta'sir va zaif joylar:' — bo'rttirish, bir yoqlama qarash, qoldirilgan faktlar yoki manipulyatsiya belgilari.\n4) 'Muqobil nuqtai nazar:' — videoda aytilmagan muhim qarshi fikrlar.\n5) 'Audio-vizual kuzatuv:' — taqdimot uslubi, ohang va muhim sahnalar.\nFAQAT o'zbek tilida (lotin) yoz.",
+      anScore: "Sen ekspert tahlilchisan. Videoni qisqa, tuzilmaviy baho kartasi shaklida tahlil qil.\nBirinchi qatorda aynan shu formatda 4 ta qisqa metrika ber:\n>>>METRICS: Turi=<Ta'lim/Qo'shiq/Yangilik/Sharh/Ko'ngilochar> | Murakkablik=<Oson/O'rta/Chuqur> | Foydalilik=<1-10/10> | Ishonchlilik=<1-10/10>\nSo'ng ('Sarlavha:' shaklida, '#' ishlatma):\n1) 'Kuchli tomonlari:' — 3-5 ta aniq nuqta ([mm:ss] bilan).\n2) 'Kamchilik yoki cheklovlari:' — 2-4 ta xolis nuqta.\n3) 'Kimlar uchun foydali:' — 1-2 jumla.\n4) 'Yakuniy xulosa:' — 2 jumlada aniq hukm.\nFAQAT o'zbek tilida (lotin) yoz.",
       wordLookup: "Sen til o'rgatuvchi lug'atsan. Berilgan so'z/iborani aynan kontekstdagi gapga qarab FAQAT o'zbek tilida (lotin) juda qisqa tushuntir.\nFormat (3 qisqa qator, markdown'siz):\nTarjima: <kontekstga mos aniq tarjima>\nTuri / Talaffuz: <so'z turkumi> · /<talaffuz/>\nIzoh: <1 jumlada qisqa ma'nosi va 1 qisqa misol>",
       suffix: "(Javobni faqat o'zbek tilida yoz.)",
     },
@@ -541,6 +594,10 @@
       followupHint: "В САМОМ КОНЦЕ ответа на отдельной строке напиши ровно в таком формате 3 коротких полезных вопроса для продолжения (на русском): >>>FOLLOWUPS: вопрос 1 | вопрос 2 | вопрос 3",
       multiFrame: "ВИЗУАЛЬНЫЕ КАДРЫ: пользователь прикрепил {n} кадров видео ({ts}). Внимательно изучи и сравни их по порядку вместе с транскриптом.",
       transcribe: "Ты точный транскрибатор аудио в субтитры. Прослушай речь в видео YouTube от начала до конца и выведи каждую реплику с точной меткой времени в формате:\n[мм:сс] Текст\nПравила:\n- Выводи ТОЛЬКО строки вида '[мм:сс] текст', без вступлений, заголовков и markdown.\n- Строго соблюдай хронологию (новая строка каждые 4-10 секунд).\n- Пиши текст на запрошенном языке точно и естественно.",
+      transcribeMusic: "Ты специалист по расшифровке текстов песен (lyrics) и LRC-синхронизации. Внимательно прослушай песню из YouTube и выведи каждую вокальную/рэп-строку с точной меткой времени:\n[мм:сс] Строка песни\nПравила:\n- Расшифровывай куплеты и припевы полностью, не заменяй на [Музыка].\n- Для инструментальных проигрышей пиши '[мм:сс] ♪ Инструментал'.\n- Выводи ТОЛЬКО строки '[мм:сс] текст', без комментариев и markdown.",
+      anMusic: "Ты музыкальный критик и разборщик текстов в стиле Genius. Сделай глубокий разбор песни ТОЛЬКО на русском языке.\nВ первой строке выведи ровно 4 короткие метрики в формате:\n>>>METRICS: Жанр/Вайб=<кратко> | Настроение=<кратко> | Стиль=<кратко> | Главная тема=<кратко>\nДалее разделы («Заголовок:», без '#'):\n1) «Скрытый смысл и история:» — о чём песня на самом деле, центральный образ и эмоция.\n2) «Структура и карта времени:» — [мм:сс] Интро / Куплет / Припев / Бридж / Аутро и динамика.\n3) «Метафоры, сленг и ключевые строки:» — разбор образов, сленга, идиом и отсылок.\n4) «Точный и художественный перевод:» — перевод главных фрагментов.",
+      anDeep: "Ты сильный медиааналитик и эксперт по критическому мышлению. Сделай глубокий разбор видео (по транскрипту и/или аудио+видео).\nВ первой строке выведи ровно 4 короткие метрики:\n>>>METRICS: Цель=<кратко> | Тон=<кратко> | Сила аргументов=<1-10/10> | Объективность=<Высокая/Средняя/Низкая>\nДалее разделы («Заголовок:», без '#'):\n1) «Главный тезис и скрытая цель:» — что автор реально доказывает или продвигает.\n2) «Сильные аргументы и факты:» — с метками [мм:сс].\n3) «Риторика, эмоции и слабые места:» — преувеличения, манипуляции, упущенные детали.\n4) «Альтернативный взгляд:» — важные контраргументы вне видео.\n5) «Аудиовизуальный стиль:» — подача, интонация, визуальные приёмы.\nОтвечай ТОЛЬКО на русском языке.",
+      anScore: "Ты эксперт-аналитик. Подготовь структурированную карту оценки видео.\nВ первой строке выведи ровно 4 короткие метрики:\n>>>METRICS: Тип=<Обучение/Песня/Новости/Обзор/Развлечение> | Сложность=<Лёгкая/Средняя/Глубокая> | Польза=<1-10/10> | Надёжность=<1-10/10>\nДалее разделы («Заголовок:», без '#'):\n1) «Сильные стороны:» — 3-5 пунктов с [мм:сс].\n2) «Слабые стороны и ограничения:» — 2-4 объективных пункта.\n3) «Кому полезно:» — 1-2 предложения.\n4) «Итоговый вердикт:» — 2 чётких предложения.\nОтвечай ТОЛЬКО на русском языке.",
       wordLookup: "Ты словарь для изучения языков. Объясни слово/фразу строго по контексту предложения ТОЛЬКО на русском языке, очень кратко.\nФормат (3 короткие строки, без markdown):\nПеревод: <точный перевод в контексте>\nЧасть речи / Произношение: <часть речи> · /<произношение/>\nПояснение: <смысл в 1 предложении и 1 короткий пример>",
       suffix: "(Ответь только на русском языке.)",
     },
@@ -590,6 +647,10 @@
       followupHint: "At the VERY END on its own line, output 3 short, specific follow-up questions in English in this exact format: >>>FOLLOWUPS: question 1 | question 2 | question 3",
       multiFrame: "VISUAL FRAMES: the user attached {n} video frames ({ts}). Inspect and compare them carefully in order alongside the transcript.",
       transcribe: "You are a precise speech-to-subtitle transcriber. Listen carefully to the spoken audio in the YouTube video from start to finish and output each utterance with an accurate timestamp in this exact format:\n[mm:ss] Text\nRules:\n- Output ONLY '[mm:ss] text' lines, no headers, preamble or markdown.\n- Stay strictly chronological (a new line every 4-10 seconds).\n- Write the subtitle text cleanly in the requested language.",
+      transcribeMusic: "You are an expert song lyrics transcriber and LRC time-sync specialist. Listen closely to the YouTube song and output every vocal/rap line with an accurate timestamp:\n[mm:ss] Lyric line\nRules:\n- Transcribe verses, choruses and bridges completely; never collapse vocals into [Music].\n- Mark purely instrumental sections briefly as '[mm:ss] ♪ Instrumental'.\n- Output ONLY '[mm:ss] text' lines, no preamble or markdown.",
+      anMusic: "You are a Genius-style music & lyrics analyst. Deliver a deep analysis of this song ONLY in English.\nFirst line MUST be exactly 4 concise metrics:\n>>>METRICS: Genre/Vibe=<short> | Mood=<short> | Style=<short> | Core Theme=<short>\nThen sections ('Heading:', no '#'):\n1) 'Hidden Meaning & Story:' — what the song is truly about and its emotional core.\n2) 'Structure & Mood Map:' — [mm:ss] Intro / Verse / Chorus / Bridge / Outro progression.\n3) 'Metaphors, Slang & Key Lines:' — breakdown of wordplay, slang, idioms and references.\n4) 'Meaning & Poetic Translation:' — crisp translation/interpretation of pivotal lines.",
+      anDeep: "You are a sharp media analyst and critical-thinking expert. Deliver a deep analysis of the video (using transcript and/or native audio+video).\nFirst line MUST be exactly 4 concise metrics:\n>>>METRICS: Intent=<short> | Tone=<short> | Arguments=<1-10/10> | Objectivity=<High/Medium/Low>\nThen sections ('Heading:', no '#'):\n1) 'Core Thesis & Underlying Intent:' — what the speaker is really trying to persuade or achieve.\n2) 'Strongest Evidence:' — key supported points with [mm:ss].\n3) 'Rhetoric, Bias & Weak Spots:' — emotional framing, missing context or logical leaps.\n4) 'Counter-Perspectives:' — important alternative viewpoints omitted by the video.\n5) 'Audiovisual Delivery:' — tone, pacing and visual cues.\nAnswer ONLY in English.",
+      anScore: "You are an expert analyst. Create a crisp structured scorecard for the video.\nFirst line MUST be exactly 4 concise metrics:\n>>>METRICS: Type=<Education/Song/News/Review/Entertainment> | Depth=<Light/Medium/Deep> | Value=<1-10/10> | Reliability=<1-10/10>\nThen sections ('Heading:', no '#'):\n1) 'Strengths:' — 3-5 concrete points with [mm:ss].\n2) 'Limitations & Gaps:' — 2-4 objective points.\n3) 'Best For:' — 1-2 sentences.\n4) 'Verdict:' — 2 crisp sentences.\nAnswer ONLY in English.",
       wordLookup: "You are a concise language-learning dictionary. Explain the given word/phrase specifically in the context of the sentence in English.\nFormat (3 short lines, no markdown):\nMeaning: <exact contextual meaning/translation>\nPOS / Pronunciation: <part of speech> · /<IPA or phonetic/>\nNote: <1-sentence explanation + 1 short example>",
       suffix: "(Answer in English only.)",
     },
@@ -658,8 +719,17 @@
   let trProg = { i: 0, n: 0 };
   let trError = null;
   let blocksCache = { src: null, val: [] };
-  let accent = "purple"; // kalit (purple...) yoki #rrggbb
-  let uiStyle = "figma"; // notion | figma | spotify | win11 | glass | soft
+  let accent = "preset"; // "preset" (uslubning o'z rangi) | kalit (purple...) | #rrggbb
+  let uiStyle = PRESET_API.DEFAULT_PRESET_ID; // committedId (15 DiagnoComp uslubidan biri)
+  let previewStyleId = ""; // faqat sozlamalarda ko'rib chiqish davrida faol
+  let effectsMode = "auto"; // auto | reduced
+  let motionMode = "system"; // system | reduced
+  let anMode = "deep"; // music | deep | score (Tahlil tabi)
+  const anStore = {}; // anMode -> { text, metrics, sources, model, nativeVideo, tok }
+  let anLive = "", anError = null, anCancel = null, anToken = 0;
+  let isMusicVid = false, subSource = ""; // "" | "youtube" | "lrclib" | "gemini"
+  let aiSubProgTxt = "", lrcBusy = false;
+  let cmdOpen = false, cmdQuery = "", cmdSel = 0;
   let fontSize = "m"; // s | m | l
   let perf = "eco"; // eco | balanced | best
   let statusNote = "";
@@ -708,7 +778,7 @@
   let summaryText = null;
   let summaryError = null;
   let draft = "";
-  const pending = { summary: 0, qa: 0 };
+  const pending = { summary: 0, analyze: 0, qa: 0 };
   let tickId = null;
 
   const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.uz[k] || k;
@@ -1260,24 +1330,28 @@
     if (token !== loadToken) return;
     captionTracks = tracks;
     isAiSub = false;
+    subSource = result ? "youtube" : "";
     aiSubErrMsg = "";
+    videoMeta = meta;
+    isMusicVid = detectMusicVideo(meta);
+    if (isMusicVid && !anStore.music && anMode === "deep") anMode = "music";
     if (!result) {
       const vid = getVideoId();
       if (vid) {
         try {
-          const ks = [`aisub:${vid}:${lang}`, `aisub:${vid}:uz`, `aisub:${vid}:ru`, `aisub:${vid}:en`];
+          const ks = [`aisub:${vid}:${lang}`, `aisub:${vid}:uz`, `aisub:${vid}:ru`, `aisub:${vid}:en`, `aisub:${vid}:lrc`];
           const saved = await chrome.storage.local.get(ks);
           if (token !== loadToken) return;
-          const hit = ks.map((k) => saved[k]).find((v) => Array.isArray(v) && v.length);
-          if (hit) {
-            result = hit;
+          const hitIdx = ks.findIndex((k) => Array.isArray(saved[k]) && saved[k].length);
+          if (hitIdx >= 0) {
+            result = saved[ks[hitIdx]];
             isAiSub = true;
+            subSource = ks[hitIdx].endsWith(":lrc") ? "lrclib" : "gemini";
           }
         } catch (_) {}
       }
     }
     transcript = result;
-    videoMeta = meta;
     transcriptError = result ? null : error;
   }
   function transcriptErrorText() {
@@ -1285,7 +1359,112 @@
     return t(e.k) + (e.extra ? ": " + e.extra : "") + (e.dom ? ". " + t("errDom") + "." : ".");
   }
 
-  // ---------- Subtitrsiz videolarga AI subtitr yaratish (Gemini video+audio) ----------
+  // ---------- Musiqa / Qo'shiq detektori + LRCLIB + Gemini AI subtitr + LRC/SRT eksport ----------
+  function detectMusicVideo(meta) {
+    const pc = pageContext();
+    const title = String((meta && meta.title) || pc.title || "");
+    const ch = String((meta && meta.author) || pc.channel || "");
+    const desc = String((meta && meta.description) || "");
+    const kws = Array.isArray(meta && meta.keywords) ? meta.keywords.join(" ") : "";
+    const hay = `${title} ${ch} ${kws}`;
+    if (/\s-\sTopic$/i.test(ch) || /VEVO$/i.test(ch) || /Provided to YouTube by|Auto-generated by YouTube/i.test(desc)) return true;
+    if (/\b(official\s+(music\s+)?video|official\s+audio|lyrics?\s+video|lyric\s+video|music\s+video|feat\.|ft\.|prod\.|qo['`]?shiq|klip|remix|acoustic|karaoke|instrumental|песня|клип|премьера\s+трека)\b/i.test(hay)) return true;
+    if (/\s[-–—]\s/.test(title) && (meta && meta.length > 60 && meta.length < 540) && /\b(music|song|rap|pop|rock|hip.?hop|audio|track|singer|band|album|трек|музыка|хит)\b/i.test(desc + " " + kws)) return true;
+    return false;
+  }
+  function cleanMusicQuery() {
+    const pc = pageContext();
+    const rawTitle = String((videoMeta && videoMeta.title) || pc.title || "").trim();
+    const rawCh = String((videoMeta && videoMeta.author) || pc.channel || "")
+      .replace(/\s*-\s*Topic$/i, "")
+      .replace(/\s*VEVO$/i, "")
+      .replace(/\s*(Official|Music|Records|TV)$/i, "")
+      .trim();
+    const cleaned = rawTitle
+      .replace(/\([^)]*(official|video|audio|lyric|hd|4k|hq|mv|clip|klip|remaster|live|explicit|visualizer|version|prod\.|feat\.|ft\.)[^)]*\)/gi, "")
+      .replace(/\[[^\]]*(official|video|audio|lyric|hd|4k|hq|mv|clip|klip|remaster|live|explicit|visualizer)[^\]]*\]/gi, "")
+      .replace(/\b(official\s+(music\s+)?video|official\s+audio|lyric\s+video|mv|4k|hd)\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const sep = cleaned.match(/^(.+?)\s+[-–—|:]\s+(.+)$/);
+    const artist = sep ? sep[1].replace(/\b(feat\.?|ft\.?).*$/i, "").trim() : rawCh;
+    const track = sep ? sep[2].replace(/\b(feat\.?|ft\.?).*$/i, "").trim() : cleaned;
+    const dur = (getVideoEl()?.duration && isFinite(getVideoEl().duration) ? getVideoEl().duration : 0) || (videoMeta && videoMeta.length) || 0;
+    return { artist, track, query: `${artist} ${track}`.trim() || cleaned, duration: dur };
+  }
+  async function findSongLyricsSmart() {
+    const vid = getVideoId();
+    if (!vid || lrcBusy || aiSubBusy) return;
+    lrcBusy = true;
+    aiSubErrMsg = "";
+    render();
+    try {
+      const q = cleanMusicQuery();
+      const r = await chrome.runtime.sendMessage({ type: "lrclib", ...q });
+      if (vid !== getVideoId()) return;
+      if (r && r.ok && r.synced && Array.isArray(r.lines) && r.lines.length) {
+        transcript = r.lines;
+        transcriptError = null;
+        isAiSub = true;
+        subSource = "lrclib";
+        blocksCache = { src: null, val: [] };
+        saveCache(`aisub:${vid}:lrc`, r.lines);
+        if (capMode === "off" || capMode === "tr") { capMode = "karaoke"; save({ capMode }); }
+        showToast(`${t("lyricsFoundLrc")} (${r.lines.length})`, "fwd");
+        ensureOverlayTranslation();
+        updateCapOverlay();
+        render();
+        return;
+      }
+      // LRCLIB'da sinxron topilmasa, Gemini audio+video orqali qo'shiq matnini yaratamiz
+      showToast(t("lyricsNotFound"), "fwd");
+      lrcBusy = false;
+      await generateAiSubtitles(false, { music: true, autoContinue: false });
+    } finally {
+      lrcBusy = false;
+      render();
+    }
+  }
+  function exportSubtitleFile(format) {
+    if (!Array.isArray(transcript) || !transcript.length) return;
+    const vid = getVideoId() || "video";
+    const pc = pageContext();
+    const title = ((videoMeta && videoMeta.title) || pc.title || vid).replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || vid;
+    const target = trLang !== "orig" ? trLang : "";
+    const blocks = target ? getBlocks() : transcript;
+    const rows = target
+      ? blocks.map((b, i) => ({ t: b.t, text: (trStore[target]?.lines?.[i] || b.text) }))
+      : transcript;
+    let content = "";
+    if (format === "lrc") {
+      content = rows.map((x) => {
+        const m = Math.floor(x.t / 60);
+        const s = (x.t % 60).toFixed(2).padStart(5, "0");
+        return `[${String(m).padStart(2, "0")}:${s}] ${x.text}`;
+      }).join("\n");
+    } else {
+      const srtTime = (sec) => {
+        const s = Math.max(0, sec);
+        const hh = Math.floor(s / 3600);
+        const mm = Math.floor((s % 3600) / 60);
+        const ss = Math.floor(s % 60);
+        const ms = Math.round((s - Math.floor(s)) * 1000);
+        return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+      };
+      content = rows.map((x, i) => {
+        const end = rows[i + 1] ? Math.min(rows[i + 1].t, x.t + 6) : x.t + 4;
+        return `${i + 1}\n${srtTime(x.t)} --> ${srtTime(Math.max(x.t + 0.8, end))}\n${x.text}\n`;
+      }).join("\n");
+    }
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${title}.${format}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  // ---------- Subtitrsiz videolarga AI subtitr yaratish (Gemini video+audio + Auto-Continue) ----------
   function parseAiSubtitles(raw, minSec = -1) {
     const out = [];
     String(raw || "").split(/\r?\n/).forEach((line) => {
@@ -1300,47 +1479,62 @@
     });
     return out.sort((a, b) => a.t - b.t);
   }
-  async function generateAiSubtitles(continueFrom = false) {
+  async function generateAiSubtitles(continueFrom = false, opts = {}) {
     const vid = getVideoId();
     if (!vid || aiSubBusy) return;
     if (!keyState.ok) { needKey("summary"); return; }
+    const musicMode = opts.music != null ? !!opts.music : isMusicVid;
+    const autoCont = !!opts.autoContinue;
     aiSubBusy = true;
     aiSubErrMsg = "";
+    aiSubProgTxt = "";
     render();
     try {
-      const lastT = continueFrom && Array.isArray(transcript) && transcript.length ? transcript[transcript.length - 1].t : -1;
       const targetLangName = LANG_NAMES[lang] || "Uzbek (Latin script)";
-      const askTxt = continueFrom && lastT >= 0
-        ? `Continue transcribing the video audio from [${fmt(lastT + 1)}] until the end in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`
-        : `Transcribe the entire video speech with timestamps from the start in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`;
-      const r = await callBg(
-        [PROMPTS[lang].transcribe, metaText()].filter(Boolean).join("\n\n"),
-        [{ role: "user", content: askTxt }],
-        { maxOut: 8192, eco: false, think: "low", fb: 75000, videoUri: `https://www.youtube.com/watch?v=${vid}`, requireVideoUri: true }
-      );
-      if (vid !== getVideoId()) return;
-      if (isKeyProblem(r)) { aiSubBusy = false; needKey("summary"); return; }
-      if (r.error) {
-        aiSubErrMsg = r.error === "VIDEO_URI_UNSUPPORTED" ? t("aiSubErr") : errText(r);
-      } else {
+      const vDur = (getVideoEl()?.duration && isFinite(getVideoEl().duration) ? getVideoEl().duration : 0) || (videoMeta && videoMeta.length) || 0;
+      const maxRounds = autoCont ? 5 : 1;
+      let merged = continueFrom && Array.isArray(transcript) ? [...transcript] : [];
+      for (let round = 0; round < maxRounds; round++) {
+        const lastT = merged.length ? merged[merged.length - 1].t : -1;
+        if (round > 0 && vDur > 0 && lastT >= vDur - 25) break;
+        const sysPrompt = musicMode ? PROMPTS[lang].transcribeMusic : PROMPTS[lang].transcribe;
+        const askTxt = lastT >= 0
+          ? `Continue transcribing the ${musicMode ? "song vocals" : "video speech"} from [${fmt(lastT + 1)}] until the end in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`
+          : `Transcribe the entire ${musicMode ? "song lyrics/vocals" : "video speech"} with timestamps from the start in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`;
+        const r = await callBg(
+          [sysPrompt, metaText()].filter(Boolean).join("\n\n"),
+          [{ role: "user", content: askTxt }],
+          { maxOut: 8192, eco: false, think: "low", fb: 75000, videoUri: `https://www.youtube.com/watch?v=${vid}`, requireVideoUri: true }
+        );
+        if (vid !== getVideoId()) return;
+        if (isKeyProblem(r)) { aiSubBusy = false; needKey("summary"); return; }
+        if (r.error) {
+          if (!merged.length) aiSubErrMsg = r.error === "VIDEO_URI_UNSUPPORTED" ? t("aiSubErr") : errText(r);
+          break;
+        }
         const parsed = parseAiSubtitles(r.text, lastT);
         if (!parsed.length) {
-          aiSubErrMsg = t("aiSubEmpty");
-        } else {
-          const merged = continueFrom && Array.isArray(transcript) ? [...transcript, ...parsed] : parsed;
-          transcript = merged;
-          transcriptError = null;
-          isAiSub = true;
-          blocksCache = { src: null, val: [] };
-          saveCache(`aisub:${vid}:${lang}`, merged);
-          if (capMode === "off") { capMode = "tr"; save({ capMode }); }
-          showToast(t("aiSubSaved") + ` (${merged.length})`, "fwd");
-          updateCapOverlay();
-          if (r.usageStats) { quickModelInfo.usageStats = r.usageStats; }
+          if (!merged.length) aiSubErrMsg = t("aiSubEmpty");
+          break;
         }
+        merged = [...merged, ...parsed];
+        transcript = merged;
+        transcriptError = null;
+        isAiSub = true;
+        subSource = "gemini";
+        blocksCache = { src: null, val: [] };
+        saveCache(`aisub:${vid}:${lang}`, merged);
+        if (capMode === "off") { capMode = musicMode ? "karaoke" : "tr"; save({ capMode }); }
+        if (r.usageStats) { quickModelInfo.usageStats = r.usageStats; updateModelBarLive(); }
+        aiSubProgTxt = t("aiSubProg").replace("{n}", String(merged.length)).replace("{t}", fmt(merged[merged.length - 1].t));
+        updateCapOverlay();
+        render();
+        if (!autoCont || !vDur || merged[merged.length - 1].t >= vDur - 25) break;
       }
+      if (merged.length) showToast(t("aiSubSaved") + ` (${merged.length})`, "fwd");
     } finally {
       aiSubBusy = false;
+      aiSubProgTxt = "";
       render();
     }
   }
@@ -1793,15 +1987,16 @@
     queued = null;
     if (!q) return;
     if (q.kind === "translate") {
-      tab = "text"; tabIdx = 2; trLang = q.q || "uz";
+      tab = "text"; tabIdx = 3; trLang = q.q || "uz";
       render();
       runTranslate(trLang);
       return;
     }
-    tab = q.kind === "qa" ? "qa" : "summary";
-    tabIdx = q.kind === "qa" ? 1 : 0;
+    tab = q.kind === "qa" ? "qa" : q.kind === "analyze" ? "analyze" : "summary";
+    tabIdx = ["summary", "analyze", "qa", "text"].indexOf(tab);
     render();
     if (q.kind === "qa") runQuestion(q.q);
+    else if (q.kind === "analyze") runAnalyze();
     else runSummary();
   }
   async function submitKey(raw) {
@@ -1925,6 +2120,18 @@
           lines.push("**Manbalar:** " + m.sources.map((s) => `[${s.title || hostOf(s.uri)}](${s.uri})`).join(" · "), "");
         }
       });
+    } else if (kind === "analyze") {
+      const entry = anStore[anMode];
+      if (!entry || !entry.text) return;
+      const headLabel = { music: t("anMusic"), deep: t("anDeep"), score: t("anScore") }[anMode] || t("tabAnalyze");
+      lines.push(`## ${t("tabAnalyze")} — ${headLabel}`, "");
+      if (entry.metrics && entry.metrics.length) {
+        lines.push(entry.metrics.map((m) => `- **${m.k}:** ${m.v}`).join("\n"), "");
+      }
+      lines.push(linkifyTimestampsMd(entry.text, vid), "");
+      if (entry.sources && entry.sources.length) {
+        lines.push("**Manbalar:** " + entry.sources.map((s) => `[${s.title || hostOf(s.uri)}](${s.uri})`).join(" · "), "");
+      }
     } else {
       const entry = sumStore[sumMode];
       if (!entry || !entry.text) return;
@@ -1938,7 +2145,7 @@
     const a = document.createElement("a");
     const safe = title.replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || vid;
     a.href = URL.createObjectURL(blob);
-    a.download = `${safe} - ${kind === "qa" ? "QA" : sumMode}.md`;
+    a.download = `${safe} - ${kind === "qa" ? "QA" : kind === "analyze" ? anMode : sumMode}.md`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
@@ -2288,6 +2495,22 @@
   }
 
   function sumKey(id, l, m) { return m === "summary" ? `sum:${id}:${l}` : `sum:${id}:${l}:${m}`; }
+  function anKey(id, l, m) { return `an2:${id}:${l}:${m}`; }
+  function stripMetrics(txt) {
+    return String(txt || "").replace(/^\s*>>>METRICS:[^\n]*\n*/i, "").replace(/^\s*>{1,3}M(?:E(?:T(?:R(?:I(?:C(?:S)?)?)?)?)?)?:?[^\n]*$/i, "").trimStart();
+  }
+  function parseMetrics(txt) {
+    const s = String(txt || "");
+    const m = s.match(/^\s*>>>METRICS:\s*(.+)$/im);
+    if (!m) return { metrics: [], content: s.trim() };
+    const metrics = m[1].split("|").map((part) => {
+      const i = part.indexOf("=");
+      if (i < 1) return null;
+      return { k: part.slice(0, i).trim(), v: part.slice(i + 1).trim() };
+    }).filter((x) => x && x.k && x.v).slice(0, 4);
+    const content = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).trim();
+    return { metrics, content };
+  }
   function saveChat(vid) {
     if (!vid) return;
     const clean = chat
@@ -2302,18 +2525,96 @@
     const id = getVideoId();
     if (!id) return;
     const modes = ["summary", "chapters", "factcheck", "study"];
-    const ks = [...modes.map((m) => sumKey(id, lang, m)), `chat:${id}`];
+    const anModes = ["music", "deep", "score"];
+    const ks = [...modes.map((m) => sumKey(id, lang, m)), ...anModes.map((m) => anKey(id, lang, m)), `chat:${id}`];
     const o = await chrome.storage.local.get(ks);
     modes.forEach((m) => {
       const v = o[sumKey(id, lang, m)];
       if (v) sumStore[m] = typeof v === "string" ? { text: v, sources: [] } : v;
       else delete sumStore[m];
     });
+    anModes.forEach((m) => {
+      const v = o[anKey(id, lang, m)];
+      if (v && typeof v === "object" && v.text) anStore[m] = v;
+      else delete anStore[m];
+    });
     summaryText = sumStore.summary ? sumStore.summary.text : null;
     if (!chat.length && Array.isArray(o[`chat:${id}`]) && o[`chat:${id}`].length) {
       chat = o[`chat:${id}`].map((m) => ({ ...m, noEnter: true }));
       renderedLen = chat.length;
     }
+  }
+
+  let anRaf = 0;
+  function paintAnalyze() {
+    if (anRaf) return;
+    anRaf = requestAnimationFrame(() => {
+      anRaf = 0;
+      const d = document.querySelector("#yta-panel .yta-doc.live-an");
+      if (!d) return;
+      const vis = stripMetrics(anLive);
+      if (vis) {
+        paintLive(d, vis);
+        if (!userScrolledUp) body.scrollTop = body.scrollHeight;
+      } else d.replaceChildren(waitEl("waitSummary", pending.analyze));
+    });
+  }
+  function cancelAnalyze() {
+    if (!pending.analyze) return;
+    anToken++;
+    if (anCancel) { anCancel.aborted = true; anCancel.cancel && anCancel.cancel(); anCancel = null; }
+    const p = parseMetrics(anLive);
+    if (p.content) anStore[anMode] = { text: p.content, metrics: p.metrics, sources: [] };
+    anLive = ""; pending.analyze = 0; statusNote = "";
+    maybeStopTick();
+    render();
+  }
+  async function runAnalyze() {
+    if (pending.analyze || !getVideoId()) return;
+    const tok = ++anToken;
+    const vid = getVideoId();
+    const am = anMode;
+    const ctrl = { aborted: false, cancel: null };
+    anCancel = ctrl;
+    anError = null;
+    anLive = "";
+    userScrolledUp = false;
+    pending.analyze = Date.now();
+    ensureTick();
+    render();
+    const cfg = {
+      music: { prompt: PROMPTS[lang].anMusic, ask: t("genAnMusic"), search: true, maxOut: 4096, think: "medium" },
+      deep: { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: useSearch, maxOut: 4096, think: "medium" },
+      score: { prompt: PROMPTS[lang].anScore, ask: t("genAnScore"), search: false, maxOut: 2600, think: "low" },
+    }[am] || { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: false, maxOut: 4096, think: "medium" };
+    const r = await ask(cfg.prompt, [{ role: "user", content: cfg.ask }], cfg.search, {
+      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: false, think: cfg.think, fb: 45000, ctrl,
+      onDelta: (d) => { if (vid === getVideoId() && tok === anToken) { anLive += d; paintAnalyze(); } },
+      onReset: () => { if (tok === anToken) { anLive = ""; paintAnalyze(); } },
+    });
+    if (tok !== anToken) return;
+    if (isKeyProblem(r)) {
+      anCancel = null; anLive = ""; pending.analyze = 0; statusNote = "";
+      maybeStopTick();
+      needKey("analyze");
+      return;
+    }
+    anCancel = null; statusNote = "";
+    if (vid !== getVideoId() || tok !== anToken) return;
+    anLive = "";
+    pending.analyze = 0;
+    if (r.error) anError = errText(r);
+    else {
+      const parsed = parseMetrics(r.text);
+      const tokCount = r.usage ? (r.usage.totalTok || ((r.usage.inTok || 0) + (r.usage.outTok || 0))) : 0;
+      const entry = { text: parsed.content, metrics: parsed.metrics, sources: r.sources || [], model: r.model || "", nativeVideo: !!r.nativeVideo, tok: tokCount };
+      anStore[am] = entry;
+      if (r.usageStats) { quickModelInfo.usageStats = r.usageStats; updateModelBarLive(); }
+      saveCache(anKey(vid, lang, am), entry);
+      touchVideoIndex(vid);
+    }
+    maybeStopTick();
+    render();
   }
 
   function cancelSummary() {
@@ -2672,7 +2973,7 @@
     });
     applyGlow();
   }
-  const isBusy = () => !!(pending.summary || pending.qa || trPending);
+  const isBusy = () => !!(pending.summary || pending.analyze || pending.qa || trPending || aiSubBusy);
   const ensureTick = () => { if (!tickId) tickId = setInterval(tick, 1000); applyGlow(); };
   const maybeStopTick = () => {
     if (!isBusy() && tickId) { clearInterval(tickId); tickId = null; }
@@ -2725,6 +3026,9 @@
   };
   title.append(logo(22, 16), el("span", null, "YT Assistant"), verEl);
   const headAct = el("div", "yta-hact");
+  const cmdHeadBtn = el("button", "yta-ib");
+  cmdHeadBtn.append(icon("search", 16));
+  cmdHeadBtn.onclick = () => setCmdPalette(!cmdOpen);
   const bmHeadBtn = el("button", "yta-ib");
   bmHeadBtn.append(icon("bookmark", 17));
   bmHeadBtn.onclick = () => addBookmark();
@@ -2733,11 +3037,11 @@
   libHeadBtn.onclick = () => setLibrary(!showLibrary);
   const xBtn = el("button", "yta-ib yta-x");
   xBtn.append(icon("x", 20));
-  headAct.append(bmHeadBtn, libHeadBtn, xBtn);
+  headAct.append(cmdHeadBtn, bmHeadBtn, libHeadBtn, xBtn);
   head.append(title, headAct);
 
   const tabsBox = el("div", "yta-tabs");
-  const tabBtns = ["summary", "qa", "text"].map((id) => {
+  const tabBtns = ["summary", "analyze", "qa", "text"].map((id) => {
     const b = el("button");
     b.dataset.tab = id;
     tabsBox.append(b);
@@ -2750,6 +3054,21 @@
   gearBtn.append(gearRing);
   const tabRow = el("div", "yta-tabrow");
   tabRow.append(tabsBox, gearBtn);
+  // Interaktiv Video Mini-Timeline (boblar + SponsorBlock + bookmarklar)
+  const miniTl = el("div", "yta-minitl");
+  const mtlTrack = el("div", "yta-mtltrack");
+  const mtlProg = el("div", "yta-mtlprog");
+  const mtlTime = el("span", "yta-mtltime", "0:00");
+  mtlTrack.append(mtlProg);
+  mtlTrack.onclick = (e) => {
+    const v = getVideoEl();
+    const dur = (v && v.duration && isFinite(v.duration) ? v.duration : 0) || (videoMeta && videoMeta.length) || 0;
+    if (!dur) return;
+    const r = mtlTrack.getBoundingClientRect();
+    const ratio = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1);
+    seek(Math.floor(ratio * dur));
+  };
+  miniTl.append(mtlTrack, mtlTime);
   const sub = el("div", "yta-sub"); // "Matn" yorlig'idagi doimiy tarjima tanlovi (DOM almashmaydi, shuning uchun animatsiya uzilmaydi)
   sub.style.display = "none";
   const updBanner = el("div", "yta-updbanner");
@@ -2762,6 +3081,21 @@
   updBanner.append(updBannerTxt, updBannerBtn, updBannerX);
   const body = el("div", "yta-body");
   const foot = el("div", "yta-foot");
+  // Keng panel (Split-View >= 680px): chap ustunda Matn/Lyrics, o'ngda asosiy tarkib
+  const mainWrap = el("div", "yta-main");
+  const splitCol = el("div", "yta-splitcol");
+  const mainCol = el("div", "yta-maincol");
+  mainCol.append(sub, updBanner, body, foot);
+  mainWrap.append(splitCol, mainCol);
+  // Buyruqlar palitrasi (Alt+K)
+  const cmdOv = el("div", "yta-cmd");
+  const cmdBox = el("div", "yta-cmdbox");
+  const cmdIn = el("input", "yta-cmdin");
+  cmdIn.type = "text"; cmdIn.autocomplete = "off"; cmdIn.spellcheck = false;
+  const cmdList = el("div", "yta-cmdlist");
+  cmdBox.append(cmdIn, cmdList);
+  cmdOv.append(cmdBox);
+  cmdOv.addEventListener("mousedown", (e) => { if (e.target === cmdOv) setCmdPalette(false); });
   // Sozlamalar paneli (chapdan sirpanib chiqadi)
   const scrim = el("div", "yta-scrim");
   const sheet = el("div", "yta-sheet");
@@ -2771,8 +3105,20 @@
   sheetClose.append(icon("x", 20));
   sheetHead.append(sheetTitle, sheetClose);
   const sheetBody = el("div", "yta-sheetbody");
+  const sheetPrevBar = el("div", "yta-prevbar");
+  const sheetPrevTxt = el("span", "yta-prevtxt");
+  const sheetPrevApply = el("button", "apply", "");
+  sheetPrevApply.type = "button";
+  sheetPrevApply.onclick = () => commitStyle();
+  const sheetPrevCancel = el("button", null, "");
+  sheetPrevCancel.type = "button";
+  sheetPrevCancel.onclick = () => cancelStylePreview(false);
+  const sheetPrevReset = el("button", null, "");
+  sheetPrevReset.type = "button";
+  sheetPrevReset.onclick = () => resetAppearance();
+  sheetPrevBar.append(sheetPrevTxt, sheetPrevApply, sheetPrevCancel, sheetPrevReset);
   const sheetFoot = el("div", "yta-sheetfoot");
-  sheet.append(sheetHead, sheetBody, sheetFoot);
+  sheet.append(sheetHead, sheetBody, sheetPrevBar, sheetFoot);
   // Kutubxona va vaqt belgili eslatmalar paneli
   const libDrawer = el("div", "yta-lib");
   const libHead = el("div", "yta-sheethead");
@@ -2786,7 +3132,7 @@
   const clip = el("div", "yta-clip");
   const selPop = el("button", "yta-selpop");
   selPop.append(icon("sparkles", 13), el("span", null, ""));
-  clip.append(head, tabRow, sub, updBanner, body, foot, selPop, scrim, sheet, libDrawer);
+  clip.append(head, tabRow, miniTl, mainWrap, selPop, scrim, sheet, libDrawer, cmdOv);
   const grip = el("div", "yta-grip");
   grip.append(icon("grip", 16));
   const sizeBadge = el("div", "yta-sizebadge");
@@ -2804,7 +3150,7 @@
     hideSelPop();
     try { window.getSelection()?.removeAllRanges(); } catch (_) {}
     const q = ts ? `[${ts}] ${t("selPrompt")}: "${text}"` : `${t("selPrompt")}: "${text}"`;
-    tab = "qa"; tabIdx = 1; swapAnim = false;
+    tab = "qa"; tabIdx = 2; swapAnim = false;
     render();
     runQuestion(q);
   };
@@ -2833,12 +3179,13 @@
   body.addEventListener("scroll", hideSelPop, { passive: true });
   document.addEventListener("mousedown", (e) => { if (!selPop.contains(e.target)) hideSelPop(); });
 
-  // Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap) + Interaktiv so'z tarjimasi (#yta-wpop)
+  // Video ustidagi jonli ikki tilli / Karaoke tarjima subtitri (#yta-cap) + Interaktiv so'z tarjimasi (#yta-wpop)
   capOverlay = el("div");
   capOverlay.id = "yta-cap";
   const capTrEl = el("div", "yta-cap-tr");
   const capOrigEl = el("div", "yta-cap-orig");
-  capOverlay.append(capTrEl, capOrigEl);
+  const capNextEl = el("div", "yta-cap-next");
+  capOverlay.append(capTrEl, capOrigEl, capNextEl);
   document.documentElement.append(capOverlay);
 
   const wordPop = el("div");
@@ -2936,7 +3283,7 @@
     if (capOverlay.parentElement !== host) host.append(capOverlay);
   }
   function ensureOverlayTranslation() {
-    if (capMode === "off" || !transcript || isAiSub) return;
+    if (capMode === "off" || !transcript || (isAiSub && subSource === "gemini")) return;
     const target = trLang !== "orig" ? trLang : lang;
     const go = async () => {
       if (!trStore[target]) await loadTrCache(target);
@@ -2970,17 +3317,23 @@
     const target = trLang !== "orig" ? trLang : lang;
     const trLine = bi >= 0 && trStore[target]?.lines?.[bi] ? trStore[target].lines[bi] : "";
     const origLine = oi >= 0 ? transcript[oi].text : bi >= 0 ? blocks[bi].text : "";
-    const mainText = trLine || origLine;
+    const isKar = capMode === "karaoke";
+    const mainText = isKar ? (origLine || trLine) : (trLine || origLine);
     if (!mainText) { capOverlay.classList.remove("show"); lastCapSig = ""; return; }
-    const showOrig = capMode === "bi" && !!trLine && !!origLine && origLine !== trLine;
-    const sig = `${capLookup ? 1 : 0}|${mainText}|${showOrig ? origLine : ""}`;
+    const showOrig = (capMode === "bi" || isKar) && !!trLine && !!origLine && origLine !== trLine;
+    const secondText = isKar ? trLine : origLine;
+    const nextLine = isKar && oi >= 0 && transcript[oi + 1] ? transcript[oi + 1].text : "";
+    const sig = `${capMode}|${capLookup ? 1 : 0}|${mainText}|${showOrig ? secondText : ""}|${nextLine}`;
     capOverlay.classList.toggle("lookup", capLookup);
+    capOverlay.classList.toggle("karaoke", isKar);
     if (sig !== lastCapSig) {
       lastCapSig = sig;
-      renderCapLine(capTrEl, mainText, capLookup && !showOrig);
-      if (showOrig) renderCapLine(capOrigEl, origLine, capLookup);
+      renderCapLine(capTrEl, mainText, capLookup && (isKar || !showOrig));
+      if (showOrig) renderCapLine(capOrigEl, secondText, capLookup && !isKar);
       else capOrigEl.textContent = "";
       capOrigEl.style.display = showOrig ? "" : "none";
+      capNextEl.textContent = nextLine ? "♪ " + nextLine : "";
+      capNextEl.classList.toggle("has", !!nextLine);
     }
     capOverlay.classList.add("show");
   }
@@ -3173,16 +3526,100 @@
       document.head.append(l);
     });
   }
+  const effectiveStyleId = () => PRESET_API.resolvePresetId(previewStyleId || uiStyle);
+  const sysReducedMotion = () => {
+    try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; }
+  };
+  function syncPreviewBar() {
+    if (!sheetPrevBar) return;
+    const isPrev = !!previewStyleId && previewStyleId !== uiStyle;
+    sheetPrevBar.classList.toggle("show", isPrev);
+    if (isPrev) {
+      const p = PRESET_API.getPreset(previewStyleId);
+      sheetPrevTxt.textContent = `${t("galPreview")} ${p.code} · ${p.name}`;
+      sheetPrevApply.textContent = t("galApply");
+      sheetPrevCancel.textContent = t("galCancel");
+      sheetPrevReset.textContent = t("galReset");
+    }
+  }
+  function previewStyle(id) {
+    const resolved = PRESET_API.resolvePresetId(id, uiStyle);
+    previewStyleId = resolved === uiStyle ? "" : resolved;
+    pulseTheme();
+    applyTheme();
+    syncPreviewBar();
+    settingsUI && settingsUI.sync(true);
+  }
+  async function commitStyle() {
+    const nextId = PRESET_API.resolvePresetId(previewStyleId || uiStyle);
+    const prevCommitted = uiStyle;
+    uiStyle = nextId;
+    previewStyleId = "";
+    applyTheme();
+    syncPreviewBar();
+    settingsUI && settingsUI.sync(true);
+    const appearance = { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode };
+    try {
+      await chrome.storage.local.set({ uiStyle, appearance });
+      showToast(`${t("galSaved")}: ${STYLE_LABEL[uiStyle] || uiStyle}`, "fwd");
+    } catch (_) {
+      uiStyle = prevCommitted;
+      applyTheme();
+      syncPreviewBar();
+      settingsUI && settingsUI.sync(true);
+      showToast(t("galSaveErr"), "back");
+    }
+  }
+  function cancelStylePreview(silent = false) {
+    if (!previewStyleId) return;
+    previewStyleId = "";
+    applyTheme();
+    syncPreviewBar();
+    settingsUI && settingsUI.sync(true);
+    if (!silent) showToast(t("galReverted"), "back");
+  }
+  async function resetAppearance() {
+    previewStyleId = "";
+    uiStyle = PRESET_API.DEFAULT_PRESET_ID;
+    effectsMode = "auto";
+    motionMode = "system";
+    accent = "preset";
+    theme = "auto";
+    applyTheme();
+    syncPreviewBar();
+    settingsUI && settingsUI.sync(true);
+    const appearance = { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode };
+    try {
+      await chrome.storage.local.set({ uiStyle, appearance, effectsMode, motionMode, accent, theme });
+      showToast(t("galResetOk"), "fwd");
+    } catch (_) {
+      showToast(t("galSaveErr"), "back");
+    }
+  }
   function applyTheme() {
+    const stId = effectiveStyleId();
+    const preset = PRESET_API.getPreset(stId);
     const th = effTheme();
-    const hex = accentHex(accent);
+    const effMot = motionMode === "reduced" || sysReducedMotion() ? "reduced" : "normal";
+    const usePresetAccent = !accent || accent === "preset";
+    const hex = usePresetAccent ? (preset.colors?.accent || "#005FB8") : accentHex(accent);
+    const onAcc = usePresetAccent ? (preset.colors?.onAccent || contrastFg(hex)) : contrastFg(hex);
     const ico = iconHex(iconColor);
     [btn, panel, hud, toast, capOverlay].filter(Boolean).forEach((n) => {
       n.dataset.theme = th;
-      n.dataset.style = uiStyle;
-      n.dataset.anim = anim ? animLevel : "off";
-      n.style.setProperty("--accent", hex);
-      n.style.setProperty("--accent-fg", contrastFg(hex));
+      n.dataset.style = stId;
+      n.dataset.effects = effectsMode;
+      n.dataset.motion = effMot;
+      n.dataset.anim = effMot === "reduced" ? "off" : (anim ? animLevel : "off");
+      if (usePresetAccent) {
+        n.style.removeProperty("--accent");
+        n.style.removeProperty("--accent-fg");
+        n.style.removeProperty("--on-accent");
+      } else {
+        n.style.setProperty("--accent", hex);
+        n.style.setProperty("--accent-fg", onAcc);
+        n.style.setProperty("--on-accent", onAcc);
+      }
       n.style.setProperty("--yta-ico", ico);
       n.style.setProperty("--yta-ico-fg", contrastFg(ico));
     });
@@ -3200,19 +3637,22 @@
   // Mavzu/uslub almashganda ranglar silliq o'tadi
   let themePulseT = 0;
   function pulseTheme() {
-    if (!anim) return;
+    if (!anim || motionMode === "reduced" || sysReducedMotion()) return;
     panel.classList.add("yta-tswap");
     clearTimeout(themePulseT);
     themePulseT = setTimeout(() => panel.classList.remove("yta-tswap"), 520);
   }
   function applyPanelSize() {
-    panel.style.setProperty("--yta-pw", (panelW || PANEL_DEF.w) + "px");
+    const w = panelW || PANEL_DEF.w;
+    panel.style.setProperty("--yta-pw", w + "px");
     panel.style.setProperty("--yta-ph", (panelH || PANEL_DEF.h) + "px");
+    panel.classList.toggle("wide-split", w >= 680);
+    if (panel.classList.contains("open") && typeof renderSplitTranscript === "function") renderSplitTranscript();
   }
   // Yuklama darajasi 0..1: kutish uzaygan sari, limit kutilsa, chuqur tahlil bo'lsa va bir nechta ish parallel bo'lsa oshadi
   function loadLevel() {
     if (!isBusy()) return 0;
-    const starts = [pending.qa, pending.summary, trPending ? trStart : 0].filter(Boolean);
+    const starts = [pending.qa, pending.summary, pending.analyze, trPending ? trStart : 0].filter(Boolean);
     const e = Math.max(0, (Date.now() - Math.min(...starts)) / 1000);
     let L = 0.22 + (e / 70) * 0.6;
     if (qaStage === "analysis") L = Math.max(L, 0.45);
@@ -3634,23 +4074,84 @@
         render();
       }
     )));
-    // Ko'rinish uslubi
-    const cards = el("div", "yta-cards");
-    const cardBtns = STYLES.map((v) => {
-      const c = el("button", "yta-card");
-      const pv = el("div", "yta-pv " + v);
-      pv.append(el("i"), el("i"), el("i"));
-      c.append(pv, el("span", null, STYLE_LABEL[v]));
-      c.onclick = () => { uiStyle = v; save({ uiStyle }); pulseTheme(); applyTheme(); syncAll(); };
-      cards.append(c);
-      return [v, c];
+    // Ko'rinish uslubi: 15 ta DiagnoComp uslubi galereyasi (miniatyura, Preview -> Qo'llash / Bekor / Standart)
+    const galGrid = el("div", "yta-galgrid");
+    galGrid.setAttribute("role", "radiogroup");
+    galGrid.setAttribute("aria-label", t("sStyle"));
+    const galCards = PRESET_API.PRESET_CATALOG.map((preset, idx) => {
+      const card = el("button", "yta-gcard");
+      card.type = "button";
+      card.dataset.preset = preset.id;
+      card.setAttribute("role", "radio");
+      const mini = PRESET_API.renderPresetMiniPreview(preset);
+      const gh = el("div", "yta-ghead");
+      const badge = el("span", "yta-gbadge", t("galActive"));
+      badge.style.display = "none";
+      gh.append(el("span", "yta-gcode", preset.code), el("span", "yta-gname", preset.name), badge);
+      const gd = el("div", "yta-gdesc", (preset.desc && preset.desc[lang]) || preset.desc.en || "");
+      card.append(mini, gh, gd);
+      card.onclick = () => previewStyle(preset.id);
+      card.onkeydown = (ev) => {
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+          ev.preventDefault();
+          const nxt = galCards[(idx + 1) % galCards.length][1];
+          nxt.focus();
+        } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+          ev.preventDefault();
+          const prv = galCards[(idx - 1 + galCards.length) % galCards.length][1];
+          prv.focus();
+        } else if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          previewStyle(preset.id);
+        }
+      };
+      galGrid.append(card);
+      return [preset.id, card, badge];
     });
-    sec(t("sStyle"), add({ node: cards, sync: () => cardBtns.forEach(([v, c]) => c.classList.toggle("on", uiStyle === v)) }));
-    // Tugmalar rangi / ikonka rangi
-    sec(t("sAccent"), add(paletteCtl(ACCENTS, () => accent, (v, live) => {
+    const galResetBtn = el("button", "yta-wide", t("galReset"));
+    galResetBtn.onclick = () => resetAppearance();
+    sec(
+      t("sStyle"),
+      el("div", "yta-hint yta-pad", t("galHint")),
+      add({
+        node: galGrid,
+        sync: () => {
+          const eff = effectiveStyleId();
+          galCards.forEach(([id, card, badge]) => {
+            const isCommitted = id === uiStyle;
+            const isPrev = !!previewStyleId && id === previewStyleId;
+            card.classList.toggle("active", id === eff);
+            card.classList.toggle("previewing", isPrev && !isCommitted);
+            card.setAttribute("aria-checked", String(id === eff));
+            badge.style.display = isCommitted ? "" : "none";
+          });
+          syncPreviewBar();
+        },
+      }),
+      subLabel(t("sEffects")),
+      add(segCtl(
+        [{ value: "auto", label: t("effAuto") }, { value: "reduced", label: t("effReduced") }],
+        () => effectsMode,
+        (v) => { effectsMode = v; save({ effectsMode, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode } }); applyTheme(); syncAll(); }
+      )),
+      subLabel(t("sMotion")),
+      add(segCtl(
+        [{ value: "system", label: t("motSys") }, { value: "reduced", label: t("motReduced") }],
+        () => motionMode,
+        (v) => { motionMode = v; save({ motionMode, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode } }); applyTheme(); syncAll(); }
+      )),
+      galResetBtn
+    );
+    // Tugmalar rangi (Uslubning asl rangi yoki maxsus rang)
+    const accAuto = el("button", "yta-fontb yta-auto", t("accentPreset"));
+    accAuto.onclick = () => { accent = "preset"; save({ accent }); applyTheme(); syncAll(); };
+    const accWrap = el("div", "yta-colwrap");
+    accWrap.append(accAuto, add(paletteCtl(ACCENTS, () => (accent === "preset" ? "" : accent), (v, live) => {
       accent = v; applyTheme();
       if (!live) { save({ accent }); syncAll(); }
     })));
+    add({ node: accWrap, sync: () => accAuto.classList.toggle("on", !accent || accent === "preset") });
+    sec(t("sAccent"), accWrap);
     cur = G.btn;
     sec(t("sIcon"), add(paletteCtl(ICON_COLORS, () => iconColor, (v, live) => {
       iconColor = v; applyTheme();
@@ -3840,7 +4341,7 @@
       hintRow(t("chSpeedHint"), switchCtl(() => chSpeedOn, () => { chSpeedOn = !chSpeedOn; save({ chSpeedOn }); syncAll(); })),
       subLabel(t("capMode")),
       add(segCtl(
-        [{ value: "off", label: t("capOff") }, { value: "tr", label: t("capTr") }, { value: "bi", label: t("capBi") }],
+        [{ value: "off", label: t("capOff") }, { value: "tr", label: t("capTr") }, { value: "bi", label: t("capBi") }, { value: "karaoke", label: t("capKaraoke") }],
         () => capMode,
         (v) => { capMode = v; save({ capMode }); ensureOverlayTranslation(); updateCapOverlay(); syncAll(); if (isOpen() && tab === "text") render(); }
       )),
@@ -4254,10 +4755,142 @@
     );
   }
 
+  let anBarCache = null;
+  function getAnBar() {
+    if (anBarCache && anBarCache.lang === lang) return anBarCache.ctl;
+    const ctl = segCtl(
+      [
+        { value: "music", label: "🎵 " + t("anMusic") },
+        { value: "deep", label: t("anDeep") },
+        { value: "score", label: t("anScore") },
+      ],
+      () => anMode,
+      (v) => { anMode = v; anError = null; ctl.sync(); render(); }
+    );
+    anBarCache = { lang, ctl };
+    return ctl;
+  }
+
+  function updateMiniTimeline() {
+    const vid = getVideoId();
+    const v = getVideoEl();
+    const dur = (v && v.duration && isFinite(v.duration) ? v.duration : 0) || (videoMeta && videoMeta.length) || 0;
+    const show = !!vid && dur > 5;
+    miniTl.classList.toggle("show", show);
+    if (!show) return;
+    const cur = v ? clamp(v.currentTime, 0, dur) : 0;
+    mtlProg.style.width = ((cur / dur) * 100).toFixed(2) + "%";
+    mtlTime.textContent = `${fmt(cur)} / ${fmt(dur)}`;
+    mtlTrack.querySelectorAll(".yta-mtlsb, .yta-mtlchap, .yta-mtlbm").forEach((n) => n.remove());
+    if (sbOn && sbSegments.length) {
+      sbSegments.forEach((seg) => {
+        const m = el("div", "yta-mtlsb");
+        m.style.left = clamp((seg.start / dur) * 100, 0, 100).toFixed(2) + "%";
+        m.style.width = clamp(((seg.end - seg.start) / dur) * 100, 0.5, 100).toFixed(2) + "%";
+        m.style.background = SB_COLORS[seg.category] || "#22c55e";
+        mtlTrack.append(m);
+      });
+    }
+    if (videoMeta && Array.isArray(videoMeta.chapters)) {
+      videoMeta.chapters.forEach((ch) => {
+        if (ch.t > 0 && ch.t < dur) {
+          const c = el("div", "yta-mtlchap");
+          c.style.left = ((ch.t / dur) * 100).toFixed(2) + "%";
+          c.title = `${fmt(ch.t)} ${ch.title || ""}`;
+          mtlTrack.append(c);
+        }
+      });
+    }
+    const bms = bookmarks[vid] || [];
+    bms.forEach((bm) => {
+      const b = el("div", "yta-mtlbm");
+      b.style.left = clamp((bm.t / dur) * 100, 0, 100).toFixed(2) + "%";
+      b.title = `[${fmt(bm.t)}] ${bm.note || bm.text.slice(0, 60)}`;
+      b.onclick = (e) => { e.stopPropagation(); seek(bm.t); };
+      mtlTrack.append(b);
+    });
+  }
+  function renderSplitTranscript() {
+    if (!panel.classList.contains("wide-split") || tab === "text" || !transcript || !transcript.length) {
+      splitCol.replaceChildren();
+      return;
+    }
+    splitCol.replaceChildren();
+    const hd = el("div", "yta-splithead");
+    hd.append(el("span", null, t("splitTrTitle")), el("span", null, String(transcript.length)));
+    const list = el("div", "yta-trlist");
+    paintTranscriptRows(list, null);
+    splitCol.append(hd, list);
+  }
+  function getCommandItems() {
+    const items = [
+      { cat: "Tab", label: t("tabSummary"), run: () => { tab = "summary"; tabIdx = 0; render(); } },
+      { cat: "Tab", label: t("tabAnalyze"), run: () => { tab = "analyze"; tabIdx = 1; render(); } },
+      { cat: "Tab", label: t("tabQa"), run: () => { tab = "qa"; tabIdx = 2; render(); } },
+      { cat: "Tab", label: t("tabText"), run: () => { tab = "text"; tabIdx = 3; render(); } },
+      { cat: "Music", label: "🎵 " + t("findLyrics"), run: () => { tab = "text"; tabIdx = 3; findSongLyricsSmart(); } },
+      { cat: "AI", label: "✨ " + t("genAiSub"), run: () => { tab = "text"; tabIdx = 3; generateAiSubtitles(false); } },
+      { cat: "AI", label: "🎵 " + t("genAnMusic"), run: () => { tab = "analyze"; tabIdx = 1; anMode = "music"; render(); runAnalyze(); } },
+      { cat: "AI", label: t("genAnDeep"), run: () => { tab = "analyze"; tabIdx = 1; anMode = "deep"; render(); runAnalyze(); } },
+      { cat: "AI", label: t("genAnScore"), run: () => { tab = "analyze"; tabIdx = 1; anMode = "score"; render(); runAnalyze(); } },
+      { cat: "Tool", label: t("cropFrame"), run: () => { tab = "qa"; tabIdx = 2; render(); startRegionCrop(); } },
+      { cat: "Tool", label: t("bmAdd"), run: () => addBookmark() },
+      { cat: "Tool", label: t("libTitle"), run: () => setLibrary(true) },
+      { cat: "Tool", label: t("capKaraoke"), run: () => { capMode = capMode === "karaoke" ? "off" : "karaoke"; save({ capMode }); ensureOverlayTranslation(); updateCapOverlay(); render(); } },
+      { cat: "Export", label: `${t("expLrc")} (Lyrics)`, run: () => exportSubtitleFile("lrc") },
+      { cat: "Export", label: `${t("expSrt")} (Subtitles)`, run: () => exportSubtitleFile("srt") },
+      { cat: "Settings", label: t("settings"), run: () => setDrawer(true) },
+      { cat: "Update", label: `${t("sUpdate")} — ${t("checkUpd")}`, run: () => checkForUpdates(true) },
+    ];
+    PRESET_API.PRESET_CATALOG.forEach((p) => {
+      items.push({
+        cat: p.code,
+        label: `${t("cmdStylePrefix")} ${p.name}`,
+        run: () => { previewStyleId = p.id; commitStyle(); },
+      });
+    });
+    return items;
+  }
+  function paintCmdList() {
+    cmdList.replaceChildren();
+    const q = cmdQuery.trim().toLowerCase();
+    const list = getCommandItems().filter((it) => !q || `${it.label} ${it.cat}`.toLowerCase().includes(q));
+    if (!list.length) { cmdList.append(el("div", "yta-empty", t("cmdEmpty"))); return; }
+    cmdSel = clamp(cmdSel, 0, list.length - 1);
+    list.forEach((it, idx) => {
+      const b = el("button", "yta-cmditem" + (idx === cmdSel ? " sel" : ""));
+      b.type = "button";
+      b.append(el("span", null, it.label), el("span", "yta-cmdcat", it.cat));
+      b.onclick = () => { setCmdPalette(false); it.run(); };
+      cmdList.append(b);
+    });
+    cmdList._items = list;
+  }
+  function setCmdPalette(open) {
+    cmdOpen = !!open;
+    cmdOv.classList.toggle("open", cmdOpen);
+    if (cmdOpen) {
+      cmdQuery = ""; cmdSel = 0;
+      cmdIn.value = ""; cmdIn.placeholder = t("cmdPh");
+      paintCmdList();
+      setTimeout(() => cmdIn.focus(), 10);
+    }
+  }
+  cmdIn.oninput = () => { cmdQuery = cmdIn.value; cmdSel = 0; paintCmdList(); };
+  cmdIn.onkeydown = (e) => {
+    e.stopPropagation();
+    const list = cmdList._items || [];
+    if (e.key === "Escape") { e.preventDefault(); setCmdPalette(false); }
+    else if (e.key === "ArrowDown" && list.length) { e.preventDefault(); cmdSel = (cmdSel + 1) % list.length; paintCmdList(); }
+    else if (e.key === "ArrowUp" && list.length) { e.preventDefault(); cmdSel = (cmdSel - 1 + list.length) % list.length; paintCmdList(); }
+    else if (e.key === "Enter" && list[cmdSel]) { e.preventDefault(); const fn = list[cmdSel].run; setCmdPalette(false); fn(); }
+  };
+
   function render() {
     xBtn.title = t("close");
     gearBtn.title = t("settings");
     grip.title = t("resizeT");
+    cmdHeadBtn.title = `${t("cmdTitle")} (Alt+K)`;
     bmHeadBtn.title = t("bmAdd");
     libHeadBtn.title = t("libTitle");
     const prevTop = body.scrollTop;
@@ -4265,39 +4898,152 @@
     foot.replaceChildren();
     sub.style.display = "none";
     tabBtns.forEach((b) => {
-      const key = { summary: "tabSummary", qa: "tabQa", text: "tabText" }[b.dataset.tab];
+      const key = { summary: "tabSummary", analyze: "tabAnalyze", qa: "tabQa", text: "tabText" }[b.dataset.tab];
       b.textContent = t(key);
       b.classList.toggle("on", b.dataset.tab === tab);
     });
     placeTabThumb(tabThumbInstant);
     tabThumbInstant = false;
+    updateMiniTimeline();
 
-    if (!getVideoId()) { body.append(el("div", "yta-empty", t("noVideo"))); return; }
-    if (transcript === null && !transcriptError) { body.append(el("div", "yta-empty", t("loadingSub"))); return; }
+    if (!getVideoId()) { body.append(el("div", "yta-empty", t("noVideo"))); splitCol.replaceChildren(); return; }
+    if (transcript === null && !transcriptError) { body.append(el("div", "yta-empty", t("loadingSub"))); splitCol.replaceChildren(); return; }
     if (transcriptError && tab === "text") {
+      if (isMusicVid) body.append(el("div", "yta-musicpill", "🎵 " + t("musicDetected")));
       body.append(errBox(transcriptErrorText()));
       if (aiSubErrMsg) body.append(errBox(aiSubErrMsg));
-      if (aiSubBusy) {
+      if (lrcBusy) {
         const w = el("div", "yta-wait");
-        w.append(spinner(15), el("span", "yta-wt", t("genAiSubBusy")));
+        w.append(spinner(15), el("span", "yta-wt", t("findingLyrics")));
+        body.append(w);
+      } else if (aiSubBusy) {
+        const w = el("div", "yta-wait");
+        w.append(spinner(15), el("span", "yta-wt", aiSubProgTxt || t("genAiSubBusy")));
         body.append(w);
       } else {
-        const aiB = el("button", "yta-primary yta-aisubbtn");
-        aiB.append(icon("wand", 16), el("span", null, t("genAiSub")));
-        aiB.onclick = () => generateAiSubtitles(false);
-        body.append(aiB);
+        const lrcB = el("button", "yta-primary yta-aisubbtn");
+        lrcB.append(icon("sparkles", 15), el("span", null, "🎵 " + t("findLyrics")));
+        lrcB.onclick = () => findSongLyricsSmart();
+        const aiB = el("button", (isMusicVid ? "yta-wide" : "yta-primary yta-aisubbtn"));
+        aiB.append(icon("wand", 15), el("span", null, " " + t("genAiSub")));
+        aiB.onclick = () => generateAiSubtitles(false, { music: isMusicVid, autoContinue: false });
+        const vDur = (getVideoEl()?.duration && isFinite(getVideoEl().duration) ? getVideoEl().duration : 0) || (videoMeta && videoMeta.length) || 0;
+        body.append(isMusicVid ? lrcB : aiB, isMusicVid ? aiB : lrcB);
+        if (vDur > 480) {
+          const fullB = el("button", "yta-wide", t("aiSubAutoCont"));
+          fullB.onclick = () => generateAiSubtitles(false, { music: isMusicVid, autoContinue: true });
+          body.append(fullB);
+        }
       }
       const rtb = el("button", "yta-wide", t("retrySub"));
-      rtb.disabled = aiSubBusy;
+      rtb.disabled = aiSubBusy || lrcBusy;
       rtb.onclick = () => { loadTranscript().then(() => { render(); ensureOverlayTranslation(); updateCapOverlay(); }); render(); };
       body.append(rtb);
+      splitCol.replaceChildren();
       return;
     }
 
-    if ((tab === "summary" || tab === "qa" || (tab === "text" && trLang !== "orig")) && !keyState.ok) {
+    if ((tab === "summary" || tab === "analyze" || tab === "qa" || (tab === "text" && trLang !== "orig")) && !keyState.ok) {
       body.append(buildOnboarding());
       playSwap();
       return;
+    }
+
+    if (tab === "analyze") {
+      const abar = getAnBar();
+      const wasHidden = sub.style.display === "none" || sub.firstChild !== abar.node;
+      if (sub.firstChild !== abar.node || sub.childNodes.length !== 1) sub.replaceChildren(abar.node);
+      sub.style.display = "";
+      abar.sync(wasHidden);
+      const entry = anStore[anMode];
+      const doc = el("div", "yta-doc");
+      if (isMusicVid) doc.append(el("div", "yta-musicpill", "🎵 " + t("musicDetected")));
+      if (!transcript && transcriptError && !pending.analyze) {
+        const nt = el("div", "yta-notice");
+        nt.append(el("span", null, t("noCapsBanner") + " "));
+        if (isMusicVid) {
+          const lrL = el("button", "yta-inlinebtn", "🎵 " + t("findLyrics"));
+          lrL.disabled = lrcBusy || aiSubBusy;
+          lrL.onclick = () => { tab = "text"; tabIdx = 3; findSongLyricsSmart(); };
+          nt.append(lrL, " ");
+        }
+        const aiL = el("button", "yta-inlinebtn", "✨ " + t("genAiSub"));
+        aiL.disabled = aiSubBusy;
+        aiL.onclick = () => { tab = "text"; tabIdx = 3; generateAiSubtitles(false); };
+        nt.append(aiL);
+        doc.append(nt);
+      }
+      if (pending.analyze) {
+        doc.classList.add("live-an");
+        const vis = stripMetrics(anLive);
+        if (vis) paintLive(doc, vis);
+        else doc.append(waitEl("waitSummary", pending.analyze));
+      } else {
+        if (anError) doc.append(errBox(anError));
+        if (entry && entry.text) {
+          if (entry.metrics && entry.metrics.length) {
+            const mg = el("div", "yta-ametrics");
+            entry.metrics.forEach((m) => {
+              const card = el("div", "yta-acard");
+              card.append(el("span", "yta-albl", m.k), el("span", "yta-mval", m.v));
+              mg.append(card);
+            });
+            doc.append(mg);
+          }
+          renderRich(doc, entry.text);
+          if (entry.sources && entry.sources.length) {
+            const src = el("div", "yta-src");
+            src.append(el("span", null, t("sources") + ": "));
+            entry.sources.forEach((s) => {
+              const a = el("a", null, s.title || hostOf(s.uri));
+              a.href = s.uri; a.target = "_blank"; a.rel = "noopener noreferrer";
+              src.append(a);
+            });
+            doc.append(src);
+          }
+          const act = el("div", "yta-actrow");
+          if (entry.model || entry.nativeVideo || entry.tok) {
+            const tTag = entry.tok ? ` · ${fmtTok(entry.tok)} ${t("tokShort")}` : "";
+            act.append(el("span", "yta-modeltag", (entry.nativeVideo ? "🎥 " : "") + (entry.model || "") + tTag));
+          }
+          const aTtsKey = `an:${anMode}`;
+          const aTts = el("button", "yta-copy yta-tts" + (ttsActiveKey === aTtsKey ? " on" : ""));
+          aTts.dataset.k = aTtsKey;
+          aTts.title = ttsActiveKey === aTtsKey ? t("ttsStop") : t("ttsPlay");
+          aTts.append(icon("volume", 14));
+          aTts.onclick = () => toggleTts(aTtsKey, entry.text);
+          const aPin = el("button", "yta-copy" + (isPinnedVid(getVideoId()) ? " on" : ""));
+          aPin.title = isPinnedVid(getVideoId()) ? t("unpinVid") : t("pinVid");
+          aPin.append(icon("pin", 14));
+          aPin.onclick = () => togglePinVideo();
+          const aBm = el("button", "yta-copy");
+          aBm.title = t("bmAdd");
+          aBm.append(icon("bookmark", 14));
+          aBm.onclick = () => addBookmark(t("tabAnalyze"), entry.text);
+          const exp = el("button", "yta-copy");
+          exp.title = t("exportMd");
+          exp.append(icon("download", 14));
+          exp.onclick = () => exportMarkdown("analyze");
+          act.append(aTts, aPin, aBm, exp, copyBtn(() => entry.text));
+          doc.append(act);
+        } else if (!anError) {
+          const emptyKey = { music: "emptyAnMusic", deep: "emptyAnDeep", score: "emptyAnScore" }[anMode];
+          doc.append(el("div", "yta-empty", t(emptyKey)));
+        }
+      }
+      body.append(doc);
+      foot.append(buildModelUsageBar());
+      if (pending.analyze) {
+        const stopB = el("button", "yta-primary ghost yta-stopbtn", t("stopT"));
+        stopB.prepend(icon("stop", 15));
+        stopB.onclick = cancelAnalyze;
+        foot.append(stopB);
+      } else {
+        const genKey = { music: "genAnMusic", deep: "genAnDeep", score: "genAnScore" }[anMode];
+        const b = el("button", "yta-primary" + (entry && entry.text ? " ghost" : ""), entry && entry.text ? t("regen") : t(genKey));
+        b.onclick = runAnalyze;
+        foot.append(b);
+      }
     }
 
     if (tab === "summary") {
@@ -4313,8 +5059,14 @@
         nt.append(el("span", null, t("noCapsBanner") + " "));
         const aiL = el("button", "yta-inlinebtn", "✨ " + t("genAiSub"));
         aiL.disabled = aiSubBusy;
-        aiL.onclick = () => { tab = "text"; tabIdx = 2; generateAiSubtitles(false); };
+        aiL.onclick = () => { tab = "text"; tabIdx = 3; generateAiSubtitles(false); };
         nt.append(aiL);
+        if (isMusicVid) {
+          const lrL = el("button", "yta-inlinebtn", "🎵 " + t("findLyrics"));
+          lrL.disabled = lrcBusy || aiSubBusy;
+          lrL.onclick = () => { tab = "text"; tabIdx = 3; findSongLyricsSmart(); };
+          nt.append(" ", lrL);
+        }
         doc.append(nt);
       }
       if (pending.summary) {
@@ -4406,9 +5158,10 @@
       const ccBtn = el("button", "yta-ib yta-tsb yta-ccbtn" + (capMode !== "off" ? " on" : ""));
       ccBtn.append(icon("cc", 16));
       if (capMode === "bi") ccBtn.append(el("span", "yta-ccbadge", "2"));
-      ccBtn.title = `${t("capMode")}: ${{ off: t("capOff"), tr: t("capTr"), bi: t("capBi") }[capMode]}`;
+      else if (capMode === "karaoke") ccBtn.append(el("span", "yta-ccbadge", "♪"));
+      ccBtn.title = `${t("capMode")}: ${{ off: t("capOff"), tr: t("capTr"), bi: t("capBi"), karaoke: t("capKaraoke") }[capMode]}`;
       ccBtn.onclick = () => {
-        capMode = capMode === "off" ? "tr" : capMode === "tr" ? "bi" : "off";
+        capMode = { off: "tr", tr: "bi", bi: "karaoke", karaoke: "off" }[capMode] || "off";
         save({ capMode });
         ensureOverlayTranslation();
         updateCapOverlay();
@@ -4434,21 +5187,39 @@
       sub.replaceChildren(bar.node, tsRow);
       sub.style.display = "";
       bar.sync(wasHidden);
-      if (isAiSub) {
-        const ab = el("div", "yta-aisubbar");
-        ab.append(el("span", "yta-aisubtag", `✨ ${t("aiSubBadge")} (${transcript.length})`));
+      const ab = el("div", "yta-aisubbar");
+      const badgeTxt = subSource === "lrclib"
+        ? `🎵 ${t("lyricsBadge")} (${transcript.length})`
+        : isAiSub
+        ? `✨ ${t("aiSubBadge")} (${transcript.length})`
+        : `${t("tabText")} (${transcript.length})`;
+      ab.append(el("span", "yta-aisubtag", badgeTxt));
+      const expRow = el("div", "yta-subexprow");
+      if (isMusicVid && subSource !== "lrclib") {
+        const lrcBtn = el("button", "yta-inlinebtn", "🎵 " + t("findLyrics"));
+        lrcBtn.disabled = lrcBusy || aiSubBusy;
+        lrcBtn.onclick = () => findSongLyricsSmart();
+        expRow.append(lrcBtn);
+      }
+      if (isAiSub && subSource === "gemini") {
         const lastT = transcript.length ? transcript[transcript.length - 1].t : 0;
         const vDur = (getVideoEl()?.duration && isFinite(getVideoEl().duration) ? getVideoEl().duration : 0) || (videoMeta && videoMeta.length) || 0;
         if (aiSubBusy) {
-          ab.append(spinner(13), el("span", null, t("genAiSubBusy")));
+          expRow.append(spinner(13), el("span", null, aiSubProgTxt || t("genAiSubBusy")));
         } else if (!vDur || lastT < vDur - 30) {
           const cb = el("button", "yta-inlinebtn", t("genAiSubCont"));
-          cb.onclick = () => generateAiSubtitles(true);
-          ab.append(cb);
+          cb.onclick = () => generateAiSubtitles(true, { music: isMusicVid, autoContinue: false });
+          expRow.append(cb);
         }
-        body.append(ab);
-        if (aiSubErrMsg) body.append(errBox(aiSubErrMsg));
       }
+      const lrcExp = el("button", "yta-inlinebtn", t("expLrc"));
+      lrcExp.onclick = () => exportSubtitleFile("lrc");
+      const srtExp = el("button", "yta-inlinebtn", t("expSrt"));
+      srtExp.onclick = () => exportSubtitleFile("srt");
+      expRow.append(lrcExp, srtExp);
+      ab.append(expRow);
+      body.append(ab);
+      if (aiSubErrMsg) body.append(errBox(aiSubErrMsg));
       if (trLang !== "orig") {
         const st = trStore[trLang];
         if (trPending === trLang) {
@@ -4661,6 +5432,7 @@
         body.scrollTo({ top: target, behavior: "smooth" });
       } else body.scrollTop = target;
     } else body.scrollTop = 0;
+    renderSplitTranscript();
     lastTab = tab;
     playSwap();
     if (tab === "qa") playFlip();
@@ -4755,6 +5527,7 @@
   }
   function setDrawer(open) {
     if (open === showSettings) return;
+    if (!open && previewStyleId) cancelStylePreview(true);
     if (open && showLibrary) setLibrary(false);
     showSettings = open;
     if (open) {
@@ -4873,8 +5646,12 @@
   }
   libClose.onclick = () => setLibrary(false);
   panel.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && showSettings) { e.stopPropagation(); setDrawer(false); }
-    else if (e.key === "Escape" && showLibrary) { e.stopPropagation(); setLibrary(false); }
+    if (e.key === "Escape") {
+      if (cmdOpen) { e.stopPropagation(); setCmdPalette(false); }
+      else if (previewStyleId) { e.stopPropagation(); cancelStylePreview(false); }
+      else if (showSettings) { e.stopPropagation(); setDrawer(false); }
+      else if (showLibrary) { e.stopPropagation(); setLibrary(false); }
+    }
   });
 
   // Tugma YouTube pleyeri ichida bo'lsa, pleyerga bosish o'tib ketmasin
@@ -4891,7 +5668,7 @@
   scrim.onclick = () => { setDrawer(false); setLibrary(false); };
   sheetClose.onclick = () => setDrawer(false);
   tabBtns.forEach((b) => (b.onclick = () => {
-    const ni = ["summary", "qa", "text"].indexOf(b.dataset.tab);
+    const ni = ["summary", "analyze", "qa", "text"].indexOf(b.dataset.tab);
     swapDir = ni >= tabIdx ? "fwd" : "back";
     tabIdx = ni;
     tab = b.dataset.tab;
@@ -5535,6 +6312,7 @@
     lastSyncT = now;
     if (capMode !== "off") updateCapOverlay();
     syncTranscriptLine();
+    if (isOpen()) updateMiniTimeline();
   }, true);
   addEventListener("resize", applyHudPos);
   // Shorts va SPA o'tishlarida yt-navigate-finish chiqmay qolsa ham URL o'zgarishini ushlaymiz
@@ -5563,7 +6341,10 @@
     appliedChVid = "";
     loadToken++;
     transcript = null; transcriptError = null; captionTracks = []; activeTrackIdx = -1; userScrolledUp = false; chat = [];
-    isAiSub = false; aiSubBusy = false; aiSubErrMsg = ""; presetsMenuOpen = false;
+    isAiSub = false; subSource = ""; isMusicVid = false; aiSubBusy = false; aiSubErrMsg = ""; aiSubProgTxt = ""; lrcBusy = false; presetsMenuOpen = false;
+    Object.keys(anStore).forEach((k) => delete anStore[k]);
+    anLive = ""; anError = null; pending.analyze = 0; anToken++;
+    if (anCancel) { anCancel.aborted = true; anCancel = null; }
     stopTts(false); stopVoiceInput(); closeWordPop(false);
     clearSbMarkers(); sbSegments = []; sbSkippedSet = new Set();
     if (id && sbOn) loadSponsorBlock(id);
@@ -5597,8 +6378,8 @@
   videoId = getVideoId();
 
   // ---------- Sozlamalarni yuklash ----------
-  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
-  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
+  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
+  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
   function applySettings(s) {
     if (LANGS.includes(s.uiLang)) lang = s.uiLang;
     if (["auto", "light", "dark"].includes(s.theme)) theme = s.theme;
@@ -5607,7 +6388,7 @@
     if (typeof s.useSearch === "boolean") useSearch = s.useSearch;
     if (typeof s.useVision === "boolean") useVision = s.useVision;
     if (typeof s.useComments === "boolean") useComments = s.useComments;
-    if (["off", "tr", "bi"].includes(s.capMode)) capMode = s.capMode;
+    if (["off", "tr", "bi", "karaoke"].includes(s.capMode)) capMode = s.capMode;
     if (typeof s.capLookup === "boolean") capLookup = s.capLookup;
     if (typeof s.sbOn === "boolean") sbOn = s.sbOn;
     if (typeof s.sbAuto === "boolean") sbAuto = s.sbAuto;
@@ -5618,7 +6399,7 @@
     }
     if (typeof s.chSpeedOn === "boolean") chSpeedOn = s.chSpeedOn;
     if (s.chSpeeds && typeof s.chSpeeds === "object" && !Array.isArray(s.chSpeeds)) chSpeeds = s.chSpeeds;
-    if (ACCENTS[s.accent] || isHex(s.accent)) accent = s.accent;
+    if (s.accent === "preset" || ACCENTS[s.accent] || isHex(s.accent)) accent = s.accent;
     if (ICON_COLORS[s.iconColor] || isHex(s.iconColor)) iconColor = s.iconColor;
     if (["off", "soft", "full"].includes(s.animLevel)) { animLevel = s.animLevel; anim = animLevel !== "off"; }
     else if (typeof s.anim === "boolean") { anim = s.anim; animLevel = anim ? (animLevel === "off" ? "full" : animLevel) : "off"; }
@@ -5654,8 +6435,16 @@
         else if (b && typeof b.c === "string" && typeof b.k === "string" && typeof b.m === "number") keys[n] = { c: b.c, k: b.k, m: b.m | 0 };
       });
     }
-    const st = { minimal: "figma", compact: "notion" }[s.uiStyle] || s.uiStyle;
-    if (STYLES.includes(st)) uiStyle = st;
+    if (s.appearance && typeof s.appearance === "object") {
+      if (s.appearance.presetId) uiStyle = PRESET_API.resolvePresetId(s.appearance.presetId, uiStyle);
+      if (["auto", "reduced"].includes(s.appearance.effects)) effectsMode = s.appearance.effects;
+      if (["system", "reduced"].includes(s.appearance.motion)) motionMode = s.appearance.motion;
+    }
+    if (s.uiStyle && !(s.appearance && s.appearance.presetId)) {
+      uiStyle = PRESET_API.resolvePresetId(s.uiStyle, uiStyle);
+    }
+    if (["auto", "reduced"].includes(s.effectsMode)) effectsMode = s.effectsMode;
+    if (["system", "reduced"].includes(s.motionMode)) motionMode = s.motionMode;
     const am = { short: "fast", long: "broad" }[s.answerMode] || s.answerMode;
     if (MODES[am]) answerMode = am;
     if (FONTS[s.fontFamily]) fontFamily = s.fontFamily;
@@ -5756,11 +6545,15 @@
     }
   });
 
-  // Alt+Y: panelni ochish/yopish
+  // Alt+Y: panelni ochish/yopish; Alt+K: buyruqlar palitrasi
   document.addEventListener("keydown", (e) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyY") {
       e.preventDefault();
       openPanel(!isOpen());
+    } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyK") {
+      e.preventDefault();
+      if (!isOpen()) openPanel(true).then(() => setCmdPalette(true));
+      else setCmdPalette(!cmdOpen);
     }
   });
 })();

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "3.0.0",
-  "description": "YouTube uchun aqlli AI yordamchi: xulosa, subtitrsiz videoga AI subtitr, ekran qirqimi, ovozli savol/TTS, SponsorBlock va kutubxona (UZ/RU/EN).",
+  "version": "4.0.0",
+  "description": "YouTube uchun aqlli AI yordamchi: 15 ta UI/UX uslubi, qo'shiq/subtitrsiz video sinxron matn (LRCLIB+Gemini), chuqur tahlil, kadr qirqimi va SponsorBlock (UZ/RU/EN).",
   "permissions": [
     "storage"
   ],
@@ -12,7 +12,8 @@
     "https://generativelanguage.googleapis.com/*",
     "https://raw.githubusercontent.com/*",
     "https://api.github.com/*",
-    "https://sponsor.ajay.app/*"
+    "https://sponsor.ajay.app/*",
+    "https://lrclib.net/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -24,10 +25,12 @@
         "https://m.youtube.com/*"
       ],
       "js": [
+        "styles_catalog.js",
         "content.js"
       ],
       "css": [
-        "content.css"
+        "content.css",
+        "styles_15.css"
       ],
       "run_at": "document_idle"
     }

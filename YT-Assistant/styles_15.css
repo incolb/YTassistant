@@ -1,0 +1,454 @@
+/* ==========================================================================
+   YT Assistant v4.0 — 15 ta tanlanadigan UI/UX uslubi (DiagnoComp D01–D15)
+   + Uslub Galereyasi, Tahlil kartalari, Mini-Timeline, Karaoke va Command Palette
+   ========================================================================== */
+
+/* ---- Umumiy v4.0 tipografiya va raqam tekisligi ---- */
+#yta-panel {
+  --row-h: 36px;
+  --on-accent: #ffffff;
+  --mono-ff: "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+#yta-panel .yta-ts, #yta-panel .yta-usagepill, #yta-panel .yta-ver, #yta-panel .yta-mval, #yta-panel .yta-mtltime {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===================== D01 · Glassmorphism ===================== */
+#yta-panel[data-style="glassmorphism"] {
+  --bg: rgba(16, 27, 50, .86);
+  --surface: rgba(32, 53, 81, .76);
+  --fg: #F1F7FF; --muted: #C0D4EC;
+  --line: rgba(192, 212, 236, .22);
+  --accent: #8BDEFF; --on-accent: #102237;
+  --chip: rgba(139, 222, 255, .18); --chip-fg: #8BDEFF;
+  --r: 16px; --rc: 12px; --padx: 18px; --row-h: 38px;
+  background: linear-gradient(155deg, rgba(139, 222, 255, .11), rgba(16, 27, 50, .9) 48%, rgba(12, 22, 42, .92));
+  -webkit-backdrop-filter: blur(22px) saturate(1.45); backdrop-filter: blur(22px) saturate(1.45);
+  border-color: rgba(192, 212, 236, .26);
+  box-shadow: 0 22px 60px rgba(4, 10, 24, .58), inset 0 1px 0 rgba(241, 247, 255, .22);
+}
+#yta-panel[data-style="glassmorphism"] .yta-primary:not(.ghost),
+#yta-panel[data-style="glassmorphism"] .yta-send.ready,
+#yta-panel[data-style="glassmorphism"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); }
+#yta-panel[data-style="glassmorphism"] .yta-sheet,
+#yta-panel[data-style="glassmorphism"] .yta-lib { background: rgba(16, 27, 50, .95); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+
+/* ===================== D02 · Modern Minimalism ===================== */
+#yta-panel[data-style="modern-minimalism"] {
+  --bg: #F7F8FA; --surface: #FFFFFF; --fg: #19212D; --muted: #536171;
+  --line: rgba(25, 33, 45, .09);
+  --accent: #155AC5; --on-accent: #FFFFFF;
+  --chip: rgba(21, 90, 197, .1); --chip-fg: #155AC5;
+  --r: 8px; --rc: 8px; --padx: 22px; --row-h: 42px;
+  --shadow: 0 14px 40px rgba(15, 23, 42, .12);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-tabs { background: none; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+#yta-panel[data-style="modern-minimalism"] .yta-tabs button { border-radius: 0; padding: 10px 0; }
+#yta-panel[data-style="modern-minimalism"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); box-shadow: none; }
+#yta-panel[data-style="modern-minimalism"] .yta-bubble.bot { background: none; padding: 4px 0; border-radius: 0; box-shadow: none; }
+#yta-panel[data-style="modern-minimalism"] .yta-grp { background: transparent; border-color: transparent; border-bottom: 1px solid var(--line); border-radius: 0; }
+
+/* ===================== D03 · Soft UI / Neumorphism ===================== */
+#yta-panel[data-style="neumorphism"] {
+  --bg: #E6ECF3; --surface: #E6ECF3; --fg: #172C43; --muted: #465B70;
+  --line: rgba(23, 44, 67, .12);
+  --accent: #1853A1; --on-accent: #FFFFFF;
+  --chip: rgba(24, 83, 161, .12); --chip-fg: #1853A1;
+  --r: 18px; --rc: 14px; --padx: 18px; --row-h: 42px;
+  --sh-raise: 5px 5px 12px rgba(163, 177, 198, .62), -5px -5px 12px rgba(255, 255, 255, .92);
+  --sh-in: inset 3px 3px 7px rgba(163, 177, 198, .58), inset -3px -3px 7px rgba(255, 255, 255, .88);
+  border-color: rgba(255, 255, 255, .75);
+  box-shadow: 12px 12px 28px rgba(140, 158, 184, .45), -8px -8px 22px rgba(255, 255, 255, .82);
+}
+#yta-panel[data-style="neumorphism"] .yta-tabs { background: var(--bg); box-shadow: var(--sh-in); padding: 4px; border-radius: 14px; }
+#yta-panel[data-style="neumorphism"] .yta-tabs button.on,
+#yta-panel[data-style="neumorphism"] .yta-tabs .yta-thumb { background: var(--bg); box-shadow: var(--sh-raise); border-radius: 11px; }
+#yta-panel[data-style="neumorphism"] .yta-grp { border-color: transparent; box-shadow: var(--sh-raise); }
+#yta-panel[data-style="neumorphism"] .yta-grp.open { box-shadow: var(--sh-in); }
+#yta-panel[data-style="neumorphism"] .yta-bubble.bot,
+#yta-panel[data-style="neumorphism"] .yta-acard { box-shadow: var(--sh-raise); border-color: transparent; }
+#yta-panel[data-style="neumorphism"] .yta-mode { border-color: transparent; box-shadow: var(--sh-raise); }
+#yta-panel[data-style="neumorphism"] .yta-mode.on { box-shadow: var(--sh-in); color: var(--accent); font-weight: 700; }
+
+/* ===================== D04 · Bento Grid ===================== */
+#yta-panel[data-style="bento-grid"] {
+  --bg: #10141C; --surface: #1C2330; --fg: #F5F8FC; --muted: #B7C4D4;
+  --line: rgba(183, 196, 212, .16);
+  --accent: #8BE3C3; --on-accent: #0C2820;
+  --chip: rgba(139, 227, 195, .15); --chip-fg: #8BE3C3;
+  --r: 16px; --rc: 14px; --padx: 16px; --row-h: 36px;
+}
+#yta-panel[data-style="bento-grid"] .yta-primary:not(.ghost),
+#yta-panel[data-style="bento-grid"] .yta-send.ready,
+#yta-panel[data-style="bento-grid"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#yta-panel[data-style="bento-grid"] .yta-tabs { gap: 6px; padding: 4px; background: #161C27; border: 1px solid var(--line); border-radius: 14px; }
+#yta-panel[data-style="bento-grid"] .yta-tabs .yta-thumb { border-radius: 10px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+#yta-panel[data-style="bento-grid"] .yta-doc,
+#yta-panel[data-style="bento-grid"] .yta-bubble.bot { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+#yta-panel[data-style="bento-grid"] .yta-ametrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+/* ===================== D05 · Futuristic HUD / FUI ===================== */
+#yta-panel[data-style="futuristic-hud"] {
+  --bg: #071319; --surface: #10232E; --fg: #E6F9FF; --muted: #A4C6D2;
+  --line: rgba(105, 222, 245, .28);
+  --accent: #69DEF5; --on-accent: #082029;
+  --chip: rgba(105, 222, 245, .16); --chip-fg: #69DEF5;
+  --r: 3px; --rc: 3px; --padx: 12px; --row-h: 34px;
+  border: 1px solid rgba(105, 222, 245, .42);
+  box-shadow: 0 0 0 1px rgba(105, 222, 245, .16), 0 18px 48px rgba(0, 0, 0, .65);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-primary:not(.ghost),
+#yta-panel[data-style="futuristic-hud"] .yta-send.ready,
+#yta-panel[data-style="futuristic-hud"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+#yta-panel[data-style="futuristic-hud"] .yta-head { border-bottom: 1px solid rgba(105, 222, 245, .32); background: rgba(16, 35, 46, .75); }
+#yta-panel[data-style="futuristic-hud"] .yta-title > span:nth-child(2) { font-family: var(--mono-ff); text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
+#yta-panel[data-style="futuristic-hud"] .yta-bubble.bot,
+#yta-panel[data-style="futuristic-hud"] .yta-acard {
+  border: 1px solid rgba(105, 222, 245, .28);
+  background: linear-gradient(180deg, rgba(16, 35, 46, .95), rgba(10, 24, 33, .95));
+  position: relative;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-acard::before {
+  content: ""; position: absolute; left: -1px; top: -1px; width: 9px; height: 9px;
+  border-left: 2px solid var(--accent); border-top: 2px solid var(--accent); pointer-events: none;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-acard::after {
+  content: ""; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px;
+  border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); pointer-events: none;
+}
+
+/* ===================== D06 · Industrial UI ===================== */
+#yta-panel[data-style="industrial"] {
+  --bg: #DDE3E7; --surface: #F4F6F7; --fg: #18242D; --muted: #40515D;
+  --line: rgba(24, 36, 45, .24);
+  --accent: #07557A; --on-accent: #FFFFFF;
+  --chip: rgba(7, 85, 122, .14); --chip-fg: #07557A;
+  --r: 3px; --rc: 3px; --padx: 12px; --row-h: 38px;
+  border: 2px solid rgba(24, 36, 45, .36);
+}
+#yta-panel[data-style="industrial"] .yta-head { background: #CFD7DC; border-bottom: 2px solid rgba(24, 36, 45, .24); }
+#yta-panel[data-style="industrial"] .yta-tabs { border: 1px solid var(--line); background: #CFD7DC; border-radius: 3px; }
+#yta-panel[data-style="industrial"] .yta-tabs .yta-thumb { border-radius: 2px; background: var(--accent); }
+#yta-panel[data-style="industrial"] .yta-tabs:not(.has-thumb) button.on { background: var(--accent); border-radius: 2px; }
+#yta-panel[data-style="industrial"] .yta-tabs button.on { color: #FFFFFF; font-weight: 600; }
+#yta-panel[data-style="industrial"] .yta-bubble.bot,
+#yta-panel[data-style="industrial"] .yta-acard { border: 1px solid var(--line); background: var(--surface); }
+
+/* ===================== D07 · Monochrome UI ===================== */
+#yta-panel[data-style="monochrome"] {
+  --bg: #111111; --surface: #202020; --fg: #FAFAFA; --muted: #BBBBBB;
+  --line: rgba(250, 250, 250, .2);
+  --accent: #F2F2F2; --on-accent: #151515;
+  --chip: rgba(242, 242, 242, .16); --chip-fg: #FAFAFA;
+  --r: 4px; --rc: 4px; --padx: 16px; --row-h: 36px;
+  border: 1px solid rgba(250, 250, 250, .28);
+}
+#yta-panel[data-style="monochrome"] .yta-primary:not(.ghost),
+#yta-panel[data-style="monochrome"] .yta-send.ready,
+#yta-panel[data-style="monochrome"] .yta-bubble.user,
+#yta-panel[data-style="monochrome"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="monochrome"] .yta-tabs:not(.has-thumb) button.on { background: #F2F2F2; color: #151515; font-weight: 700; }
+#yta-panel[data-style="monochrome"] .yta-tabs button.on { color: #151515; font-weight: 700; }
+#yta-panel[data-style="monochrome"] .yta-grp.open { border-left: 3px solid #FAFAFA; }
+#yta-panel[data-style="monochrome"] .yta-line.cur { background: #FAFAFA; color: #111111; }
+#yta-panel[data-style="monochrome"] .yta-line.cur .yta-ts { color: #111111; font-weight: 700; }
+
+/* ===================== D08 · Linear Style ===================== */
+#yta-panel[data-style="linear"] {
+  --bg: #101114; --surface: #191A1F; --fg: #F1F2F5; --muted: #ACAFBA;
+  --line: rgba(241, 242, 245, .1);
+  --accent: #B3B7FF; --on-accent: #191A30;
+  --chip: rgba(179, 183, 255, .14); --chip-fg: #B3B7FF;
+  --r: 6px; --rc: 6px; --padx: 12px; --row-h: 32px;
+}
+#yta-panel[data-style="linear"] .yta-primary:not(.ghost),
+#yta-panel[data-style="linear"] .yta-send.ready,
+#yta-panel[data-style="linear"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#yta-panel[data-style="linear"] .yta-head { border-bottom: 1px solid var(--line); padding-block: 10px; }
+#yta-panel[data-style="linear"] .yta-tabs { background: none; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0 0 2px; }
+#yta-panel[data-style="linear"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; background: var(--accent); border-radius: 1px; box-shadow: none; }
+#yta-panel[data-style="linear"] .yta-bubble.bot { background: var(--surface); border: 1px solid var(--line); padding: 9px 11px; }
+
+/* ===================== D09 · Fluent Design 2 (Standart) ===================== */
+#yta-panel[data-style="fluent-2"] {
+  --bg: #F0F4F9; --surface: #FFFFFF; --fg: #1C222B; --muted: #536173;
+  --line: rgba(28, 34, 43, .12);
+  --accent: #005FB8; --on-accent: #FFFFFF;
+  --chip: rgba(0, 95, 184, .11); --chip-fg: #005FB8;
+  --r: 8px; --rc: 7px; --padx: 16px; --row-h: 40px;
+}
+#yta-panel[data-style="fluent-2"][data-theme="dark"] {
+  --bg: #20242B; --surface: #2B303A; --fg: #F2F5FA; --muted: #B0BAC9;
+  --line: rgba(242, 245, 250, .14);
+  --accent: #60CDFF; --on-accent: #092030;
+  --chip: rgba(96, 205, 255, .15); --chip-fg: #60CDFF;
+}
+#yta-panel[data-style="fluent-2"][data-theme="dark"] .yta-primary:not(.ghost),
+#yta-panel[data-style="fluent-2"][data-theme="dark"] .yta-send.ready,
+#yta-panel[data-style="fluent-2"][data-theme="dark"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); }
+#yta-panel[data-style="fluent-2"] .yta-tabs { background: none; padding: 0; }
+#yta-panel[data-style="fluent-2"] .yta-tabs .yta-thumb { top: auto; bottom: 2px; height: 3px; border-radius: 99px; background: var(--accent); box-shadow: none; }
+#yta-panel[data-style="fluent-2"] .yta-grp.open { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* ===================== D10 · Spatial Glass ===================== */
+#yta-panel[data-style="spatial-glass"] {
+  --bg: rgba(24, 37, 54, .82); --surface: rgba(45, 64, 86, .74);
+  --fg: #FFFFFF; --muted: #DBE6F4;
+  --line: rgba(234, 245, 255, .24);
+  --accent: #EAF5FF; --on-accent: #1D3042;
+  --chip: rgba(234, 245, 255, .18); --chip-fg: #FFFFFF;
+  --r: 24px; --rc: 18px; --padx: 20px; --row-h: 42px;
+  -webkit-backdrop-filter: blur(28px) saturate(1.55); backdrop-filter: blur(28px) saturate(1.55);
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: 0 28px 72px rgba(5, 12, 24, .56), inset 0 1.5px 0 rgba(255, 255, 255, .32);
+}
+#yta-panel[data-style="spatial-glass"] .yta-primary:not(.ghost),
+#yta-panel[data-style="spatial-glass"] .yta-send.ready,
+#yta-panel[data-style="spatial-glass"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#yta-panel[data-style="spatial-glass"] .yta-tabs { border-radius: 999px; padding: 4px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); }
+#yta-panel[data-style="spatial-glass"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="spatial-glass"] .yta-tabs:not(.has-thumb) button.on { border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+#yta-panel[data-style="spatial-glass"] .yta-tabs button.on { color: var(--on-accent); font-weight: 700; }
+#yta-panel[data-style="spatial-glass"] .yta-sheet,
+#yta-panel[data-style="spatial-glass"] .yta-lib { background: rgba(24, 37, 54, .94); }
+
+/* ===================== D11 · CAD Engineering ===================== */
+#yta-panel[data-style="cad-engineering"] {
+  --bg: #1A2028; --surface: #28313C; --fg: #F0F5FA; --muted: #B7C4D1;
+  --line: rgba(183, 196, 209, .22);
+  --accent: #74BFFF; --on-accent: #112739;
+  --chip: rgba(116, 191, 255, .15); --chip-fg: #74BFFF;
+  --r: 2px; --rc: 2px; --padx: 10px; --row-h: 32px;
+  border: 1px solid rgba(116, 191, 255, .32);
+}
+#yta-panel[data-style="cad-engineering"] .yta-primary:not(.ghost),
+#yta-panel[data-style="cad-engineering"] .yta-send.ready,
+#yta-panel[data-style="cad-engineering"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+#yta-panel[data-style="cad-engineering"] .yta-head { background: #141920; border-bottom: 1px solid var(--line); }
+#yta-panel[data-style="cad-engineering"] .yta-grp { border-radius: 2px; border: 1px solid var(--line); }
+#yta-panel[data-style="cad-engineering"] .yta-grp.open { border-color: var(--accent); }
+#yta-panel[data-style="cad-engineering"] .yta-ts { font-family: var(--mono-ff); }
+
+/* ===================== D12 · Scientific Telemetry ===================== */
+#yta-panel[data-style="scientific-telemetry"] {
+  --bg: #111317; --surface: #1B1F26; --fg: #F2F3F5; --muted: #B9C1CC;
+  --line: rgba(185, 193, 204, .18);
+  --accent: #86D9AA; --on-accent: #09271D;
+  --chip: rgba(134, 217, 170, .14); --chip-fg: #86D9AA;
+  --r: 4px; --rc: 4px; --padx: 12px; --row-h: 34px;
+}
+#yta-panel[data-style="scientific-telemetry"] .yta-primary:not(.ghost),
+#yta-panel[data-style="scientific-telemetry"] .yta-send.ready,
+#yta-panel[data-style="scientific-telemetry"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+#yta-panel[data-style="scientific-telemetry"] .yta-acard { border-top: 2px solid var(--accent); background: var(--surface); }
+#yta-panel[data-style="scientific-telemetry"] .yta-usagepill,
+#yta-panel[data-style="scientific-telemetry"] .yta-modeltag { font-family: var(--mono-ff); color: var(--accent); }
+
+/* ===================== D13 · shadcn/ui Style ===================== */
+#yta-panel[data-style="shadcn-ui"] {
+  --bg: #FAFAFA; --surface: #FFFFFF; --fg: #18181B; --muted: #5C5C66;
+  --line: #E4E4E7;
+  --accent: #18181B; --on-accent: #FFFFFF;
+  --chip: #F4F4F5; --chip-fg: #18181B;
+  --r: 10px; --rc: 8px; --padx: 16px; --row-h: 36px;
+  border: 1px solid #E4E4E7;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .09);
+}
+#yta-panel[data-style="shadcn-ui"] .yta-tabs { background: #F4F4F5; border: 1px solid #E4E4E7; padding: 3px; border-radius: 8px; }
+#yta-panel[data-style="shadcn-ui"] .yta-tabs .yta-thumb { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+#yta-panel[data-style="shadcn-ui"] .yta-bubble.bot,
+#yta-panel[data-style="shadcn-ui"] .yta-acard { background: #FFFFFF; border: 1px solid #E4E4E7; }
+
+/* ===================== D14 · Blueprint UI ===================== */
+#yta-panel[data-style="blueprint"] {
+  --bg: #0D2746; --surface: #14385D; --fg: #F1F8FF; --muted: #BAD1EA;
+  --line: rgba(168, 222, 255, .28);
+  --accent: #A8DEFF; --on-accent: #092641;
+  --chip: rgba(168, 222, 255, .16); --chip-fg: #A8DEFF;
+  --r: 2px; --rc: 2px; --padx: 12px; --row-h: 34px;
+  background-color: #0D2746;
+  background-image:
+    linear-gradient(rgba(168, 222, 255, .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 222, 255, .07) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 1px solid rgba(168, 222, 255, .44);
+}
+#yta-panel[data-style="blueprint"] .yta-primary:not(.ghost),
+#yta-panel[data-style="blueprint"] .yta-send.ready,
+#yta-panel[data-style="blueprint"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+#yta-panel[data-style="blueprint"] .yta-body { background: rgba(13, 39, 70, .9); }
+#yta-panel[data-style="blueprint"] .yta-bubble.bot,
+#yta-panel[data-style="blueprint"] .yta-acard { background: #14385D; border: 1px solid rgba(168, 222, 255, .34); }
+#yta-panel[data-style="blueprint"] .yta-ts { font-family: var(--mono-ff); }
+
+/* ===================== D15 · Aurora Gradient ===================== */
+#yta-panel[data-style="aurora-gradient"] {
+  --bg: #111328; --surface: #20243F; --fg: #F8F8FF; --muted: #C5C8E5;
+  --line: rgba(197, 200, 229, .2);
+  --accent: #BFB6FF; --on-accent: #191632;
+  --chip: rgba(191, 182, 255, .18); --chip-fg: #BFB6FF;
+  --r: 14px; --rc: 12px; --padx: 18px; --row-h: 40px;
+  background:
+    radial-gradient(ellipse 95% 42% at 10% 0%, rgba(49, 73, 148, .85), transparent 68%),
+    radial-gradient(ellipse 85% 40% at 92% 6%, rgba(83, 51, 140, .82), transparent 68%),
+    #111328;
+  border-color: rgba(191, 182, 255, .28);
+}
+#yta-panel[data-style="aurora-gradient"] .yta-primary:not(.ghost),
+#yta-panel[data-style="aurora-gradient"] .yta-send.ready,
+#yta-panel[data-style="aurora-gradient"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#yta-panel[data-style="aurora-gradient"] .yta-bubble.bot,
+#yta-panel[data-style="aurora-gradient"] .yta-acard { background: #20243F; border: 1px solid rgba(191, 182, 255, .18); }
+
+/* ===================== Yengil rejim (effects="reduced") & Kam harakat (motion="reduced") ===================== */
+#yta-panel[data-effects="reduced"],
+#yta-panel[data-effects="reduced"] .yta-sheet,
+#yta-panel[data-effects="reduced"] .yta-lib {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28) !important;
+}
+#yta-panel[data-effects="reduced"][data-style="glassmorphism"] { background: #101B32 !important; --surface: #203551; }
+#yta-panel[data-effects="reduced"][data-style="spatial-glass"] { background: #182536 !important; --surface: #2D4056; }
+#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-grp,
+#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-bubble.bot,
+#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-mode {
+  box-shadow: none !important; border: 1px solid rgba(23, 44, 67, .24) !important;
+}
+#yta-panel[data-effects="reduced"][data-style="aurora-gradient"] { background: #111328 !important; }
+#yta-panel[data-effects="reduced"][data-style="blueprint"] { background-image: none !important; }
+#yta-panel[data-motion="reduced"], #yta-panel[data-motion="reduced"] * {
+  animation-duration: .01ms !important; transition-duration: .01ms !important;
+}
+
+/* Windows yuqori kontrast (forced-colors) mosligi */
+@media (forced-colors: active) {
+  #yta-panel, #yta-panel .yta-grp, #yta-panel .yta-gcard, #yta-panel .yta-acard {
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+    color: CanvasText !important;
+  }
+  #yta-panel button:focus-visible, #yta-panel .yta-gcard:focus-visible { outline: 2px solid Highlight !important; }
+}
+
+/* Klaviatura fokusi barcha boshqaruvlarda aniq ko'rinsin */
+#yta-panel button:focus-visible, #yta-panel select:focus-visible, #yta-panel input:focus-visible, #yta-panel textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* ===================== 15-Uslub Galereyasi (DiagnoComp §4) ===================== */
+.yta-galgrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 8px; margin-top: 6px;
+}
+.yta-gcard {
+  display: flex; flex-direction: column; gap: 5px; padding: 7px; text-align: left;
+  border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface);
+  color: var(--fg); cursor: pointer; position: relative;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.yta-gcard:hover { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); }
+.yta-gcard.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.yta-gcard.previewing { border-style: dashed; border-color: var(--accent); }
+.yta-gmini { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid rgba(128, 128, 128, .2); }
+.yta-ghead { display: flex; align-items: center; gap: 4px; font-size: 11.5px; line-height: 1.2; }
+.yta-gcode { font: 700 9.5px/1 var(--mono-ff); padding: 2px 4px; border-radius: 4px; background: var(--chip); color: var(--chip-fg); flex-shrink: 0; }
+.yta-gname { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yta-gbadge {
+  font: 700 9.5px/1 var(--ff); padding: 2px 5px; border-radius: 99px;
+  background: var(--accent); color: var(--on-accent); flex-shrink: 0;
+}
+.yta-gdesc { font-size: 10.5px; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Preview tasdiqlash tasmasi (Apply / Cancel / Reset) */
+.yta-prevbar {
+  display: none; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 10px; border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-size: 12px;
+}
+.yta-prevbar.show { display: flex; }
+.yta-prevtxt { flex: 1; min-width: 120px; font-weight: 600; color: var(--fg); }
+.yta-prevbar button { padding: 5px 10px; border-radius: 7px; font: 600 11.5px/1.1 var(--ff); cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.yta-prevbar button.apply { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+
+/* ===================== Mini-Timeline (Boblar + SponsorBlock + Belgilar) ===================== */
+.yta-minitl {
+  display: none; align-items: center; gap: 8px; padding: 5px var(--padx);
+  border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.yta-minitl.show { display: flex; }
+.yta-mtltrack {
+  position: relative; flex: 1; height: 8px; border-radius: 99px; cursor: pointer;
+  background: color-mix(in srgb, var(--fg) 14%, transparent); overflow: visible;
+}
+.yta-mtlprog { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--accent); pointer-events: none; }
+.yta-mtlsb { position: absolute; top: 0; bottom: 0; border-radius: 2px; opacity: .82; pointer-events: none; }
+.yta-mtlchap { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--bg); opacity: .85; pointer-events: none; }
+.yta-mtlbm {
+  position: absolute; top: -3px; width: 6px; height: 14px; margin-left: -3px; border-radius: 3px;
+  background: #f59e0b; border: 1px solid var(--bg); cursor: pointer; z-index: 3;
+}
+.yta-mtltime { font: 600 10.5px/1 var(--mono-ff); color: var(--muted); white-space: nowrap; }
+
+/* ===================== Tahlil kartalari (Chuqur Tahlil & Qo'shiq Tahlili) ===================== */
+.yta-ametrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 10px; }
+.yta-acard {
+  padding: 9px 11px; border-radius: var(--rc); border: 1px solid var(--line);
+  background: var(--surface); display: flex; flex-direction: column; gap: 3px;
+}
+.yta-albl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.yta-mval { font-size: 13.5px; font-weight: 700; color: var(--fg); line-height: 1.3; }
+.yta-musicpill {
+  display: inline-flex; align-items: center; gap: 5px; margin-bottom: 8px; padding: 5px 10px;
+  border-radius: 99px; background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--fg); font-size: 12px; font-weight: 600;
+}
+
+/* ===================== Karaoke Ikki Tilli Subtitr Overlay ===================== */
+#yta-cap.karaoke { max-width: min(86%, 760px); }
+#yta-cap.karaoke .yta-cap-tr { font-size: 19px; font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, .85); }
+.yta-cap-next {
+  margin-top: 4px; font-size: 13.5px; line-height: 1.3; color: rgba(255, 255, 255, .62);
+  font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, .75); display: none;
+}
+#yta-cap.karaoke .yta-cap-next.has { display: block; }
+
+/* ===================== Keng ekran Split-View (>= 680px) ===================== */
+#yta-panel.wide-split .yta-main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+#yta-panel.wide-split .yta-splitcol {
+  display: flex; flex-direction: column; width: 42%; min-width: 240px;
+  border-right: 1px solid var(--line); overflow-y: auto; padding: 10px 12px;
+  background: color-mix(in srgb, var(--surface) 45%, transparent); scrollbar-width: thin;
+}
+#yta-panel.wide-split .yta-splithead { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+.yta-splitcol { display: none; }
+.yta-main { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
+#yta-panel.wide-split .yta-main { flex-direction: row; }
+.yta-maincol { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+
+/* ===================== Buyruqlar palitrasi (Alt+K) ===================== */
+.yta-cmd {
+  position: absolute; inset: 0; z-index: 45; display: none; align-items: flex-start; justify-content: center;
+  padding: 52px 14px 14px; background: rgba(8, 10, 18, .58); backdrop-filter: blur(4px);
+}
+.yta-cmd.open { display: flex; }
+.yta-cmdbox {
+  width: 100%; max-width: 390px; max-height: 75%; display: flex; flex-direction: column;
+  border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .55); overflow: hidden;
+}
+.yta-cmdin {
+  width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid var(--line);
+  background: var(--surface); color: var(--fg); font: 500 13.5px/1.2 var(--ff); outline: none; box-sizing: border-box;
+}
+.yta-cmdlist { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+.yta-cmditem {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--fg); text-align: left;
+  font: 500 12.5px/1.25 var(--ff); cursor: pointer;
+}
+.yta-cmditem:hover, .yta-cmditem.sel { background: var(--chip); color: var(--chip-fg); }
+.yta-cmdcat { font: 600 10px/1 var(--mono-ff); color: var(--muted); text-transform: uppercase; }
+
+/* LRC/SRT eksport tugmalari qatori */
+.yta-subexprow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

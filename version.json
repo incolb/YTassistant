@@ -1,8 +1,8 @@
 {
-  "version": "3.0.0",
-  "notes": "v3.0.0:\n- Subtitrsiz videolarga Gemini orqali AI subtitr yaratish (vaqt belgili + video ustida jonli ko'rsatish)\n- Panel ichida tezkor model almashtirgich (Gemini / Groq / Ollama) va kunlik token/so'rov hisoblagichi\n- Shaxsiy prompt shablonlari (Custom Prompts) va shaxsiy AI uslubi\n- Video ustidan aniq sohani qirqib olish (Region Crop — kod/slayd/formula OCR)\n- Vaqt belgili eslatmalar (Bookmarks) va qidiruvli videolar kutubxonasi (Obsidian/Notion .md eksport)\n- Bir nechta videoni Pin qilib solishtirish (Cross-Video Context)\n- Interaktiv subtitrda so'zni bosib kontekstli tarjima va talaffuz\n- Ovozli savol (Mikrofon) va AI javobini ovozda o'qib berish (TTS, avto pauza/davom)\n- SponsorBlock: reklama/kirish/xayrlashuv qismlarini timeline'da belgilash va avto o'tkazish",
+  "version": "4.0.0",
+  "notes": "v4.0.0:\n- DiagnoComp'dagi barcha 15 ta tanlanadigan UI/UX uslubi (D01-D15), vizual Galereya, Preview -> Qo'llash / Bekor / Standart, yengil effektlar va kam harakat rejimlari\n- Qo'shiqlar va subtitrsiz videolar uchun 2-bosqichli sinxron matn (LRCLIB bepul baza + Gemini audio/video, avto-davom, Karaoke subtitr, .LRC / .SRT eksport)\n- Yangi 'Tahlil' tabi: Qo'shiq tahlili (Genius uslubida metafora/sleng/tarjima), Chuqur video tahlil (ritorika/xolislik) va metrika kartalari\n- Interaktiv Mini-Timeline (boblar + SponsorBlock + belgilar), keng panelda Split-View va Alt+K Buyruqlar palitrasi",
   "userscriptUrl": "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js",
   "zipUrl": "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.zip",
   "releaseUrl": "https://github.com/incolb/YTassistant/releases/latest",
-  "updatedAt": "2026-12-26T20:32:41+00:00"
+  "updatedAt": "2026-12-27T09:16:49+00:00"
 }

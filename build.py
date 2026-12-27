@@ -17,15 +17,10 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- Subtitrsiz videolarga Gemini orqali AI subtitr yaratish (vaqt belgili + video ustida jonli ko'rsatish)\n"
-    "- Panel ichida tezkor model almashtirgich (Gemini / Groq / Ollama) va kunlik token/so'rov hisoblagichi\n"
-    "- Shaxsiy prompt shablonlari (Custom Prompts) va shaxsiy AI uslubi\n"
-    "- Video ustidan aniq sohani qirqib olish (Region Crop — kod/slayd/formula OCR)\n"
-    "- Vaqt belgili eslatmalar (Bookmarks) va qidiruvli videolar kutubxonasi (Obsidian/Notion .md eksport)\n"
-    "- Bir nechta videoni Pin qilib solishtirish (Cross-Video Context)\n"
-    "- Interaktiv subtitrda so'zni bosib kontekstli tarjima va talaffuz\n"
-    "- Ovozli savol (Mikrofon) va AI javobini ovozda o'qib berish (TTS, avto pauza/davom)\n"
-    "- SponsorBlock: reklama/kirish/xayrlashuv qismlarini timeline'da belgilash va avto o'tkazish"
+    "- DiagnoComp'dagi barcha 15 ta tanlanadigan UI/UX uslubi (D01-D15), vizual Galereya, Preview -> Qo'llash / Bekor / Standart, yengil effektlar va kam harakat rejimlari\n"
+    "- Qo'shiqlar va subtitrsiz videolar uchun 2-bosqichli sinxron matn (LRCLIB bepul baza + Gemini audio/video, avto-davom, Karaoke subtitr, .LRC / .SRT eksport)\n"
+    "- Yangi 'Tahlil' tabi: Qo'shiq tahlili (Genius uslubida metafora/sleng/tarjima), Chuqur video tahlil (ritorika/xolislik) va metrika kartalari\n"
+    "- Interaktiv Mini-Timeline (boblar + SponsorBlock + belgilar), keng panelda Split-View va Alt+K Buyruqlar palitrasi"
 )
 
 # 1. Remove old versioned zip files if present
@@ -56,8 +51,9 @@ print("Created:", version_path.name)
 
 # 4. Build standalone Tampermonkey/Violentmonkey userscript (YT-Assistant.user.js)
 bg_src = (EXT / "background.js").read_text(encoding="utf-8")
+cat_src = (EXT / "styles_catalog.js").read_text(encoding="utf-8")
 cs_src = (EXT / "content.js").read_text(encoding="utf-8")
-css_src = (EXT / "content.css").read_text(encoding="utf-8")
+css_src = (EXT / "content.css").read_text(encoding="utf-8") + "\n\n" + (EXT / "styles_15.css").read_text(encoding="utf-8")
 css_json = json.dumps(css_src)
 
 userscript = f"""// ==UserScript==
@@ -81,6 +77,7 @@ userscript = f"""// ==UserScript==
 // @connect      raw.githubusercontent.com
 // @connect      api.github.com
 // @connect      sponsor.ajay.app
+// @connect      lrclib.net
 // @connect      *
 // @run-at       document-idle
 // ==/UserScript==
@@ -487,6 +484,9 @@ userscript = f"""// ==UserScript==
   (function (chrome, fetch) {{
 {bg_src}
   }})(bgChrome, gmFetch);
+
+  // ---- Load 15-style Preset Catalog ----
+{cat_src}
 
   // ---- Start content UI ----
   (function (chrome) {{

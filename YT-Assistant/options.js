@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULT_MODEL = "gemini-3.8-flash";
 const DEFAULT_FALLBACKS = "gemini-3.5-flash-lite";
-const CACHE_PREFIX = /^(sum|an|tr|chat|aisub):/;
+const CACHE_PREFIX = /^(sum|an|an2|tr|chat|aisub):/;
 const SECRET_KEYS = new Set(["apiKey", "altKey", "blocked", "_cacheIdx", "cachedModels", "usageStats", "updateInfo", "updateCheckedAt"]);
 
 chrome.storage.local

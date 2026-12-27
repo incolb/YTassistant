@@ -74,6 +74,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .catch(() => sendResponse({ segments: [] }));
     return true;
   }
+  if (msg.type === "lrclib") {
+    fetchLrclibLyrics(msg)
+      .then(sendResponse)
+      .catch((e) => sendResponse({ ok: false, error: friendlyError(e) }));
+    return true;
+  }
   if (msg.type === "open-options") {
     chrome.runtime.openOptionsPage();
   }
@@ -699,6 +705,101 @@ async function fetchSponsorBlock(vid, categories) {
   } catch (_) {
     return { segments: [] };
   }
+}
+
+// LRCLIB (ochiq, bepul, kalitsiz): qo'shiqlar uchun millisekundlik sinxron LRC matn qidirish
+const lrcCache = new Map();
+function parseLrcLines(lrcText) {
+  const out = [];
+  String(lrcText || "").split(/\r?\n/).forEach((line) => {
+    const tags = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+    if (!tags.length) return;
+    const text = line.replace(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g, "").trim();
+    if (!text) return;
+    tags.forEach((m) => {
+      const mins = parseInt(m[1], 10) || 0;
+      const secs = parseInt(m[2], 10) || 0;
+      const frac = m[3] ? parseInt(m[3].padEnd(3, "0").slice(0, 3), 10) / 1000 : 0;
+      out.push({ t: Math.round((mins * 60 + secs + frac) * 10) / 10, text });
+    });
+  });
+  return out.sort((a, b) => a.t - b.t);
+}
+async function fetchLrclibLyrics({ track, artist, query, duration }) {
+  const tr = String(track || "").trim();
+  const ar = String(artist || "").trim();
+  const q = String(query || `${ar} ${tr}`).trim();
+  if (!q) return { ok: false, error: "empty" };
+  const dur = Number(duration) || 0;
+  const ck = `${ar.toLowerCase()}|${tr.toLowerCase()}|${q.toLowerCase()}|${Math.round(dur)}`;
+  if (lrcCache.has(ck)) return lrcCache.get(ck);
+
+  const pickBest = (list) => {
+    if (!Array.isArray(list) || !list.length) return null;
+    const scored = list.map((it) => {
+      let score = 0;
+      if (it.syncedLyrics) score += 100;
+      else if (it.plainLyrics) score += 20;
+      if (dur && it.duration) {
+        const diff = Math.abs(Number(it.duration) - dur);
+        if (diff <= 5) score += 40;
+        else if (diff <= 14) score += 20;
+        else if (diff > 45) score -= 35;
+      }
+      if (ar && String(it.artistName || "").toLowerCase().includes(ar.toLowerCase())) score += 15;
+      if (tr && String(it.trackName || "").toLowerCase().includes(tr.toLowerCase())) score += 15;
+      return { it, score };
+    }).sort((a, b) => b.score - a.score);
+    return scored[0] && scored[0].score > 0 ? scored[0].it : null;
+  };
+
+  let hit = null;
+  try {
+    if (ar && tr) {
+      const p = new URLSearchParams({ artist_name: ar, track_name: tr });
+      if (dur > 10) p.set("duration", String(Math.round(dur)));
+      const r = await fetch(`https://lrclib.net/api/get?${p.toString()}`, { headers: { Accept: "application/json" } });
+      if (r.ok) {
+        const d = await r.json().catch(() => null);
+        if (d && (d.syncedLyrics || d.plainLyrics)) hit = d;
+      }
+    }
+    if (!hit) {
+      const p = new URLSearchParams({ q });
+      const r = await fetch(`https://lrclib.net/api/search?${p.toString()}`, { headers: { Accept: "application/json" } });
+      if (r.ok) {
+        const list = await r.json().catch(() => []);
+        hit = pickBest(list);
+      }
+    }
+    if (!hit && tr && tr !== q) {
+      const p = new URLSearchParams({ q: tr });
+      const r = await fetch(`https://lrclib.net/api/search?${p.toString()}`, { headers: { Accept: "application/json" } });
+      if (r.ok) {
+        const list = await r.json().catch(() => []);
+        hit = pickBest(list);
+      }
+    }
+  } catch (e) {
+    return { ok: false, error: friendlyError(e) };
+  }
+
+  let res = { ok: false, error: "not_found" };
+  if (hit) {
+    const synced = hit.syncedLyrics ? parseLrcLines(hit.syncedLyrics) : [];
+    res = {
+      ok: true,
+      synced: synced.length > 0,
+      lines: synced,
+      plainLyrics: String(hit.plainLyrics || "").trim(),
+      trackName: String(hit.trackName || tr),
+      artistName: String(hit.artistName || ar),
+      duration: Number(hit.duration) || dur,
+    };
+  }
+  if (lrcCache.size > 100) lrcCache.delete(lrcCache.keys().next().value);
+  lrcCache.set(ck, res);
+  return res;
 }
 
 // Foydalanuvchi qo'ygan kalitni tekshiradi (modellar ro'yxatini so'rab) va to'g'ri bo'lsa saqlaydi.
