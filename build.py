@@ -17,10 +17,10 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- DiagnoComp'dagi barcha 15 ta tanlanadigan UI/UX uslubi (D01-D15), vizual Galereya, Preview -> Qo'llash / Bekor / Standart, yengil effektlar va kam harakat rejimlari\n"
-    "- Qo'shiqlar va subtitrsiz videolar uchun 2-bosqichli sinxron matn (LRCLIB bepul baza + Gemini audio/video, avto-davom, Karaoke subtitr, .LRC / .SRT eksport)\n"
-    "- Yangi 'Tahlil' tabi: Qo'shiq tahlili (Genius uslubida metafora/sleng/tarjima), Chuqur video tahlil (ritorika/xolislik) va metrika kartalari\n"
-    "- Interaktiv Mini-Timeline (boblar + SponsorBlock + belgilar), keng panelda Split-View va Alt+K Buyruqlar palitrasi"
+    "- UI/UX tubdan isloh qilindi: to'liq kenglikdagi Sozlamalar/Galereya, yagona zamonaviy AI Composer kartasi (110px+ qo'shimcha joy), Hero karta + 2-ustunli Prompt Grid va gorizontal shablon tasmasi\n"
+    "- Har biri HAQIQIY o'ziga xos arxitekturaga ega 15 ta DiagnoComp uslubi (D01-D15): visionOS pastki suzuvchi kapsula dock (D10), 45-gradus qirqilgan HUD kokpit (D05), asimmetrik Bento mozaika (D04), bosiladigan Soft Clay relyef (D03), Shveytsariya brutalizmi (D07), Linear obsidian xrom (D08), Grafana sparkline (D12), Prussian Blue chizma varag'i (D14), kamalak hoshiyali Aurora (D15) va b.\n"
+    "- Kursor bo'yicha jonli yorug'lik refraksiyasi (--mx/--my), sarlavhada 1-bosish Uslublar studiyasi tugmasi va Mini-Timeline hover ko'rsatkichi\n"
+    "- Qo'shiqlar studiyasi: jonli konsertlar uchun tahrirlanadigan LRCLIB qidiruv + 2-tilli (Original + Tarjima) Gemini AI subtitr yaratish"
 )
 
 # 1. Remove old versioned zip files if present

@@ -177,6 +177,10 @@
       sEffects: "Vizual effektlar", effAuto: "Avto", effReduced: "Yengil", sMotion: "Harakat", motSys: "Tizim", motReduced: "Kamaytirilgan",
       accentPreset: "Uslub rangi", cmdTitle: "Tezkor buyruqlar", cmdPh: "Buyruq yoki uslub qidirish… (Alt+K)", cmdEmpty: "Mos buyruq topilmadi",
       cmdStylePrefix: "Uslub:", splitTrTitle: "Matn / Lyrics",
+      heroVideo: "Video yordamchi", heroSong: "Qo'shiq studiyasi", heroQuickSum: "Tezkor xulosa", heroQuickLyrics: "Qo'shiq matni",
+      heroSubOk: "Subtitr tayyor", heroSubNone: "Subtitr yo'q · AI audio", moreTools: "Qo'shimcha vositalar",
+      lrcSearchPh: "Ijrochi — Qo'shiq nomi (tahrirlash mumkin)…", lrcSearchGo: "Topish",
+      aiSubBi: "2-til (Original + Tarjima) ko'rinishida yaratish", styleStudio: "15 ta UI uslubi (Galereya)",
       exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "Sozlamalar zaxirasi",
       cfgExported: "Sozlamalar eksport qilindi", cfgImported: "Sozlamalar yuklandi", cfgBad: "Noto'g'ri JSON fayl",
       saveSend: "Saqlash va yuborish",
@@ -304,6 +308,10 @@
       sEffects: "Эффекты", effAuto: "Авто", effReduced: "Лёгкий", sMotion: "Анимация", motSys: "Система", motReduced: "Минимум",
       accentPreset: "Цвет стиля", cmdTitle: "Быстрые команды", cmdPh: "Поиск команды или стиля… (Alt+K)", cmdEmpty: "Команды не найдены",
       cmdStylePrefix: "Стиль:", splitTrTitle: "Текст / Lyrics",
+      heroVideo: "Ассистент видео", heroSong: "Студия песни", heroQuickSum: "Быстрое саммари", heroQuickLyrics: "Текст песни",
+      heroSubOk: "Субтитры готовы", heroSubNone: "Без субтитров · AI аудио", moreTools: "Ещё инструменты",
+      lrcSearchPh: "Исполнитель — Название песни (можно править)…", lrcSearchGo: "Найти",
+      aiSubBi: "Создать в 2 строках (Оригинал + Перевод)", styleStudio: "15 стилей UI (Галерея)",
       exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Резервная копия настроек",
       cfgExported: "Настройки экспортированы", cfgImported: "Настройки загружены", cfgBad: "Неверный JSON-файл",
       saveSend: "Сохранить и отправить",
@@ -431,6 +439,10 @@
       sEffects: "Visual effects", effAuto: "Auto", effReduced: "Reduced", sMotion: "Motion", motSys: "System", motReduced: "Reduced",
       accentPreset: "Preset color", cmdTitle: "Command Palette", cmdPh: "Search command or style… (Alt+K)", cmdEmpty: "No matching commands",
       cmdStylePrefix: "Style:", splitTrTitle: "Transcript / Lyrics",
+      heroVideo: "Video Assistant", heroSong: "Song Studio", heroQuickSum: "Quick Summary", heroQuickLyrics: "Get Lyrics",
+      heroSubOk: "Captions ready", heroSubNone: "No captions · AI audio", moreTools: "More tools",
+      lrcSearchPh: "Artist — Song title (editable)…", lrcSearchGo: "Search",
+      aiSubBi: "Generate bilingual (Original + Translation)", styleStudio: "15 UI Styles (Gallery)",
       exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Settings backup",
       cfgExported: "Settings exported", cfgImported: "Settings imported", cfgBad: "Invalid JSON file",
       saveSend: "Save & send",
@@ -728,8 +740,8 @@
   const anStore = {}; // anMode -> { text, metrics, sources, model, nativeVideo, tok }
   let anLive = "", anError = null, anCancel = null, anToken = 0;
   let isMusicVid = false, subSource = ""; // "" | "youtube" | "lrclib" | "gemini"
-  let aiSubProgTxt = "", lrcBusy = false;
-  let cmdOpen = false, cmdQuery = "", cmdSel = 0;
+  let aiSubProgTxt = "", lrcBusy = false, aiSubBilingual = false, customLrcQuery = "";
+  let cmdOpen = false, cmdQuery = "", cmdSel = 0, moreMenuOpen = false;
   let fontSize = "m"; // s | m | l
   let perf = "eco"; // eco | balanced | best
   let statusNote = "";
@@ -882,6 +894,9 @@
     book: ["M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"],
     shield: ["M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"],
     wand: ["M15 4V2", "M15 16v-2", "M8 9h2", "M20 9h2", "M17.8 11.8 19 13", "M15 9h.01", "M17.8 6.2 19 5", "m3 21 9-9", "M12.2 6.2 11 5"],
+    palette: [[13.5, 6.5, 0.5], [17.5, 10.5, 0.5], [8.5, 7.5, 0.5], [6.5, 12.5, 0.5], "M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"],
+    music: [[6, 18, 3], [18, 16, 3], "M9 18V5l12-2v13"],
+    moreH: [[5, 12, 1.3], [12, 12, 1.3], [19, 12, 1.3]],
   };
   function icon(name, size = 18) {
     const s = document.createElementNS(NS, "svg");
@@ -1392,7 +1407,7 @@
     const dur = (getVideoEl()?.duration && isFinite(getVideoEl().duration) ? getVideoEl().duration : 0) || (videoMeta && videoMeta.length) || 0;
     return { artist, track, query: `${artist} ${track}`.trim() || cleaned, duration: dur };
   }
-  async function findSongLyricsSmart() {
+  async function findSongLyricsSmart(manualQuery) {
     const vid = getVideoId();
     if (!vid || lrcBusy || aiSubBusy) return;
     lrcBusy = true;
@@ -1400,6 +1415,13 @@
     render();
     try {
       const q = cleanMusicQuery();
+      const mq = String(manualQuery != null ? manualQuery : customLrcQuery || "").trim();
+      if (mq) {
+        const sep = mq.match(/^(.+?)\s+[-–—|:]\s+(.+)$/);
+        q.query = mq;
+        if (sep) { q.artist = sep[1].trim(); q.track = sep[2].trim(); }
+        else { q.artist = ""; q.track = mq; }
+      }
       const r = await chrome.runtime.sendMessage({ type: "lrclib", ...q });
       if (vid !== getVideoId()) return;
       if (r && r.ok && r.synced && Array.isArray(r.lines) && r.lines.length) {
@@ -1498,9 +1520,10 @@
         const lastT = merged.length ? merged[merged.length - 1].t : -1;
         if (round > 0 && vDur > 0 && lastT >= vDur - 25) break;
         const sysPrompt = musicMode ? PROMPTS[lang].transcribeMusic : PROMPTS[lang].transcribe;
+        const biExtra = aiSubBilingual ? ` Format each line as '[mm:ss] Original line — ${targetLangName} translation'.` : "";
         const askTxt = lastT >= 0
-          ? `Continue transcribing the ${musicMode ? "song vocals" : "video speech"} from [${fmt(lastT + 1)}] until the end in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`
-          : `Transcribe the entire ${musicMode ? "song lyrics/vocals" : "video speech"} with timestamps from the start in ${targetLangName}. Output ONLY '[mm:ss] text' lines.`;
+          ? `Continue transcribing the ${musicMode ? "song vocals" : "video speech"} from [${fmt(lastT + 1)}] until the end in ${targetLangName}.${biExtra} Output ONLY '[mm:ss] text' lines.`
+          : `Transcribe the entire ${musicMode ? "song lyrics/vocals" : "video speech"} with timestamps from the start in ${targetLangName}.${biExtra} Output ONLY '[mm:ss] text' lines.`;
         const r = await callBg(
           [sysPrompt, metaText()].filter(Boolean).join("\n\n"),
           [{ role: "user", content: askTxt }],
@@ -3026,6 +3049,13 @@
   };
   title.append(logo(22, 16), el("span", null, "YT Assistant"), verEl);
   const headAct = el("div", "yta-hact");
+  const styleHeadBtn = el("button", "yta-ib");
+  styleHeadBtn.append(icon("palette", 16));
+  styleHeadBtn.onclick = () => {
+    settingsOpen = "ui";
+    setDrawer(true);
+    if (settingsUI && settingsUI.openGroup) settingsUI.openGroup("ui", true);
+  };
   const cmdHeadBtn = el("button", "yta-ib");
   cmdHeadBtn.append(icon("search", 16));
   cmdHeadBtn.onclick = () => setCmdPalette(!cmdOpen);
@@ -3037,8 +3067,38 @@
   libHeadBtn.onclick = () => setLibrary(!showLibrary);
   const xBtn = el("button", "yta-ib yta-x");
   xBtn.append(icon("x", 20));
-  headAct.append(cmdHeadBtn, bmHeadBtn, libHeadBtn, xBtn);
+  headAct.append(styleHeadBtn, cmdHeadBtn, bmHeadBtn, libHeadBtn, xBtn);
   head.append(title, headAct);
+
+  // Uslubga xos arxitekturaviy xrom tasmasi (HUD cockpit / Industrial LED / CAD path / Grafana sparkline / Blueprint title block)
+  const chromeBar = el("div", "yta-chromebar");
+  const cbLeft = el("div", "yta-cbleft");
+  const cbDot = el("i", "yta-cbdot");
+  const cbTxt = el("span", null, "SYS // READY");
+  cbLeft.append(cbDot, cbTxt);
+  const cbSpark = document.createElementNS(NS, "svg");
+  cbSpark.setAttribute("viewBox", "0 0 42 12");
+  cbSpark.setAttribute("class", "yta-cbspark");
+  const cbPoly = document.createElementNS(NS, "polyline");
+  cbPoly.setAttribute("points", "1,10 8,6 15,8 22,3 29,6 35,2 41,4");
+  cbPoly.setAttribute("fill", "none");
+  cbPoly.setAttribute("stroke", "currentColor");
+  cbPoly.setAttribute("stroke-width", "1.5");
+  cbPoly.setAttribute("stroke-linecap", "round");
+  cbSpark.append(cbPoly);
+  const cbRight = el("span", "yta-cbright", "v" + VERSION);
+  chromeBar.append(cbLeft, cbSpark, cbRight);
+  function updateChromeBar() {
+    const st = effectiveStyleId();
+    const mName = (quickModelInfo.quickModel || quickModelInfo.mainModel || "gemini").replace(/^gemini-/, "g");
+    const tabLbl = tab.toUpperCase();
+    const mediaTag = isMusicVid ? "AUDIO/SONG" : "VIDEO";
+    if (st === "futuristic-hud") { cbTxt.textContent = `SYS // ${mediaTag} · ${tabLbl}`; cbRight.textContent = `LIVE · ${mName}`; }
+    else if (st === "industrial") { cbTxt.textContent = `UNIT: YT-AI // ${mediaTag}`; cbRight.textContent = `OK · v${VERSION}`; }
+    else if (st === "cad-engineering") { cbTxt.textContent = `ROOT ▸ ${mediaTag} ▸ ${tabLbl}`; cbRight.textContent = `NODE: ${getVideoId() || "---"}`; }
+    else if (st === "scientific-telemetry") { cbTxt.textContent = `TELEMETRY · ${mediaTag}`; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
+    else if (st === "blueprint") { cbTxt.textContent = `DWG YT-${VERSION.replace(/\./g, "")} · SHEET 01`; cbRight.textContent = `SCALE 1:1 · ${tabLbl}`; }
+  }
 
   const tabsBox = el("div", "yta-tabs");
   const tabBtns = ["summary", "analyze", "qa", "text"].map((id) => {
@@ -3058,8 +3118,22 @@
   const miniTl = el("div", "yta-minitl");
   const mtlTrack = el("div", "yta-mtltrack");
   const mtlProg = el("div", "yta-mtlprog");
+  const mtlTip = el("div", "yta-mtltip");
   const mtlTime = el("span", "yta-mtltime", "0:00");
-  mtlTrack.append(mtlProg);
+  mtlTrack.append(mtlProg, mtlTip);
+  mtlTrack.onmousemove = (e) => {
+    const v = getVideoEl();
+    const dur = (v && v.duration && isFinite(v.duration) ? v.duration : 0) || (videoMeta && videoMeta.length) || 0;
+    if (!dur) return;
+    const r = mtlTrack.getBoundingClientRect();
+    const ratio = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1);
+    const sec = Math.floor(ratio * dur);
+    const ch = videoMeta && Array.isArray(videoMeta.chapters) ? videoMeta.chapters.slice().reverse().find((c) => c.t <= sec) : null;
+    mtlTip.textContent = ch && ch.title ? `${fmt(sec)} · ${ch.title.slice(0, 22)}` : fmt(sec);
+    mtlTip.style.left = clamp(ratio * 100, 12, 88) + "%";
+    mtlTip.classList.add("has");
+  };
+  mtlTrack.onmouseleave = () => mtlTip.classList.remove("has");
   mtlTrack.onclick = (e) => {
     const v = getVideoEl();
     const dur = (v && v.duration && isFinite(v.duration) ? v.duration : 0) || (videoMeta && videoMeta.length) || 0;
@@ -3132,7 +3206,21 @@
   const clip = el("div", "yta-clip");
   const selPop = el("button", "yta-selpop");
   selPop.append(icon("sparkles", 13), el("span", null, ""));
-  clip.append(head, tabRow, miniTl, mainWrap, selPop, scrim, sheet, libDrawer, cmdOv);
+  clip.append(chromeBar, head, tabRow, miniTl, mainWrap, selPop, scrim, sheet, libDrawer, cmdOv);
+  // Kursor bo'yicha jonli yorug'lik refraksiyasi (Spatial Glass / Glassmorphism / Fluent Reveal / Aurora)
+  let mxRaf = 0, lastMx = 0, lastMy = 0;
+  panel.addEventListener("pointermove", (e) => {
+    if (effectsMode === "reduced" || motionMode === "reduced") return;
+    lastMx = e.clientX; lastMy = e.clientY;
+    if (mxRaf) return;
+    mxRaf = requestAnimationFrame(() => {
+      mxRaf = 0;
+      const r = panel.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      panel.style.setProperty("--mx", clamp(((lastMx - r.left) / r.width) * 100, 0, 100).toFixed(1) + "%");
+      panel.style.setProperty("--my", clamp(((lastMy - r.top) / r.height) * 100, 0, 100).toFixed(1) + "%");
+    });
+  }, { passive: true });
   const grip = el("div", "yta-grip");
   grip.append(icon("grip", 16));
   const sizeBadge = el("div", "yta-sizebadge");
@@ -3632,6 +3720,7 @@
     if (f.web) ensureWebFont(fontFamily);
     applyGlow();
     if (hud) applyHudLook();
+    if (typeof updateChromeBar === "function") updateChromeBar();
     requestAnimationFrame(() => placeTabThumb(true)); // uslub o'zgarsa tab oraliqlari ham o'zgaradi
   }
   // Mavzu/uslub almashganda ranglar silliq o'tadi
@@ -3724,31 +3813,76 @@
 
   function chatNodes() {
     const wrap = el("div", "yta-chat");
-    if (!transcript && transcriptError) {
-      const nt = el("div", "yta-notice");
-      nt.append(el("span", null, t("noCapsBanner") + " "));
-      const aiL = el("button", "yta-inlinebtn", "✨ " + t("genAiSub"));
-      aiL.disabled = aiSubBusy;
-      aiL.onclick = () => { tab = "text"; tabIdx = 2; generateAiSubtitles(false); };
-      nt.append(aiL);
-      wrap.append(nt);
-    }
     if (!chat.length && !pending.qa) {
-      wrap.append(el("div", "yta-empty", t("qaEmpty")));
+      // Zamonaviy Video / Qo'shiq Hero kartochkasi
+      const pc = pageContext();
+      const vTitle = (videoMeta && videoMeta.title) || pc.title || t("qaEmpty");
+      const hero = el("div", "yta-hero");
+      const htop = el("div", "yta-herotop");
+      const badge = el("span", "yta-herobadge");
+      if (isMusicVid) {
+        const eq = el("span", "yta-eq");
+        eq.append(el("i"), el("i"), el("i"));
+        badge.append(eq, el("span", null, t("heroSong")));
+      } else {
+        badge.append(icon("sparkles", 12), el("span", null, t("heroVideo")));
+      }
+      const srcPill = el("span", "yta-herosrc",
+        subSource === "lrclib" ? "LRCLIB" : isAiSub ? "GEMINI AUDIO" : transcript && transcript.length ? t("heroSubOk") : t("heroSubNone")
+      );
+      htop.append(badge, srcPill);
+      hero.append(htop, el("div", "yta-herotitle", vTitle));
+      const hacts = el("div", "yta-heroacts");
+      const mkHBtn = (cls, icoName, lbl, fn) => {
+        const b = el("button", cls);
+        b.append(icon(icoName, 13), el("span", null, lbl));
+        b.onclick = fn;
+        return b;
+      };
+      if (isMusicVid) {
+        hacts.append(
+          mkHBtn("yta-herobtn pri", "music", t("heroQuickLyrics"), () => { tab = "text"; tabIdx = 3; findSongLyricsSmart(); }),
+          mkHBtn("yta-herobtn", "sparkles", t("anMusic"), () => { tab = "analyze"; tabIdx = 1; anMode = "music"; render(); runAnalyze(); })
+        );
+      } else {
+        hacts.append(
+          mkHBtn("yta-herobtn pri", "sparkles", t("heroQuickSum"), () => { tab = "summary"; tabIdx = 0; render(); runSummary(); }),
+          mkHBtn("yta-herobtn", "search", t("tabAnalyze"), () => { tab = "analyze"; tabIdx = 1; render(); runAnalyze(); })
+        );
+        if (!transcript && transcriptError) {
+          hacts.append(mkHBtn("yta-herobtn", "wand", t("genAiSub"), () => { tab = "text"; tabIdx = 3; generateAiSubtitles(false); }));
+        }
+      }
+      hero.append(hacts);
+      wrap.append(hero);
+
+      // 2-ustunli (yoki Bento/Monochrome/Linear uslubiga mos) zamonaviy Prompt kartochkalari
       const chips = el("div", "yta-chips");
-      ["q1", "q2", "q3", "q4", "qComments"].forEach((k, n) => {
-        const c = el("button", "yta-chipq", t(k));
+      ["q1", "q2", "q3", "q4"].forEach((k, n) => {
+        const c = el("button", "yta-chipq");
         c.style.setProperty("--i", String(n));
+        const chH = el("span", "yta-chhead");
+        chH.append(el("span", "yta-chidx", String(n + 1).padStart(2, "0")), el("span", "yta-charr", "→"));
+        c.append(chH, el("span", "yta-chtxt", t(k)));
         c.onclick = () => runQuestion(t(k));
         chips.append(c);
       });
-      customPrompts.slice(0, 4).forEach((p, n) => {
-        const c = el("button", "yta-chipq yta-chipcp", "✦ " + p.label);
-        c.style.setProperty("--i", String(n + 5));
-        c.onclick = () => runQuestion(p.prompt);
-        chips.append(c);
-      });
       wrap.append(chips);
+
+      // Gorizontal shaxsiy shablonlar + izohlar tasmasi
+      const cpRow = el("div", "yta-cprow");
+      const cCom = el("button", "yta-cppill");
+      cCom.append(icon("comment", 12), el("span", null, t("qComments")));
+      cCom.onclick = () => runQuestion(t("qComments"));
+      cpRow.append(cCom);
+      customPrompts.slice(0, 6).forEach((p) => {
+        const b = el("button", "yta-cppill");
+        b.append(icon("sparkles", 11), el("span", null, p.label));
+        b.title = p.prompt;
+        b.onclick = () => runQuestion(p.prompt);
+        cpRow.append(b);
+      });
+      wrap.append(cpRow);
     }
     let lastBotIdx = -1;
     chat.forEach((m, i) => { if (m.role === "assistant") lastBotIdx = i; });
@@ -4029,7 +4163,8 @@
       });
       if (id && scroll) {
         const g = groups.find((x) => x.id === id);
-        setTimeout(() => sheetBody.scrollTo({ top: Math.max(0, g.el.offsetTop - 10), behavior: anim ? "smooth" : "auto" }), 40);
+        const top = id === "ui" ? 0 : Math.max(0, g.el.offsetTop - 10);
+        setTimeout(() => sheetBody.scrollTo({ top, behavior: anim ? "smooth" : "auto" }), 40);
       }
     };
     let cur = null;
@@ -4056,24 +4191,28 @@
       )),
     };
     cur = G.ui;
-    // Rejim (kun/tun)
-    sec(t("sMode"), add(segCtl(
+    // Ixcham yuqori qator: Rejim (kun/tun) + Til yonma-yon (15-uslub galereyasi darhol ko'rinishi uchun!)
+    const uiTopBar = el("div", "yta-uibartop");
+    const modeCol = el("div", "yta-uicol");
+    modeCol.append(el("div", "yta-sl", t("sMode")), add(segCtl(
       [{ value: "light", ico: "sun", title: t("lightT") }, { value: "dark", ico: "moon", title: t("darkT") }],
       effTheme,
       (v) => { theme = v; save({ theme }); pulseTheme(); applyTheme(); syncAll(); }
     )));
-    // Til
-    sec(t("sLang"), add(segCtl(
+    const langCol = el("div", "yta-uicol");
+    langCol.append(el("div", "yta-sl", t("sLang")), add(segCtl(
       LANGS.map((l) => ({ value: l, label: l.toUpperCase() })),
       () => lang,
       async (v) => {
         lang = v;
         save({ uiLang: lang });
         await loadCached();
-        rebuildSettings(); // yozuvlar o'zgaradi: qayta quramiz, lekin joyidan siljimaymiz
+        rebuildSettings();
         render();
       }
     )));
+    uiTopBar.append(modeCol, langCol);
+    sec("", uiTopBar);
     // Ko'rinish uslubi: 15 ta DiagnoComp uslubi galereyasi (miniatyura, Preview -> Qo'llash / Bekor / Standart)
     const galGrid = el("div", "yta-galgrid");
     galGrid.setAttribute("role", "radiogroup");
@@ -4087,9 +4226,10 @@
       const gh = el("div", "yta-ghead");
       const badge = el("span", "yta-gbadge", t("galActive"));
       badge.style.display = "none";
-      gh.append(el("span", "yta-gcode", preset.code), el("span", "yta-gname", preset.name), badge);
+      gh.append(el("span", "yta-gcode", preset.code), el("span", "yta-gname", preset.name));
+      if (preset.badge) gh.append(el("span", "yta-gtag", preset.badge));
       const gd = el("div", "yta-gdesc", (preset.desc && preset.desc[lang]) || preset.desc.en || "");
-      card.append(mini, gh, gd);
+      card.append(badge, mini, gh, gd);
       card.onclick = () => previewStyle(preset.id);
       card.onkeydown = (ev) => {
         if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
@@ -4890,9 +5030,11 @@
     xBtn.title = t("close");
     gearBtn.title = t("settings");
     grip.title = t("resizeT");
+    styleHeadBtn.title = t("styleStudio");
     cmdHeadBtn.title = `${t("cmdTitle")} (Alt+K)`;
     bmHeadBtn.title = t("bmAdd");
     libHeadBtn.title = t("libTitle");
+    updateChromeBar();
     const prevTop = body.scrollTop;
     body.replaceChildren();
     foot.replaceChildren();
@@ -4921,14 +5063,32 @@
         w.append(spinner(15), el("span", "yta-wt", aiSubProgTxt || t("genAiSubBusy")));
         body.append(w);
       } else {
-        const lrcB = el("button", "yta-primary yta-aisubbtn");
-        lrcB.append(icon("sparkles", 15), el("span", null, "🎵 " + t("findLyrics")));
-        lrcB.onclick = () => findSongLyricsSmart();
-        const aiB = el("button", (isMusicVid ? "yta-wide" : "yta-primary yta-aisubbtn"));
+        // Tahrirlanadigan LRCLIB qo'shiq qidiruvi (jonli konsertlar uchun ham qulay!)
+        const lrcForm = el("div", "yta-lrcform");
+        const lrcIn = el("input");
+        lrcIn.type = "text";
+        lrcIn.placeholder = t("lrcSearchPh");
+        lrcIn.value = customLrcQuery || cleanMusicQuery().query || "";
+        lrcIn.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { customLrcQuery = lrcIn.value.trim(); findSongLyricsSmart(customLrcQuery); } };
+        lrcIn.oninput = () => { customLrcQuery = lrcIn.value; };
+        const lrcGo = el("button", null, "🎵 " + t("lrcSearchGo"));
+        lrcGo.onclick = () => { customLrcQuery = lrcIn.value.trim(); findSongLyricsSmart(customLrcQuery); };
+        lrcForm.append(lrcIn, lrcGo);
+        body.append(lrcForm);
+
+        const aiB = el("button", "yta-primary yta-aisubbtn");
         aiB.append(icon("wand", 15), el("span", null, " " + t("genAiSub")));
         aiB.onclick = () => generateAiSubtitles(false, { music: isMusicVid, autoContinue: false });
+        body.append(aiB);
+
+        const biLbl = el("label", "yta-birow");
+        const biChk = document.createElement("input");
+        biChk.type = "checkbox"; biChk.checked = aiSubBilingual;
+        biChk.onchange = () => { aiSubBilingual = biChk.checked; };
+        biLbl.append(biChk, el("span", null, t("aiSubBi")));
+        body.append(biLbl);
+
         const vDur = (getVideoEl()?.duration && isFinite(getVideoEl().duration) ? getVideoEl().duration : 0) || (videoMeta && videoMeta.length) || 0;
-        body.append(isMusicVid ? lrcB : aiB, isMusicVid ? aiB : lrcB);
         if (vDur > 480) {
           const fullB = el("button", "yta-wide", t("aiSubAutoCont"));
           fullB.onclick = () => generateAiSubtitles(false, { music: isMusicVid, autoContinue: true });
@@ -5256,7 +5416,6 @@
     if (tab === "qa") {
       body.append(chatNodes());
       let strip = null;
-      // Biriktirilgan kadrlar tasmasi (ko'p kadrli Vision)
       if (attachedFrames.length) {
         strip = el("div", "yta-frames");
         attachedFrames.forEach((f, idx) => {
@@ -5271,131 +5430,7 @@
           strip.append(item);
         });
       }
-      const toolbar = el("div", "yta-toolbar");
-      const globe = el("button", "yta-ib yta-tb yta-globe" + (useSearch ? " on" : ""));
-      globe.append(icon("globe", 17));
-      globe.title = useSearch ? t("searchOn") : t("searchOff");
-      globe.onclick = () => {
-        useSearch = !useSearch;
-        save({ useSearch });
-        globe.classList.toggle("on", useSearch);
-        if (anim) { globe.classList.remove("spin"); void globe.offsetWidth; globe.classList.add("spin"); }
-        globe.title = useSearch ? t("searchOn") : t("searchOff");
-        settingsUI && settingsUI.sync();
-      };
-      const visionBtn = el("button", "yta-ib yta-tb yta-vision" + (useVision ? " on" : ""));
-      visionBtn.append(icon("eye", 17));
-      visionBtn.title = useVision ? t("visionOn") : t("visionOff");
-      visionBtn.onclick = () => {
-        useVision = !useVision;
-        save({ useVision });
-        visionBtn.classList.toggle("on", useVision);
-        visionBtn.title = useVision ? t("visionOn") : t("visionOff");
-        settingsUI && settingsUI.sync();
-      };
-      const camBtn = el("button", "yta-ib yta-tb yta-cam" + (attachedFrames.length ? " on" : ""));
-      camBtn.append(icon("camera", 17));
-      if (attachedFrames.length) camBtn.append(el("span", "yta-ccbadge", String(attachedFrames.length)));
-      camBtn.title = t("pinFrame");
-      camBtn.onclick = () => {
-        if (attachedFrames.length >= 4) { showToast(t("pinMax"), "back"); return; }
-        const f = captureFrame(true);
-        if (!f) { showToast(t("pinFail"), "back"); return; }
-        attachedFrames.push(f);
-        render();
-      };
-      const cropBtn = el("button", "yta-ib yta-tb");
-      cropBtn.append(icon("crop", 16));
-      cropBtn.title = t("cropFrame");
-      cropBtn.onclick = () => startRegionCrop();
-      const comBtn = el("button", "yta-ib yta-tb yta-com" + (useComments ? " on" : ""));
-      comBtn.append(icon("comment", 17));
-      comBtn.title = useComments ? t("commentsOn") : t("commentsOff");
-      comBtn.onclick = () => {
-        useComments = !useComments;
-        save({ useComments });
-        comBtn.classList.toggle("on", useComments);
-        comBtn.title = useComments ? t("commentsOn") : t("commentsOff");
-      };
-      const presetBtn = el("button", "yta-ib yta-tb" + (presetsMenuOpen ? " on" : ""));
-      presetBtn.append(icon("wand", 16));
-      presetBtn.title = t("presetsBtn");
-      presetBtn.onclick = () => { presetsMenuOpen = !presetsMenuOpen; render(); };
-      const pinBtn = el("button", "yta-ib yta-tb" + (isPinnedVid(getVideoId()) ? " on" : ""));
-      pinBtn.append(icon("pin", 16));
-      pinBtn.title = isPinnedVid(getVideoId()) ? t("unpinVid") : t("pinVid");
-      pinBtn.onclick = () => togglePinVideo();
-      const micBtn = el("button", "yta-ib yta-tb yta-mic" + (voiceListening ? " on" : ""));
-      micBtn.append(icon("mic", 16));
-      micBtn.title = voiceListening ? t("voiceStop") : t("voiceStart");
-      const expBtn = el("button", "yta-ib yta-tb");
-      expBtn.append(icon("download", 17));
-      expBtn.title = t("exportMd");
-      expBtn.disabled = !chat.length;
-      expBtn.onclick = () => exportMarkdown("qa");
-      const trash = el("button", "yta-ib yta-tb");
-      trash.append(icon("trash", 17));
-      trash.title = t("clearChat");
-      trash.disabled = !!pending.qa || !chat.length;
-      trash.onclick = () => {
-        const items = anim ? [...body.querySelectorAll(".yta-bubble, .yta-err, .yta-followups")] : [];
-        const done = () => { chat = []; renderedLen = 0; saveChat(getVideoId()); render(); };
-        if (!items.length) return done();
-        items.forEach((b, i) => { b.style.animation = `yta-out .38s var(--ios) ${i * 45}ms both`; });
-        trash.disabled = true;
-        setTimeout(done, 380 + items.length * 45);
-      };
-      toolbar.append(globe, visionBtn, camBtn, cropBtn, comBtn, presetBtn, pinBtn, micBtn, el("span", "yta-grow"), expBtn, trash);
-
-      const comp = el("div", "yta-composer");
-      const ta = el("textarea");
-      ta.placeholder = t("askPh");
-      ta.rows = 1;
-      ta.value = draft;
-      const fitTa = () => {
-        ta.style.height = "auto";
-        ta.style.height = clamp(ta.scrollHeight, 40, 150) + "px";
-      };
-      ta.oninput = () => {
-        draft = ta.value;
-        fitTa();
-        send.classList.toggle("ready", !!draft.trim() && !pending.qa);
-      };
-      if (draft) requestAnimationFrame(fitTa);
-      const send = el("button", "yta-send");
-      micBtn.onclick = () => toggleVoiceInput(ta, fitTa, send);
-      if (sendFlash) {
-        const arrow = icon("up", 20);
-        arrow.classList.add("yta-fly");
-        const stp = icon("stop", 18);
-        stp.classList.add("yta-popin", "yta-stopi");
-        send.append(arrow, stp);
-        sendFlash = false;
-      } else if (pending.qa) {
-        const stp = icon("stop", 18);
-        stp.classList.add("yta-stopi");
-        send.append(stp);
-      } else send.append(icon("up", 20));
-      send.classList.toggle("stop", !!pending.qa);
-      send.classList.toggle("ready", !!draft.trim() && !pending.qa);
-      if (pending.qa) send.title = t("stopT");
-      const go = () => {
-        if (pending.qa) return;
-        const q = ta.value.trim();
-        if (!q) return;
-        presetsMenuOpen = false;
-        const r = ta.getBoundingClientRect();
-        sendFrom = { left: r.left, right: r.right, top: r.top, height: r.height };
-        runQuestion(q);
-      };
-      send.onclick = () => (pending.qa ? cancelQuestion() : go());
-      ta.onkeydown = (e) => {
-        e.stopPropagation();
-        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); }
-      };
-      comp.append(ta, send);
-      foot.append(getModesRow(), buildModelUsageBar());
-      // Cross-Video Pin paneli (boshqa videolar pin qilingan bo'lsa)
+      // Cross-Video Pin paneli
       const otherPins = pinnedVideos.filter((p) => p.vid && p.vid !== getVideoId());
       if (otherPins.length) {
         const pbar = el("div", "yta-pinbar");
@@ -5417,8 +5452,147 @@
         });
         foot.append(pm);
       }
+      if (moreMenuOpen) {
+        const mp = el("div", "yta-morepop");
+        const mkP = (icoName, lbl, active, fn, dis) => {
+          const b = el("button", "yta-pillbtn" + (active ? " on" : ""));
+          b.append(icon(icoName, 12), el("span", null, lbl));
+          b.disabled = !!dis;
+          b.onclick = () => { fn(); };
+          return b;
+        };
+        mp.append(
+          mkP("eye", t("sVision"), useVision, () => { useVision = !useVision; save({ useVision }); settingsUI && settingsUI.sync(); render(); }),
+          mkP("comment", t("qComments").split(" ")[0], useComments, () => { useComments = !useComments; save({ useComments }); render(); }),
+          mkP("wand", t("presetsBtn"), presetsMenuOpen, () => { presetsMenuOpen = !presetsMenuOpen; moreMenuOpen = false; render(); }),
+          mkP("pin", isPinnedVid(getVideoId()) ? t("unpinVid") : t("pinVid"), isPinnedVid(getVideoId()), () => { moreMenuOpen = false; togglePinVideo(); }),
+          mkP("download", t("exportMd"), false, () => { moreMenuOpen = false; exportMarkdown("qa"); }, !chat.length),
+          mkP("trash", t("clearChat"), false, () => {
+            moreMenuOpen = false;
+            chat = []; renderedLen = 0; saveChat(getVideoId()); render();
+          }, !!pending.qa || !chat.length)
+        );
+        foot.append(mp);
+      }
       if (strip) foot.append(strip);
-      foot.append(toolbar, comp);
+
+      // Yagona Zamonaviy AI Composer Kartasi (.yta-compbox)
+      const compBox = el("div", "yta-compbox");
+      const ta = el("textarea");
+      ta.placeholder = t("askPh");
+      ta.rows = 1;
+      ta.value = draft;
+      const fitTa = () => {
+        ta.style.height = "auto";
+        ta.style.height = clamp(ta.scrollHeight, 40, 140) + "px";
+      };
+      ta.oninput = () => {
+        draft = ta.value;
+        fitTa();
+        send.classList.toggle("ready", !!draft.trim() && !pending.qa);
+      };
+      if (draft) requestAnimationFrame(fitTa);
+
+      const bar = el("div", "yta-compbar");
+      // 1-bosishda javob rejimini almashtirish pilli
+      const modeOrder = Object.keys(MODES);
+      const modePill = el("button", "yta-pillbtn on", t("m_" + answerMode) + " ▾");
+      modePill.title = t("mh_" + answerMode);
+      modePill.onclick = () => {
+        answerMode = modeOrder[(modeOrder.indexOf(answerMode) + 1) % modeOrder.length];
+        save({ answerMode });
+        settingsUI && settingsUI.sync();
+        render();
+      };
+      // Ixcham tezkor model tanlovi
+      const mSel = el("select", "yta-msel-mini");
+      mSel.title = t("quickModel");
+      const mOpts = quickModelInfo.options && quickModelInfo.options.length ? quickModelInfo.options : [{ value: "", label: "Avto" }];
+      mOpts.forEach((o) => {
+        const op = document.createElement("option");
+        op.value = o.value;
+        op.textContent = o.label.replace(/^Avto \((.+)\)$/, "$1");
+        if (o.value === (quickModelInfo.quickModel || "")) op.selected = true;
+        mSel.append(op);
+      });
+      mSel.onchange = async () => {
+        try {
+          const r = await chrome.runtime.sendMessage({ type: "set-quick-model", value: mSel.value });
+          if (r && Array.isArray(r.options)) quickModelInfo = r;
+          updateChromeBar();
+          showToast(mSel.options[mSel.selectedIndex]?.textContent || "Avto", "fwd");
+        } catch (_) {}
+      };
+      // 4 ta asosiy ixcham vosita + "..." menyu
+      const globe = el("button", "yta-cib" + (useSearch ? " on" : ""));
+      globe.append(icon("globe", 15));
+      globe.title = useSearch ? t("searchOn") : t("searchOff");
+      globe.onclick = () => { useSearch = !useSearch; save({ useSearch }); globe.classList.toggle("on", useSearch); settingsUI && settingsUI.sync(); };
+
+      const camBtn = el("button", "yta-cib" + (attachedFrames.length ? " on" : ""));
+      camBtn.append(icon("camera", 15));
+      if (attachedFrames.length) camBtn.append(el("span", "yta-ccbadge", String(attachedFrames.length)));
+      camBtn.title = t("pinFrame");
+      camBtn.onclick = () => {
+        if (attachedFrames.length >= 4) { showToast(t("pinMax"), "back"); return; }
+        const f = captureFrame(true);
+        if (!f) { showToast(t("pinFail"), "back"); return; }
+        attachedFrames.push(f);
+        render();
+      };
+
+      const cropBtn = el("button", "yta-cib");
+      cropBtn.append(icon("crop", 15));
+      cropBtn.title = t("cropFrame");
+      cropBtn.onclick = () => startRegionCrop();
+
+      const micBtn = el("button", "yta-cib yta-mic" + (voiceListening ? " on" : ""));
+      micBtn.append(icon("mic", 15));
+      micBtn.title = voiceListening ? t("voiceStop") : t("voiceStart");
+
+      const moreBtn = el("button", "yta-cib" + (moreMenuOpen || presetsMenuOpen ? " on" : ""));
+      moreBtn.append(icon("moreH", 15));
+      moreBtn.title = t("moreTools");
+      moreBtn.onclick = () => { moreMenuOpen = !moreMenuOpen; presetsMenuOpen = false; render(); };
+
+      const send = el("button", "yta-send");
+      micBtn.onclick = () => toggleVoiceInput(ta, fitTa, send);
+      if (sendFlash) {
+        const arrow = icon("up", 18); arrow.classList.add("yta-fly");
+        const stp = icon("stop", 16); stp.classList.add("yta-popin", "yta-stopi");
+        send.append(arrow, stp);
+        sendFlash = false;
+      } else if (pending.qa) {
+        const stp = icon("stop", 16); stp.classList.add("yta-stopi");
+        send.append(stp);
+      } else send.append(icon("up", 18));
+      send.classList.toggle("stop", !!pending.qa);
+      send.classList.toggle("ready", !!draft.trim() && !pending.qa);
+      if (pending.qa) send.title = t("stopT");
+      const go = () => {
+        if (pending.qa) return;
+        const q = ta.value.trim();
+        if (!q) return;
+        presetsMenuOpen = false; moreMenuOpen = false;
+        const r = ta.getBoundingClientRect();
+        sendFrom = { left: r.left, right: r.right, top: r.top, height: r.height };
+        runQuestion(q);
+      };
+      send.onclick = () => (pending.qa ? cancelQuestion() : go());
+      ta.onkeydown = (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); }
+      };
+      bar.append(modePill, mSel, globe, camBtn, cropBtn, micBtn, moreBtn, send);
+      compBox.append(ta, bar);
+      foot.append(compBox);
+      const stU = quickModelInfo.usageStats || { reqs: 0, inTok: 0, outTok: 0 };
+      const totTok = (stU.inTok || 0) + (stU.outTok || 0);
+      if (stU.reqs > 0 || totTok > 0) {
+        const fm = el("div", "yta-footmeta");
+        fm.append(el("span", "yta-usagepill", `${t("usageDay")}: ${stU.reqs} ${t("reqShort")} · ${fmtTok(totTok)} ${t("tokShort")}`), el("span", null, "Alt+K"));
+        foot.append(fm);
+      }
       if (!pending.qa) setTimeout(() => ta.focus(), 0);
     }
 
@@ -6341,7 +6515,7 @@
     appliedChVid = "";
     loadToken++;
     transcript = null; transcriptError = null; captionTracks = []; activeTrackIdx = -1; userScrolledUp = false; chat = [];
-    isAiSub = false; subSource = ""; isMusicVid = false; aiSubBusy = false; aiSubErrMsg = ""; aiSubProgTxt = ""; lrcBusy = false; presetsMenuOpen = false;
+    isAiSub = false; subSource = ""; isMusicVid = false; aiSubBusy = false; aiSubErrMsg = ""; aiSubProgTxt = ""; lrcBusy = false; customLrcQuery = ""; presetsMenuOpen = false; moreMenuOpen = false;
     Object.keys(anStore).forEach((k) => delete anStore[k]);
     anLive = ""; anError = null; pending.analyze = 0; anToken++;
     if (anCancel) { anCancel.aborted = true; anCancel = null; }

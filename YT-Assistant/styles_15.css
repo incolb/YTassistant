@@ -1,304 +1,794 @@
 /* ==========================================================================
-   YT Assistant v4.0 — 15 ta tanlanadigan UI/UX uslubi (DiagnoComp D01–D15)
-   + Uslub Galereyasi, Tahlil kartalari, Mini-Timeline, Karaoke va Command Palette
+   YT Assistant v5.0 — MASTERPIECE 15-STYLE ARCHITECTURE (DiagnoComp D01–D15)
+   Har bir uslub o'zining HAQIQIY kompozitsiyasi, materiali, navigatsiya shakli,
+   tipografiyasi, interaktiv fizikasi va xrom elementlariga ega!
    ========================================================================== */
 
-/* ---- Umumiy v4.0 tipografiya va raqam tekisligi ---- */
+/* ---- Umumiy v5.0 baza ---- */
 #yta-panel {
   --row-h: 36px;
   --on-accent: #ffffff;
+  --accent-fg: var(--on-accent);
   --mono-ff: "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
+  --serif-ff: Georgia, "Times New Roman", serif;
+  --mx: 50%;
+  --my: 18%;
 }
-#yta-panel .yta-ts, #yta-panel .yta-usagepill, #yta-panel .yta-ver, #yta-panel .yta-mval, #yta-panel .yta-mtltime {
+/* Barcha 15 uslubda aksent ustidagi matn kontrastini kafolatlash (D04/D05/D07/D10/D12/D14/D15!) */
+#yta-panel[data-style] { --accent-fg: var(--on-accent); }
+#yta-panel[data-style] .yta-updbtn,
+#yta-panel[data-style] .yta-wide.primary,
+#yta-panel[data-style] .yta-pinact,
+#yta-panel[data-style] .yta-libtab.on,
+#yta-panel[data-style] .yta-inlinebtn.on,
+#yta-panel[data-style] .yta-inlinebtn:hover,
+#yta-panel[data-style] .yta-grp.open .yta-gico,
+#yta-panel[data-style] .yta-ccbadge,
+#yta-panel[data-style] .yta-selpop,
+#yta-panel[data-style] .yta-onb-ic,
+#yta-panel[data-style] .yta-onb-n { color: var(--on-accent); }
+
+/* Silliq, har uslubga mos nozik scrollbarlar (Chromium + Firefox) */
+#yta-panel, #yta-panel * { scrollbar-color: color-mix(in srgb, var(--fg) 26%, transparent) transparent; }
+#yta-panel ::-webkit-scrollbar { width: 6px; height: 6px; }
+#yta-panel ::-webkit-scrollbar-track { background: transparent; }
+#yta-panel ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 24%, transparent); border-radius: 99px; }
+#yta-panel ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* Ixcham Rejim + Til yuqori qatori (Sozlamalar -> Ko'rinish) */
+.yta-uibartop { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.yta-uicol { display: flex; flex-direction: column; gap: 6px; }
+.yta-uicol .yta-sl { margin-bottom: 0; }
+.yta-uicol .yta-seg button { min-width: 40px; height: 28px; padding: 0 9px; font-size: 11.5px; }
+#yta-panel .yta-ts, #yta-panel .yta-usagepill, #yta-panel .yta-ver,
+#yta-panel .yta-mval, #yta-panel .yta-mtltime, #yta-panel .yta-chidx {
   font-variant-numeric: tabular-nums;
 }
+#yta-panel .yta-clip { display: flex; flex-direction: column; }
 
-/* ===================== D01 · Glassmorphism ===================== */
+/* ---- Uslubga xos yuqori/pastki arxitekturaviy xrom tasmasi (.yta-chromebar) ---- */
+.yta-chromebar {
+  display: none; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px var(--padx); font: 600 10px/1.2 var(--mono-ff); letter-spacing: .07em;
+  text-transform: uppercase; user-select: none; flex: none;
+}
+.yta-cbleft { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yta-cbdot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+.yta-cbspark { width: 42px; height: 12px; display: none; flex: none; }
+.yta-cbright { color: var(--muted); white-space: nowrap; }
+
+/* ---- Zamonaviy Q&A Hero kartochkasi + 2-ustunli Prompt Grid + Pill Rail ---- */
+.yta-hero {
+  position: relative; padding: 14px 15px; border-radius: var(--r);
+  border: 1px solid var(--line); background: var(--surface);
+  display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+}
+.yta-herotop { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.yta-herobadge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px;
+  background: var(--chip); color: var(--chip-fg); font: 700 11px/1.2 var(--ff);
+}
+.yta-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+.yta-eq i { display: block; width: 2px; border-radius: 1px; background: currentColor; animation: yta-eqb 1.1s ease-in-out infinite; }
+.yta-eq i:nth-child(1) { height: 5px; animation-delay: 0s; }
+.yta-eq i:nth-child(2) { height: 10px; animation-delay: .2s; }
+.yta-eq i:nth-child(3) { height: 7px; animation-delay: .4s; }
+@keyframes yta-eqb { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }
+.yta-herosrc { font: 600 10.5px/1 var(--mono-ff); color: var(--muted); }
+.yta-herotitle {
+  font-size: 14.5px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; color: var(--fg);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.yta-heroacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.yta-herobtn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: var(--rc);
+  border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  font: 600 12px/1.1 var(--ff); cursor: pointer; transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.yta-herobtn:hover { border-color: var(--accent); transform: translateY(-1px); }
+.yta-herobtn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+
+/* 2-ustunli zamonaviy Prompt kartochkalari */
+.yta-chips { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.yta-chipq {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  min-height: 68px; padding: 11px 12px !important; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); color: var(--fg);
+  font: 600 12.5px/1.32 var(--ff); cursor: pointer; overflow: hidden;
+  transition: transform .18s var(--ease), border-color .18s ease, background .18s ease, box-shadow .18s ease, color .18s ease;
+}
+.yta-chipq:hover { border-color: var(--accent); transform: translateY(-2px); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--fg); }
+.yta-chhead { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
+.yta-chidx { font: 700 10px/1 var(--mono-ff); color: var(--muted); opacity: .78; }
+.yta-charr { font-size: 12px; color: var(--accent); opacity: .45; transition: transform .18s ease, opacity .18s ease; }
+.yta-chipq:hover .yta-charr { opacity: 1; transform: translateX(3px); }
+.yta-chtxt { display: block; color: inherit; }
+
+/* Shaxsiy shablonlar (gorizontal pill qatori) */
+.yta-cprow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.yta-cprow::-webkit-scrollbar { display: none; }
+.yta-herobtn svg, .yta-cppill svg, .yta-pillbtn svg { flex: none; }
+.yta-cppill {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 99px; border: 1px solid var(--line);
+  background: transparent; color: var(--muted); font: 600 11.5px/1.1 var(--ff); cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.yta-cppill:hover { border-color: var(--accent); color: var(--fg); background: var(--chip); }
+
+/* ---- Yagona Zamonaviy AI Composer Kartasi (.yta-compbox) ---- */
+.yta-foot { display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 9px 12px 11px !important; border-top: 1px solid var(--line); }
+.yta-foot .yta-primary { flex: none; min-height: 40px; height: 40px; width: 100%; }
+.yta-compbox {
+  display: flex; flex-direction: column; border-radius: calc(var(--rc) + 4px);
+  border: 1px solid var(--line); background: var(--surface);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.yta-compbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.yta-compbox textarea {
+  width: 100%; min-height: 40px; max-height: 140px; padding: 10px 12px 4px; border: 0 !important;
+  background: transparent !important; box-shadow: none !important; color: var(--fg);
+  font: 13.5px/1.4 var(--ff); resize: none; outline: none;
+}
+.yta-compbar {
+  display: flex; align-items: center; gap: 4px; padding: 4px 6px 6px 8px;
+}
+.yta-pillbtn {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px;
+  border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--fg);
+  font: 600 11px/1 var(--ff); cursor: pointer; white-space: nowrap; max-width: 132px;
+  transition: border-color .15s ease, background .15s ease;
+}
+.yta-pillbtn:hover { border-color: var(--accent); }
+.yta-pillbtn.on { background: var(--chip); color: var(--chip-fg); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.yta-msel-mini {
+  max-width: 126px; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: 99px;
+  background: var(--bg); color: var(--muted); font: 600 10.5px/1 var(--mono-ff);
+  outline: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis;
+}
+.yta-msel-mini:focus, .yta-msel-mini:hover { border-color: var(--accent); color: var(--fg); }
+.yta-cib {
+  display: inline-flex; align-items: center; justify-content: center; position: relative;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer; flex: none;
+  transition: background .14s ease, color .14s ease;
+}
+.yta-cib:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+.yta-cib.on { color: var(--accent); background: var(--chip); }
+.yta-cib:disabled { opacity: .35; cursor: default; }
+.yta-compbox .yta-send { width: 30px; height: 30px; border-radius: 9px; margin-left: auto; }
+.yta-morepop {
+  display: flex; flex-wrap: wrap; gap: 5px; padding: 7px; border-radius: var(--rc);
+  border: 1px solid var(--line); background: var(--bg); box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.yta-morepop .yta-pillbtn { height: 28px; padding: 0 10px; font-size: 11.5px; max-width: none; }
+.yta-footmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 3px; font: 500 10.5px/1 var(--mono-ff); color: var(--muted); }
+
+/* ---- Qo'shiq / LRCLIB qo'lda qidirish qatori ---- */
+.yta-lrcform { display: flex; gap: 6px; margin-top: 8px; }
+.yta-lrcform input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line);
+  border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 12.5px/1 var(--ff); outline: none;
+}
+.yta-lrcform input:focus { border-color: var(--accent); }
+.yta-lrcform button { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: var(--rc); background: var(--accent); color: var(--on-accent); font: 600 12px/1 var(--ff); cursor: pointer; }
+.yta-birow { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }
+.yta-birow input { accent-color: var(--accent); }
+
+/* ---- Mini-Timeline + hover vaqt ko'rsatkichi ---- */
+.yta-minitl {
+  display: none; align-items: center; gap: 8px; padding: 5px var(--padx);
+  border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 45%, transparent); flex: none;
+}
+.yta-minitl.show { display: flex; }
+.yta-mtltrack {
+  position: relative; flex: 1; height: 7px; border-radius: 99px; cursor: pointer;
+  background: color-mix(in srgb, var(--fg) 14%, transparent); overflow: visible;
+}
+.yta-mtlprog { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--accent); pointer-events: none; }
+.yta-mtlsb { position: absolute; top: 0; bottom: 0; border-radius: 2px; opacity: .82; pointer-events: none; }
+.yta-mtlchap { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--bg); opacity: .9; pointer-events: none; }
+.yta-mtlbm { position: absolute; top: -3px; width: 6px; height: 13px; margin-left: -3px; border-radius: 3px; background: #f59e0b; border: 1px solid var(--bg); cursor: pointer; z-index: 3; }
+.yta-mtltip {
+  position: absolute; bottom: 14px; transform: translateX(-50%); padding: 2px 7px; border-radius: 5px;
+  background: var(--fg); color: var(--bg); font: 700 10px/1.3 var(--mono-ff); white-space: nowrap;
+  pointer-events: none; opacity: 0; transition: opacity .12s ease; z-index: 6;
+}
+.yta-mtltrack:hover .yta-mtltip.has { opacity: 1; }
+.yta-mtltime { font: 600 10.5px/1 var(--mono-ff); color: var(--muted); white-space: nowrap; }
+
+/* ---- Tahlil metrika kartalari ---- */
+.yta-ametrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 11px; }
+.yta-acard {
+  position: relative; padding: 10px 12px; border-radius: var(--rc); border: 1px solid var(--line);
+  background: var(--surface); display: flex; flex-direction: column; gap: 4px;
+}
+.yta-albl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.yta-mval { font-size: 13.5px; font-weight: 700; color: var(--fg); line-height: 1.25; }
+.yta-musicpill {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 5px 11px;
+  border-radius: 99px; background: var(--chip); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--chip-fg); font-size: 12px; font-weight: 600;
+}
+
+/* ==========================================================================
+   15 TA NOYOB ARXITEKTURAVIY UI/UX USLUBI (D01–D15)
+   ========================================================================== */
+
+/* ===================== D01 · GLASSMORPHISM (Frosted Light Refraction) ===================== */
 #yta-panel[data-style="glassmorphism"] {
-  --bg: rgba(16, 27, 50, .86);
-  --surface: rgba(32, 53, 81, .76);
-  --fg: #F1F7FF; --muted: #C0D4EC;
-  --line: rgba(192, 212, 236, .22);
-  --accent: #8BDEFF; --on-accent: #102237;
-  --chip: rgba(139, 222, 255, .18); --chip-fg: #8BDEFF;
-  --r: 16px; --rc: 12px; --padx: 18px; --row-h: 38px;
-  background: linear-gradient(155deg, rgba(139, 222, 255, .11), rgba(16, 27, 50, .9) 48%, rgba(12, 22, 42, .92));
-  -webkit-backdrop-filter: blur(22px) saturate(1.45); backdrop-filter: blur(22px) saturate(1.45);
-  border-color: rgba(192, 212, 236, .26);
-  box-shadow: 0 22px 60px rgba(4, 10, 24, .58), inset 0 1px 0 rgba(241, 247, 255, .22);
+  --bg: rgba(13, 23, 43, .78);
+  --surface: rgba(255, 255, 255, .075);
+  --fg: #F1F7FF; --muted: #B7CCE6;
+  --line: rgba(255, 255, 255, .18);
+  --accent: #7CD8FF; --on-accent: #091B2E;
+  --chip: rgba(124, 216, 255, .18); --chip-fg: #9CE3FF;
+  --r: 18px; --rb: 14px; --rc: 12px; --padx: 16px; --row-h: 38px;
+  background:
+    radial-gradient(240px circle at var(--mx) var(--my), rgba(124, 216, 255, .16), transparent 68%),
+    radial-gradient(ellipse 75% 55% at 15% 12%, rgba(56, 189, 248, .28), transparent 62%),
+    radial-gradient(ellipse 70% 55% at 88% 88%, rgba(129, 140, 248, .26), transparent 64%),
+    rgba(13, 23, 43, .84);
+  -webkit-backdrop-filter: blur(26px) saturate(165%); backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, .24);
+  box-shadow: 0 24px 64px rgba(4, 10, 24, .6), inset 0 1px 0 rgba(255, 255, 255, .36), inset 1px 0 0 rgba(255, 255, 255, .16);
+}
+#yta-panel[data-style="glassmorphism"] .yta-tabs {
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 14px; padding: 3px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+#yta-panel[data-style="glassmorphism"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="glassmorphism"] .yta-tabs:not(.has-thumb) button.on {
+  background: rgba(124, 216, 255, .24); border: 1px solid rgba(124, 216, 255, .42); border-radius: 11px; color: #FFFFFF;
+}
+#yta-panel[data-style="glassmorphism"] .yta-hero,
+#yta-panel[data-style="glassmorphism"] .yta-chipq,
+#yta-panel[data-style="glassmorphism"] .yta-acard,
+#yta-panel[data-style="glassmorphism"] .yta-compbox {
+  background: rgba(255, 255, 255, .075);
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 24px rgba(0, 0, 0, .18);
 }
 #yta-panel[data-style="glassmorphism"] .yta-primary:not(.ghost),
 #yta-panel[data-style="glassmorphism"] .yta-send.ready,
-#yta-panel[data-style="glassmorphism"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); }
+#yta-panel[data-style="glassmorphism"] .yta-bubble.user {
+  background: linear-gradient(135deg, #7CD8FF, #38BDF8); color: #091B2E; font-weight: 700;
+  box-shadow: 0 6px 20px rgba(56, 189, 248, .35);
+}
 #yta-panel[data-style="glassmorphism"] .yta-sheet,
-#yta-panel[data-style="glassmorphism"] .yta-lib { background: rgba(16, 27, 50, .95); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+#yta-panel[data-style="glassmorphism"] .yta-lib { background: rgba(11, 20, 38, .97); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); }
+#yta-panel[data-style="glassmorphism"] .yta-cppill { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .16); }
 
-/* ===================== D02 · Modern Minimalism ===================== */
+/* ===================== D02 · MODERN MINIMALISM (Swiss Editorial Calm) ===================== */
 #yta-panel[data-style="modern-minimalism"] {
-  --bg: #F7F8FA; --surface: #FFFFFF; --fg: #19212D; --muted: #536171;
-  --line: rgba(25, 33, 45, .09);
-  --accent: #155AC5; --on-accent: #FFFFFF;
-  --chip: rgba(21, 90, 197, .1); --chip-fg: #155AC5;
-  --r: 8px; --rc: 8px; --padx: 22px; --row-h: 42px;
-  --shadow: 0 14px 40px rgba(15, 23, 42, .12);
+  --bg: #F9FAFB; --surface: #FFFFFF; --fg: #141A24; --muted: #586678;
+  --line: rgba(20, 26, 36, .09);
+  --accent: #155AC5; --on-accent: #FFFFFF; --link: #155AC5;
+  --chip: rgba(21, 90, 197, .08); --chip-fg: #155AC5;
+  --err-bg: rgba(220, 38, 38, .08); --err-fg: #B91C1C;
+  --r: 6px; --rb: 6px; --rc: 6px; --padx: 22px; --row-h: 42px;
+  border: 1px solid rgba(20, 26, 36, .08);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, .11);
 }
-#yta-panel[data-style="modern-minimalism"] .yta-tabs { background: none; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
-#yta-panel[data-style="modern-minimalism"] .yta-tabs button { border-radius: 0; padding: 10px 0; }
-#yta-panel[data-style="modern-minimalism"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); box-shadow: none; }
-#yta-panel[data-style="modern-minimalism"] .yta-bubble.bot { background: none; padding: 4px 0; border-radius: 0; box-shadow: none; }
-#yta-panel[data-style="modern-minimalism"] .yta-grp { background: transparent; border-color: transparent; border-bottom: 1px solid var(--line); border-radius: 0; }
+#yta-panel[data-style="modern-minimalism"] .yta-title > span:nth-child(2),
+#yta-panel[data-style="modern-minimalism"] .yta-herotitle { font-family: var(--serif-ff); font-weight: 700; letter-spacing: -.01em; }
+#yta-panel[data-style="modern-minimalism"] .yta-herotitle { font-size: 16.5px; }
+#yta-panel[data-style="modern-minimalism"] .yta-tabs { background: none; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+#yta-panel[data-style="modern-minimalism"] .yta-tabs button { border-radius: 0; padding: 9px 0 11px; font-weight: 500; }
+#yta-panel[data-style="modern-minimalism"] .yta-tabs .yta-thumb {
+  top: auto; bottom: 0; height: 2px; border-radius: 0; background: var(--accent); box-shadow: none;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-tabs:not(.has-thumb) button.on {
+  background: none; box-shadow: inset 0 -2px 0 var(--accent); color: var(--fg); font-weight: 700;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-hero,
+#yta-panel[data-style="modern-minimalism"] .yta-acard { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
+#yta-panel[data-style="modern-minimalism"] .yta-chipq { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; min-height: 52px; padding: 10px 4px !important; }
+#yta-panel[data-style="modern-minimalism"] .yta-chipq:hover { background: rgba(21, 90, 197, .04); transform: none; border-bottom-color: var(--accent); }
+#yta-panel[data-style="modern-minimalism"] .yta-bubble.bot { background: none; padding: 4px 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--line); }
+#yta-panel[data-style="modern-minimalism"] .yta-compbox { background: #FFFFFF; border-color: rgba(20, 26, 36, .14); border-radius: 8px; }
 
-/* ===================== D03 · Soft UI / Neumorphism ===================== */
+/* ===================== D03 · SOFT UI / NEUMORPHISM (Sculpted Ceramic Clay) ===================== */
 #yta-panel[data-style="neumorphism"] {
-  --bg: #E6ECF3; --surface: #E6ECF3; --fg: #172C43; --muted: #465B70;
-  --line: rgba(23, 44, 67, .12);
-  --accent: #1853A1; --on-accent: #FFFFFF;
-  --chip: rgba(24, 83, 161, .12); --chip-fg: #1853A1;
-  --r: 18px; --rc: 14px; --padx: 18px; --row-h: 42px;
-  --sh-raise: 5px 5px 12px rgba(163, 177, 198, .62), -5px -5px 12px rgba(255, 255, 255, .92);
-  --sh-in: inset 3px 3px 7px rgba(163, 177, 198, .58), inset -3px -3px 7px rgba(255, 255, 255, .88);
-  border-color: rgba(255, 255, 255, .75);
-  box-shadow: 12px 12px 28px rgba(140, 158, 184, .45), -8px -8px 22px rgba(255, 255, 255, .82);
+  --bg: #E4EBF2; --surface: #E4EBF2; --fg: #172C43; --muted: #4C6278;
+  --line: rgba(23, 44, 67, .1);
+  --accent: #1853A1; --on-accent: #FFFFFF; --link: #1853A1;
+  --chip: rgba(24, 83, 161, .11); --chip-fg: #1853A1;
+  --err-bg: rgba(220, 38, 38, .09); --err-fg: #B91C1C;
+  --r: 22px; --rb: 16px; --rc: 14px; --padx: 18px; --row-h: 42px;
+  --sh-raise: 6px 6px 14px rgba(154, 171, 194, .68), -6px -6px 14px rgba(255, 255, 255, .94);
+  --sh-in: inset 4px 4px 9px rgba(154, 171, 194, .64), inset -4px -4px 9px rgba(255, 255, 255, .9);
+  background: #E4EBF2;
+  border: 1.5px solid rgba(255, 255, 255, .82);
+  box-shadow: 16px 16px 36px rgba(132, 152, 180, .5), -10px -10px 26px rgba(255, 255, 255, .88);
 }
-#yta-panel[data-style="neumorphism"] .yta-tabs { background: var(--bg); box-shadow: var(--sh-in); padding: 4px; border-radius: 14px; }
-#yta-panel[data-style="neumorphism"] .yta-tabs button.on,
-#yta-panel[data-style="neumorphism"] .yta-tabs .yta-thumb { background: var(--bg); box-shadow: var(--sh-raise); border-radius: 11px; }
-#yta-panel[data-style="neumorphism"] .yta-grp { border-color: transparent; box-shadow: var(--sh-raise); }
-#yta-panel[data-style="neumorphism"] .yta-grp.open { box-shadow: var(--sh-in); }
+#yta-panel[data-style="neumorphism"] .yta-tabs { background: #E4EBF2; box-shadow: var(--sh-in); padding: 5px; border-radius: 16px; border: 0; }
+#yta-panel[data-style="neumorphism"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="neumorphism"] .yta-tabs:not(.has-thumb) button.on { background: #E4EBF2; box-shadow: var(--sh-raise); border-radius: 12px; color: var(--accent); font-weight: 700; }
+#yta-panel[data-style="neumorphism"] .yta-hero,
+#yta-panel[data-style="neumorphism"] .yta-chipq,
+#yta-panel[data-style="neumorphism"] .yta-acard,
 #yta-panel[data-style="neumorphism"] .yta-bubble.bot,
-#yta-panel[data-style="neumorphism"] .yta-acard { box-shadow: var(--sh-raise); border-color: transparent; }
-#yta-panel[data-style="neumorphism"] .yta-mode { border-color: transparent; box-shadow: var(--sh-raise); }
-#yta-panel[data-style="neumorphism"] .yta-mode.on { box-shadow: var(--sh-in); color: var(--accent); font-weight: 700; }
-
-/* ===================== D04 · Bento Grid ===================== */
-#yta-panel[data-style="bento-grid"] {
-  --bg: #10141C; --surface: #1C2330; --fg: #F5F8FC; --muted: #B7C4D4;
-  --line: rgba(183, 196, 212, .16);
-  --accent: #8BE3C3; --on-accent: #0C2820;
-  --chip: rgba(139, 227, 195, .15); --chip-fg: #8BE3C3;
-  --r: 16px; --rc: 14px; --padx: 16px; --row-h: 36px;
+#yta-panel[data-style="neumorphism"] .yta-grp { border-color: transparent; background: #E4EBF2; box-shadow: var(--sh-raise); border-radius: 16px; }
+#yta-panel[data-style="neumorphism"] .yta-chipq:hover,
+#yta-panel[data-style="neumorphism"] .yta-chipq:active,
+#yta-panel[data-style="neumorphism"] .yta-grp.open { box-shadow: var(--sh-in); transform: scale(.99); color: var(--accent); }
+#yta-panel[data-style="neumorphism"] .yta-cprow { padding: 8px 6px 10px; margin: -6px -6px 0; }
+#yta-panel[data-style="neumorphism"] .yta-cppill,
+#yta-panel[data-style="neumorphism"] .yta-herobtn:not(.pri) {
+  border-color: transparent; background: #E4EBF2;
+  box-shadow: 4px 4px 8px rgba(154, 171, 194, .6), -4px -4px 8px rgba(255, 255, 255, .92);
 }
+#yta-panel[data-style="neumorphism"] .yta-cppill:hover { box-shadow: var(--sh-in); color: var(--accent); }
+#yta-panel[data-style="neumorphism"] .yta-compbox { border-color: transparent; background: #E4EBF2; box-shadow: var(--sh-in); border-radius: 18px; }
+#yta-panel[data-style="neumorphism"] .yta-pillbtn,
+#yta-panel[data-style="neumorphism"] .yta-msel-mini,
+#yta-panel[data-style="neumorphism"] .yta-cib { border-color: transparent; background: #E4EBF2; box-shadow: 3px 3px 7px rgba(154, 171, 194, .6), -3px -3px 7px rgba(255, 255, 255, .9); }
+#yta-panel[data-style="neumorphism"] .yta-pillbtn.on,
+#yta-panel[data-style="neumorphism"] .yta-cib.on { box-shadow: var(--sh-in); color: var(--accent); }
+#yta-panel[data-style="neumorphism"] .yta-compbox .yta-send { border-radius: 50%; box-shadow: 4px 4px 10px rgba(24, 83, 161, .35), -3px -3px 8px rgba(255, 255, 255, .85); }
+
+/* ===================== D04 · BENTO GRID (Asymmetric Modular Mosaic) ===================== */
+#yta-panel[data-style="bento-grid"] {
+  --bg: #0C0F16; --surface: #171D29; --fg: #F5F8FC; --muted: #9FB0C4;
+  --line: rgba(159, 176, 196, .16);
+  --accent: #7CE8C1; --on-accent: #07221A; --link: #7CE8C1;
+  --chip: rgba(124, 232, 193, .16); --chip-fg: #7CE8C1;
+  --r: 20px; --rb: 16px; --rc: 14px; --padx: 14px; --row-h: 36px;
+  background: #0C0F16;
+  border: 1px solid rgba(159, 176, 196, .18);
+}
+#yta-panel[data-style="bento-grid"] .yta-tabs { gap: 5px; padding: 4px; background: #131823; border: 1px solid var(--line); border-radius: 16px; }
+#yta-panel[data-style="bento-grid"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="bento-grid"] .yta-tabs:not(.has-thumb) button.on { background: var(--accent); color: var(--on-accent); border-radius: 12px; font-weight: 700; }
+#yta-panel[data-style="bento-grid"] .yta-tabs button.on { color: var(--on-accent); font-weight: 700; }
+/* Asimmetrik Bento Grid: 1-karta yorqin Mint to'liq kenglikda, 2-3 kvadrat, 4 gorizontal keng karta — bo'sh teshiksiz! */
+#yta-panel[data-style="bento-grid"] .yta-hero {
+  background: linear-gradient(140deg, #1A2436, #131A27); border: 1px solid rgba(124, 232, 193, .28); border-radius: 18px;
+}
+#yta-panel[data-style="bento-grid"] .yta-chips { gap: 8px; }
+#yta-panel[data-style="bento-grid"] .yta-chipq { border-radius: 16px; min-height: 66px; padding: 11px 12px !important; background: #171D29; border: 1px solid rgba(159, 176, 196, .15); }
+#yta-panel[data-style="bento-grid"] .yta-chipq:first-child {
+  grid-column: 1 / -1; min-height: 54px; background: var(--accent); color: var(--on-accent); border-color: transparent;
+}
+#yta-panel[data-style="bento-grid"] .yta-chipq:first-child .yta-chidx,
+#yta-panel[data-style="bento-grid"] .yta-chipq:first-child .yta-charr { color: var(--on-accent); opacity: .75; }
+#yta-panel[data-style="bento-grid"] .yta-chipq:nth-child(4) {
+  grid-column: 1 / -1; flex-direction: row; align-items: center; min-height: 44px; padding: 9px 13px !important;
+  background: linear-gradient(90deg, rgba(124, 232, 193, .11), #171D29 65%); border-color: rgba(124, 232, 193, .26);
+}
+#yta-panel[data-style="bento-grid"] .yta-chipq:nth-child(4) .yta-chhead { width: auto; gap: 10px; }
+#yta-panel[data-style="bento-grid"] .yta-chipq:nth-child(4) .yta-chtxt { flex: 1; padding: 0 8px; }
+#yta-panel[data-style="bento-grid"] .yta-acard:first-child { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(124, 232, 193, .16), #171D29); border-color: rgba(124, 232, 193, .38); }
+#yta-panel[data-style="bento-grid"] .yta-acard .yta-mval { font-size: 16px; letter-spacing: -.02em; }
 #yta-panel[data-style="bento-grid"] .yta-primary:not(.ghost),
 #yta-panel[data-style="bento-grid"] .yta-send.ready,
-#yta-panel[data-style="bento-grid"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#yta-panel[data-style="bento-grid"] .yta-tabs { gap: 6px; padding: 4px; background: #161C27; border: 1px solid var(--line); border-radius: 14px; }
-#yta-panel[data-style="bento-grid"] .yta-tabs .yta-thumb { border-radius: 10px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
-#yta-panel[data-style="bento-grid"] .yta-doc,
-#yta-panel[data-style="bento-grid"] .yta-bubble.bot { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
-#yta-panel[data-style="bento-grid"] .yta-ametrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#yta-panel[data-style="bento-grid"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
-/* ===================== D05 · Futuristic HUD / FUI ===================== */
+/* ===================== D05 · FUTURISTIC HUD / FUI (45° Chamfered Tactical Cockpit) ===================== */
 #yta-panel[data-style="futuristic-hud"] {
-  --bg: #071319; --surface: #10232E; --fg: #E6F9FF; --muted: #A4C6D2;
-  --line: rgba(105, 222, 245, .28);
-  --accent: #69DEF5; --on-accent: #082029;
-  --chip: rgba(105, 222, 245, .16); --chip-fg: #69DEF5;
-  --r: 3px; --rc: 3px; --padx: 12px; --row-h: 34px;
-  border: 1px solid rgba(105, 222, 245, .42);
-  box-shadow: 0 0 0 1px rgba(105, 222, 245, .16), 0 18px 48px rgba(0, 0, 0, .65);
+  --bg: #050F15; --surface: #0C1E28; --fg: #E6FAFF; --muted: #8EB8C7;
+  --line: rgba(77, 230, 255, .28);
+  --accent: #4DE6FF; --on-accent: #051921; --link: #4DE6FF;
+  --chip: rgba(77, 230, 255, .15); --chip-fg: #66ECFF;
+  --r: 2px; --rb: 2px; --rc: 2px; --padx: 12px; --row-h: 34px;
+  background:
+    repeating-linear-gradient(0deg, rgba(77, 230, 255, .025) 0 1px, transparent 1px 4px),
+    #050F15;
+  border: 1px solid rgba(77, 230, 255, .48);
+  box-shadow: 0 0 0 1px rgba(77, 230, 255, .15), 0 22px 54px rgba(0, 0, 0, .72);
 }
+#yta-panel[data-style="futuristic-hud"] .yta-chromebar {
+  display: flex; background: rgba(12, 30, 40, .92); border-bottom: 1px solid rgba(77, 230, 255, .36); color: #4DE6FF;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-title > span:nth-child(2) { font-family: var(--mono-ff); text-transform: uppercase; letter-spacing: .09em; font-size: 12.5px; color: #4DE6FF; }
+#yta-panel[data-style="futuristic-hud"] .yta-tabs { background: #08161E; border: 1px solid rgba(77, 230, 255, .32); border-radius: 0; padding: 2px; }
+#yta-panel[data-style="futuristic-hud"] .yta-tabs button { font-family: var(--mono-ff); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; border-radius: 0; }
+#yta-panel[data-style="futuristic-hud"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="futuristic-hud"] .yta-tabs:not(.has-thumb) button.on { background: rgba(77, 230, 255, .22); border: 1px solid #4DE6FF; border-radius: 0; color: #FFFFFF; }
+/* 45° Chamfered Tactical Polygons + Targeting Corner Brackets */
+#yta-panel[data-style="futuristic-hud"] .yta-hero,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq,
+#yta-panel[data-style="futuristic-hud"] .yta-acard {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  border: 1px solid rgba(77, 230, 255, .38); background: rgba(12, 30, 40, .92);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-acard::before,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq::before {
+  content: ""; position: absolute; left: 3px; top: 3px; width: 8px; height: 8px;
+  border-left: 1.5px solid #4DE6FF; border-top: 1.5px solid #4DE6FF; pointer-events: none; transition: transform .16s ease;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-acard::after,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq::after {
+  content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px;
+  border-right: 1.5px solid #4DE6FF; border-bottom: 1.5px solid #4DE6FF; pointer-events: none; transition: transform .16s ease;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-chipq:hover::before { transform: translate(-2px, -2px); }
+#yta-panel[data-style="futuristic-hud"] .yta-chipq:hover::after { transform: translate(2px, 2px); }
+#yta-panel[data-style="futuristic-hud"] .yta-cppill,
+#yta-panel[data-style="futuristic-hud"] .yta-pillbtn,
+#yta-panel[data-style="futuristic-hud"] .yta-msel-mini {
+  border-radius: 2px; font-family: var(--mono-ff); font-size: 10.5px; border-color: rgba(77, 230, 255, .32); background: rgba(12, 30, 40, .85);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-compbox { border-radius: 2px; border-color: rgba(77, 230, 255, .36); }
 #yta-panel[data-style="futuristic-hud"] .yta-primary:not(.ghost),
 #yta-panel[data-style="futuristic-hud"] .yta-send.ready,
-#yta-panel[data-style="futuristic-hud"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
-#yta-panel[data-style="futuristic-hud"] .yta-head { border-bottom: 1px solid rgba(105, 222, 245, .32); background: rgba(16, 35, 46, .75); }
-#yta-panel[data-style="futuristic-hud"] .yta-title > span:nth-child(2) { font-family: var(--mono-ff); text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
-#yta-panel[data-style="futuristic-hud"] .yta-bubble.bot,
-#yta-panel[data-style="futuristic-hud"] .yta-acard {
-  border: 1px solid rgba(105, 222, 245, .28);
-  background: linear-gradient(180deg, rgba(16, 35, 46, .95), rgba(10, 24, 33, .95));
-  position: relative;
-}
-#yta-panel[data-style="futuristic-hud"] .yta-acard::before {
-  content: ""; position: absolute; left: -1px; top: -1px; width: 9px; height: 9px;
-  border-left: 2px solid var(--accent); border-top: 2px solid var(--accent); pointer-events: none;
-}
-#yta-panel[data-style="futuristic-hud"] .yta-acard::after {
-  content: ""; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px;
-  border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); pointer-events: none;
+#yta-panel[data-style="futuristic-hud"] .yta-bubble.user {
+  background: #4DE6FF; color: #051921; font-family: var(--mono-ff); font-weight: 700; text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 
-/* ===================== D06 · Industrial UI ===================== */
+/* ===================== D06 · INDUSTRIAL UI (Machined Steel Instrument) ===================== */
 #yta-panel[data-style="industrial"] {
-  --bg: #DDE3E7; --surface: #F4F6F7; --fg: #18242D; --muted: #40515D;
-  --line: rgba(24, 36, 45, .24);
-  --accent: #07557A; --on-accent: #FFFFFF;
-  --chip: rgba(7, 85, 122, .14); --chip-fg: #07557A;
-  --r: 3px; --rc: 3px; --padx: 12px; --row-h: 38px;
-  border: 2px solid rgba(24, 36, 45, .36);
+  --bg: #D7DEE3; --surface: #F2F5F7; --fg: #142029; --muted: #445663;
+  --line: rgba(20, 32, 41, .28);
+  --accent: #07557A; --on-accent: #FFFFFF; --link: #07557A;
+  --chip: rgba(7, 85, 122, .13); --chip-fg: #07557A;
+  --err-bg: rgba(220, 38, 38, .1); --err-fg: #B91C1C;
+  --r: 3px; --rb: 3px; --rc: 2px; --padx: 12px; --row-h: 38px;
+  background: linear-gradient(180deg, #E2E8EC 0%, #CFD7DD 100%);
+  border: 2px solid #4B5D6B;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), 0 16px 40px rgba(12, 22, 30, .35);
 }
-#yta-panel[data-style="industrial"] .yta-head { background: #CFD7DC; border-bottom: 2px solid rgba(24, 36, 45, .24); }
-#yta-panel[data-style="industrial"] .yta-tabs { border: 1px solid var(--line); background: #CFD7DC; border-radius: 3px; }
-#yta-panel[data-style="industrial"] .yta-tabs .yta-thumb { border-radius: 2px; background: var(--accent); }
-#yta-panel[data-style="industrial"] .yta-tabs:not(.has-thumb) button.on { background: var(--accent); border-radius: 2px; }
-#yta-panel[data-style="industrial"] .yta-tabs button.on { color: #FFFFFF; font-weight: 600; }
-#yta-panel[data-style="industrial"] .yta-bubble.bot,
-#yta-panel[data-style="industrial"] .yta-acard { border: 1px solid var(--line); background: var(--surface); }
+#yta-panel[data-style="industrial"] .yta-chromebar {
+  display: flex; background: #C2CCD4; border-bottom: 2px solid #8A9AA6; color: #142029;
+}
+#yta-panel[data-style="industrial"] .yta-cbdot { background: #16A34A; box-shadow: 0 0 0 2px rgba(22, 163, 74, .25); }
+#yta-panel[data-style="industrial"] .yta-head { background: #CFD8DF; border-bottom: 1px solid #96A6B2; }
+#yta-panel[data-style="industrial"] .yta-tabs { border: 1.5px solid #6E808E; background: #C5CFD7; border-radius: 2px; padding: 2px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .14); }
+#yta-panel[data-style="industrial"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="industrial"] .yta-tabs:not(.has-thumb) button.on { background: #07557A; border-radius: 2px; color: #FFFFFF; font-weight: 700; }
+#yta-panel[data-style="industrial"] .yta-tabs button.on { color: #FFFFFF; font-weight: 700; }
+#yta-panel[data-style="industrial"] .yta-hero,
+#yta-panel[data-style="industrial"] .yta-chipq,
+#yta-panel[data-style="industrial"] .yta-acard {
+  background: #F4F7F9; border: 1.5px solid #8A9AA6;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 0 rgba(20, 32, 41, .16);
+}
+#yta-panel[data-style="industrial"] .yta-cppill,
+#yta-panel[data-style="industrial"] .yta-pillbtn,
+#yta-panel[data-style="industrial"] .yta-msel-mini,
+#yta-panel[data-style="industrial"] .yta-compbox .yta-send { border-radius: 3px; }
+#yta-panel[data-style="industrial"] .yta-cppill { background: #E9EFF3; border: 1px solid #8A9AA6; color: #142029; box-shadow: inset 0 1px 0 #FFFFFF; }
+#yta-panel[data-style="industrial"] .yta-chipq:active,
+#yta-panel[data-style="industrial"] .yta-primary:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .2); }
+#yta-panel[data-style="industrial"] .yta-primary:not(.ghost) {
+  background: linear-gradient(180deg, #096894, #064868); color: #FFFFFF; border: 1px solid #043248;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 0 #043248;
+}
 
-/* ===================== D07 · Monochrome UI ===================== */
+/* ===================== D07 · MONOCHROME UI (Stark Swiss Brutalism) ===================== */
 #yta-panel[data-style="monochrome"] {
-  --bg: #111111; --surface: #202020; --fg: #FAFAFA; --muted: #BBBBBB;
-  --line: rgba(250, 250, 250, .2);
-  --accent: #F2F2F2; --on-accent: #151515;
-  --chip: rgba(242, 242, 242, .16); --chip-fg: #FAFAFA;
-  --r: 4px; --rc: 4px; --padx: 16px; --row-h: 36px;
-  border: 1px solid rgba(250, 250, 250, .28);
+  --bg: #0A0A0A; --surface: #171717; --fg: #FFFFFF; --muted: #A8A8A8;
+  --line: rgba(255, 255, 255, .28);
+  --accent: #FFFFFF; --on-accent: #0A0A0A; --link: #FFFFFF;
+  --chip: rgba(255, 255, 255, .14); --chip-fg: #FFFFFF;
+  --r: 0px; --rb: 0px; --rc: 0px; --padx: 16px; --row-h: 36px;
+  border: 2px solid #FFFFFF;
+  box-shadow: 8px 8px 0 rgba(255, 255, 255, .14);
 }
+/* Stark inverted pure white header bar! */
+#yta-panel[data-style="monochrome"] .yta-head { background: #FFFFFF; color: #0A0A0A; border-bottom: 2px solid #FFFFFF; }
+#yta-panel[data-style="monochrome"] .yta-head .yta-ib,
+#yta-panel[data-style="monochrome"] .yta-head .yta-ver { color: #0A0A0A; }
+#yta-panel[data-style="monochrome"] .yta-head .yta-ib:hover { background: #E5E5E5; color: #000000; }
+#yta-panel[data-style="monochrome"] .yta-head .yta-gcode { background: #0A0A0A; color: #FFFFFF; }
+#yta-panel[data-style="monochrome"] .yta-title > span:nth-child(2) { text-transform: uppercase; letter-spacing: .12em; font-weight: 800; font-size: 13px; }
+#yta-panel[data-style="monochrome"] .yta-tabs { background: #0A0A0A; border-bottom: 2px solid #FFFFFF; border-radius: 0; padding: 0; }
+#yta-panel[data-style="monochrome"] .yta-tabs button { text-transform: uppercase; letter-spacing: .07em; font-size: 11px; font-weight: 700; border-radius: 0; padding: 10px 0; }
+#yta-panel[data-style="monochrome"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="monochrome"] .yta-tabs:not(.has-thumb) button.on { background: #FFFFFF; color: #0A0A0A; border-radius: 0; }
+#yta-panel[data-style="monochrome"] .yta-tabs button.on { color: #0A0A0A; font-weight: 800; }
+/* Single-column dramatic numbered Swiss editorial list that INVERTS on hover! */
+#yta-panel[data-style="monochrome"] .yta-chips { grid-template-columns: 1fr; gap: 0; border-top: 1.5px solid #FFFFFF; }
+#yta-panel[data-style="monochrome"] .yta-chipq {
+  flex-direction: row; align-items: center; min-height: 44px; padding: 10px 12px !important;
+  border: 0; border-bottom: 1px solid rgba(255, 255, 255, .3); border-radius: 0; background: #0A0A0A;
+}
+#yta-panel[data-style="monochrome"] .yta-chhead { width: auto; gap: 10px; order: 0; }
+#yta-panel[data-style="monochrome"] .yta-chidx { font-size: 12px; color: #FFFFFF; opacity: 1; }
+#yta-panel[data-style="monochrome"] .yta-chtxt { flex: 1; padding: 0 10px; }
+#yta-panel[data-style="monochrome"] .yta-charr { order: 3; }
+#yta-panel[data-style="monochrome"] .yta-chipq:hover { background: #FFFFFF; color: #0A0A0A; transform: none; }
+#yta-panel[data-style="monochrome"] .yta-chipq:hover .yta-chidx,
+#yta-panel[data-style="monochrome"] .yta-chipq:hover .yta-charr { color: #0A0A0A; }
+#yta-panel[data-style="monochrome"] .yta-cppill,
+#yta-panel[data-style="monochrome"] .yta-pillbtn,
+#yta-panel[data-style="monochrome"] .yta-msel-mini,
+#yta-panel[data-style="monochrome"] .yta-herobadge,
+#yta-panel[data-style="monochrome"] .yta-compbox .yta-send { border-radius: 0; }
+#yta-panel[data-style="monochrome"] .yta-cppill { border: 1px solid rgba(255, 255, 255, .45); color: #FFFFFF; }
+#yta-panel[data-style="monochrome"] .yta-cppill:hover { background: #FFFFFF; color: #0A0A0A; border-color: #FFFFFF; }
 #yta-panel[data-style="monochrome"] .yta-primary:not(.ghost),
 #yta-panel[data-style="monochrome"] .yta-send.ready,
-#yta-panel[data-style="monochrome"] .yta-bubble.user,
-#yta-panel[data-style="monochrome"] .yta-tabs .yta-thumb,
-#yta-panel[data-style="monochrome"] .yta-tabs:not(.has-thumb) button.on { background: #F2F2F2; color: #151515; font-weight: 700; }
-#yta-panel[data-style="monochrome"] .yta-tabs button.on { color: #151515; font-weight: 700; }
-#yta-panel[data-style="monochrome"] .yta-grp.open { border-left: 3px solid #FAFAFA; }
-#yta-panel[data-style="monochrome"] .yta-line.cur { background: #FAFAFA; color: #111111; }
-#yta-panel[data-style="monochrome"] .yta-line.cur .yta-ts { color: #111111; font-weight: 700; }
+#yta-panel[data-style="monochrome"] .yta-bubble.user { background: #FFFFFF; color: #0A0A0A; font-weight: 800; border-radius: 0; }
+#yta-panel[data-style="monochrome"] .yta-compbox { border: 1.5px solid #FFFFFF; border-radius: 0; background: #0A0A0A; }
+#yta-panel[data-style="monochrome"] .yta-grp.open { border-left: 4px solid #FFFFFF; }
 
-/* ===================== D08 · Linear Style ===================== */
+/* ===================== D08 · LINEAR STYLE (Obsidian Pro SaaS Precision) ===================== */
 #yta-panel[data-style="linear"] {
-  --bg: #101114; --surface: #191A1F; --fg: #F1F2F5; --muted: #ACAFBA;
-  --line: rgba(241, 242, 245, .1);
-  --accent: #B3B7FF; --on-accent: #191A30;
-  --chip: rgba(179, 183, 255, .14); --chip-fg: #B3B7FF;
-  --r: 6px; --rc: 6px; --padx: 12px; --row-h: 32px;
+  --bg: #0D0E12; --surface: #15161B; --fg: #F2F3F7; --muted: #8E92A2;
+  --line: rgba(255, 255, 255, .075);
+  --accent: #A7ABFF; --on-accent: #14152B; --link: #B5B8FF;
+  --chip: rgba(167, 171, 255, .13); --chip-fg: #C1C4FF;
+  --r: 10px; --rb: 8px; --rc: 7px; --padx: 13px; --row-h: 32px;
+  background: #0D0E12;
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
+/* Dimmer recessed chrome so content leads (Linear 2025 design refresh) */
+#yta-panel[data-style="linear"] .yta-head,
+#yta-panel[data-style="linear"] .yta-tabrow { background: #090A0D; }
+#yta-panel[data-style="linear"] .yta-title { letter-spacing: -.025em; font-weight: 510; }
+#yta-panel[data-style="linear"] .yta-tabs { background: none; border-bottom: 1px solid rgba(255, 255, 255, .07); border-radius: 0; padding: 0; gap: 4px; }
+#yta-panel[data-style="linear"] .yta-tabs button { font-size: 12px; font-weight: 510; letter-spacing: -.01em; padding: 9px 0 11px; border-radius: 0; }
+#yta-panel[data-style="linear"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; background: #A7ABFF; border-radius: 0; box-shadow: 0 0 8px rgba(167, 171, 255, .55); }
+#yta-panel[data-style="linear"] .yta-tabs:not(.has-thumb) button.on { background: none; box-shadow: inset 0 -2px 0 #A7ABFF; color: #FFFFFF; font-weight: 600; }
+#yta-panel[data-style="linear"] .yta-chips { grid-template-columns: 1fr; gap: 3px; }
+#yta-panel[data-style="linear"] .yta-chipq {
+  flex-direction: row; align-items: center; min-height: 36px; padding: 7px 10px !important;
+  border: 1px solid transparent; border-radius: 7px; background: transparent; font-weight: 510; font-size: 12.5px;
+}
+#yta-panel[data-style="linear"] .yta-chhead { width: auto; }
+#yta-panel[data-style="linear"] .yta-chtxt { flex: 1; padding: 0 8px; }
+#yta-panel[data-style="linear"] .yta-chipq:hover { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .08); transform: none; }
+#yta-panel[data-style="linear"] .yta-hero,
+#yta-panel[data-style="linear"] .yta-acard,
+#yta-panel[data-style="linear"] .yta-compbox { background: linear-gradient(180deg, #17181E, #131419); border: 1px solid rgba(255, 255, 255, .08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
 #yta-panel[data-style="linear"] .yta-primary:not(.ghost),
 #yta-panel[data-style="linear"] .yta-send.ready,
-#yta-panel[data-style="linear"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#yta-panel[data-style="linear"] .yta-head { border-bottom: 1px solid var(--line); padding-block: 10px; }
-#yta-panel[data-style="linear"] .yta-tabs { background: none; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0 0 2px; }
-#yta-panel[data-style="linear"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 2px; background: var(--accent); border-radius: 1px; box-shadow: none; }
-#yta-panel[data-style="linear"] .yta-bubble.bot { background: var(--surface); border: 1px solid var(--line); padding: 9px 11px; }
+#yta-panel[data-style="linear"] .yta-bubble.user { background: linear-gradient(180deg, #B5B8FF, #8F94FA); color: #111229; font-weight: 600; }
 
-/* ===================== D09 · Fluent Design 2 (Standart) ===================== */
+/* ===================== D09 · FLUENT DESIGN 2 (Windows 11 Mica & Reveal) ===================== */
 #yta-panel[data-style="fluent-2"] {
-  --bg: #F0F4F9; --surface: #FFFFFF; --fg: #1C222B; --muted: #536173;
-  --line: rgba(28, 34, 43, .12);
-  --accent: #005FB8; --on-accent: #FFFFFF;
-  --chip: rgba(0, 95, 184, .11); --chip-fg: #005FB8;
-  --r: 8px; --rc: 7px; --padx: 16px; --row-h: 40px;
+  --bg: #EFF3F8; --surface: #FFFFFF; --fg: #1A2029; --muted: #546275;
+  --line: rgba(26, 32, 41, .1);
+  --accent: #005FB8; --on-accent: #FFFFFF; --link: #005FB8;
+  --chip: rgba(0, 95, 184, .1); --chip-fg: #005FB8;
+  --err-bg: rgba(220, 38, 38, .08); --err-fg: #B91C1C;
+  --r: 10px; --rb: 8px; --rc: 6px; --padx: 15px; --row-h: 40px;
+  background: radial-gradient(260px circle at var(--mx) var(--my), rgba(0, 95, 184, .06), transparent 65%), #EFF3F8;
+  border: 1px solid rgba(26, 32, 41, .12);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
 }
 #yta-panel[data-style="fluent-2"][data-theme="dark"] {
-  --bg: #20242B; --surface: #2B303A; --fg: #F2F5FA; --muted: #B0BAC9;
-  --line: rgba(242, 245, 250, .14);
-  --accent: #60CDFF; --on-accent: #092030;
-  --chip: rgba(96, 205, 255, .15); --chip-fg: #60CDFF;
+  --bg: #1F232A; --surface: #2A2F38; --fg: #F3F6FA; --muted: #ADB8C7;
+  --line: rgba(243, 246, 250, .11);
+  --accent: #60CDFF; --on-accent: #091E2D; --link: #7DD6FF;
+  --chip: rgba(96, 205, 255, .14); --chip-fg: #7DD6FF;
+  --err-bg: rgba(248, 113, 113, .14); --err-fg: #FCA5A5;
+  background: radial-gradient(260px circle at var(--mx) var(--my), rgba(96, 205, 255, .07), transparent 65%), #1F232A;
 }
 #yta-panel[data-style="fluent-2"][data-theme="dark"] .yta-primary:not(.ghost),
 #yta-panel[data-style="fluent-2"][data-theme="dark"] .yta-send.ready,
 #yta-panel[data-style="fluent-2"][data-theme="dark"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); }
-#yta-panel[data-style="fluent-2"] .yta-tabs { background: none; padding: 0; }
-#yta-panel[data-style="fluent-2"] .yta-tabs .yta-thumb { top: auto; bottom: 2px; height: 3px; border-radius: 99px; background: var(--accent); box-shadow: none; }
+#yta-panel[data-style="fluent-2"] .yta-tabs { background: none; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+#yta-panel[data-style="fluent-2"] .yta-tabs button { padding: 9px 0 12px; border-radius: 0; }
+#yta-panel[data-style="fluent-2"] .yta-tabs .yta-thumb { top: auto; bottom: 0; height: 3px; border-radius: 99px; background: var(--accent); box-shadow: none; }
+#yta-panel[data-style="fluent-2"] .yta-tabs:not(.has-thumb) button.on { background: linear-gradient(var(--accent), var(--accent)) no-repeat center bottom / 26px 3px; box-shadow: none; color: var(--fg); font-weight: 600; }
+#yta-panel[data-style="fluent-2"] .yta-hero,
+#yta-panel[data-style="fluent-2"] .yta-acard { box-shadow: 0 1px 2px rgba(0, 0, 0, .05), inset 3px 0 0 var(--accent); }
 #yta-panel[data-style="fluent-2"] .yta-grp.open { box-shadow: inset 3px 0 0 var(--accent); }
 
-/* ===================== D10 · Spatial Glass ===================== */
+/* ===================== D10 · SPATIAL GLASS (Apple visionOS Floating Bottom Ornament!) ===================== */
 #yta-panel[data-style="spatial-glass"] {
-  --bg: rgba(24, 37, 54, .82); --surface: rgba(45, 64, 86, .74);
-  --fg: #FFFFFF; --muted: #DBE6F4;
-  --line: rgba(234, 245, 255, .24);
-  --accent: #EAF5FF; --on-accent: #1D3042;
-  --chip: rgba(234, 245, 255, .18); --chip-fg: #FFFFFF;
-  --r: 24px; --rc: 18px; --padx: 20px; --row-h: 42px;
-  -webkit-backdrop-filter: blur(28px) saturate(1.55); backdrop-filter: blur(28px) saturate(1.55);
-  border: 1px solid rgba(255, 255, 255, .28);
-  box-shadow: 0 28px 72px rgba(5, 12, 24, .56), inset 0 1.5px 0 rgba(255, 255, 255, .32);
+  --bg: rgba(23, 36, 54, .76); --surface: rgba(255, 255, 255, .11);
+  --fg: #FFFFFF; --muted: #D4E3F5;
+  --line: rgba(255, 255, 255, .24);
+  --accent: #FFFFFF; --on-accent: #172638;
+  --chip: rgba(255, 255, 255, .18); --chip-fg: #FFFFFF;
+  --r: 28px; --rb: 20px; --rc: 18px; --padx: 18px; --row-h: 42px;
+  background:
+    radial-gradient(220px circle at var(--mx) var(--my), rgba(255, 255, 255, .18), transparent 62%),
+    linear-gradient(160deg, rgba(64, 96, 138, .44), rgba(18, 30, 48, .82));
+  -webkit-backdrop-filter: blur(34px) saturate(190%); backdrop-filter: blur(34px) saturate(190%);
+  border: 1.2px solid rgba(255, 255, 255, .36);
+  box-shadow: 0 32px 84px rgba(3, 8, 18, .62), inset 0 1.5px 1px rgba(255, 255, 255, .52), inset 0 -1px 1px rgba(255, 255, 255, .14);
 }
+/* visionOS: Floating bottom capsule navigation ornament (order: 5 moves nav cleanly to bottom!) */
+#yta-panel[data-style="spatial-glass"] .yta-head { order: 1; padding-bottom: 4px; }
+#yta-panel[data-style="spatial-glass"] .yta-minitl { order: 2; border-bottom: 0; background: none; }
+#yta-panel[data-style="spatial-glass"] .yta-main { order: 3; }
+#yta-panel[data-style="spatial-glass"] .yta-tabrow {
+  order: 5; margin: 4px auto 12px; padding: 4px 6px; width: calc(100% - 28px);
+  border-radius: 999px; background: rgba(255, 255, 255, .13);
+  border: 1px solid rgba(255, 255, 255, .34);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+#yta-panel[data-style="spatial-glass"] .yta-tabs { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 999px; }
+#yta-panel[data-style="spatial-glass"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="spatial-glass"] .yta-tabs:not(.has-thumb) button.on { border-radius: 999px; background: #FFFFFF; color: #172638; font-weight: 700; box-shadow: 0 4px 12px rgba(0, 0, 0, .2); }
+#yta-panel[data-style="spatial-glass"] .yta-tabs button.on { color: #172638; font-weight: 700; }
+#yta-panel[data-style="spatial-glass"] .yta-gear2,
+#yta-panel[data-style="spatial-glass"] .yta-head .yta-ib { border-radius: 50%; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .24); }
+#yta-panel[data-style="spatial-glass"] .yta-hero,
+#yta-panel[data-style="spatial-glass"] .yta-chipq,
+#yta-panel[data-style="spatial-glass"] .yta-acard,
+#yta-panel[data-style="spatial-glass"] .yta-compbox {
+  border-radius: 20px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32);
+}
+#yta-panel[data-style="spatial-glass"] .yta-chipq:hover { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .52); }
 #yta-panel[data-style="spatial-glass"] .yta-primary:not(.ghost),
 #yta-panel[data-style="spatial-glass"] .yta-send.ready,
-#yta-panel[data-style="spatial-glass"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#yta-panel[data-style="spatial-glass"] .yta-tabs { border-radius: 999px; padding: 4px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); }
-#yta-panel[data-style="spatial-glass"] .yta-tabs .yta-thumb,
-#yta-panel[data-style="spatial-glass"] .yta-tabs:not(.has-thumb) button.on { border-radius: 999px; background: var(--accent); color: var(--on-accent); }
-#yta-panel[data-style="spatial-glass"] .yta-tabs button.on { color: var(--on-accent); font-weight: 700; }
+#yta-panel[data-style="spatial-glass"] .yta-bubble.user { background: #FFFFFF; color: #172638; font-weight: 700; border-radius: 999px; }
 #yta-panel[data-style="spatial-glass"] .yta-sheet,
-#yta-panel[data-style="spatial-glass"] .yta-lib { background: rgba(24, 37, 54, .94); }
+#yta-panel[data-style="spatial-glass"] .yta-lib { background: rgba(15, 25, 38, .97); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); }
+#yta-panel[data-style="spatial-glass"] .yta-cppill { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .24); color: #FFFFFF; }
+#yta-panel[data-style="spatial-glass"] .yta-herobtn { border-radius: 999px; }
 
-/* ===================== D11 · CAD Engineering ===================== */
+/* ===================== D11 · CAD ENGINEERING (Autodesk Fusion / NX Workbench) ===================== */
 #yta-panel[data-style="cad-engineering"] {
-  --bg: #1A2028; --surface: #28313C; --fg: #F0F5FA; --muted: #B7C4D1;
-  --line: rgba(183, 196, 209, .22);
-  --accent: #74BFFF; --on-accent: #112739;
-  --chip: rgba(116, 191, 255, .15); --chip-fg: #74BFFF;
-  --r: 2px; --rc: 2px; --padx: 10px; --row-h: 32px;
-  border: 1px solid rgba(116, 191, 255, .32);
+  --bg: #171C24; --surface: #222A35; --fg: #EEF4FA; --muted: #9FB0C2;
+  --line: rgba(159, 176, 194, .22);
+  --accent: #66B8FF; --on-accent: #0C2133; --link: #85C7FF;
+  --chip: rgba(102, 184, 255, .15); --chip-fg: #85C7FF;
+  --r: 2px; --rb: 2px; --rc: 2px; --padx: 10px; --row-h: 32px;
+  border: 1px solid rgba(102, 184, 255, .36);
 }
+/* CAD bottom breadcrumb bar */
+#yta-panel[data-style="cad-engineering"] .yta-head { order: 1; background: #12171E; border-bottom: 1px solid var(--line); }
+#yta-panel[data-style="cad-engineering"] .yta-tabrow { order: 2; }
+#yta-panel[data-style="cad-engineering"] .yta-minitl { order: 3; }
+#yta-panel[data-style="cad-engineering"] .yta-main { order: 4; }
+#yta-panel[data-style="cad-engineering"] .yta-chromebar {
+  order: 5; display: flex; background: #10151C; border-top: 1px solid rgba(102, 184, 255, .3); color: #85C7FF;
+}
+#yta-panel[data-style="cad-engineering"] .yta-body { border-left: 2px solid rgba(102, 184, 255, .16); }
+#yta-panel[data-style="cad-engineering"] .yta-hero,
+#yta-panel[data-style="cad-engineering"] .yta-acard {
+  border-left: 2px solid #66B8FF; border-radius: 2px;
+  background: #202833;
+}
+#yta-panel[data-style="cad-engineering"] .yta-chipq { border-radius: 2px; border: 1px solid var(--line); }
+#yta-panel[data-style="cad-engineering"] .yta-chipq:hover {
+  border-color: #66B8FF; box-shadow: inset 0 0 0 1px rgba(102, 184, 255, .4); transform: none;
+}
+#yta-panel[data-style="cad-engineering"] .yta-cppill,
+#yta-panel[data-style="cad-engineering"] .yta-pillbtn,
+#yta-panel[data-style="cad-engineering"] .yta-msel-mini,
+#yta-panel[data-style="cad-engineering"] .yta-compbox,
+#yta-panel[data-style="cad-engineering"] .yta-compbox .yta-send { border-radius: 2px; }
 #yta-panel[data-style="cad-engineering"] .yta-primary:not(.ghost),
 #yta-panel[data-style="cad-engineering"] .yta-send.ready,
-#yta-panel[data-style="cad-engineering"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
-#yta-panel[data-style="cad-engineering"] .yta-head { background: #141920; border-bottom: 1px solid var(--line); }
-#yta-panel[data-style="cad-engineering"] .yta-grp { border-radius: 2px; border: 1px solid var(--line); }
-#yta-panel[data-style="cad-engineering"] .yta-grp.open { border-color: var(--accent); }
-#yta-panel[data-style="cad-engineering"] .yta-ts { font-family: var(--mono-ff); }
+#yta-panel[data-style="cad-engineering"] .yta-bubble.user { background: #66B8FF; color: #0C2133; font-weight: 700; }
 
-/* ===================== D12 · Scientific Telemetry ===================== */
+/* ===================== D12 · SCIENTIFIC TELEMETRY (Grafana Observability Console) ===================== */
 #yta-panel[data-style="scientific-telemetry"] {
-  --bg: #111317; --surface: #1B1F26; --fg: #F2F3F5; --muted: #B9C1CC;
-  --line: rgba(185, 193, 204, .18);
-  --accent: #86D9AA; --on-accent: #09271D;
-  --chip: rgba(134, 217, 170, .14); --chip-fg: #86D9AA;
-  --r: 4px; --rc: 4px; --padx: 12px; --row-h: 34px;
+  --bg: #0E1014; --surface: #171B22; --fg: #F1F3F6; --muted: #A7B1BF;
+  --line: rgba(167, 177, 191, .18);
+  --accent: #6EE7A8; --on-accent: #072116; --link: #6EE7A8;
+  --chip: rgba(110, 231, 168, .14); --chip-fg: #6EE7A8;
+  --r: 4px; --rb: 4px; --rc: 4px; --padx: 12px; --row-h: 34px;
+  border: 1px solid #2A313E;
+}
+#yta-panel[data-style="scientific-telemetry"] .yta-chromebar {
+  display: flex; background: #141820; border-bottom: 1px solid #2A313E; color: #6EE7A8;
+}
+#yta-panel[data-style="scientific-telemetry"] .yta-cbspark { display: block; }
+#yta-panel[data-style="scientific-telemetry"] .yta-hero,
+#yta-panel[data-style="scientific-telemetry"] .yta-acard {
+  border: 1px solid #29313F; border-top: 2px solid #6EE7A8; background: #161A22;
+}
+#yta-panel[data-style="scientific-telemetry"] .yta-acard:nth-child(2n) { border-top-color: #38BDF8; }
+#yta-panel[data-style="scientific-telemetry"] .yta-mval,
+#yta-panel[data-style="scientific-telemetry"] .yta-usagepill { font-family: var(--mono-ff); color: #6EE7A8; }
+#yta-panel[data-style="scientific-telemetry"] .yta-cppill,
+#yta-panel[data-style="scientific-telemetry"] .yta-pillbtn,
+#yta-panel[data-style="scientific-telemetry"] .yta-msel-mini,
+#yta-panel[data-style="scientific-telemetry"] .yta-compbox .yta-send { border-radius: 4px; font-family: var(--mono-ff); font-size: 10.5px; }
+#yta-panel[data-style="scientific-telemetry"] .yta-mtltrack {
+  height: 10px; border-radius: 2px;
+  background-image: repeating-linear-gradient(90deg, rgba(167, 177, 191, .25) 0 1px, transparent 1px 16px);
 }
 #yta-panel[data-style="scientific-telemetry"] .yta-primary:not(.ghost),
 #yta-panel[data-style="scientific-telemetry"] .yta-send.ready,
-#yta-panel[data-style="scientific-telemetry"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
-#yta-panel[data-style="scientific-telemetry"] .yta-acard { border-top: 2px solid var(--accent); background: var(--surface); }
-#yta-panel[data-style="scientific-telemetry"] .yta-usagepill,
-#yta-panel[data-style="scientific-telemetry"] .yta-modeltag { font-family: var(--mono-ff); color: var(--accent); }
+#yta-panel[data-style="scientific-telemetry"] .yta-bubble.user { background: #6EE7A8; color: #072116; font-weight: 700; }
 
-/* ===================== D13 · shadcn/ui Style ===================== */
+/* ===================== D13 · SHADCN/UI STYLE (Zinc Dashboard Blocks) ===================== */
 #yta-panel[data-style="shadcn-ui"] {
-  --bg: #FAFAFA; --surface: #FFFFFF; --fg: #18181B; --muted: #5C5C66;
+  --bg: #FAFAFA; --surface: #FFFFFF; --fg: #09090B; --muted: #71717A;
   --line: #E4E4E7;
-  --accent: #18181B; --on-accent: #FFFFFF;
+  --accent: #18181B; --on-accent: #FAFAFA; --link: #18181B;
   --chip: #F4F4F5; --chip-fg: #18181B;
-  --r: 10px; --rc: 8px; --padx: 16px; --row-h: 36px;
+  --err-bg: rgba(220, 38, 38, .08); --err-fg: #B91C1C;
+  --r: 12px; --rb: 10px; --rc: 8px; --padx: 15px; --row-h: 36px;
   border: 1px solid #E4E4E7;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .09);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .09), 0 1px 2px rgba(0, 0, 0, .05);
 }
-#yta-panel[data-style="shadcn-ui"] .yta-tabs { background: #F4F4F5; border: 1px solid #E4E4E7; padding: 3px; border-radius: 8px; }
-#yta-panel[data-style="shadcn-ui"] .yta-tabs .yta-thumb { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
-#yta-panel[data-style="shadcn-ui"] .yta-bubble.bot,
-#yta-panel[data-style="shadcn-ui"] .yta-acard { background: #FFFFFF; border: 1px solid #E4E4E7; }
+#yta-panel[data-style="shadcn-ui"] .yta-title,
+#yta-panel[data-style="shadcn-ui"] .yta-herotitle,
+#yta-panel[data-style="shadcn-ui"] .yta-mval { letter-spacing: -.025em; }
+#yta-panel[data-style="shadcn-ui"] .yta-tabs { background: #F4F4F5; border: 1px solid #E4E4E7; padding: 3px; border-radius: 9px; box-shadow: none; }
+#yta-panel[data-style="shadcn-ui"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="shadcn-ui"] .yta-tabs:not(.has-thumb) button.on { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 7px; color: #09090B; font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+#yta-panel[data-style="shadcn-ui"] .yta-hero,
+#yta-panel[data-style="shadcn-ui"] .yta-chipq,
+#yta-panel[data-style="shadcn-ui"] .yta-acard,
+#yta-panel[data-style="shadcn-ui"] .yta-compbox { background: #FFFFFF; border: 1px solid #E4E4E7; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+#yta-panel[data-style="shadcn-ui"] .yta-chipq:hover { background: #F4F4F5; border-color: #D4D4D8; transform: none; }
+#yta-panel[data-style="shadcn-ui"] .yta-primary:not(.ghost),
+#yta-panel[data-style="shadcn-ui"] .yta-send.ready,
+#yta-panel[data-style="shadcn-ui"] .yta-bubble.user { background: #18181B; color: #FAFAFA; font-weight: 600; }
 
-/* ===================== D14 · Blueprint UI ===================== */
+/* ===================== D14 · BLUEPRINT UI (Prussian Blue Drafting Sheet) ===================== */
 #yta-panel[data-style="blueprint"] {
-  --bg: #0D2746; --surface: #14385D; --fg: #F1F8FF; --muted: #BAD1EA;
-  --line: rgba(168, 222, 255, .28);
-  --accent: #A8DEFF; --on-accent: #092641;
-  --chip: rgba(168, 222, 255, .16); --chip-fg: #A8DEFF;
-  --r: 2px; --rc: 2px; --padx: 12px; --row-h: 34px;
-  background-color: #0D2746;
+  --bg: #09213E; --surface: #113258; --fg: #F0F8FF; --muted: #A6C8EB;
+  --line: rgba(156, 224, 255, .36);
+  --accent: #9CE0FF; --on-accent: #07203B; --link: #9CE0FF;
+  --chip: rgba(156, 224, 255, .16); --chip-fg: #B8EAFF;
+  --r: 0px; --rb: 0px; --rc: 0px; --padx: 12px; --row-h: 34px;
+  background-color: #09213E;
   background-image:
-    linear-gradient(rgba(168, 222, 255, .07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(168, 222, 255, .07) 1px, transparent 1px);
-  background-size: 20px 20px;
-  border: 1px solid rgba(168, 222, 255, .44);
+    linear-gradient(rgba(156, 224, 255, .14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(156, 224, 255, .14) 1px, transparent 1px),
+    linear-gradient(rgba(156, 224, 255, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(156, 224, 255, .055) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 12px 12px, 12px 12px;
+  border: 2px solid rgba(156, 224, 255, .72);
+  box-shadow: inset 0 0 0 4px #09213E, inset 0 0 0 5px rgba(156, 224, 255, .35), 0 22px 60px rgba(2, 10, 24, .65);
+}
+#yta-panel[data-style="blueprint"] .yta-head { order: 1; }
+#yta-panel[data-style="blueprint"] .yta-tabrow { order: 2; }
+#yta-panel[data-style="blueprint"] .yta-minitl { order: 3; }
+#yta-panel[data-style="blueprint"] .yta-main { order: 4; }
+#yta-panel[data-style="blueprint"] .yta-chromebar {
+  order: 5; display: flex; background: #0B284A; border-top: 1.5px solid rgba(156, 224, 255, .6); color: #9CE0FF;
+}
+#yta-panel[data-style="blueprint"] .yta-body { background: rgba(9, 33, 62, .84); }
+#yta-panel[data-style="blueprint"] .yta-hero,
+#yta-panel[data-style="blueprint"] .yta-chipq,
+#yta-panel[data-style="blueprint"] .yta-acard,
+#yta-panel[data-style="blueprint"] .yta-compbox {
+  background: rgba(17, 50, 88, .86); border: 1px dashed rgba(156, 224, 255, .52); border-radius: 0;
+}
+#yta-panel[data-style="blueprint"] .yta-cppill,
+#yta-panel[data-style="blueprint"] .yta-pillbtn,
+#yta-panel[data-style="blueprint"] .yta-msel-mini,
+#yta-panel[data-style="blueprint"] .yta-compbox .yta-send {
+  border-radius: 0; font-family: var(--mono-ff); font-size: 10.5px;
+}
+#yta-panel[data-style="blueprint"] .yta-cppill { border: 1px dashed rgba(156, 224, 255, .5); background: rgba(17, 50, 88, .75); color: #D8F2FF; }
+#yta-panel[data-style="blueprint"] .yta-chidx {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid #9CE0FF; color: #9CE0FF; opacity: 1; font-size: 9px;
 }
 #yta-panel[data-style="blueprint"] .yta-primary:not(.ghost),
 #yta-panel[data-style="blueprint"] .yta-send.ready,
-#yta-panel[data-style="blueprint"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 700; }
-#yta-panel[data-style="blueprint"] .yta-body { background: rgba(13, 39, 70, .9); }
-#yta-panel[data-style="blueprint"] .yta-bubble.bot,
-#yta-panel[data-style="blueprint"] .yta-acard { background: #14385D; border: 1px solid rgba(168, 222, 255, .34); }
-#yta-panel[data-style="blueprint"] .yta-ts { font-family: var(--mono-ff); }
+#yta-panel[data-style="blueprint"] .yta-bubble.user { background: #9CE0FF; color: #07203B; font-family: var(--mono-ff); font-weight: 700; }
 
-/* ===================== D15 · Aurora Gradient ===================== */
+/* ===================== D15 · AURORA GRADIENT (Nebula Iridescent Mesh) ===================== */
 #yta-panel[data-style="aurora-gradient"] {
-  --bg: #111328; --surface: #20243F; --fg: #F8F8FF; --muted: #C5C8E5;
-  --line: rgba(197, 200, 229, .2);
-  --accent: #BFB6FF; --on-accent: #191632;
-  --chip: rgba(191, 182, 255, .18); --chip-fg: #BFB6FF;
-  --r: 14px; --rc: 12px; --padx: 18px; --row-h: 40px;
+  --bg: #0E1024; --surface: #1B1F3A; --fg: #F8F8FF; --muted: #C2C6E8;
+  --line: rgba(196, 181, 253, .22);
+  --accent: #C4B5FD; --on-accent: #181230;
+  --chip: rgba(196, 181, 253, .17); --chip-fg: #DDD6FE;
+  --r: 18px; --rb: 14px; --rc: 12px; --padx: 16px; --row-h: 38px;
   background:
-    radial-gradient(ellipse 95% 42% at 10% 0%, rgba(49, 73, 148, .85), transparent 68%),
-    radial-gradient(ellipse 85% 40% at 92% 6%, rgba(83, 51, 140, .82), transparent 68%),
-    #111328;
-  border-color: rgba(191, 182, 255, .28);
+    radial-gradient(240px circle at var(--mx) var(--my), rgba(244, 114, 182, .18), transparent 64%),
+    radial-gradient(ellipse 95% 44% at 10% 0%, rgba(49, 73, 148, .92), transparent 66%),
+    radial-gradient(ellipse 85% 42% at 92% 4%, rgba(124, 58, 237, .76), transparent 64%),
+    radial-gradient(ellipse 75% 36% at 50% 100%, rgba(14, 116, 144, .46), transparent 68%),
+    #0E1024;
+  border: 1px solid rgba(196, 181, 253, .32);
+  box-shadow: 0 24px 70px rgba(10, 6, 36, .68), inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+/* Dual-layer iridescent gradient hairline rims on cards! */
+#yta-panel[data-style="aurora-gradient"] .yta-hero,
+#yta-panel[data-style="aurora-gradient"] .yta-chipq,
+#yta-panel[data-style="aurora-gradient"] .yta-acard,
+#yta-panel[data-style="aurora-gradient"] .yta-compbox {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#171A33, #171A33) padding-box,
+    linear-gradient(135deg, rgba(56, 189, 248, .5), rgba(167, 139, 250, .48), rgba(244, 114, 182, .45)) border-box;
 }
 #yta-panel[data-style="aurora-gradient"] .yta-primary:not(.ghost),
 #yta-panel[data-style="aurora-gradient"] .yta-send.ready,
-#yta-panel[data-style="aurora-gradient"] .yta-bubble.user { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#yta-panel[data-style="aurora-gradient"] .yta-bubble.bot,
-#yta-panel[data-style="aurora-gradient"] .yta-acard { background: #20243F; border: 1px solid rgba(191, 182, 255, .18); }
+#yta-panel[data-style="aurora-gradient"] .yta-bubble.user {
+  background: linear-gradient(135deg, #38BDF8 0%, #A78BFA 52%, #F472B6 100%);
+  color: #0D0B1F; font-weight: 700;
+  box-shadow: 0 8px 24px rgba(167, 139, 250, .38);
+}
 
 /* ===================== Yengil rejim (effects="reduced") & Kam harakat (motion="reduced") ===================== */
 #yta-panel[data-effects="reduced"],
@@ -307,148 +797,98 @@
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .28) !important;
 }
-#yta-panel[data-effects="reduced"][data-style="glassmorphism"] { background: #101B32 !important; --surface: #203551; }
-#yta-panel[data-effects="reduced"][data-style="spatial-glass"] { background: #182536 !important; --surface: #2D4056; }
+#yta-panel[data-effects="reduced"][data-style="glassmorphism"] { background: #0D172B !important; --surface: #1B2E4B; }
+#yta-panel[data-effects="reduced"][data-style="spatial-glass"] { background: #172436 !important; --surface: #2B3F59; }
+#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-hero,
+#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-chipq,
+#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-acard,
 #yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-grp,
-#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-bubble.bot,
-#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-mode {
+#yta-panel[data-effects="reduced"][data-style="neumorphism"] .yta-compbox {
   box-shadow: none !important; border: 1px solid rgba(23, 44, 67, .24) !important;
 }
-#yta-panel[data-effects="reduced"][data-style="aurora-gradient"] { background: #111328 !important; }
+#yta-panel[data-effects="reduced"][data-style="aurora-gradient"] { background: #0E1024 !important; }
 #yta-panel[data-effects="reduced"][data-style="blueprint"] { background-image: none !important; }
 #yta-panel[data-motion="reduced"], #yta-panel[data-motion="reduced"] * {
   animation-duration: .01ms !important; transition-duration: .01ms !important;
 }
 
-/* Windows yuqori kontrast (forced-colors) mosligi */
+/* Windows yuqori kontrast (forced-colors) & klaviatura fokusi */
 @media (forced-colors: active) {
-  #yta-panel, #yta-panel .yta-grp, #yta-panel .yta-gcard, #yta-panel .yta-acard {
-    border: 1px solid CanvasText !important;
-    background: Canvas !important;
-    color: CanvasText !important;
+  #yta-panel, #yta-panel .yta-grp, #yta-panel .yta-gcard, #yta-panel .yta-acard, #yta-panel .yta-hero {
+    border: 1px solid CanvasText !important; background: Canvas !important; color: CanvasText !important;
   }
   #yta-panel button:focus-visible, #yta-panel .yta-gcard:focus-visible { outline: 2px solid Highlight !important; }
 }
-
-/* Klaviatura fokusi barcha boshqaruvlarda aniq ko'rinsin */
 #yta-panel button:focus-visible, #yta-panel select:focus-visible, #yta-panel input:focus-visible, #yta-panel textarea:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
-/* ===================== 15-Uslub Galereyasi (DiagnoComp §4) ===================== */
+/* ===================== 15-Uslub Studio Galereyasi (To'liq kenglikda, qirqilishsiz!) ===================== */
 .yta-galgrid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
-  gap: 8px; margin-top: 6px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px; margin-top: 8px;
 }
 .yta-gcard {
-  display: flex; flex-direction: column; gap: 5px; padding: 7px; text-align: left;
-  border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;
+  border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface);
   color: var(--fg); cursor: pointer; position: relative;
-  transition: border-color .15s ease, transform .15s ease;
+  transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;
 }
-.yta-gcard:hover { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); }
-.yta-gcard.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.yta-gcard:hover { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); transform: translateY(-2px); }
+.yta-gcard.active { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
 .yta-gcard.previewing { border-style: dashed; border-color: var(--accent); }
-.yta-gmini { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid rgba(128, 128, 128, .2); }
-.yta-ghead { display: flex; align-items: center; gap: 4px; font-size: 11.5px; line-height: 1.2; }
-.yta-gcode { font: 700 9.5px/1 var(--mono-ff); padding: 2px 4px; border-radius: 4px; background: var(--chip); color: var(--chip-fg); flex-shrink: 0; }
+.yta-gmini { width: 100%; height: auto; display: block; border-radius: 7px; border: 1px solid rgba(128, 128, 128, .22); }
+.yta-ghead { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.2; }
+.yta-gcode { font: 700 9.5px/1 var(--mono-ff); padding: 2px 5px; border-radius: 4px; background: var(--chip); color: var(--chip-fg); flex-shrink: 0; }
 .yta-gname { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yta-gtag { font: 600 9px/1 var(--mono-ff); padding: 2px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); flex-shrink: 0; }
 .yta-gbadge {
-  font: 700 9.5px/1 var(--ff); padding: 2px 5px; border-radius: 99px;
-  background: var(--accent); color: var(--on-accent); flex-shrink: 0;
+  position: absolute; top: 13px; right: 13px;
+  font: 700 9.5px/1 var(--ff); padding: 3px 7px; border-radius: 99px;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
 }
-.yta-gdesc { font-size: 10.5px; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.yta-gdesc { font-size: 11px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* Preview tasdiqlash tasmasi (Apply / Cancel / Reset) */
 .yta-prevbar {
   display: none; align-items: center; gap: 6px; flex-wrap: wrap;
-  padding: 8px 10px; border-top: 1px solid var(--line);
+  padding: 9px 12px; border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-size: 12px;
 }
 .yta-prevbar.show { display: flex; }
 .yta-prevtxt { flex: 1; min-width: 120px; font-weight: 600; color: var(--fg); }
-.yta-prevbar button { padding: 5px 10px; border-radius: 7px; font: 600 11.5px/1.1 var(--ff); cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.yta-prevbar button { padding: 6px 11px; border-radius: 7px; font: 600 11.5px/1.1 var(--ff); cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 .yta-prevbar button.apply { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 
-/* ===================== Mini-Timeline (Boblar + SponsorBlock + Belgilar) ===================== */
-.yta-minitl {
-  display: none; align-items: center; gap: 8px; padding: 5px var(--padx);
-  border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 60%, transparent);
-}
-.yta-minitl.show { display: flex; }
-.yta-mtltrack {
-  position: relative; flex: 1; height: 8px; border-radius: 99px; cursor: pointer;
-  background: color-mix(in srgb, var(--fg) 14%, transparent); overflow: visible;
-}
-.yta-mtlprog { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--accent); pointer-events: none; }
-.yta-mtlsb { position: absolute; top: 0; bottom: 0; border-radius: 2px; opacity: .82; pointer-events: none; }
-.yta-mtlchap { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--bg); opacity: .85; pointer-events: none; }
-.yta-mtlbm {
-  position: absolute; top: -3px; width: 6px; height: 14px; margin-left: -3px; border-radius: 3px;
-  background: #f59e0b; border: 1px solid var(--bg); cursor: pointer; z-index: 3;
-}
-.yta-mtltime { font: 600 10.5px/1 var(--mono-ff); color: var(--muted); white-space: nowrap; }
-
-/* ===================== Tahlil kartalari (Chuqur Tahlil & Qo'shiq Tahlili) ===================== */
-.yta-ametrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 10px; }
-.yta-acard {
-  padding: 9px 11px; border-radius: var(--rc); border: 1px solid var(--line);
-  background: var(--surface); display: flex; flex-direction: column; gap: 3px;
-}
-.yta-albl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.yta-mval { font-size: 13.5px; font-weight: 700; color: var(--fg); line-height: 1.3; }
-.yta-musicpill {
-  display: inline-flex; align-items: center; gap: 5px; margin-bottom: 8px; padding: 5px 10px;
-  border-radius: 99px; background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
-  color: var(--fg); font-size: 12px; font-weight: 600;
-}
-
-/* ===================== Karaoke Ikki Tilli Subtitr Overlay ===================== */
-#yta-cap.karaoke { max-width: min(86%, 760px); }
+/* ===================== Karaoke, Split-View va Buyruqlar palitrasi ===================== */
+#yta-cap.karaoke { max-width: min(86%, 780px); }
 #yta-cap.karaoke .yta-cap-tr { font-size: 19px; font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, .85); }
-.yta-cap-next {
-  margin-top: 4px; font-size: 13.5px; line-height: 1.3; color: rgba(255, 255, 255, .62);
-  font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, .75); display: none;
-}
+.yta-cap-next { margin-top: 4px; font-size: 13.5px; line-height: 1.3; color: rgba(255, 255, 255, .64); font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, .75); display: none; }
 #yta-cap.karaoke .yta-cap-next.has { display: block; }
 
-/* ===================== Keng ekran Split-View (>= 680px) ===================== */
-#yta-panel.wide-split .yta-main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.yta-splitcol { display: none; }
+.yta-main { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
+.yta-maincol { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+#yta-panel.wide-split .yta-main { flex-direction: row; }
 #yta-panel.wide-split .yta-splitcol {
   display: flex; flex-direction: column; width: 42%; min-width: 240px;
   border-right: 1px solid var(--line); overflow-y: auto; padding: 10px 12px;
   background: color-mix(in srgb, var(--surface) 45%, transparent); scrollbar-width: thin;
 }
 #yta-panel.wide-split .yta-splithead { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
-.yta-splitcol { display: none; }
-.yta-main { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
-#yta-panel.wide-split .yta-main { flex-direction: row; }
-.yta-maincol { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 
-/* ===================== Buyruqlar palitrasi (Alt+K) ===================== */
 .yta-cmd {
   position: absolute; inset: 0; z-index: 45; display: none; align-items: flex-start; justify-content: center;
-  padding: 52px 14px 14px; background: rgba(8, 10, 18, .58); backdrop-filter: blur(4px);
+  padding: 48px 14px 14px; background: rgba(8, 10, 18, .6); backdrop-filter: blur(5px);
 }
 .yta-cmd.open { display: flex; }
 .yta-cmdbox {
-  width: 100%; max-width: 390px; max-height: 75%; display: flex; flex-direction: column;
+  width: 100%; max-width: 400px; max-height: 78%; display: flex; flex-direction: column;
   border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); color: var(--fg);
-  box-shadow: 0 22px 60px rgba(0, 0, 0, .55); overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .58); overflow: hidden;
 }
-.yta-cmdin {
-  width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid var(--line);
-  background: var(--surface); color: var(--fg); font: 500 13.5px/1.2 var(--ff); outline: none; box-sizing: border-box;
-}
+.yta-cmdin { width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 500 13.5px/1.2 var(--ff); outline: none; box-sizing: border-box; }
 .yta-cmdlist { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
-.yta-cmditem {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
-  border: 0; border-radius: 7px; background: transparent; color: var(--fg); text-align: left;
-  font: 500 12.5px/1.25 var(--ff); cursor: pointer;
-}
+.yta-cmditem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--fg); text-align: left; font: 500 12.5px/1.25 var(--ff); cursor: pointer; }
 .yta-cmditem:hover, .yta-cmditem.sel { background: var(--chip); color: var(--chip-fg); }
 .yta-cmdcat { font: 600 10px/1 var(--mono-ff); color: var(--muted); text-transform: uppercase; }
-
-/* LRC/SRT eksport tugmalari qatori */
 .yta-subexprow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
