@@ -17,11 +17,11 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- 15 ta HAQIQIY turlicha arxitekturaviy UI/UX topologiyasi (D01-D15) — shunchaki rang emas, butun oyna tuzilmasi o'zgaradi:\n"
-    "  * Chap yon panelli 4 xil arxitektura: Linear Obsidian Sidebar + 1-4 tugmalar (D08), Windows 11 NavigationView + Mica varaq (D09), HUD 58px taktik mikro-rel (D05), CAD daraxt-outliner + pastki breadcrumb (D11)\n"
-    "  * Pastki suzuvchi visionOS kapsula navigatsiya (D10), 2-qatorli tik Mint Bento mozaika (D04), 4 vintli po'lat Industrial SCADA korpus (D06), Shveytsariya brutalist invert plakat (D07), Grafana sarlavhali telemetriya panellari (D12), 3-katakli shtamp va calloutli Blueprint chizma varag'i (D14), Georgia serif ramkasiz jurnal (D02), 3D keramik Neumorphism (D03), ajralgan suzuvchi Glassmorphism (D01), shadcn/ui Zinc bloklar (D13) va kamalak qirrali Aurora (D15)\n"
-    "- YANGI Jonli Uslublar Studiyasi (sarlavhadagi rang palitrasi tugmasi): asosiy oynani yopmasdan turib barcha 15 uslubni real vaqtda almashtirib sinash!\n"
-    "- Galereyadagi kesilgan nomlar va yuqori qirqilish to'liq tuzatildi"
+    "- 16 ta to'liq modulli fizik UI/UX arxitekturasi (D01–D16, Dark + Light rejimlar to'liq kalibrlangan):\n"
+    "  * YANGI D16 iOS Style (Apple HIG): systemGroupedBackground, 16px chapdan chekingan chiziqli guruhli ro'yxatlar, 36×5px sheet tutqichi, 51×31px yashil prujinali iOS kalit va shisha sarlavha\n"
+    "  * Pointer-tracking specular yorug'lik dvigateli (rAF): D01 Glassmorphism (3 ambient orb + 2% fractalNoise), D08 Linear (1px top-lit gradient chegaralar), D09 Fluent 2 (3px aksent kapsula + Reveal), D10 visionOS (44px hajmli shisha + pastki kapsula-dok), D15 Aurora (nebula + kamalak 1px qirra)\n"
+    "  * Fizik va muhandislik uslublar: D02 Modern Minimalism, D03 Soft Clay Neumorphism (LED kalit), D04 Bento Grid (30px KPI), D05 Futuristic HUD (0px + 45° chamfer + L-qavslar), D06 Industrial Hardware (qora LCD displey + qirrali kalit), D07 Brutalist Monochrome (0ms + [ON]/[OFF]), D11 CAD (20px to'r + 4px tugunlar), D12 Grafana Telemetry, D13 shadcn/ui (qo'sh fokus halqasi), D14 Blueprint (10/50px to'r + DWG-14 shtamp)\n"
+    "- Har bir 16 uslub uchun yuqori aniqlikdagi SVG mini-kartalar va Jonli Uslublar Studiyasi"
 )
 
 # 1. Remove old versioned zip files if present
@@ -53,8 +53,20 @@ print("Created:", version_path.name)
 # 4. Build standalone Tampermonkey/Violentmonkey userscript (YT-Assistant.user.js)
 bg_src = (EXT / "background.js").read_text(encoding="utf-8")
 cat_src = (EXT / "styles_catalog.js").read_text(encoding="utf-8")
+ptr_path = EXT / "src" / "utils" / "themePointerTracker.js"
+ptr_src = ptr_path.read_text(encoding="utf-8") if ptr_path.exists() else ""
 cs_src = (EXT / "content.js").read_text(encoding="utf-8")
-css_src = (EXT / "content.css").read_text(encoding="utf-8") + "\n\n" + (EXT / "styles_15.css").read_text(encoding="utf-8")
+themes_dir = EXT / "src" / "styles" / "themes"
+theme_css_parts = []
+if (themes_dir / "base-tokens.css").exists():
+    theme_css_parts.append((themes_dir / "base-tokens.css").read_text(encoding="utf-8"))
+if themes_dir.exists():
+    for tp in sorted(themes_dir.glob("d*.css")):
+        theme_css_parts.append(tp.read_text(encoding="utf-8"))
+css_src = "\n\n".join(
+    [(EXT / "content.css").read_text(encoding="utf-8"), (EXT / "styles_15.css").read_text(encoding="utf-8")]
+    + theme_css_parts
+)
 css_json = json.dumps(css_src)
 
 userscript = f"""// ==UserScript==
@@ -488,6 +500,9 @@ userscript = f"""// ==UserScript==
 
   // ---- Load 15-style Preset Catalog ----
 {cat_src}
+
+  // ---- Load Pointer-Tracking Specular Engine ----
+{ptr_src}
 
   // ---- Start content UI ----
   (function (chrome) {{

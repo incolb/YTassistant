@@ -1,0 +1,329 @@
+/* ==========================================================================
+   D02 — MODERN MINIMALISM (High-Fashion Editorial Print — 100% Flat Matte)
+   src/styles/themes/d02-minimalism.css
+   ZERO drop shadows, ZERO backdrop blur, ZERO gradients, ZERO bouncy scale!
+   ========================================================================== */
+
+/* ---- Light Mode (Default Signature — Monocle / Kinfolk Print) ---- */
+#yta-panel[data-style="modern-minimalism"],
+#yta-panel[data-style="modern-minimalism"][data-mode="light"] {
+  --bg: #FFFFFF;
+  --surface: #F7F7F5;
+  --fg: #111111;
+  --muted: #6E6E68;
+  --line: #E5E5E0;
+  --accent: #1D4ED8;
+  --ink-btn: #111111;
+  --ink-btn-fg: #FFFFFF;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #1D4ED8;
+  --chip: #F7F7F5;
+  --chip-fg: #111111;
+  --err-bg: #FEF2F2;
+  --err-fg: #991B1B;
+  --r: 3px; --rb: 2px; --rc: 2px; --rchip: 2px; --padx: 26px; --row-h: 46px;
+  --shadow: none;
+  --sh-on: none; --sh-in: none; --sh-raise: none;
+  --ff: var(--sans-ff);
+  background: #FFFFFF;
+  border: 1px solid #E5E5E0;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ---- Dark Mode (Editorial Matte Obsidian Print) ---- */
+#yta-panel[data-style="modern-minimalism"][data-mode="dark"] {
+  --bg: #0D0D0D;
+  --surface: #151515;
+  --fg: #F5F5F0;
+  --muted: #8A8A82;
+  --line: #262626;
+  --accent: #60A5FA;
+  --ink-btn: #F5F5F0;
+  --ink-btn-fg: #0D0D0D;
+  --on-accent: #0D0D0D;
+  --accent-fg: #0D0D0D;
+  --link: #60A5FA;
+  --chip: #151515;
+  --chip-fg: #F5F5F0;
+  --err-bg: #261414;
+  --err-fg: #FCA5A5;
+  background: #0D0D0D;
+  border: 1px solid #262626;
+  box-shadow: none !important;
+}
+
+/* Strip EVERY shadow, blur, gradient, glow halo, and bouncy lift inside D02 */
+#yta-panel[data-style="modern-minimalism"]::before,
+#yta-panel[data-style="modern-minimalism"]::after {
+  display: none !important;
+  box-shadow: none !important;
+}
+#yta-panel[data-style="modern-minimalism"] *,
+#yta-panel[data-style="modern-minimalism"] *::before,
+#yta-panel[data-style="modern-minimalism"] *::after {
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-chipq:hover,
+#yta-panel[data-style="modern-minimalism"] .yta-herobtn:hover,
+#yta-panel[data-style="modern-minimalism"] .yta-primary:hover,
+#yta-panel[data-style="modern-minimalism"] .yta-send.ready,
+#yta-panel[data-style="modern-minimalism"] .yta-gcard:hover,
+#yta-panel[data-style="modern-minimalism"] .yta-line:hover {
+  transform: none !important;
+}
+
+/* ---- Editorial Masthead & Serif Typography (+20% breathing room) ---- */
+#yta-panel[data-style="modern-minimalism"] .yta-head {
+  padding: 18px 18px 8px var(--padx);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-title > span:nth-child(2) {
+  font-family: var(--serif-ff);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-body {
+  padding: 18px var(--padx);
+}
+
+/* Eyebrow labels: 10px, uppercase, 0.14em wide tracking */
+#yta-panel[data-style="modern-minimalism"] .yta-herosrc,
+#yta-panel[data-style="modern-minimalism"] .yta-albl,
+#yta-panel[data-style="modern-minimalism"] .yta-h,
+#yta-panel[data-style="modern-minimalism"] .yta-sl {
+  font-family: var(--sans-ff);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+/* ---- Borderless Tabs with Crisp Underline Sweep (scaleX 0 -> 1) ---- */
+#yta-panel[data-style="modern-minimalism"] .yta-tabs {
+  background: none;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  gap: 18px;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-tabs .yta-thumb { display: none !important; }
+#yta-panel[data-style="modern-minimalism"] .yta-tabs button {
+  position: relative;
+  flex: none;
+  padding: 9px 0 11px;
+  border-radius: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-tabs button::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-tabs button:hover::after,
+#yta-panel[data-style="modern-minimalism"] .yta-tabs button.on::after {
+  transform: scaleX(1);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-tabs button.on {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+#yta-panel[data-style="modern-minimalism"] .yta-minitl {
+  background: none;
+  border-bottom: 1px solid var(--line);
+  padding: 9px var(--padx);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-mtltrack { height: 2px; border-radius: 0; background: var(--line); }
+#yta-panel[data-style="modern-minimalism"] .yta-mtlprog { border-radius: 0; }
+
+/* ---- Pure Whitespace Editorial Hero & Hairline Prompt List ---- */
+#yta-panel[data-style="modern-minimalism"] .yta-hero {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 6px 0 18px;
+  gap: 10px;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-herobadge {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--accent);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-herotitle {
+  font-family: var(--serif-ff);
+  font-size: 21px;
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-chips {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-chipq {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  min-height: 48px;
+  padding: 12px 0 !important;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: border-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms ease;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-chipq::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1.5px;
+  background: var(--fg);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 180ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-chipq:hover {
+  background: transparent;
+  color: var(--fg);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-chipq:hover::after { transform: scaleX(1); }
+#yta-panel[data-style="modern-minimalism"] .yta-chhead { width: auto; gap: 12px; }
+#yta-panel[data-style="modern-minimalism"] .yta-chidx {
+  font-family: var(--serif-ff);
+  font-style: italic;
+  font-size: 13.5px;
+  color: var(--accent);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-chtxt { flex: 1; padding: 0 12px; }
+#yta-panel[data-style="modern-minimalism"] .yta-charr { order: 3; color: var(--fg); }
+
+#yta-panel[data-style="modern-minimalism"] .yta-acard {
+  background: var(--surface);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 13px 14px;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-bubble.bot {
+  background: none;
+  padding: 8px 0 14px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-bubble.user {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+
+/* ---- Signature Editorial Buttons (Solid Ink -> Crisp 1px Outlined Inversion on Hover!) ---- */
+#yta-panel[data-style="modern-minimalism"] .yta-herobtn,
+#yta-panel[data-style="modern-minimalism"] .yta-primary,
+#yta-panel[data-style="modern-minimalism"] .yta-send {
+  border-radius: 2px;
+  transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms ease, border-color 180ms ease;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-herobtn.pri,
+#yta-panel[data-style="modern-minimalism"] .yta-primary:not(.ghost),
+#yta-panel[data-style="modern-minimalism"] .yta-send.ready {
+  background: var(--ink-btn);
+  color: var(--ink-btn-fg);
+  border: 1px solid var(--ink-btn);
+  font-weight: 600;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-herobtn.pri:hover,
+#yta-panel[data-style="modern-minimalism"] .yta-primary:not(.ghost):hover,
+#yta-panel[data-style="modern-minimalism"] .yta-send.ready:hover {
+  background: transparent;
+  color: var(--ink-btn);
+  border-color: var(--ink-btn);
+  filter: none;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-herobtn:not(.pri) {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--line);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-herobtn:not(.pri):hover {
+  border-color: var(--fg);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-cppill {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 6px 4px;
+  background: transparent;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-cppill:hover {
+  background: transparent;
+  border-bottom-color: var(--fg);
+  color: var(--fg);
+}
+
+/* ---- Bottom-Border-Only Editorial Inputs (1px -> 2px on focus) ---- */
+#yta-panel[data-style="modern-minimalism"] .yta-foot {
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  padding: 10px var(--padx) 14px !important;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-compbox,
+#yta-panel[data-style="modern-minimalism"] .yta-lrcform input,
+#yta-panel[data-style="modern-minimalism"] .yta-tsbox,
+#yta-panel[data-style="modern-minimalism"] .yta-cpin {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-compbox:focus-within,
+#yta-panel[data-style="modern-minimalism"] .yta-lrcform input:focus,
+#yta-panel[data-style="modern-minimalism"] .yta-tsbox:focus-within,
+#yta-panel[data-style="modern-minimalism"] .yta-cpin:focus {
+  border-bottom: 2px solid var(--fg);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-compbox textarea { padding-left: 0; padding-right: 0; }
+#yta-panel[data-style="modern-minimalism"] .yta-compbar { padding-left: 0; padding-right: 0; }
+#yta-panel[data-style="modern-minimalism"] .yta-pillbtn,
+#yta-panel[data-style="modern-minimalism"] .yta-msel-mini {
+  border-radius: 2px;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+#yta-panel[data-style="modern-minimalism"] .yta-pillbtn.on {
+  background: var(--surface);
+  border-color: var(--fg);
+  color: var(--fg);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-grp {
+  border-radius: 2px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+#yta-panel[data-style="modern-minimalism"] .yta-gcard {
+  border-radius: 3px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}

@@ -1,0 +1,361 @@
+/* ==========================================================================
+   D16 — iOS STYLE (Authentic Apple iOS / iPadOS Human Interface Guidelines)
+   src/styles/themes/d16-ios.css
+   System Grouped Canvas (#F2F2F7 / #000000 OLED), #FFFFFF/#1C1C1E inset
+   grouped cards with 16px left-indented hairlines, 36x5px sheet grabber,
+   51x31px green spring iOS toggles (4px active stretch!), iOS segmented pill,
+   vibrancy blur header, and ultra-thin 4px pill scrollbars!
+   ========================================================================== */
+
+/* ---- Light Mode (iOS systemGroupedBackground) ---- */
+#yta-panel[data-style="ios"],
+#yta-panel[data-style="ios"][data-mode="light"] {
+  --bg: #F2F2F7;
+  --ios-card: #FFFFFF;
+  --ios-elev: #FFFFFF;
+  --ios-hdr: rgba(249, 249, 249, 0.78);
+  --ios-sep: rgba(60, 60, 67, 0.22);
+  --ios-fill: rgba(120, 120, 128, 0.12);
+  --ios-seg-bg: rgba(118, 118, 128, 0.12);
+  --ios-seg-pill: #FFFFFF;
+  --ios-blue: #007AFF;
+  --ios-green: #34C759;
+  --ios-red: #FF3B30;
+  --ios-tint-bg: rgba(0, 122, 255, 0.12);
+  --ios-sw-off: #E9E9EA;
+  --ios-grab: rgba(60, 60, 67, 0.28);
+  --surface: #FFFFFF;
+  --fg: #000000;
+  --muted: #8E8E93;
+  --line: rgba(60, 60, 67, 0.22);
+  --accent: #007AFF;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #007AFF;
+  --chip: rgba(0, 122, 255, 0.12);
+  --chip-fg: #007AFF;
+  --err-bg: rgba(255, 59, 48, 0.12);
+  --err-fg: #FF3B30;
+  --r: 20px; --rb: 14px; --rc: 12px; --rchip: 999px; --padx: 16px; --row-h: 44px;
+  --ff: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, sans-serif;
+  background: #F2F2F7;
+  border: 0.5px solid rgba(60, 60, 67, 0.18);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* ---- Dark Mode (iOS True OLED Black #000000 + #1C1C1E Grouped Cards) ---- */
+#yta-panel[data-style="ios"][data-mode="dark"] {
+  --bg: #000000;
+  --ios-card: #1C1C1E;
+  --ios-elev: #2C2C2E;
+  --ios-hdr: rgba(28, 28, 30, 0.78);
+  --ios-sep: rgba(84, 84, 88, 0.65);
+  --ios-fill: rgba(120, 120, 128, 0.24);
+  --ios-seg-bg: rgba(118, 118, 128, 0.24);
+  --ios-seg-pill: #636366;
+  --ios-blue: #0A84FF;
+  --ios-green: #30D158;
+  --ios-red: #FF453A;
+  --ios-tint-bg: rgba(10, 132, 255, 0.18);
+  --ios-sw-off: #39393D;
+  --ios-grab: rgba(235, 235, 245, 0.34);
+  --surface: #1C1C1E;
+  --fg: #FFFFFF;
+  --muted: #8E8E93;
+  --line: rgba(84, 84, 88, 0.65);
+  --accent: #0A84FF;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #0A84FF;
+  --chip: rgba(10, 132, 255, 0.18);
+  --chip-fg: #0A84FF;
+  --err-bg: rgba(255, 69, 58, 0.18);
+  --err-fg: #FF453A;
+  background: #000000;
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78);
+}
+
+#yta-panel[data-style="ios"]::after { display: none !important; }
+
+/* ---- Iconic Centered 36px x 5px Translucent Sheet Grabber Handle ---- */
+#yta-panel[data-style="ios"] .yta-head,
+#yta-panel[data-style="ios"] .yta-sheethead {
+  position: relative;
+  padding-top: 18px;
+  background: var(--ios-hdr);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 0.5px solid var(--ios-sep);
+}
+#yta-panel[data-style="ios"] .yta-head::before,
+#yta-panel[data-style="ios"] .yta-sheethead::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ios-grab);
+  pointer-events: none;
+}
+#yta-panel[data-style="ios"] .yta-title > span:nth-child(2) {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+#yta-panel[data-style="ios"] .yta-head .yta-ib,
+#yta-panel[data-style="ios"] .yta-gear2 {
+  border-radius: 999px;
+  color: var(--ios-blue);
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease;
+}
+#yta-panel[data-style="ios"] .yta-head .yta-ib:hover,
+#yta-panel[data-style="ios"] .yta-gear2:hover {
+  background: var(--ios-fill);
+}
+#yta-panel[data-style="ios"] .yta-head .yta-ib:active,
+#yta-panel[data-style="ios"] .yta-gear2:active {
+  transform: scale(0.97);
+}
+
+/* ---- Native iOS Segmented Control (Recessed Translucent Pill + Gliding Active Pill) ---- */
+#yta-panel[data-style="ios"] .yta-tabrow {
+  padding: 8px var(--padx) 4px;
+  background: var(--bg);
+}
+#yta-panel[data-style="ios"] .yta-tabs,
+#yta-panel[data-style="ios"] .yta-seg {
+  background: var(--ios-seg-bg);
+  border: 0;
+  border-radius: 999px;
+  padding: 2.5px;
+  box-shadow: none;
+}
+#yta-panel[data-style="ios"] .yta-tabs button,
+#yta-panel[data-style="ios"] .yta-seg button {
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), color 180ms ease;
+}
+#yta-panel[data-style="ios"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="ios"] .yta-seg .yta-thumb,
+#yta-panel[data-style="ios"] .yta-tabs:not(.has-thumb) button.on,
+#yta-panel[data-style="ios"] .yta-seg:not(.has-thumb) button.on {
+  background: var(--ios-seg-pill);
+  border-radius: 999px;
+  color: var(--fg);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+#yta-panel[data-style="ios"] .yta-minitl {
+  background: transparent;
+  border-bottom: 0;
+  padding: 4px var(--padx) 4px;
+}
+#yta-panel[data-style="ios"] .yta-mtltrack {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ios-fill);
+}
+
+/* ---- Continuous Squircle 14px Inset Grouped Cards & Left-Indented 16px Hairline Dividers ---- */
+#yta-panel[data-style="ios"] .yta-hero,
+#yta-panel[data-style="ios"] .yta-acard,
+#yta-panel[data-style="ios"] .yta-grp,
+#yta-panel[data-style="ios"] .yta-gcard,
+#yta-panel[data-style="ios"] .yta-bubble.bot {
+  border-radius: 14px;
+  background: var(--ios-card);
+  border: 0;
+  box-shadow: none;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease;
+}
+#yta-panel[data-style="ios"] .yta-herotitle {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+#yta-panel[data-style="ios"] .yta-sl,
+#yta-panel[data-style="ios"] .yta-albl {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #8E8E93;
+}
+#yta-panel[data-style="ios"] .yta-mval {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Authentic iOS Inset Grouped List (.yta-chips) with 16px Left-Indented Hairline Dividers! */
+#yta-panel[data-style="ios"] .yta-chips {
+  grid-template-columns: 1fr;
+  gap: 0;
+  background: var(--ios-card);
+  border-radius: 14px;
+  overflow: hidden;
+}
+#yta-panel[data-style="ios"] .yta-chipq {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  min-height: 46px;
+  padding: 11px 16px !important;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: 14.5px;
+  font-weight: 400;
+  transition: background-color 180ms cubic-bezier(0.32, 0.72, 0, 1), transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+#yta-panel[data-style="ios"] .yta-chipq:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 0;
+  bottom: 0;
+  height: 0.5px;
+  background: var(--ios-sep);
+  pointer-events: none;
+}
+#yta-panel[data-style="ios"] .yta-chipq:hover {
+  background: var(--ios-fill);
+  transform: none;
+}
+#yta-panel[data-style="ios"] .yta-chipq:active {
+  transform: scale(0.97);
+}
+#yta-panel[data-style="ios"] .yta-chhead { width: auto; gap: 10px; }
+#yta-panel[data-style="ios"] .yta-chidx {
+  color: var(--ios-blue);
+  font-family: var(--ff);
+  font-weight: 600;
+  font-size: 12px;
+  opacity: 0.9;
+}
+#yta-panel[data-style="ios"] .yta-chtxt { flex: 1; padding: 0 10px; }
+#yta-panel[data-style="ios"] .yta-charr { order: 3; color: #8E8E93; opacity: 0.7; }
+
+/* ---- Native iOS Tinted Secondary Buttons & Solid #007AFF Primary Buttons ---- */
+#yta-panel[data-style="ios"] .yta-herobtn,
+#yta-panel[data-style="ios"] .yta-primary {
+  border-radius: 12px;
+  font-weight: 600;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease, background-color 180ms ease;
+}
+#yta-panel[data-style="ios"] .yta-herobtn:not(.pri),
+#yta-panel[data-style="ios"] .yta-primary.ghost,
+#yta-panel[data-style="ios"] .yta-cppill,
+#yta-panel[data-style="ios"] .yta-pillbtn {
+  background: var(--ios-tint-bg);
+  color: var(--ios-blue);
+  border: 0;
+}
+#yta-panel[data-style="ios"] .yta-herobtn.pri,
+#yta-panel[data-style="ios"] .yta-primary:not(.ghost),
+#yta-panel[data-style="ios"] .yta-send.ready,
+#yta-panel[data-style="ios"] .yta-bubble.user {
+  background: var(--ios-blue);
+  color: #FFFFFF;
+  border: 0;
+  font-weight: 600;
+}
+#yta-panel[data-style="ios"] .yta-herobtn:hover,
+#yta-panel[data-style="ios"] .yta-primary:hover { transform: none; opacity: 0.92; }
+#yta-panel[data-style="ios"] .yta-herobtn:active,
+#yta-panel[data-style="ios"] .yta-primary:active,
+#yta-panel[data-style="ios"] .yta-cppill:active,
+#yta-panel[data-style="ios"] .yta-gcard:active {
+  transform: scale(0.97) !important;
+}
+#yta-panel[data-style="ios"] .yta-cppill,
+#yta-panel[data-style="ios"] .yta-pillbtn,
+#yta-panel[data-style="ios"] .yta-msel-mini,
+#yta-panel[data-style="ios"] .yta-send {
+  border-radius: 999px;
+}
+#yta-panel[data-style="ios"] .yta-msel-mini {
+  background: var(--ios-fill);
+  border: 0;
+  color: var(--fg);
+}
+
+/* ---- Translucent iOS Composer Bar ---- */
+#yta-panel[data-style="ios"] .yta-foot {
+  background: var(--ios-hdr);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-top: 0.5px solid var(--ios-sep);
+}
+#yta-panel[data-style="ios"] .yta-compbox {
+  border-radius: 18px;
+  background: var(--ios-card);
+  border: 0.5px solid var(--ios-sep);
+}
+#yta-panel[data-style="ios"] .yta-compbox:focus-within {
+  border-color: var(--ios-blue);
+  box-shadow: 0 0 0 3px var(--ios-tint-bg);
+}
+
+/* ---- MANDATORY AUTHENTIC iOS TOGGLE SWITCH (51px x 31px, #34C759 Green, 27px Thumb + 4px Active Stretch!) ---- */
+#yta-panel[data-style="ios"] .yta-switch {
+  width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--ios-sw-off);
+  transition: background-color 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+#yta-panel[data-style="ios"] .yta-switch .yta-knob {
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.16);
+  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+#yta-panel[data-style="ios"] .yta-switch.on {
+  background: var(--ios-green);
+}
+#yta-panel[data-style="ios"] .yta-switch.on .yta-knob {
+  transform: translateX(20px);
+}
+/* Active horizontal 4px thumb stretch before snapping across! */
+#yta-panel[data-style="ios"] .yta-switch:active .yta-knob {
+  width: 31px;
+}
+#yta-panel[data-style="ios"] .yta-switch.on:active .yta-knob {
+  transform: translateX(16px);
+}
+
+/* ---- Ultra-Thin 4px iOS Overlay Pill Scrollbars ---- */
+#yta-panel[data-style="ios"] .yta-body,
+#yta-panel[data-style="ios"] .yta-sheetbody,
+#yta-panel[data-style="ios"] .yta-libbody {
+  scrollbar-width: auto;
+}
+#yta-panel[data-style="ios"] ::-webkit-scrollbar { width: 4px; height: 4px; }
+#yta-panel[data-style="ios"] ::-webkit-scrollbar-track { background: transparent; }
+#yta-panel[data-style="ios"] ::-webkit-scrollbar-thumb {
+  background: rgba(142, 142, 147, 0.42);
+  border-radius: 999px;
+}
+#yta-panel[data-style="ios"] .yta-sheet,
+#yta-panel[data-style="ios"] .yta-lib {
+  background: var(--bg);
+  border-radius: 20px;
+}
+#yta-panel[data-style="ios"] .yta-gcard.active {
+  box-shadow: 0 0 0 2px var(--ios-blue);
+}

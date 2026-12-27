@@ -1,0 +1,448 @@
+/* ==========================================================================
+   D06 — INDUSTRIAL UI (Teenage Engineering / Braun / Pro-Audio Rack Hardware)
+   src/styles/themes/d06-industrial.css
+   Machined 3D bevels, recessed dark LCD/OLED wells, 60ms keycap depression,
+   corner hex/phillips screws, ventilation grille slots, mechanical knurled toggles!
+   ========================================================================== */
+
+/* ---- Light Mode (Signature Anodized Aluminum Chassis + Dark Recessed LCD) ---- */
+#yta-panel[data-style="industrial"],
+#yta-panel[data-style="industrial"][data-mode="light"] {
+  --bg: #D8DCE0;
+  --ind-panel: #E4E7EB;
+  --ind-lcd: #14191D;
+  --ind-lcd-fg: #38F28B;
+  --ind-lcd-amber: #FFB800;
+  --ind-lcd-muted: #7B919E;
+  --ind-bevel-hi: rgba(255, 255, 255, 0.58);
+  --ind-bevel-left: rgba(255, 255, 255, 0.36);
+  --ind-bevel-lo: rgba(0, 0, 0, 0.45);
+  --ind-bevel-rt: rgba(0, 0, 0, 0.35);
+  --ind-key-shadow: #1A1D21;
+  --ind-engrave: 0 1px 0 rgba(255, 255, 255, 0.45);
+  --surface: #E4E7EB;
+  --fg: #1A1D21;
+  --muted: #4D5560;
+  --line: rgba(26, 29, 33, 0.24);
+  --accent: #FF4F00;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #D94100;
+  --chip: rgba(255, 79, 0, 0.14);
+  --chip-fg: #B83700;
+  --err-bg: rgba(255, 79, 0, 0.14);
+  --err-fg: #B83700;
+  --r: 6px; --rb: 3px; --rc: 3px; --rchip: 3px; --padx: 12px; --row-h: 36px;
+  --ff: "IBM Plex Mono", "DIN Alternate", "Bahnschrift", var(--mono-ff);
+  background:
+    /* 4 corner machined Phillips/Hex screw heads */
+    radial-gradient(circle at 10px 10px, #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),
+    radial-gradient(circle at calc(100% - 10px) 10px, #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),
+    radial-gradient(circle at 10px calc(100% - 10px), #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),
+    linear-gradient(180deg, #E2E6EA 0%, #D8DCE0 46%, #CBD1D7 100%);
+  border-top: 2px solid var(--ind-bevel-hi);
+  border-left: 2px solid var(--ind-bevel-left);
+  border-bottom: 3px solid var(--ind-bevel-lo);
+  border-right: 3px solid var(--ind-bevel-rt);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 22px 48px rgba(10, 14, 20, 0.42);
+}
+
+/* ---- Dark Mode (Powder-Coated Pro-Audio Steel Chassis + Recessed OLED) ---- */
+#yta-panel[data-style="industrial"][data-mode="dark"] {
+  --bg: #1C1E21;
+  --ind-panel: #26292E;
+  --ind-lcd: #0B0E11;
+  --ind-lcd-fg: #4ADE80;
+  --ind-lcd-amber: #FF9E2C;
+  --ind-lcd-muted: #6C7D8A;
+  --ind-bevel-hi: rgba(255, 255, 255, 0.16);
+  --ind-bevel-left: rgba(255, 255, 255, 0.1);
+  --ind-bevel-lo: rgba(0, 0, 0, 0.72);
+  --ind-bevel-rt: rgba(0, 0, 0, 0.56);
+  --ind-key-shadow: #090B0D;
+  --ind-engrave: 0 -1px 0 rgba(0, 0, 0, 0.6);
+  --surface: #26292E;
+  --fg: #E5E7EB;
+  --muted: #9CA3AF;
+  --line: rgba(255, 255, 255, 0.12);
+  --accent: #FF8A00;
+  --on-accent: #120B02;
+  --accent-fg: #120B02;
+  --link: #FFA438;
+  --chip: rgba(255, 138, 0, 0.16);
+  --chip-fg: #FFB04D;
+  --err-bg: rgba(255, 138, 0, 0.16);
+  --err-fg: #FFB04D;
+  background:
+    radial-gradient(circle at 10px 10px, #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),
+    radial-gradient(circle at calc(100% - 10px) 10px, #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),
+    radial-gradient(circle at 10px calc(100% - 10px), #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),
+    linear-gradient(180deg, #22252A 0%, #1C1E21 55%, #16181B 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 56px rgba(0, 0, 0, 0.72);
+}
+
+/* Disable stray outer purple glow & enable brushed metal micro-grain */
+#yta-panel[data-style="industrial"]::after { display: none !important; }
+#yta-panel[data-style="industrial"] .yta-noise {
+  display: block;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---- Rack Telemetry Strip with LEDs + Machined Ventilation Grille Slots ---- */
+#yta-panel[data-style="industrial"] .yta-chromebar {
+  display: flex;
+  background: var(--ind-lcd);
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  color: var(--ind-lcd-fg);
+  padding: 6px 20px;
+  font-family: var(--ff);
+  letter-spacing: 0.08em;
+}
+#yta-panel[data-style="industrial"] .yta-cbdot {
+  background: #22C55E;
+  box-shadow: 0 0 7px #22C55E;
+}
+#yta-panel[data-style="industrial"] .yta-cbdot2 {
+  display: block;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+#yta-panel[data-style="industrial"] .yta-cbmid {
+  display: inline;
+  color: var(--ind-lcd-amber);
+}
+#yta-panel[data-style="industrial"] .yta-chromebar .yta-cbright {
+  color: var(--ind-lcd-muted);
+}
+#yta-panel[data-style="industrial"] .yta-chromebar::after {
+  content: "";
+  width: 34px;
+  height: 10px;
+  margin-left: 8px;
+  flex: none;
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 2px, transparent 2px 5px);
+}
+
+/* ---- Engraved Instrument Header + Ventilation Slots ---- */
+#yta-panel[data-style="industrial"] .yta-head {
+  position: relative;
+  background: var(--ind-panel);
+  border-top: 1px solid var(--ind-bevel-hi);
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  padding: 10px 12px 9px 14px;
+}
+#yta-panel[data-style="industrial"] .yta-title > span:nth-child(2),
+#yta-panel[data-style="industrial"] .yta-sl,
+#yta-panel[data-style="industrial"] .yta-h {
+  font-family: var(--ff);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 700;
+  text-shadow: var(--ind-engrave);
+}
+#yta-panel[data-style="industrial"] .yta-head .yta-ib,
+#yta-panel[data-style="industrial"] .yta-gear2 {
+  border-radius: 3px;
+  background: var(--ind-panel);
+  border-top: 1px solid var(--ind-bevel-hi);
+  border-left: 1px solid var(--ind-bevel-left);
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  border-right: 2px solid var(--ind-bevel-rt);
+  box-shadow: 0 2px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out;
+}
+#yta-panel[data-style="industrial"] .yta-head .yta-ib:active,
+#yta-panel[data-style="industrial"] .yta-gear2:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ind-key-shadow);
+}
+
+/* ---- Mechanical Tactile Keycap Tabs ---- */
+#yta-panel[data-style="industrial"] .yta-tabs {
+  background: color-mix(in srgb, var(--bg) 78%, #000 22%);
+  border: 1px solid var(--ind-bevel-lo);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.34);
+  border-radius: 3px;
+  padding: 4px;
+  gap: 4px;
+}
+#yta-panel[data-style="industrial"] .yta-tabs .yta-thumb { display: none !important; }
+#yta-panel[data-style="industrial"] .yta-tabs button {
+  border-radius: 3px;
+  background: var(--ind-panel);
+  color: var(--fg);
+  font-family: var(--ff);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-top: 1px solid var(--ind-bevel-hi);
+  border-left: 1px solid var(--ind-bevel-left);
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  border-right: 2px solid var(--ind-bevel-rt);
+  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out;
+}
+#yta-panel[data-style="industrial"] .yta-tabs button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ind-key-shadow);
+}
+#yta-panel[data-style="industrial"] .yta-tabs button.on {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-top-color: rgba(255, 255, 255, 0.4);
+  border-bottom-color: rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 1px 0 var(--ind-key-shadow) !important;
+  transform: translateY(1px);
+}
+
+/* ---- Recessed Dark LCD Timeline Well ---- */
+#yta-panel[data-style="industrial"] .yta-minitl {
+  margin: 6px var(--padx) 0;
+  padding: 6px 10px;
+  border-radius: 3px;
+  background: var(--ind-lcd);
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+#yta-panel[data-style="industrial"] .yta-mtltrack {
+  height: 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+#yta-panel[data-style="industrial"] .yta-mtlprog {
+  border-radius: 2px;
+  background: var(--ind-lcd-fg);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-fg) 65%, transparent);
+}
+#yta-panel[data-style="industrial"] .yta-mtltime {
+  color: var(--ind-lcd-fg);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);
+}
+
+/* ---- Hero Faceplate: Recessed Dark LCD Screen + Machined Bezel + Physical Keycaps ---- */
+#yta-panel[data-style="industrial"] .yta-hero {
+  border-radius: 3px;
+  padding: 0;
+  background: var(--ind-panel);
+  border-top: 1px solid var(--ind-bevel-hi);
+  border-left: 1px solid var(--ind-bevel-left);
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  border-right: 2px solid var(--ind-bevel-rt);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+}
+#yta-panel[data-style="industrial"] .yta-herotop {
+  background: var(--ind-lcd);
+  padding: 7px 11px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+#yta-panel[data-style="industrial"] .yta-herobadge {
+  border-radius: 2px;
+  background: rgba(56, 242, 139, 0.14);
+  border: 1px solid color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);
+  color: var(--ind-lcd-fg);
+  text-transform: uppercase;
+  font-family: var(--ff);
+  font-size: 10px;
+}
+#yta-panel[data-style="industrial"] .yta-herosrc {
+  color: var(--ind-lcd-amber);
+  font-weight: 700;
+}
+#yta-panel[data-style="industrial"] .yta-herotitle {
+  background: var(--ind-lcd);
+  color: #ECFDF5;
+  padding: 4px 11px 9px;
+  margin: -8px 0 0;
+  font-family: var(--ff);
+  font-size: 12.5px;
+  line-height: 1.35;
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.65);
+}
+#yta-panel[data-style="industrial"] .yta-heroacts {
+  padding: 8px 10px 10px;
+  gap: 7px;
+}
+
+/* ---- Recessed Dark LCD/OLED Metric & Chart Wells (EVEN in Light Aluminum Mode!) ---- */
+#yta-panel[data-style="industrial"] .yta-acard {
+  border-radius: 3px;
+  background: var(--ind-lcd);
+  border: 1px solid rgba(0, 0, 0, 0.72);
+  border-bottom: 1px solid var(--ind-bevel-hi);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+  color: var(--ind-lcd-fg);
+}
+#yta-panel[data-style="industrial"] .yta-acard .yta-albl {
+  color: var(--ind-lcd-muted);
+  font-family: var(--ff);
+  letter-spacing: 0.08em;
+}
+#yta-panel[data-style="industrial"] .yta-acard .yta-mval {
+  color: var(--ind-lcd-fg);
+  font-family: var(--ff);
+  font-size: 16px;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);
+}
+#yta-panel[data-style="industrial"] .yta-acard:nth-child(2n) .yta-mval {
+  color: var(--ind-lcd-amber);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-amber) 45%, transparent);
+}
+
+/* ---- Machined 3D Beveled Tactile Keys & Mechanical Keycap Depression (:active) ---- */
+#yta-panel[data-style="industrial"] .yta-chipq,
+#yta-panel[data-style="industrial"] .yta-grp,
+#yta-panel[data-style="industrial"] .yta-gcard {
+  border-radius: 3px;
+  background: var(--ind-panel);
+  border-top: 1px solid var(--ind-bevel-hi);
+  border-left: 1px solid var(--ind-bevel-left);
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  border-right: 2px solid var(--ind-bevel-rt);
+  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out, border-color 60ms ease-out;
+}
+#yta-panel[data-style="industrial"] .yta-chipq:hover {
+  transform: none;
+  border-top-color: var(--accent);
+}
+#yta-panel[data-style="industrial"] .yta-chipq:active,
+#yta-panel[data-style="industrial"] .yta-gcard:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ind-key-shadow);
+}
+#yta-panel[data-style="industrial"] .yta-herobtn,
+#yta-panel[data-style="industrial"] .yta-primary,
+#yta-panel[data-style="industrial"] .yta-cppill,
+#yta-panel[data-style="industrial"] .yta-pillbtn,
+#yta-panel[data-style="industrial"] .yta-msel-mini,
+#yta-panel[data-style="industrial"] .yta-send {
+  border-radius: 3px;
+  font-family: var(--ff);
+  font-weight: 700;
+  border-top: 1px solid var(--ind-bevel-hi);
+  border-left: 1px solid var(--ind-bevel-left);
+  border-bottom: 2px solid var(--ind-bevel-lo);
+  border-right: 2px solid var(--ind-bevel-rt);
+  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out;
+}
+#yta-panel[data-style="industrial"] .yta-herobtn:not(.pri),
+#yta-panel[data-style="industrial"] .yta-cppill {
+  background: var(--ind-panel);
+  color: var(--fg);
+}
+#yta-panel[data-style="industrial"] .yta-herobtn.pri,
+#yta-panel[data-style="industrial"] .yta-primary:not(.ghost),
+#yta-panel[data-style="industrial"] .yta-send.ready,
+#yta-panel[data-style="industrial"] .yta-bubble.user {
+  background: var(--accent);
+  color: var(--on-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-top-color: rgba(255, 255, 255, 0.42);
+  border-left-color: rgba(255, 255, 255, 0.25);
+  border-bottom-color: rgba(0, 0, 0, 0.55);
+  border-right-color: rgba(0, 0, 0, 0.45);
+  box-shadow: 0 3px 0 #111111, inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+#yta-panel[data-style="industrial"] .yta-herobtn:hover,
+#yta-panel[data-style="industrial"] .yta-primary:hover { transform: none; }
+#yta-panel[data-style="industrial"] .yta-herobtn:active,
+#yta-panel[data-style="industrial"] .yta-primary:active,
+#yta-panel[data-style="industrial"] .yta-cppill:active,
+#yta-panel[data-style="industrial"] .yta-send:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 #111111 !important;
+}
+
+/* ---- Recessed Composer Well ---- */
+#yta-panel[data-style="industrial"] .yta-foot {
+  background: var(--bg);
+  border-top: 2px solid var(--ind-bevel-lo);
+  box-shadow: inset 0 1px 0 var(--ind-bevel-hi);
+}
+#yta-panel[data-style="industrial"] .yta-compbox {
+  border-radius: 3px;
+  background: var(--ind-lcd);
+  border: 1px solid rgba(0, 0, 0, 0.72);
+  border-bottom-color: var(--ind-bevel-hi);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+#yta-panel[data-style="industrial"] .yta-compbox textarea {
+  color: #ECFDF5;
+  caret-color: var(--ind-lcd-fg);
+}
+#yta-panel[data-style="industrial"] .yta-compbox textarea::placeholder {
+  color: var(--ind-lcd-muted);
+}
+#yta-panel[data-style="industrial"] .yta-compbox .yta-pillbtn,
+#yta-panel[data-style="industrial"] .yta-compbox .yta-msel-mini {
+  background: var(--ind-panel);
+  color: var(--fg);
+  box-shadow: 0 2px 0 #0B0E11, inset 0 1px 0 var(--ind-bevel-hi);
+}
+#yta-panel[data-style="industrial"] .yta-compbox .yta-cib {
+  color: var(--ind-lcd-muted);
+  border-radius: 3px;
+}
+#yta-panel[data-style="industrial"] .yta-compbox .yta-cib:hover,
+#yta-panel[data-style="industrial"] .yta-compbox .yta-cib.on {
+  color: var(--ind-lcd-fg);
+  background: rgba(56, 242, 139, 0.14);
+}
+
+/* ---- Mechanical Knurled Toggle Switch + LED Status Indicator ---- */
+#yta-panel[data-style="industrial"] .yta-switch {
+  width: 48px;
+  height: 24px;
+  border-radius: 3px;
+  background: var(--ind-lcd);
+  border: 1px solid rgba(0, 0, 0, 0.72);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+#yta-panel[data-style="industrial"] .yta-switch::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: #334155;
+  transition: background 60ms ease-out, box-shadow 60ms ease-out;
+}
+#yta-panel[data-style="industrial"] .yta-switch.on::before {
+  background: var(--ind-lcd-fg);
+  box-shadow: 0 0 6px var(--ind-lcd-fg);
+}
+#yta-panel[data-style="industrial"] .yta-switch .yta-knob {
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #CFD6DD, #9AA3AE);
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  box-shadow: 0 2px 0 #0B0E11, inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 60ms ease-out;
+}
+#yta-panel[data-style="industrial"] .yta-switch.on .yta-knob {
+  transform: translateX(24px);
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #FFF), var(--accent));
+}
+#yta-panel[data-style="industrial"] .yta-sheet,
+#yta-panel[data-style="industrial"] .yta-lib {
+  background: var(--bg);
+}

@@ -1,0 +1,271 @@
+/* ==========================================================================
+   D03 — SOFT UI / NEUMORPHISM (Monochromatic Molded Clay / Matte Silicone)
+   src/styles/themes/d03-neumorphism.css
+   MANDATORY: Card surface matches parent canvas hue EXACTLY in Light & Dark!
+   ========================================================================== */
+
+/* ---- Light Mode (Sculpted Matte Porcelain Clay) ---- */
+#yta-panel[data-style="neumorphism"],
+#yta-panel[data-style="neumorphism"][data-mode="light"] {
+  --neu-base: #E6EBF2;
+  --neu-light: #FFFFFF;
+  --neu-dark: #C5CDD9;
+  --neu-edge: rgba(255, 255, 255, 0.28);
+  --bg: #E6EBF2;
+  --surface: #E6EBF2;
+  --fg: #2D3748;
+  --muted: #5A677A;
+  --line: rgba(45, 55, 72, 0.08);
+  --accent: #3B82F6;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #2563EB;
+  --chip: rgba(59, 130, 246, 0.12);
+  --chip-fg: #2563EB;
+  --err-bg: #E6EBF2;
+  --err-fg: #C53030;
+  --r: 20px; --rb: 20px; --rc: 14px; --rchip: 999px; --padx: 18px; --row-h: 42px;
+  --ff: var(--round-ff);
+  --sh-raise: 7px 7px 14px var(--neu-dark), -7px -7px 14px var(--neu-light);
+  --sh-hover: 9px 9px 18px var(--neu-dark), -9px -9px 18px var(--neu-light);
+  --sh-in: inset 5px 5px 10px var(--neu-dark), inset -5px -5px 10px var(--neu-light);
+  --sh-sm: 4px 4px 8px var(--neu-dark), -4px -4px 8px var(--neu-light);
+  --sh-sm-in: inset 3px 3px 6px var(--neu-dark), inset -3px -3px 6px var(--neu-light);
+  background: var(--neu-base);
+  border: 1px solid var(--neu-edge);
+  box-shadow: 16px 16px 34px rgba(145, 160, 182, 0.56), -12px -12px 28px rgba(255, 255, 255, 0.92);
+}
+
+/* ---- Dark Mode (Sculpted Matte Graphite Silicone) ---- */
+#yta-panel[data-style="neumorphism"][data-mode="dark"] {
+  --neu-base: #242830;
+  --neu-light: #2E333D;
+  --neu-dark: #1A1D23;
+  --neu-edge: rgba(255, 255, 255, 0.05);
+  --bg: #242830;
+  --surface: #242830;
+  --fg: #E2E8F0;
+  --muted: #94A3B8;
+  --line: rgba(226, 232, 240, 0.07);
+  --accent: #60A5FA;
+  --on-accent: #0B192C;
+  --accent-fg: #0B192C;
+  --link: #93C5FD;
+  --chip: rgba(96, 165, 250, 0.14);
+  --chip-fg: #93C5FD;
+  --err-bg: #242830;
+  --err-fg: #FCA5A5;
+  background: var(--neu-base);
+  border: 1px solid var(--neu-edge);
+  box-shadow: 16px 16px 36px rgba(10, 12, 16, 0.72), -10px -10px 26px rgba(54, 60, 72, 0.45);
+}
+
+/* Keep D03 sculpted clay purely monochromatic without external purple glow bleed */
+#yta-panel[data-style="neumorphism"]::after {
+  display: none !important;
+}
+
+/* ---- Raised Clay Header Buttons & Recessed Trough Tabs ---- */
+#yta-panel[data-style="neumorphism"] .yta-head .yta-ib,
+#yta-panel[data-style="neumorphism"] .yta-gear2 {
+  border-radius: 50%;
+  background: var(--neu-base);
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--sh-sm);
+  transition: box-shadow 140ms ease-in-out, color 140ms ease;
+}
+#yta-panel[data-style="neumorphism"] .yta-head .yta-ib:hover,
+#yta-panel[data-style="neumorphism"] .yta-gear2:hover { box-shadow: var(--sh-raise); }
+#yta-panel[data-style="neumorphism"] .yta-head .yta-ib:active,
+#yta-panel[data-style="neumorphism"] .yta-head .yta-ib.on,
+#yta-panel[data-style="neumorphism"] .yta-gear2.on {
+  box-shadow: var(--sh-sm-in);
+  color: var(--accent);
+}
+
+/* Tabs track: ALWAYS recessed into the surface; active tab extrudes! */
+#yta-panel[data-style="neumorphism"] .yta-tabs {
+  background: var(--neu-base);
+  box-shadow: var(--sh-in);
+  padding: 5px;
+  border-radius: 999px;
+  border: 0;
+}
+#yta-panel[data-style="neumorphism"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="neumorphism"] .yta-tabs:not(.has-thumb) button.on {
+  background: var(--neu-base);
+  box-shadow: var(--sh-sm);
+  border: 1px solid var(--neu-edge);
+  border-radius: 999px;
+  color: var(--accent);
+  font-weight: 700;
+}
+#yta-panel[data-style="neumorphism"] .yta-minitl { border-bottom: 0; background: none; }
+#yta-panel[data-style="neumorphism"] .yta-mtltrack {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--neu-base);
+  box-shadow: var(--sh-sm-in);
+}
+
+/* ---- Extruded Clay Cards -> Expand on Hover -> Sink Into Surface (Inset) on Active! ---- */
+#yta-panel[data-style="neumorphism"] .yta-body { padding: 14px 18px 18px; }
+#yta-panel[data-style="neumorphism"] .yta-chips { gap: 13px; }
+#yta-panel[data-style="neumorphism"] .yta-hero,
+#yta-panel[data-style="neumorphism"] .yta-chipq,
+#yta-panel[data-style="neumorphism"] .yta-acard,
+#yta-panel[data-style="neumorphism"] .yta-bubble.bot,
+#yta-panel[data-style="neumorphism"] .yta-grp,
+#yta-panel[data-style="neumorphism"] .yta-gcard {
+  border-radius: 20px;
+  background: var(--neu-base);
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--sh-raise);
+  transition: box-shadow 140ms ease-in-out, color 140ms ease;
+}
+#yta-panel[data-style="neumorphism"] .yta-chipq:hover,
+#yta-panel[data-style="neumorphism"] .yta-gcard:hover {
+  box-shadow: var(--sh-hover);
+  transform: none;
+  background: var(--neu-base);
+  border-color: var(--neu-edge);
+}
+#yta-panel[data-style="neumorphism"] .yta-chipq:active,
+#yta-panel[data-style="neumorphism"] .yta-grp.open,
+#yta-panel[data-style="neumorphism"] .yta-gcard.active,
+#yta-panel[data-style="neumorphism"] .yta-gcard:active {
+  box-shadow: var(--sh-in);
+  transform: none;
+  color: var(--accent);
+}
+#yta-panel[data-style="neumorphism"] .yta-err {
+  background: var(--neu-base);
+  box-shadow: var(--sh-in);
+  border-radius: 16px;
+}
+
+/* ---- Tactile Clay Buttons, Pills & Recessed Inputs ---- */
+#yta-panel[data-style="neumorphism"] .yta-herobtn,
+#yta-panel[data-style="neumorphism"] .yta-primary {
+  border-radius: 14px;
+  transition: box-shadow 140ms ease-in-out, color 140ms ease;
+}
+#yta-panel[data-style="neumorphism"] .yta-herobtn:not(.pri),
+#yta-panel[data-style="neumorphism"] .yta-primary.ghost,
+#yta-panel[data-style="neumorphism"] .yta-wide:not(.primary) {
+  background: var(--neu-base);
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--sh-sm);
+  color: var(--fg);
+}
+#yta-panel[data-style="neumorphism"] .yta-herobtn:not(.pri):hover,
+#yta-panel[data-style="neumorphism"] .yta-primary.ghost:hover { box-shadow: var(--sh-raise); transform: none; }
+#yta-panel[data-style="neumorphism"] .yta-herobtn:not(.pri):active,
+#yta-panel[data-style="neumorphism"] .yta-primary.ghost:active,
+#yta-panel[data-style="neumorphism"] .yta-wide.on { box-shadow: var(--sh-sm-in); color: var(--accent); }
+#yta-panel[data-style="neumorphism"] .yta-herobtn.pri,
+#yta-panel[data-style="neumorphism"] .yta-primary:not(.ghost) {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: var(--sh-sm);
+}
+
+#yta-panel[data-style="neumorphism"] .yta-cprow { padding: 10px 6px 12px; margin: -6px -6px 0; }
+#yta-panel[data-style="neumorphism"] .yta-cppill {
+  border-radius: 999px;
+  background: var(--neu-base);
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--sh-sm);
+  color: var(--fg);
+}
+#yta-panel[data-style="neumorphism"] .yta-cppill:hover { box-shadow: var(--sh-raise); color: var(--accent); }
+#yta-panel[data-style="neumorphism"] .yta-cppill:active { box-shadow: var(--sh-sm-in); }
+
+/* Inputs & Tracks: ALWAYS recessed (inset) into the clay surface! */
+#yta-panel[data-style="neumorphism"] .yta-foot { border-top: 0; }
+#yta-panel[data-style="neumorphism"] .yta-compbox,
+#yta-panel[data-style="neumorphism"] .yta-lrcform input,
+#yta-panel[data-style="neumorphism"] .yta-tsbox,
+#yta-panel[data-style="neumorphism"] .yta-cpin,
+#yta-panel[data-style="neumorphism"] .yta-styleta {
+  border-color: transparent;
+  background: var(--neu-base);
+  box-shadow: var(--sh-in);
+  border-radius: 18px;
+}
+#yta-panel[data-style="neumorphism"] .yta-pillbtn,
+#yta-panel[data-style="neumorphism"] .yta-msel-mini,
+#yta-panel[data-style="neumorphism"] .yta-cib {
+  border: 1px solid var(--neu-edge);
+  background: var(--neu-base);
+  box-shadow: var(--sh-sm);
+}
+#yta-panel[data-style="neumorphism"] .yta-cib { border-radius: 50%; }
+#yta-panel[data-style="neumorphism"] .yta-pillbtn,
+#yta-panel[data-style="neumorphism"] .yta-msel-mini { border-radius: 999px; }
+#yta-panel[data-style="neumorphism"] .yta-pillbtn.on,
+#yta-panel[data-style="neumorphism"] .yta-pillbtn:active,
+#yta-panel[data-style="neumorphism"] .yta-cib.on,
+#yta-panel[data-style="neumorphism"] .yta-cib:active {
+  box-shadow: var(--sh-sm-in);
+  color: var(--accent);
+}
+#yta-panel[data-style="neumorphism"] .yta-compbox .yta-send {
+  border-radius: 50%;
+  width: 32px; height: 32px;
+  box-shadow: var(--sh-sm);
+}
+
+/* ---- Sculpted Toggles: Recessed Pill Trough + Raised Spherical Knob + Glowing LED Dot! ---- */
+#yta-panel[data-style="neumorphism"] .yta-switch {
+  background: var(--neu-base);
+  border: 0;
+  box-shadow: var(--sh-sm-in);
+}
+#yta-panel[data-style="neumorphism"] .yta-switch .yta-knob {
+  background: var(--neu-base);
+  box-shadow: 2px 2px 5px var(--neu-dark), -2px -2px 5px var(--neu-light);
+  display: grid;
+  place-items: center;
+}
+#yta-panel[data-style="neumorphism"] .yta-switch.on {
+  background: var(--neu-base);
+  box-shadow: var(--sh-sm-in);
+}
+#yta-panel[data-style="neumorphism"] .yta-switch.on .yta-knob::after {
+  content: "";
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+/* ---- Clay Recessed Scrollbar Track + Raised Thumb ---- */
+#yta-panel[data-style="neumorphism"] .yta-body,
+#yta-panel[data-style="neumorphism"] .yta-sheetbody,
+#yta-panel[data-style="neumorphism"] .yta-libbody {
+  scrollbar-width: auto;
+}
+#yta-panel[data-style="neumorphism"] ::-webkit-scrollbar { width: 8px; height: 8px; }
+#yta-panel[data-style="neumorphism"] ::-webkit-scrollbar-track {
+  background: var(--neu-base);
+  box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);
+  border-radius: 999px;
+}
+#yta-panel[data-style="neumorphism"] ::-webkit-scrollbar-thumb {
+  background: var(--neu-base);
+  border: 1px solid var(--neu-edge);
+  box-shadow: 2px 2px 4px var(--neu-dark), -2px -2px 4px var(--neu-light);
+  border-radius: 999px;
+}
+
+/* Reduced-effects accessible fallback */
+#yta-panel[data-style="neumorphism"][data-effects="reduced"] .yta-hero,
+#yta-panel[data-style="neumorphism"][data-effects="reduced"] .yta-chipq,
+#yta-panel[data-style="neumorphism"][data-effects="reduced"] .yta-acard,
+#yta-panel[data-style="neumorphism"][data-effects="reduced"] .yta-compbox,
+#yta-panel[data-style="neumorphism"][data-effects="reduced"] .yta-grp {
+  box-shadow: none !important;
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent) !important;
+}

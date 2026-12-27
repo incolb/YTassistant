@@ -1,0 +1,227 @@
+/* ==========================================================================
+   D11 — CAD ENGINEERING (AutoCAD / Rhino 3D / SolidWorks Technical Workbench)
+   src/styles/themes/d11-cad.css
+   20px x 20px coordinate viewport grid, 2px tight radius, 1px property-tree
+   guide lines, 60ms linear snap, 4px x 4px solid corner selection vertices!
+   ========================================================================== */
+
+/* ---- Dark Mode (Graphite CAD Workbench) ---- */
+#yta-panel[data-style="cad-engineering"],
+#yta-panel[data-style="cad-engineering"][data-mode="dark"] {
+  --rail-w: 108px;
+  --bg: #1A1D22;
+  --cad-panel: #21252B;
+  --cad-head: #14171C;
+  --cad-grid: rgba(226, 232, 240, 0.055);
+  --cad-axis: rgba(0, 210, 255, 0.16);
+  --cad-orange: #FF9F1C;
+  --surface: #21252B;
+  --fg: #E2E8F0;
+  --muted: #8E9AAB;
+  --line: #323842;
+  --accent: #00D2FF;
+  --on-accent: #071921;
+  --accent-fg: #071921;
+  --link: #38DCFF;
+  --chip: rgba(0, 210, 255, 0.14);
+  --chip-fg: #66E3FF;
+  --err-bg: rgba(255, 159, 28, 0.14);
+  --err-fg: #FFB347;
+  --r: 2px; --rb: 2px; --rc: 2px; --rchip: 2px; --padx: 10px; --row-h: 28px;
+  --ff: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  background: #1A1D22;
+  border: 1px solid #323842;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+
+/* ---- Light Mode (Technical Gray CAD Sheet) ---- */
+#yta-panel[data-style="cad-engineering"][data-mode="light"] {
+  --bg: #E9ECEF;
+  --cad-panel: #F4F6F8;
+  --cad-head: #DDE2E7;
+  --cad-grid: rgba(30, 41, 59, 0.065);
+  --cad-axis: rgba(0, 102, 204, 0.16);
+  --cad-orange: #D97706;
+  --surface: #F4F6F8;
+  --fg: #1E293B;
+  --muted: #526071;
+  --line: #C6CDD5;
+  --accent: #0066CC;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #0055AA;
+  --chip: rgba(0, 102, 204, 0.11);
+  --chip-fg: #0055AA;
+  --err-bg: rgba(217, 119, 6, 0.12);
+  --err-fg: #B45309;
+  background: #E9ECEF;
+  border: 1px solid #B0B8C2;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);
+}
+
+#yta-panel[data-style="cad-engineering"]::after { display: none !important; }
+
+/* Ultra-tight 2px radius across CAD workbench */
+#yta-panel[data-style="cad-engineering"],
+#yta-panel[data-style="cad-engineering"] .yta-hero,
+#yta-panel[data-style="cad-engineering"] .yta-chipq,
+#yta-panel[data-style="cad-engineering"] .yta-acard,
+#yta-panel[data-style="cad-engineering"] .yta-compbox,
+#yta-panel[data-style="cad-engineering"] .yta-herobtn,
+#yta-panel[data-style="cad-engineering"] .yta-primary,
+#yta-panel[data-style="cad-engineering"] .yta-cppill,
+#yta-panel[data-style="cad-engineering"] .yta-pillbtn,
+#yta-panel[data-style="cad-engineering"] .yta-msel-mini,
+#yta-panel[data-style="cad-engineering"] .yta-send,
+#yta-panel[data-style="cad-engineering"] .yta-grp,
+#yta-panel[data-style="cad-engineering"] .yta-gcard,
+#yta-panel[data-style="cad-engineering"] .yta-switch,
+#yta-panel[data-style="cad-engineering"] .yta-switch .yta-knob {
+  border-radius: 2px;
+}
+
+/* ---- Compact CAD Header + Bottom Coordinate Breadcrumb Strip ---- */
+#yta-panel[data-style="cad-engineering"] .yta-head {
+  background: var(--cad-head);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 10px;
+}
+#yta-panel[data-style="cad-engineering"] .yta-head .yta-ib { width: 26px; height: 26px; border-radius: 2px; }
+#yta-panel[data-style="cad-engineering"] .yta-title > span:nth-child(2) {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+#yta-panel[data-style="cad-engineering"] .yta-chromebar {
+  grid-area: footbar;
+  display: flex;
+  background: var(--cad-head);
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-family: var(--mono-ff);
+  font-variant-numeric: tabular-nums;
+}
+#yta-panel[data-style="cad-engineering"] .yta-cbmid {
+  display: inline;
+  color: var(--cad-orange);
+}
+
+/* ---- Left Property-Tree Outliner with 1px Solid Vertical Indentation Guides ---- */
+#yta-panel[data-style="cad-engineering"] .yta-tabrow {
+  background: var(--cad-head);
+  border-right: 1px solid var(--line);
+  padding: 8px 6px;
+}
+#yta-panel[data-style="cad-engineering"] .yta-tabs {
+  position: relative;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+  gap: 3px;
+}
+#yta-panel[data-style="cad-engineering"] .yta-tabs button {
+  position: relative;
+  justify-content: flex-start;
+  height: 27px;
+  padding: 4px 6px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  font: 600 11px/1 var(--mono-ff);
+  color: var(--muted);
+  transition: border-color 60ms linear, background-color 60ms linear, color 60ms linear;
+}
+#yta-panel[data-style="cad-engineering"] .yta-tabs button::before {
+  content: "";
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  width: 9px;
+  height: 1px;
+  background: var(--line);
+}
+#yta-panel[data-style="cad-engineering"] .yta-tabs button:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+#yta-panel[data-style="cad-engineering"] .yta-tabs button.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
+/* ---- 20px x 20px Coordinate Crosshair Viewport Grid ---- */
+#yta-panel[data-style="cad-engineering"] .yta-body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, var(--cad-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cad-grid) 1px, transparent 1px),
+    linear-gradient(to right, var(--cad-axis) 1px, transparent 1px);
+  background-size: 20px 20px, 20px 20px, 100px 100px;
+}
+
+/* ---- CAD Cards + 4px x 4px Solid Corner Control-Point Selection Vertices! ---- */
+#yta-panel[data-style="cad-engineering"] .yta-hero,
+#yta-panel[data-style="cad-engineering"] .yta-chipq,
+#yta-panel[data-style="cad-engineering"] .yta-acard,
+#yta-panel[data-style="cad-engineering"] .yta-gcard {
+  position: relative;
+  background-color: var(--cad-panel);
+  border: 1px solid var(--line);
+  transition: border-color 60ms linear, background-color 60ms linear;
+}
+#yta-panel[data-style="cad-engineering"] .yta-hero,
+#yta-panel[data-style="cad-engineering"] .yta-acard {
+  border-left: 2px solid var(--accent);
+}
+/* Crisp 1px selection bounding box + 4px x 4px solid corner vertices on hover & active hero! */
+#yta-panel[data-style="cad-engineering"] .yta-hero,
+#yta-panel[data-style="cad-engineering"] .yta-chipq:hover,
+#yta-panel[data-style="cad-engineering"] .yta-acard:hover,
+#yta-panel[data-style="cad-engineering"] .yta-gcard:hover,
+#yta-panel[data-style="cad-engineering"] .yta-gcard.active {
+  border-color: var(--accent);
+  transform: none;
+  background-image:
+    linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent));
+  background-size: 4px 4px, 4px 4px, 4px 4px, 4px 4px;
+  background-position: top left, top right, bottom left, bottom right;
+  background-repeat: no-repeat;
+}
+#yta-panel[data-style="cad-engineering"] .yta-chidx,
+#yta-panel[data-style="cad-engineering"] .yta-mval,
+#yta-panel[data-style="cad-engineering"] .yta-herosrc,
+#yta-panel[data-style="cad-engineering"] .yta-mtltime {
+  font-family: var(--mono-ff);
+  font-variant-numeric: tabular-nums;
+}
+#yta-panel[data-style="cad-engineering"] .yta-herosrc { color: var(--cad-orange); }
+
+/* Compact 26px–28px technical controls */
+#yta-panel[data-style="cad-engineering"] .yta-herobtn {
+  height: 27px;
+  padding: 0 9px;
+  font-size: 11px;
+  transition: border-color 60ms linear;
+}
+#yta-panel[data-style="cad-engineering"] .yta-herobtn.pri,
+#yta-panel[data-style="cad-engineering"] .yta-primary:not(.ghost),
+#yta-panel[data-style="cad-engineering"] .yta-send.ready,
+#yta-panel[data-style="cad-engineering"] .yta-bubble.user {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+#yta-panel[data-style="cad-engineering"] .yta-compbox {
+  background: var(--cad-panel);
+  border: 1px solid var(--line);
+}
+#yta-panel[data-style="cad-engineering"] .yta-compbox:focus-within {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+#yta-panel[data-style="cad-engineering"] .yta-sheet,
+#yta-panel[data-style="cad-engineering"] .yta-lib {
+  background: var(--bg);
+}

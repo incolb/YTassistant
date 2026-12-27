@@ -1,0 +1,271 @@
+/* ==========================================================================
+   D10 — SPATIAL GLASS (Apple visionOS Volumetric Glass + Floating Capsule Dock)
+   src/styles/themes/d10-spatial.css
+   44px blur saturate(200%), intense 1.5px top/left specular rim + bottom
+   refraction, 26px squircle window, 18px inner cards, 999px buttons & detached
+   floating bottom capsule dock, Gaze-inspired hover sheen + scale(1.025)!
+   ========================================================================== */
+
+/* ---- Dark Mode (Signature visionOS Volumetric Spatial Glass) ---- */
+#yta-panel[data-style="spatial-glass"],
+#yta-panel[data-style="spatial-glass"][data-mode="dark"] {
+  --bg: rgba(128, 128, 136, 0.28);
+  --sp-glass: rgba(128, 128, 136, 0.28);
+  --sp-card: rgba(255, 255, 255, 0.12);
+  --sp-elev: rgba(255, 255, 255, 0.16);
+  --sp-dock: rgba(255, 255, 255, 0.16);
+  --sp-gaze: rgba(255, 255, 255, 0.28);
+  --sp-rim-hi: rgba(255, 255, 255, 0.58);
+  --sp-rim-lo: rgba(0, 0, 0, 0.28);
+  --surface: rgba(255, 255, 255, 0.12);
+  --fg: #FFFFFF;
+  --muted: rgba(255, 255, 255, 0.68);
+  --line: rgba(255, 255, 255, 0.24);
+  --accent: #FFFFFF;
+  --on-accent: #1C1C1E;
+  --accent-fg: #1C1C1E;
+  --link: #FFFFFF;
+  --chip: rgba(255, 255, 255, 0.18);
+  --chip-fg: #FFFFFF;
+  --err-bg: rgba(255, 69, 58, 0.22);
+  --err-fg: #FFD2CF;
+  --r: 26px; --rb: 18px; --rc: 999px; --rchip: 999px; --padx: 18px; --row-h: 42px;
+  --ff: -apple-system, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  background:
+    linear-gradient(160deg, rgba(160, 170, 190, 0.24) 0%, rgba(128, 128, 136, 0.28) 55%, rgba(62, 68, 82, 0.42) 100%),
+    rgba(28, 32, 42, 0.52);
+  -webkit-backdrop-filter: blur(44px) saturate(200%);
+  backdrop-filter: blur(44px) saturate(200%);
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    0 28px 56px rgba(0, 0, 0, 0.38),
+    inset 0 1.5px 1px var(--sp-rim-hi),
+    inset 0 -1px 1px var(--sp-rim-lo);
+}
+
+/* ---- Light Mode (visionOS Daylight Volumetric Glass) ---- */
+#yta-panel[data-style="spatial-glass"][data-mode="light"] {
+  --bg: rgba(240, 240, 245, 0.56);
+  --sp-glass: rgba(240, 240, 245, 0.56);
+  --sp-card: rgba(255, 255, 255, 0.58);
+  --sp-elev: rgba(255, 255, 255, 0.75);
+  --sp-dock: rgba(255, 255, 255, 0.68);
+  --sp-gaze: rgba(255, 255, 255, 0.72);
+  --sp-rim-hi: rgba(255, 255, 255, 0.92);
+  --sp-rim-lo: rgba(0, 0, 0, 0.14);
+  --surface: rgba(255, 255, 255, 0.58);
+  --fg: #1C1C1E;
+  --muted: rgba(28, 28, 30, 0.65);
+  --line: rgba(28, 28, 30, 0.13);
+  --accent: #1C1C1E;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #007AFF;
+  --chip: rgba(28, 28, 30, 0.1);
+  --chip-fg: #1C1C1E;
+  --err-bg: rgba(255, 59, 48, 0.12);
+  --err-fg: #C71F16;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.68) 0%, rgba(240, 240, 245, 0.56) 100%);
+  -webkit-backdrop-filter: blur(44px) saturate(200%);
+  backdrop-filter: blur(44px) saturate(200%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 28px 56px rgba(15, 23, 42, 0.18),
+    inset 0 1.5px 1px var(--sp-rim-hi),
+    inset 0 -1px 1px var(--sp-rim-lo);
+}
+
+#yta-panel[data-style="spatial-glass"]::after { display: none !important; }
+
+/* Soft diffused volumetric backdrop tint orbs inside visionOS window */
+#yta-panel[data-style="spatial-glass"] .yta-ambient { display: block; }
+#yta-panel[data-style="spatial-glass"] .yta-ambient .o1 {
+  width: 240px; height: 240px; top: -40px; left: 10%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.42), rgba(147, 197, 253, 0.22), transparent 72%);
+  opacity: 0.34;
+}
+#yta-panel[data-style="spatial-glass"] .yta-ambient .o2 {
+  width: 220px; height: 220px; bottom: -30px; right: 4%;
+  background: radial-gradient(circle, rgba(196, 181, 253, 0.34), rgba(96, 165, 250, 0.18), transparent 72%);
+  opacity: 0.28;
+}
+#yta-panel[data-style="spatial-glass"] .yta-ambient .o3 { display: none; }
+
+/* ---- Spatial Topology: Header -> Timeline -> Main -> Detached Floating Bottom Capsule Dock! ---- */
+#yta-panel[data-style="spatial-glass"] .yta-head {
+  order: 1;
+  padding: 14px 14px 6px 20px;
+}
+#yta-panel[data-style="spatial-glass"] .yta-title { font-weight: 600; letter-spacing: -0.015em; }
+#yta-panel[data-style="spatial-glass"] .yta-minitl {
+  order: 2;
+  border-bottom: 0;
+  background: none;
+}
+#yta-panel[data-style="spatial-glass"] .yta-main { order: 3; }
+
+/* Floating Bottom Spatial Capsule Dock (999px) */
+#yta-panel[data-style="spatial-glass"] .yta-tabrow {
+  order: 5;
+  margin: 4px auto 12px;
+  padding: 4px 6px;
+  width: calc(100% - 26px);
+  border-radius: 999px;
+  background: var(--sp-dock);
+  -webkit-backdrop-filter: blur(44px) saturate(200%);
+  backdrop-filter: blur(44px) saturate(200%);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.26),
+    inset 0 1.5px 1px var(--sp-rim-hi),
+    inset 0 -1px 1px var(--sp-rim-lo);
+}
+#yta-panel[data-style="spatial-glass"] .yta-tabs {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 999px;
+}
+#yta-panel[data-style="spatial-glass"] .yta-tabs button {
+  border-radius: 999px;
+  font-weight: 500;
+  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), color 200ms ease;
+}
+#yta-panel[data-style="spatial-glass"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="spatial-glass"] .yta-tabs:not(.has-thumb) button.on {
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+#yta-panel[data-style="spatial-glass"] .yta-tabs button.on {
+  color: var(--on-accent);
+  font-weight: 600;
+}
+#yta-panel[data-style="spatial-glass"] .yta-gear2,
+#yta-panel[data-style="spatial-glass"] .yta-head .yta-ib {
+  border-radius: 999px;
+  background: var(--sp-card);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0.5px var(--sp-rim-hi);
+  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 220ms ease;
+}
+#yta-panel[data-style="spatial-glass"] .yta-gear2:hover,
+#yta-panel[data-style="spatial-glass"] .yta-head .yta-ib:hover {
+  transform: scale(1.06);
+  background: var(--sp-elev);
+}
+
+/* ---- 18px Inner Volumetric Cards + Gaze-Inspired Hover Sheen & scale(1.025) Lift! ---- */
+#yta-panel[data-style="spatial-glass"] .yta-hero,
+#yta-panel[data-style="spatial-glass"] .yta-chipq,
+#yta-panel[data-style="spatial-glass"] .yta-acard,
+#yta-panel[data-style="spatial-glass"] .yta-compbox,
+#yta-panel[data-style="spatial-glass"] .yta-grp,
+#yta-panel[data-style="spatial-glass"] .yta-gcard {
+  position: relative;
+  border-radius: 18px;
+  background: var(--sp-card);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1.5px 1px var(--sp-rim-hi),
+    inset 0 -1px 1px var(--sp-rim-lo),
+    0 10px 28px rgba(0, 0, 0, 0.14);
+  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 260ms ease, box-shadow 260ms ease;
+}
+#yta-panel[data-style="spatial-glass"] .yta-hero::after,
+#yta-panel[data-style="spatial-glass"] .yta-chipq::after,
+#yta-panel[data-style="spatial-glass"] .yta-acard::after,
+#yta-panel[data-style="spatial-glass"] .yta-gcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--mouse-x) var(--mouse-y), var(--sp-gaze), transparent 65%);
+  transition: opacity 260ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+#yta-panel[data-style="spatial-glass"] .yta-hero.yta-lit::after,
+#yta-panel[data-style="spatial-glass"] .yta-chipq:hover::after,
+#yta-panel[data-style="spatial-glass"] .yta-chipq.yta-lit::after,
+#yta-panel[data-style="spatial-glass"] .yta-acard.yta-lit::after,
+#yta-panel[data-style="spatial-glass"] .yta-gcard:hover::after {
+  opacity: 1;
+}
+#yta-panel[data-style="spatial-glass"] .yta-chipq:hover,
+#yta-panel[data-style="spatial-glass"] .yta-acard:hover,
+#yta-panel[data-style="spatial-glass"] .yta-gcard:hover {
+  background: var(--sp-elev);
+  transform: scale(1.025);
+  box-shadow:
+    inset 0 1.5px 1px var(--sp-rim-hi),
+    inset 0 -1px 1px var(--sp-rim-lo),
+    0 18px 36px rgba(0, 0, 0, 0.24);
+}
+
+/* ---- 999px Spatial Pill Buttons, Controls & Detached Composer ---- */
+#yta-panel[data-style="spatial-glass"] .yta-herobtn,
+#yta-panel[data-style="spatial-glass"] .yta-primary,
+#yta-panel[data-style="spatial-glass"] .yta-cppill,
+#yta-panel[data-style="spatial-glass"] .yta-pillbtn,
+#yta-panel[data-style="spatial-glass"] .yta-msel-mini,
+#yta-panel[data-style="spatial-glass"] .yta-send,
+#yta-panel[data-style="spatial-glass"] .yta-cib {
+  border-radius: 999px;
+  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 240ms ease;
+}
+#yta-panel[data-style="spatial-glass"] .yta-herobtn:hover,
+#yta-panel[data-style="spatial-glass"] .yta-primary:hover {
+  transform: scale(1.025);
+}
+#yta-panel[data-style="spatial-glass"] .yta-herobtn:not(.pri),
+#yta-panel[data-style="spatial-glass"] .yta-cppill,
+#yta-panel[data-style="spatial-glass"] .yta-pillbtn,
+#yta-panel[data-style="spatial-glass"] .yta-msel-mini {
+  background: var(--sp-card);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0.5px var(--sp-rim-hi);
+  color: var(--fg);
+}
+#yta-panel[data-style="spatial-glass"] .yta-herobtn.pri,
+#yta-panel[data-style="spatial-glass"] .yta-primary:not(.ghost),
+#yta-panel[data-style="spatial-glass"] .yta-send.ready,
+#yta-panel[data-style="spatial-glass"] .yta-bubble.user {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  border: 1px solid transparent;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+#yta-panel[data-style="spatial-glass"] .yta-foot {
+  border-top: 0;
+  padding-bottom: 4px !important;
+}
+#yta-panel[data-style="spatial-glass"] .yta-sheet,
+#yta-panel[data-style="spatial-glass"] .yta-lib {
+  background: rgba(24, 28, 38, 0.9);
+  -webkit-backdrop-filter: blur(44px) saturate(200%);
+  backdrop-filter: blur(44px) saturate(200%);
+}
+#yta-panel[data-style="spatial-glass"][data-mode="light"] .yta-sheet,
+#yta-panel[data-style="spatial-glass"][data-mode="light"] .yta-lib {
+  background: rgba(240, 240, 245, 0.92);
+}
+#yta-panel[data-style="spatial-glass"][data-effects="reduced"] {
+  background: #1C2029 !important;
+  --sp-card: #272D39;
+  --sp-elev: #313847;
+  --sp-dock: #272D39;
+}
+#yta-panel[data-style="spatial-glass"][data-mode="light"][data-effects="reduced"] {
+  background: #ECEEF2 !important;
+  --sp-card: #FFFFFF;
+  --sp-elev: #FFFFFF;
+  --sp-dock: #FFFFFF;
+}

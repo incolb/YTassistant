@@ -3097,11 +3097,11 @@
     const mName = (quickModelInfo.quickModel || quickModelInfo.mainModel || "gemini").replace(/^gemini-/, "g");
     const tabLbl = tab.toUpperCase();
     const mediaTag = isMusicVid ? "AUDIO/SONG" : "VIDEO";
-    if (st === "futuristic-hud") { cbTxt.textContent = `SYS // ${mediaTag} · ${tabLbl}`; cbMid.textContent = "LINK OK"; cbRight.textContent = `${mName}`; }
+    if (st === "futuristic-hud") { cbTxt.textContent = `SYS.05 // ACTIVE · ${mediaTag}`; cbMid.textContent = tabLbl; cbRight.textContent = `${mName}`; }
     else if (st === "industrial") { cbTxt.textContent = `RUN · UNIT YT-06 // ${mediaTag}`; cbMid.textContent = "CH-01"; cbRight.textContent = `v${VERSION}`; }
-    else if (st === "cad-engineering") { cbTxt.textContent = `ROOT ▸ ${mediaTag} ▸ ${tabLbl}`; cbMid.textContent = "SCALE 1:1"; cbRight.textContent = `NODE: ${getVideoId() || "---"}`; }
-    else if (st === "scientific-telemetry") { cbTxt.textContent = `TELEMETRY · ${mediaTag}`; cbMid.textContent = mName; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
-    else if (st === "blueprint") { cbTxt.textContent = `DWG NO: YT-${VERSION.replace(/\./g, "")}`; cbMid.textContent = `SHEET 01/01 · REV ${VERSION.slice(0, 3)}`; cbRight.textContent = `SCALE 1:1 · ${tabLbl}`; }
+    else if (st === "cad-engineering") { cbTxt.textContent = `CAD // X:0.00 Y:0.00 · ${tabLbl}`; cbMid.textContent = "SCALE 1:1"; cbRight.textContent = `NODE: ${getVideoId() || "---"}`; }
+    else if (st === "scientific-telemetry") { cbTxt.textContent = `LIVE · 42ms · ${mediaTag}`; cbMid.textContent = mName; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
+    else if (st === "blueprint") { cbTxt.textContent = `DWG-14 // SCALE 1:1`; cbMid.textContent = `SHEET 01/01 · REV ${VERSION.slice(0, 3)}`; cbRight.textContent = `${mediaTag} · ${tabLbl}`; }
   }
 
   const tabsBox = el("div", "yta-tabs");
@@ -3316,23 +3316,18 @@
   libDrawer.append(libHead, libBody);
   // overflow:hidden faqat clip da: podsvetka (tashqi yorug'lik) panelning o'zida kesilmaydi
   const clip = el("div", "yta-clip");
+  const ambientBg = el("div", "yta-ambient");
+  ambientBg.setAttribute("aria-hidden", "true");
+  ambientBg.append(el("i", "yta-orb o1"), el("i", "yta-orb o2"), el("i", "yta-orb o3"));
+  const noiseBg = el("div", "yta-noise");
+  noiseBg.setAttribute("aria-hidden", "true");
   const selPop = el("button", "yta-selpop");
   selPop.append(icon("sparkles", 13), el("span", null, ""));
-  clip.append(chromeBar, head, tabRow, miniTl, mainWrap, studioBar, selPop, scrim, sheet, libDrawer, cmdOv);
-  // Kursor bo'yicha jonli yorug'lik refraksiyasi (Spatial Glass / Glassmorphism / Fluent Reveal / Aurora)
-  let mxRaf = 0, lastMx = 0, lastMy = 0;
-  panel.addEventListener("pointermove", (e) => {
-    if (effectsMode === "reduced" || motionMode === "reduced") return;
-    lastMx = e.clientX; lastMy = e.clientY;
-    if (mxRaf) return;
-    mxRaf = requestAnimationFrame(() => {
-      mxRaf = 0;
-      const r = panel.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      panel.style.setProperty("--mx", clamp(((lastMx - r.left) / r.width) * 100, 0, 100).toFixed(1) + "%");
-      panel.style.setProperty("--my", clamp(((lastMy - r.top) / r.height) * 100, 0, 100).toFixed(1) + "%");
-    });
-  }, { passive: true });
+  clip.append(ambientBg, noiseBg, chromeBar, head, tabRow, miniTl, mainWrap, studioBar, selPop, scrim, sheet, libDrawer, cmdOv);
+  // Pointer-tracking specular engine (rAF-throttled, faqat dinamik yorug'lik uslublarida ishlaydi: D01/D08/D09/D10/D15)
+  if (window.__YTA_POINTER_TRACKER && typeof window.__YTA_POINTER_TRACKER.attachThemePointerTracker === "function") {
+    window.__YTA_POINTER_TRACKER.attachThemePointerTracker(panel);
+  }
   const grip = el("div", "yta-grip");
   grip.append(icon("grip", 16));
   const sizeBadge = el("div", "yta-sizebadge");
@@ -3809,7 +3804,9 @@
     const ico = iconHex(iconColor);
     [btn, panel, hud, toast, capOverlay].filter(Boolean).forEach((n) => {
       n.dataset.theme = th;
+      n.dataset.mode = th;
       n.dataset.style = stId;
+      n.dataset.themeCode = (preset.code || "D09").toLowerCase();
       n.dataset.effects = effectsMode;
       n.dataset.motion = effMot;
       n.dataset.anim = effMot === "reduced" ? "off" : (anim ? animLevel : "off");
@@ -3827,10 +3824,17 @@
     });
     panel.dataset.fs = fontSize;
     const f = FONTS[fontFamily] || FONTS.sans;
-    panel.style.setProperty("--ff", f.stack);
-    if (hud) hud.style.setProperty("--ff", f.stack);
-    if (toast) toast.style.setProperty("--ff", f.stack);
-    if (capOverlay) capOverlay.style.setProperty("--ff", f.stack);
+    if (fontFamily && fontFamily !== "sans") {
+      panel.style.setProperty("--ff", f.stack);
+      if (hud) hud.style.setProperty("--ff", f.stack);
+      if (toast) toast.style.setProperty("--ff", f.stack);
+      if (capOverlay) capOverlay.style.setProperty("--ff", f.stack);
+    } else {
+      panel.style.removeProperty("--ff");
+      if (hud) hud.style.removeProperty("--ff");
+      if (toast) toast.style.removeProperty("--ff");
+      if (capOverlay) capOverlay.style.removeProperty("--ff");
+    }
     if (f.web) ensureWebFont(fontFamily);
     applyGlow();
     if (hud) applyHudLook();

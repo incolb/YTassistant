@@ -1,0 +1,338 @@
+/* ==========================================================================
+   D07 — MONOCHROME UI (Stark Swiss International Style x Raw Neo-Brutalism)
+   src/styles/themes/d07-monochrome.css
+   STRICT 0px radius EVERYWHERE, 0ms instant snap, 2px solid binary borders,
+   hard 4px offset shadows, pure #FFFFFF / #000000 contrast, [ON]/[OFF] switches!
+   ========================================================================== */
+
+/* ---- Dark Mode (Pure Inverted Brutalist — #000000 Canvas / #FFFFFF Ink) ---- */
+#yta-panel[data-style="monochrome"],
+#yta-panel[data-style="monochrome"][data-mode="dark"] {
+  --mono-canvas: #000000;
+  --mono-ink: #FFFFFF;
+  --bg: #000000;
+  --surface: #000000;
+  --fg: #FFFFFF;
+  --muted: #FFFFFF;
+  --line: #FFFFFF;
+  --accent: #FFFFFF;
+  --on-accent: #000000;
+  --accent-fg: #000000;
+  --link: #FFFFFF;
+  --chip: #000000;
+  --chip-fg: #FFFFFF;
+  --err-bg: #FFFFFF;
+  --err-fg: #000000;
+  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 14px; --row-h: 38px;
+  --ff: "Helvetica Neue", "Inter", Arial, sans-serif;
+  background: #000000;
+  border: 2px solid #FFFFFF;
+  box-shadow: 6px 6px 0px #FFFFFF;
+}
+
+/* ---- Light Mode (Pure Swiss Print — #FFFFFF Canvas / #000000 Ink) ---- */
+#yta-panel[data-style="monochrome"][data-mode="light"] {
+  --mono-canvas: #FFFFFF;
+  --mono-ink: #000000;
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --fg: #000000;
+  --muted: #000000;
+  --line: #000000;
+  --accent: #000000;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #000000;
+  --chip: #FFFFFF;
+  --chip-fg: #000000;
+  --err-bg: #000000;
+  --err-fg: #FFFFFF;
+  background: #FFFFFF;
+  border: 2px solid #000000;
+  box-shadow: 6px 6px 0px #000000;
+}
+
+/* STRICT PROHIBITIONS: 0px radius EVERYWHERE, 0ms instant transitions, ZERO blur/glow/gradients */
+#yta-panel[data-style="monochrome"]::before,
+#yta-panel[data-style="monochrome"]::after {
+  display: none !important;
+  box-shadow: none !important;
+}
+#yta-panel[data-style="monochrome"],
+#yta-panel[data-style="monochrome"] *,
+#yta-panel[data-style="monochrome"] *::before,
+#yta-panel[data-style="monochrome"] *::after {
+  border-radius: 0px !important;
+  transition: none !important;
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ---- Stark Inverted Brutalist Masthead ---- */
+#yta-panel[data-style="monochrome"] .yta-head {
+  background: var(--mono-ink);
+  color: var(--mono-canvas);
+  border-bottom: 2px solid var(--mono-ink);
+  padding: 11px 12px 11px 14px;
+}
+#yta-panel[data-style="monochrome"] .yta-head .yta-ib,
+#yta-panel[data-style="monochrome"] .yta-head .yta-ver {
+  color: var(--mono-canvas);
+}
+#yta-panel[data-style="monochrome"] .yta-head .yta-ib:hover {
+  background: var(--mono-canvas);
+  color: var(--mono-ink);
+  outline: 2px solid var(--mono-canvas);
+}
+#yta-panel[data-style="monochrome"] .yta-title > span:nth-child(2) {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 900;
+  font-size: 14px;
+}
+
+/* ---- Exposed Structural Grid Navigation ---- */
+#yta-panel[data-style="monochrome"] .yta-tabrow {
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border-bottom: 2px solid var(--mono-ink);
+  background: var(--mono-canvas);
+}
+#yta-panel[data-style="monochrome"] .yta-tabs {
+  background: var(--mono-canvas);
+  padding: 0;
+  gap: 0;
+  box-shadow: none;
+}
+#yta-panel[data-style="monochrome"] .yta-tabs .yta-thumb { display: none !important; }
+#yta-panel[data-style="monochrome"] .yta-tabs button {
+  padding: 10px 0;
+  font-size: 11.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mono-ink);
+  border-right: 2px solid var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-tabs button:hover,
+#yta-panel[data-style="monochrome"] .yta-tabs button.on {
+  background: var(--mono-ink) !important;
+  color: var(--mono-canvas) !important;
+}
+#yta-panel[data-style="monochrome"] .yta-gear2 {
+  background: var(--mono-canvas);
+  color: var(--mono-ink);
+  border: 0;
+  width: 38px;
+  height: 36px;
+}
+#yta-panel[data-style="monochrome"] .yta-gear2:hover {
+  background: var(--mono-ink);
+  color: var(--mono-canvas);
+}
+
+#yta-panel[data-style="monochrome"] .yta-minitl {
+  background: var(--mono-canvas);
+  border-bottom: 2px solid var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-mtltrack {
+  height: 8px;
+  background: var(--mono-canvas);
+  border: 2px solid var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-mtlprog {
+  background: var(--mono-ink);
+}
+
+/* ---- Hard 4px Offset Shadows + Heavy 2px Structural Cards ---- */
+#yta-panel[data-style="monochrome"] .yta-hero,
+#yta-panel[data-style="monochrome"] .yta-acard,
+#yta-panel[data-style="monochrome"] .yta-compbox,
+#yta-panel[data-style="monochrome"] .yta-grp,
+#yta-panel[data-style="monochrome"] .yta-gcard,
+#yta-panel[data-style="monochrome"] .yta-cmdbox {
+  background: var(--mono-canvas);
+  color: var(--mono-ink);
+  border: 2px solid var(--mono-ink);
+  box-shadow: 4px 4px 0px var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-herobadge {
+  background: var(--mono-ink);
+  color: var(--mono-canvas);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#yta-panel[data-style="monochrome"] .yta-herotitle {
+  font-weight: 900;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+#yta-panel[data-style="monochrome"] .yta-albl,
+#yta-panel[data-style="monochrome"] .yta-sl {
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#yta-panel[data-style="monochrome"] .yta-mval {
+  font-weight: 900;
+  font-size: 20px;
+}
+
+/* ---- Strict Left-Aligned Swiss Numbered Grid (Instant 100% Binary Inversion!) ---- */
+#yta-panel[data-style="monochrome"] .yta-chips {
+  grid-template-columns: 1fr;
+  gap: 0;
+  border: 2px solid var(--mono-ink);
+  box-shadow: 4px 4px 0px var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-chipq {
+  flex-direction: row;
+  align-items: center;
+  min-height: 46px;
+  padding: 10px 12px !important;
+  background: var(--mono-canvas);
+  color: var(--mono-ink);
+  border: 0;
+  border-bottom: 2px solid var(--mono-ink);
+  box-shadow: none;
+}
+#yta-panel[data-style="monochrome"] .yta-chipq:last-child { border-bottom: 0; }
+#yta-panel[data-style="monochrome"] .yta-chhead { width: auto; gap: 10px; }
+#yta-panel[data-style="monochrome"] .yta-chidx {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--mono-ink);
+  opacity: 1;
+}
+#yta-panel[data-style="monochrome"] .yta-chtxt {
+  flex: 1;
+  padding: 0 10px;
+  font-weight: 800;
+  text-align: left;
+}
+#yta-panel[data-style="monochrome"] .yta-charr {
+  order: 3;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--mono-ink);
+  opacity: 1;
+}
+#yta-panel[data-style="monochrome"] .yta-chipq:hover {
+  background: var(--mono-ink);
+  color: var(--mono-canvas);
+  transform: none;
+}
+#yta-panel[data-style="monochrome"] .yta-chipq:hover .yta-chidx,
+#yta-panel[data-style="monochrome"] .yta-chipq:hover .yta-charr {
+  color: var(--mono-canvas);
+}
+
+/* ---- Hard Offset Brutalist Buttons (Invert on Hover, Hard-Shadow Press on Active!) ---- */
+#yta-panel[data-style="monochrome"] .yta-herobtn,
+#yta-panel[data-style="monochrome"] .yta-primary,
+#yta-panel[data-style="monochrome"] .yta-cppill,
+#yta-panel[data-style="monochrome"] .yta-pillbtn,
+#yta-panel[data-style="monochrome"] .yta-msel-mini,
+#yta-panel[data-style="monochrome"] .yta-send {
+  border: 2px solid var(--mono-ink);
+  background: var(--mono-canvas);
+  color: var(--mono-ink);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-shadow: 4px 4px 0px var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-herobtn.pri,
+#yta-panel[data-style="monochrome"] .yta-primary:not(.ghost),
+#yta-panel[data-style="monochrome"] .yta-send.ready,
+#yta-panel[data-style="monochrome"] .yta-bubble.user {
+  background: var(--mono-ink);
+  color: var(--mono-canvas);
+  border: 2px solid var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-herobtn:not(.pri):hover,
+#yta-panel[data-style="monochrome"] .yta-cppill:hover,
+#yta-panel[data-style="monochrome"] .yta-pillbtn:hover {
+  background: var(--mono-ink);
+  color: var(--mono-canvas);
+  transform: none;
+}
+#yta-panel[data-style="monochrome"] .yta-herobtn.pri:hover,
+#yta-panel[data-style="monochrome"] .yta-primary:not(.ghost):hover,
+#yta-panel[data-style="monochrome"] .yta-send.ready:hover {
+  background: var(--mono-canvas);
+  color: var(--mono-ink);
+  filter: none;
+  transform: none;
+}
+#yta-panel[data-style="monochrome"] .yta-herobtn:active,
+#yta-panel[data-style="monochrome"] .yta-primary:active,
+#yta-panel[data-style="monochrome"] .yta-cppill:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 2px 2px 0px var(--mono-ink) !important;
+}
+#yta-panel[data-style="monochrome"] .yta-pillbtn,
+#yta-panel[data-style="monochrome"] .yta-msel-mini,
+#yta-panel[data-style="monochrome"] .yta-send {
+  box-shadow: 2px 2px 0px var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-foot {
+  border-top: 2px solid var(--mono-ink);
+  background: var(--mono-canvas);
+}
+#yta-panel[data-style="monochrome"] .yta-bubble.bot {
+  background: var(--mono-canvas);
+  border: 2px solid var(--mono-ink);
+  box-shadow: 4px 4px 0px var(--mono-ink);
+}
+
+/* ---- Square Binary [ ON ] / [ OFF ] Block Switches ---- */
+#yta-panel[data-style="monochrome"] .yta-switch {
+  width: 56px;
+  height: 26px;
+  background: var(--mono-canvas);
+  border: 2px solid var(--mono-ink);
+  box-shadow: 3px 3px 0px var(--mono-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#yta-panel[data-style="monochrome"] .yta-switch .yta-knob { display: none !important; }
+#yta-panel[data-style="monochrome"] .yta-switch::after {
+  content: "[ OFF ]";
+  font: 900 10px/1 var(--mono-ff);
+  color: var(--mono-ink);
+  letter-spacing: 0.04em;
+}
+#yta-panel[data-style="monochrome"] .yta-switch.on {
+  background: var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] .yta-switch.on::after {
+  content: "[ ON ]";
+  color: var(--mono-canvas);
+}
+
+/* ---- Stark 2px Bordered Brutalist Block Scrollbar ---- */
+#yta-panel[data-style="monochrome"] .yta-body,
+#yta-panel[data-style="monochrome"] .yta-sheetbody,
+#yta-panel[data-style="monochrome"] .yta-libbody {
+  scrollbar-width: auto;
+}
+#yta-panel[data-style="monochrome"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+#yta-panel[data-style="monochrome"] ::-webkit-scrollbar-track {
+  background: var(--mono-canvas);
+  border-left: 2px solid var(--mono-ink);
+}
+#yta-panel[data-style="monochrome"] ::-webkit-scrollbar-thumb {
+  background: var(--mono-ink);
+  border: 2px solid var(--mono-canvas);
+}
+#yta-panel[data-style="monochrome"] .yta-sheet,
+#yta-panel[data-style="monochrome"] .yta-lib {
+  background: var(--mono-canvas);
+}

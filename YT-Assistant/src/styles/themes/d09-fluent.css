@@ -1,0 +1,257 @@
+/* ==========================================================================
+   D09 — FLUENT DESIGN 2 (Windows 11 Mica + 3px Accent Pill + Reveal Highlight)
+   src/styles/themes/d09-fluent.css
+   Left NavigationView rail + elevated Mica sheet, iconic 3px rounded Fluent
+   accent pills on tabs/cards/inputs (compressing to 60% on :active), Reveal glow!
+   ========================================================================== */
+
+/* ---- Light Mode (Windows 11 Mica Light) ---- */
+#yta-panel[data-style="fluent-2"],
+#yta-panel[data-style="fluent-2"][data-mode="light"] {
+  --rail-w: 114px;
+  --bg: #F3F3F3;
+  --fl-mica: rgba(243, 243, 243, 0.9);
+  --fl-card: rgba(255, 255, 255, 0.72);
+  --fl-sheet: rgba(255, 255, 255, 0.82);
+  --fl-stroke: rgba(0, 0, 0, 0.08);
+  --fl-stroke-btm: rgba(0, 0, 0, 0.18);
+  --fl-reveal: rgba(0, 103, 192, 0.14);
+  --surface: rgba(255, 255, 255, 0.72);
+  --fg: #1A1A1A;
+  --muted: #5C5C5C;
+  --line: rgba(0, 0, 0, 0.09);
+  --accent: #0067C0;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #0067C0;
+  --chip: rgba(0, 103, 192, 0.11);
+  --chip-fg: #0055A0;
+  --err-bg: rgba(196, 43, 28, 0.1);
+  --err-fg: #C42B1C;
+  --r: 8px; --rb: 8px; --rc: 4px; --rchip: 4px; --padx: 14px; --row-h: 38px;
+  --ff: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 5%, rgba(0, 103, 192, 0.08), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 88% 92%, rgba(96, 205, 255, 0.09), transparent 65%),
+    var(--fl-mica);
+  -webkit-backdrop-filter: blur(32px) saturate(135%);
+  backdrop-filter: blur(32px) saturate(135%);
+  border: 1px solid var(--fl-stroke);
+  border-bottom-color: var(--fl-stroke-btm);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+/* ---- Dark Mode (Windows 11 Mica Dark) ---- */
+#yta-panel[data-style="fluent-2"][data-mode="dark"] {
+  --bg: #202020;
+  --fl-mica: rgba(32, 32, 32, 0.9);
+  --fl-card: rgba(43, 43, 43, 0.8);
+  --fl-sheet: rgba(39, 39, 39, 0.86);
+  --fl-stroke: rgba(255, 255, 255, 0.08);
+  --fl-stroke-btm: rgba(0, 0, 0, 0.28);
+  --fl-reveal: rgba(96, 205, 255, 0.18);
+  --surface: rgba(43, 43, 43, 0.8);
+  --fg: #FFFFFF;
+  --muted: #B8B8B8;
+  --line: rgba(255, 255, 255, 0.09);
+  --accent: #60CDFF;
+  --on-accent: #002033;
+  --accent-fg: #002033;
+  --link: #7DD8FF;
+  --chip: rgba(96, 205, 255, 0.15);
+  --chip-fg: #7DD8FF;
+  --err-bg: rgba(255, 153, 164, 0.14);
+  --err-fg: #FF99A4;
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 5%, rgba(96, 205, 255, 0.08), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 88% 92%, rgba(0, 103, 192, 0.12), transparent 65%),
+    var(--fl-mica);
+  box-shadow: 0 24px 58px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+#yta-panel[data-style="fluent-2"]::after { display: none !important; }
+
+/* ---- Windows 11 Left NavigationView Rail + Iconic 3px Vertical Fluent Accent Pill ---- */
+#yta-panel[data-style="fluent-2"] .yta-head { padding: 10px 10px 6px 14px; }
+#yta-panel[data-style="fluent-2"] .yta-title { font-weight: 600; }
+#yta-panel[data-style="fluent-2"] .yta-tabrow {
+  background: transparent;
+  padding: 6px 6px 10px;
+}
+#yta-panel[data-style="fluent-2"] .yta-tabs button {
+  position: relative;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 8px 6px 8px 11px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  transition: background-color 167ms cubic-bezier(0.1, 0.9, 0.2, 1), color 167ms ease;
+}
+#yta-panel[data-style="fluent-2"] .yta-tico { display: inline-flex; }
+#yta-panel[data-style="fluent-2"] .yta-tabs button:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+}
+#yta-panel[data-style="fluent-2"] .yta-tabs button.on {
+  background: var(--fl-card) !important;
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+}
+/* SIGNATURE 3px Rounded Fluent Accent Pill on Active Nav Tab (compresses to 60% on :active!) */
+#yta-panel[data-style="fluent-2"] .yta-tabs button.on::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: height 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="fluent-2"] .yta-tabs button.on:active::before {
+  height: 10px;
+}
+
+/* ---- Elevated Win11 Content Sheet nestled inside Mica Shell ---- */
+#yta-panel[data-style="fluent-2"] .yta-minitl {
+  background: var(--fl-sheet);
+  border-top: 1px solid var(--fl-stroke);
+  border-left: 1px solid var(--fl-stroke);
+  border-top-left-radius: 8px;
+}
+#yta-panel[data-style="fluent-2"] .yta-main {
+  background: var(--fl-sheet);
+  border-left: 1px solid var(--fl-stroke);
+}
+
+/* ---- Mica Elevation Stroke Cards + 3px Pill + Pointer-Tracked Reveal Highlight ---- */
+#yta-panel[data-style="fluent-2"] .yta-hero,
+#yta-panel[data-style="fluent-2"] .yta-chipq,
+#yta-panel[data-style="fluent-2"] .yta-acard,
+#yta-panel[data-style="fluent-2"] .yta-grp,
+#yta-panel[data-style="fluent-2"] .yta-gcard {
+  position: relative;
+  border-radius: 8px;
+  background: var(--fl-card);
+  border: 1px solid var(--fl-stroke);
+  border-bottom-color: var(--fl-stroke-btm);
+  transition: background-color 167ms cubic-bezier(0.1, 0.9, 0.2, 1), border-color 167ms ease;
+}
+/* 3px Fluent vertical accent pill on hero, metric cards, and active theme cards */
+#yta-panel[data-style="fluent-2"] .yta-hero::before,
+#yta-panel[data-style="fluent-2"] .yta-acard::before,
+#yta-panel[data-style="fluent-2"] .yta-gcard.active::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: transform 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="fluent-2"] .yta-hero { padding-left: 16px; }
+#yta-panel[data-style="fluent-2"] .yta-acard { padding-left: 15px; }
+#yta-panel[data-style="fluent-2"] .yta-gcard.active:active::before {
+  transform: scaleY(0.6);
+}
+
+/* Fluent Reveal Highlight tracking --mouse-x / --mouse-y along borders & surfaces */
+#yta-panel[data-style="fluent-2"] .yta-hero::after,
+#yta-panel[data-style="fluent-2"] .yta-chipq::after,
+#yta-panel[data-style="fluent-2"] .yta-acard::after,
+#yta-panel[data-style="fluent-2"] .yta-gcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(190px circle at var(--mouse-x) var(--mouse-y), var(--fl-reveal), transparent 68%);
+  transition: opacity 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="fluent-2"] .yta-hero.yta-lit::after,
+#yta-panel[data-style="fluent-2"] .yta-chipq:hover::after,
+#yta-panel[data-style="fluent-2"] .yta-chipq.yta-lit::after,
+#yta-panel[data-style="fluent-2"] .yta-acard.yta-lit::after,
+#yta-panel[data-style="fluent-2"] .yta-gcard:hover::after {
+  opacity: 1;
+}
+#yta-panel[data-style="fluent-2"] .yta-chipq:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--fl-stroke));
+}
+
+/* ---- 4px Fluent Buttons & Focused Input with Iconic 3px Bottom Fluent Accent Pill ---- */
+#yta-panel[data-style="fluent-2"] .yta-herobtn,
+#yta-panel[data-style="fluent-2"] .yta-primary,
+#yta-panel[data-style="fluent-2"] .yta-cppill,
+#yta-panel[data-style="fluent-2"] .yta-pillbtn,
+#yta-panel[data-style="fluent-2"] .yta-msel-mini,
+#yta-panel[data-style="fluent-2"] .yta-send {
+  border-radius: 4px;
+  transition: all 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="fluent-2"] .yta-herobtn:not(.pri),
+#yta-panel[data-style="fluent-2"] .yta-cppill,
+#yta-panel[data-style="fluent-2"] .yta-pillbtn,
+#yta-panel[data-style="fluent-2"] .yta-msel-mini {
+  background: var(--fl-card);
+  border: 1px solid var(--fl-stroke);
+  border-bottom-color: var(--fl-stroke-btm);
+  color: var(--fg);
+}
+#yta-panel[data-style="fluent-2"] .yta-herobtn.pri,
+#yta-panel[data-style="fluent-2"] .yta-primary:not(.ghost),
+#yta-panel[data-style="fluent-2"] .yta-send.ready,
+#yta-panel[data-style="fluent-2"] .yta-bubble.user {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(0, 0, 0, 0.25);
+}
+
+#yta-panel[data-style="fluent-2"] .yta-compbox {
+  position: relative;
+  border-radius: 4px;
+  background: var(--fl-card);
+  border: 1px solid var(--fl-stroke);
+  border-bottom: 2px solid var(--fl-stroke-btm);
+  overflow: hidden;
+}
+/* 3px Fluent rounded bottom accent pill on focused composer! */
+#yta-panel[data-style="fluent-2"] .yta-compbox::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  pointer-events: none;
+}
+#yta-panel[data-style="fluent-2"] .yta-compbox:focus-within {
+  box-shadow: none;
+  border-bottom-color: transparent;
+}
+#yta-panel[data-style="fluent-2"] .yta-compbox:focus-within::after {
+  transform: scaleX(1);
+}
+
+#yta-panel[data-style="fluent-2"] .yta-sheet,
+#yta-panel[data-style="fluent-2"] .yta-lib {
+  background: var(--bg);
+}
+#yta-panel[data-style="fluent-2"][data-effects="reduced"] {
+  background: var(--bg) !important;
+}

@@ -1,0 +1,310 @@
+/* ==========================================================================
+   D01 — GLASSMORPHISM (Frosted Optical Panes + Ambient Orbs + Specular Rim)
+   src/styles/themes/d01-glassmorphism.css
+   Supports BOTH [data-mode="dark"] and [data-mode="light"] with WCAG AA contrast.
+   ========================================================================== */
+
+/* ---- Dark Mode (Default Signature) ---- */
+#yta-panel[data-style="glassmorphism"],
+#yta-panel[data-style="glassmorphism"][data-mode="dark"] {
+  --bg: #070B14;
+  --glass-pane: rgba(255, 255, 255, 0.065);
+  --glass-elev: rgba(255, 255, 255, 0.11);
+  --glass-well: rgba(0, 0, 0, 0.24);
+  --glass-rim-hi: rgba(255, 255, 255, 0.34);
+  --glass-rim-lo: rgba(255, 255, 255, 0.08);
+  --glass-inset: rgba(255, 255, 255, 0.42);
+  --glass-spot: rgba(255, 255, 255, 0.15);
+  --surface: rgba(255, 255, 255, 0.065);
+  --fg: #F8FAFC;
+  --muted: #94A3B8;
+  --line: rgba(255, 255, 255, 0.14);
+  --accent: #38BDF8;
+  --on-accent: #041A2B;
+  --accent-fg: #041A2B;
+  --link: #7DD3FC;
+  --chip: rgba(56, 189, 248, 0.16);
+  --chip-fg: #BAE6FD;
+  --err-bg: rgba(248, 113, 113, 0.16);
+  --err-fg: #FCA5A5;
+  --r: 18px; --rb: 18px; --rc: 10px; --rchip: 999px; --padx: 15px; --row-h: 38px;
+  --ff: var(--sans-ff);
+  --t-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-dur: 280ms;
+  background: #070B14;
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  box-shadow: 0 28px 72px rgba(2, 6, 16, 0.68), inset 0 1px 1px var(--glass-inset);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+/* ---- Light Mode (Calibrated Daylight Optical Glass) ---- */
+#yta-panel[data-style="glassmorphism"][data-mode="light"] {
+  --bg: #E8EFFA;
+  --glass-pane: rgba(255, 255, 255, 0.56);
+  --glass-elev: rgba(255, 255, 255, 0.78);
+  --glass-well: rgba(255, 255, 255, 0.48);
+  --glass-rim-hi: rgba(255, 255, 255, 0.92);
+  --glass-rim-lo: rgba(15, 23, 42, 0.11);
+  --glass-inset: rgba(255, 255, 255, 0.95);
+  --glass-spot: rgba(2, 132, 199, 0.12);
+  --surface: rgba(255, 255, 255, 0.56);
+  --fg: #0F172A;
+  --muted: #475569;
+  --line: rgba(15, 23, 42, 0.11);
+  --accent: #0284C7;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #0369A1;
+  --chip: rgba(2, 132, 199, 0.12);
+  --chip-fg: #0369A1;
+  --err-bg: rgba(220, 38, 38, 0.1);
+  --err-fg: #B91C1C;
+  background: #E8EFFA;
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), inset 0 1px 1px var(--glass-inset);
+  text-shadow: none;
+}
+
+/* ---- Ambient Drifting Orbs behind Frosted Glass ---- */
+#yta-panel[data-style="glassmorphism"] .yta-ambient { display: block; }
+#yta-panel[data-style="glassmorphism"] .yta-ambient .o1 {
+  width: 260px; height: 260px; top: -18px; left: -24px;
+  background: radial-gradient(circle, #38BDF8 0%, #2563EB 58%, transparent 100%);
+  opacity: 0.44;
+  animation: yta-orb-a 16s ease-in-out infinite alternate;
+}
+#yta-panel[data-style="glassmorphism"] .yta-ambient .o2 {
+  width: 250px; height: 250px; bottom: -16px; right: -22px;
+  background: radial-gradient(circle, #A78BFA 0%, #6366F1 60%, transparent 100%);
+  opacity: 0.42;
+  animation: yta-orb-b 20s ease-in-out infinite alternate;
+}
+#yta-panel[data-style="glassmorphism"] .yta-ambient .o3 {
+  width: 220px; height: 220px; top: 34%; left: 26%;
+  background: radial-gradient(circle, #22D3EE 0%, #0EA5E9 58%, transparent 100%);
+  opacity: 0.34;
+  animation: yta-orb-a 24s ease-in-out -6s infinite alternate-reverse;
+}
+#yta-panel[data-style="glassmorphism"][data-mode="light"] .yta-ambient .o1 {
+  background: radial-gradient(circle, #0EA5E9 0%, #3B82F6 62%, transparent 100%);
+  opacity: 0.52;
+}
+#yta-panel[data-style="glassmorphism"][data-mode="light"] .yta-ambient .o2 {
+  background: radial-gradient(circle, #8B5CF6 0%, #6366F1 62%, transparent 100%);
+  opacity: 0.46;
+}
+#yta-panel[data-style="glassmorphism"][data-mode="light"] .yta-ambient .o3 {
+  background: radial-gradient(circle, #06B6D4 0%, #38BDF8 62%, transparent 100%);
+  opacity: 0.42;
+}
+@keyframes yta-orb-a {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(28px, 24px) scale(1.09); }
+}
+@keyframes yta-orb-b {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-26px, -22px) scale(1.08); }
+}
+
+/* ---- 2% FractalNoise Micro-Texture (eliminates digital banding) ---- */
+#yta-panel[data-style="glassmorphism"] .yta-noise {
+  display: block;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* ---- Frosted Suspended Glass Panes with Specular Rim Lighting ---- */
+#yta-panel[data-style="glassmorphism"] .yta-head {
+  margin: 10px 10px 4px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 16px;
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  box-shadow: inset 0 1px 1px var(--glass-inset);
+}
+#yta-panel[data-style="glassmorphism"] .yta-tabrow { margin: 2px 10px 4px; padding: 0; }
+#yta-panel[data-style="glassmorphism"] .yta-tabs {
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  border-radius: 14px;
+  padding: 3px;
+  box-shadow: inset 0 1px 1px var(--glass-inset);
+}
+#yta-panel[data-style="glassmorphism"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="glassmorphism"] .yta-tabs:not(.has-thumb) button.on {
+  background: var(--glass-elev);
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  border-radius: 11px;
+  color: var(--fg);
+  box-shadow: inset 0 1px 1px var(--glass-inset), 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+#yta-panel[data-style="glassmorphism"] .yta-gear2 {
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: blur(20px) saturate(185%);
+  backdrop-filter: blur(20px) saturate(185%);
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  border-radius: 14px;
+}
+#yta-panel[data-style="glassmorphism"] .yta-minitl {
+  margin: 2px 10px;
+  border-radius: 12px;
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+}
+
+#yta-panel[data-style="glassmorphism"] .yta-hero,
+#yta-panel[data-style="glassmorphism"] .yta-chipq,
+#yta-panel[data-style="glassmorphism"] .yta-acard,
+#yta-panel[data-style="glassmorphism"] .yta-bubble.bot,
+#yta-panel[data-style="glassmorphism"] .yta-grp {
+  position: relative;
+  border-radius: 18px;
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  box-shadow: inset 0 1px 1px var(--glass-inset), 0 10px 28px rgba(0, 0, 0, 0.16);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease;
+}
+
+/* Pointer-tracked specular radial highlight on interactive frosted cards */
+#yta-panel[data-style="glassmorphism"] .yta-hero::after,
+#yta-panel[data-style="glassmorphism"] .yta-chipq::after,
+#yta-panel[data-style="glassmorphism"] .yta-acard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(280px circle at var(--mouse-x) var(--mouse-y), var(--glass-spot), transparent 65%);
+  transition: opacity 240ms ease;
+}
+#yta-panel[data-style="glassmorphism"] .yta-hero.yta-lit::after,
+#yta-panel[data-style="glassmorphism"] .yta-chipq:hover::after,
+#yta-panel[data-style="glassmorphism"] .yta-chipq.yta-lit::after,
+#yta-panel[data-style="glassmorphism"] .yta-acard.yta-lit::after { opacity: 1; }
+#yta-panel[data-style="glassmorphism"] .yta-chipq:hover {
+  transform: translateY(-2px);
+  background: var(--glass-elev);
+  box-shadow: inset 0 1px 1px var(--glass-inset), 0 14px 32px rgba(0, 0, 0, 0.22);
+}
+#yta-panel[data-style="glassmorphism"] .yta-chipq:active,
+#yta-panel[data-style="glassmorphism"] .yta-herobtn:active,
+#yta-panel[data-style="glassmorphism"] .yta-primary:active {
+  transform: scale(0.985);
+  box-shadow: inset 0 1px 1px var(--glass-inset), 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+/* ---- Buttons, Pills & Recessed Frosted Inputs ---- */
+#yta-panel[data-style="glassmorphism"] .yta-herobtn,
+#yta-panel[data-style="glassmorphism"] .yta-primary,
+#yta-panel[data-style="glassmorphism"] .yta-send {
+  border-radius: 10px;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, filter 200ms ease;
+}
+#yta-panel[data-style="glassmorphism"] .yta-herobtn:not(.pri) {
+  background: var(--glass-elev);
+  border-top: 1px solid var(--glass-rim-hi);
+  border-left: 1px solid var(--glass-rim-hi);
+  border-right: 1px solid var(--glass-rim-lo);
+  border-bottom: 1px solid var(--glass-rim-lo);
+  box-shadow: inset 0 1px 1px var(--glass-inset);
+}
+#yta-panel[data-style="glassmorphism"] .yta-herobtn.pri,
+#yta-panel[data-style="glassmorphism"] .yta-primary:not(.ghost),
+#yta-panel[data-style="glassmorphism"] .yta-send.ready,
+#yta-panel[data-style="glassmorphism"] .yta-bubble.user {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, #FFFFFF 12%), var(--accent));
+  color: var(--on-accent);
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 8px 24px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+#yta-panel[data-style="glassmorphism"] .yta-cppill,
+#yta-panel[data-style="glassmorphism"] .yta-herobadge,
+#yta-panel[data-style="glassmorphism"] .yta-pillbtn,
+#yta-panel[data-style="glassmorphism"] .yta-msel-mini {
+  border-radius: 999px;
+  background: var(--glass-pane);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+#yta-panel[data-style="glassmorphism"] .yta-foot { border-top: 0; padding: 4px 10px 10px !important; }
+#yta-panel[data-style="glassmorphism"] .yta-compbox,
+#yta-panel[data-style="glassmorphism"] .yta-lrcform input,
+#yta-panel[data-style="glassmorphism"] .yta-tsbox,
+#yta-panel[data-style="glassmorphism"] .yta-cpin {
+  border-radius: 14px;
+  background: var(--glass-well);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+#yta-panel[data-style="glassmorphism"] .yta-compbox:focus-within {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2), 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* Luminous cyan sparkline / chart stroke glow */
+#yta-panel[data-style="glassmorphism"] .yta-cbspark,
+#yta-panel[data-style="glassmorphism"] .yta-mtlprog {
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5));
+}
+
+/* Settings & Library frosted sheets */
+#yta-panel[data-style="glassmorphism"] .yta-sheet,
+#yta-panel[data-style="glassmorphism"] .yta-lib {
+  background: rgba(7, 11, 20, 0.92);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  backdrop-filter: blur(28px) saturate(185%);
+}
+#yta-panel[data-style="glassmorphism"][data-mode="light"] .yta-sheet,
+#yta-panel[data-style="glassmorphism"][data-mode="light"] .yta-lib {
+  background: rgba(232, 239, 250, 0.94);
+}
+#yta-panel[data-style="glassmorphism"][data-effects="reduced"] {
+  background: #0D172B !important;
+  --glass-pane: #152238;
+  --glass-elev: #1D2E4B;
+  --glass-well: #0A1221;
+}
+#yta-panel[data-style="glassmorphism"][data-mode="light"][data-effects="reduced"] {
+  background: #E8EFFA !important;
+  --glass-pane: #FFFFFF;
+  --glass-elev: #F8FAFC;
+  --glass-well: #F1F5F9;
+}

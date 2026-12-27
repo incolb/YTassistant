@@ -1,0 +1,275 @@
+/* ==========================================================================
+   D05 — FUTURISTIC HUD / FUI (Tactical Aviation Cockpit — 0px + 45° Chamfer)
+   src/styles/themes/d05-hud.css
+   STRICT 0px radius EVERYWHERE, 45° clip-path polygons, L-brackets, CRT scanlines!
+   ========================================================================== */
+
+/* ---- Dark Mode (Signature Tactical Cockpit) ---- */
+#yta-panel[data-style="futuristic-hud"],
+#yta-panel[data-style="futuristic-hud"][data-mode="dark"] {
+  --rail-w: 58px;
+  --bg: #03090C;
+  --surface: rgba(0, 229, 255, 0.045);
+  --hud-panel-solid: #07161E;
+  --fg: #E0F7FA;
+  --muted: #72AEBA;
+  --line: rgba(0, 229, 255, 0.34);
+  --accent: #00E5FF;
+  --hud-amber: #FFB000;
+  --on-accent: #021318;
+  --accent-fg: #021318;
+  --link: #00E5FF;
+  --chip: rgba(0, 229, 255, 0.14);
+  --chip-fg: #00E5FF;
+  --err-bg: rgba(255, 176, 0, 0.14);
+  --err-fg: #FFB000;
+  --hud-scan: rgba(0, 229, 255, 0.028);
+  --hud-dot: rgba(0, 229, 255, 0.11);
+  --hud-glow: rgba(0, 229, 255, 0.35);
+  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 11px; --row-h: 34px;
+  --ff: var(--mono-ff);
+  background:
+    repeating-linear-gradient(0deg, var(--hud-scan) 0px, var(--hud-scan) 1px, transparent 1px, transparent 3px),
+    radial-gradient(var(--hud-dot) 1px, transparent 1px),
+    #03090C;
+  background-size: 100% 100%, 16px 16px, auto;
+  border: 1px solid rgba(0, 229, 255, 0.56);
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.16), 0 24px 56px rgba(0, 0, 0, 0.78);
+}
+
+/* ---- Light Mode (Tactical Daylight Avionics) ---- */
+#yta-panel[data-style="futuristic-hud"][data-mode="light"] {
+  --bg: #EBF5F7;
+  --surface: rgba(0, 120, 140, 0.06);
+  --hud-panel-solid: #DFEEF2;
+  --fg: #052C33;
+  --muted: #3A6D77;
+  --line: rgba(0, 122, 140, 0.36);
+  --accent: #007A8C;
+  --hud-amber: #B45309;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #007A8C;
+  --chip: rgba(0, 122, 140, 0.12);
+  --chip-fg: #005B69;
+  --err-bg: rgba(180, 83, 9, 0.12);
+  --err-fg: #9A3412;
+  --hud-scan: rgba(0, 122, 140, 0.035);
+  --hud-dot: rgba(0, 122, 140, 0.13);
+  --hud-glow: rgba(0, 122, 140, 0.28);
+  background:
+    repeating-linear-gradient(0deg, var(--hud-scan) 0px, var(--hud-scan) 1px, transparent 1px, transparent 3px),
+    radial-gradient(var(--hud-dot) 1px, transparent 1px),
+    #EBF5F7;
+  background-size: 100% 100%, 16px 16px, auto;
+  border: 1px solid rgba(0, 122, 140, 0.58);
+  box-shadow: 0 18px 44px rgba(5, 44, 51, 0.18);
+}
+
+/* Replace default purple glow with clean cockpit cyan shadow */
+#yta-panel[data-style="futuristic-hud"]::after { display: none !important; }
+
+/* STRICT 0px border-radius EVERYWHERE inside D05 */
+#yta-panel[data-style="futuristic-hud"],
+#yta-panel[data-style="futuristic-hud"] *,
+#yta-panel[data-style="futuristic-hud"] *::before,
+#yta-panel[data-style="futuristic-hud"] *::after {
+  border-radius: 0px !important;
+}
+
+/* ---- Telemetry Cockpit Header Strip & Tactical Typography ---- */
+#yta-panel[data-style="futuristic-hud"] .yta-chromebar {
+  grid-area: chrome;
+  display: flex;
+  background: var(--hud-panel-solid);
+  border-bottom: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--mono-ff);
+  letter-spacing: 0.08em;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-cbmid {
+  display: inline;
+  color: var(--hud-amber);
+  font-weight: 700;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-head {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 10px;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-title > span:nth-child(2),
+#yta-panel[data-style="futuristic-hud"] .yta-herobadge,
+#yta-panel[data-style="futuristic-hud"] .yta-herosrc,
+#yta-panel[data-style="futuristic-hud"] .yta-albl,
+#yta-panel[data-style="futuristic-hud"] .yta-sl {
+  font-family: var(--mono-ff);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-title > span:nth-child(2) {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ---- 58px Left Tactical Micro-Icon Rail ---- */
+#yta-panel[data-style="futuristic-hud"] .yta-tabrow {
+  background: var(--hud-panel-solid);
+  border-right: 1px solid var(--line);
+  padding: 8px 4px;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-tabs { gap: 6px; }
+#yta-panel[data-style="futuristic-hud"] .yta-tabs button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 2px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  transition: all 80ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-tico { display: inline-flex; }
+#yta-panel[data-style="futuristic-hud"] .yta-tlbl { display: none; }
+#yta-panel[data-style="futuristic-hud"] .yta-tabs button::after {
+  content: attr(data-short);
+  font: 700 8.5px/1 var(--mono-ff);
+  letter-spacing: 0.06em;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-tabs button:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+  box-shadow: 0 0 12px var(--hud-glow);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-tabs button.on {
+  background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  border-color: var(--accent);
+  color: var(--fg);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  box-shadow: 0 0 14px var(--hud-glow) !important;
+}
+
+/* ---- 45° Chamfered Corners (clip-path) + Glowing Expanding L-Brackets ---- */
+#yta-panel[data-style="futuristic-hud"] .yta-hero,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq,
+#yta-panel[data-style="futuristic-hud"] .yta-acard,
+#yta-panel[data-style="futuristic-hud"] .yta-compbox,
+#yta-panel[data-style="futuristic-hud"] .yta-cmdbox {
+  position: relative;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(135deg, var(--accent) 0px, var(--accent) 9.6px, transparent 10px),
+    linear-gradient(-45deg, var(--accent) 0px, var(--accent) 9.6px, transparent 10px),
+    var(--hud-panel-solid);
+  transition: border-color 80ms cubic-bezier(0.1, 0.9, 0.2, 1), box-shadow 80ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-hero:hover,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq:hover,
+#yta-panel[data-style="futuristic-hud"] .yta-acard:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 15px var(--hud-glow);
+  transform: none;
+}
+
+/* 8px x 8px Glowing L-Shaped Targeting Reticles on UN-CHAMFERED 90° corners (Top-Right & Bottom-Left) expanding +2px on hover */
+#yta-panel[data-style="futuristic-hud"] .yta-hero::before,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq::before,
+#yta-panel[data-style="futuristic-hud"] .yta-acard::before {
+  content: "";
+  position: absolute;
+  right: 4px; top: 4px;
+  width: 8px; height: 8px;
+  border-right: 2px solid var(--accent);
+  border-top: 2px solid var(--accent);
+  box-shadow: 0 0 6px var(--hud-glow);
+  pointer-events: none;
+  transition: transform 80ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-hero::after,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq::after,
+#yta-panel[data-style="futuristic-hud"] .yta-acard::after {
+  content: "";
+  position: absolute;
+  left: 4px; bottom: 4px;
+  width: 8px; height: 8px;
+  border-left: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  box-shadow: 0 0 6px var(--hud-glow);
+  pointer-events: none;
+  transition: transform 80ms cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-hero:hover::before,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq:hover::before,
+#yta-panel[data-style="futuristic-hud"] .yta-acard:hover::before { transform: translate(2px, -2px); }
+#yta-panel[data-style="futuristic-hud"] .yta-hero:hover::after,
+#yta-panel[data-style="futuristic-hud"] .yta-chipq:hover::after,
+#yta-panel[data-style="futuristic-hud"] .yta-acard:hover::after { transform: translate(-2px, 2px); }
+
+/* Telemetry micro-tag badge in amber accent */
+#yta-panel[data-style="futuristic-hud"] .yta-herosrc {
+  color: var(--hud-amber);
+  font-weight: 700;
+}
+
+/* ---- Chamfered Primary Buttons & Tactical Rocker Toggles ---- */
+#yta-panel[data-style="futuristic-hud"] .yta-herobtn.pri,
+#yta-panel[data-style="futuristic-hud"] .yta-primary:not(.ghost),
+#yta-panel[data-style="futuristic-hud"] .yta-send.ready,
+#yta-panel[data-style="futuristic-hud"] .yta-bubble.user {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--mono-ff);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-herobtn:not(.pri) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 10.5px;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-cppill,
+#yta-panel[data-style="futuristic-hud"] .yta-pillbtn,
+#yta-panel[data-style="futuristic-hud"] .yta-msel-mini {
+  font-family: var(--mono-ff);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--line);
+  background: var(--hud-panel-solid);
+}
+
+/* Segmented Tactical Rocker Switch (.yta-switch) with glowing LED bar */
+#yta-panel[data-style="futuristic-hud"] .yta-switch {
+  background: var(--hud-panel-solid);
+  border: 1px solid var(--line);
+  height: 22px;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-switch .yta-knob {
+  top: 2px; left: 2px;
+  width: 16px; height: 16px;
+  background: var(--muted);
+  transition: transform 80ms linear, background 80ms linear;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-switch.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--hud-panel-solid));
+  box-shadow: 0 0 10px var(--hud-glow);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-switch.on .yta-knob {
+  transform: translateX(20px);
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+/* Sharp angular miter charts / sparklines */
+#yta-panel[data-style="futuristic-hud"] .yta-cbspark polyline {
+  stroke-linejoin: miter;
+  stroke-linecap: square;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-sheet,
+#yta-panel[data-style="futuristic-hud"] .yta-lib {
+  background: var(--bg);
+}

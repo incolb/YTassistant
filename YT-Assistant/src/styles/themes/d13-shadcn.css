@@ -1,0 +1,184 @@
+/* ==========================================================================
+   D13 — SHADCN/UI STYLE (Vercel / Radix Zinc Design System)
+   src/styles/themes/d13-shadcn.css
+   Uniform 1px Zinc borders, 8px cards / 6px buttons / 999px badges, subtle
+   1px elevation shadow, MANDATORY Double Focus Ring (2px bg + 4px ring)!
+   ========================================================================== */
+
+/* ---- Light Mode (Pure Zinc Light) ---- */
+#yta-panel[data-style="shadcn-ui"],
+#yta-panel[data-style="shadcn-ui"][data-mode="light"] {
+  --bg: #FFFFFF;
+  --sh-card: #FFFFFF;
+  --sh-muted: #F4F4F5;
+  --sh-ring: #18181B;
+  --surface: #FFFFFF;
+  --fg: #09090B;
+  --muted: #71717A;
+  --line: #E4E4E7;
+  --accent: #18181B;
+  --on-accent: #FAFAFA;
+  --accent-fg: #FAFAFA;
+  --link: #09090B;
+  --chip: #F4F4F5;
+  --chip-fg: #09090B;
+  --err-bg: #FEF2F2;
+  --err-fg: #DC2626;
+  --r: 8px; --rb: 8px; --rc: 6px; --rchip: 999px; --padx: 16px; --row-h: 36px;
+  --ff: "Geist", Inter, "Segoe UI", system-ui, sans-serif;
+  background: #FFFFFF;
+  border: 1px solid #E4E4E7;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 14px 36px rgba(0, 0, 0, 0.08);
+}
+
+/* ---- Dark Mode (Pure Zinc Dark — #09090B) ---- */
+#yta-panel[data-style="shadcn-ui"][data-mode="dark"] {
+  --bg: #09090B;
+  --sh-card: #09090B;
+  --sh-muted: #27272A;
+  --sh-ring: #D4D4D8;
+  --surface: #09090B;
+  --fg: #FAFAFA;
+  --muted: #A1A1AA;
+  --line: #27272A;
+  --accent: #FAFAFA;
+  --on-accent: #09090B;
+  --accent-fg: #09090B;
+  --link: #FAFAFA;
+  --chip: #27272A;
+  --chip-fg: #FAFAFA;
+  --err-bg: rgba(239, 68, 68, 0.14);
+  --err-fg: #F87171;
+  background: #09090B;
+  border: 1px solid #27272A;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 20px 52px rgba(0, 0, 0, 0.65);
+}
+
+#yta-panel[data-style="shadcn-ui"]::after { display: none !important; }
+
+/* ---- Geist / Inter Crisp Typography ---- */
+#yta-panel[data-style="shadcn-ui"] .yta-title,
+#yta-panel[data-style="shadcn-ui"] .yta-herotitle,
+#yta-panel[data-style="shadcn-ui"] .yta-mval {
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-albl,
+#yta-panel[data-style="shadcn-ui"] .yta-sl {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* ---- Zinc Segmented Tabs ---- */
+#yta-panel[data-style="shadcn-ui"] .yta-tabs {
+  background: var(--sh-muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px;
+  box-shadow: none;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-tabs button {
+  border-radius: 6px;
+  font-weight: 500;
+  transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+#yta-panel[data-style="shadcn-ui"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="shadcn-ui"] .yta-tabs:not(.has-thumb) button.on {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+/* ---- Uniform 1px Zinc Cards (8px radius, subtle 1px shadow) ---- */
+#yta-panel[data-style="shadcn-ui"] .yta-hero,
+#yta-panel[data-style="shadcn-ui"] .yta-chipq,
+#yta-panel[data-style="shadcn-ui"] .yta-acard,
+#yta-panel[data-style="shadcn-ui"] .yta-grp,
+#yta-panel[data-style="shadcn-ui"] .yta-gcard {
+  border-radius: 8px;
+  background: var(--sh-card);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-chipq:hover,
+#yta-panel[data-style="shadcn-ui"] .yta-gcard:hover {
+  background: var(--sh-muted);
+  border-color: var(--line);
+  transform: none;
+}
+
+/* ---- 6px Buttons / Inputs & 999px Status Badges ---- */
+#yta-panel[data-style="shadcn-ui"] .yta-herobtn,
+#yta-panel[data-style="shadcn-ui"] .yta-primary,
+#yta-panel[data-style="shadcn-ui"] .yta-compbox,
+#yta-panel[data-style="shadcn-ui"] .yta-send,
+#yta-panel[data-style="shadcn-ui"] .yta-pillbtn,
+#yta-panel[data-style="shadcn-ui"] .yta-msel-mini {
+  border-radius: 6px;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+#yta-panel[data-style="shadcn-ui"] .yta-herobadge,
+#yta-panel[data-style="shadcn-ui"] .yta-cppill {
+  border-radius: 999px;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-herobtn:not(.pri),
+#yta-panel[data-style="shadcn-ui"] .yta-cppill,
+#yta-panel[data-style="shadcn-ui"] .yta-pillbtn,
+#yta-panel[data-style="shadcn-ui"] .yta-msel-mini {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  font-weight: 500;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+#yta-panel[data-style="shadcn-ui"] .yta-herobtn:not(.pri):hover,
+#yta-panel[data-style="shadcn-ui"] .yta-cppill:hover,
+#yta-panel[data-style="shadcn-ui"] .yta-pillbtn:hover {
+  background: var(--sh-muted);
+  border-color: var(--line);
+  transform: none;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-herobtn.pri,
+#yta-panel[data-style="shadcn-ui"] .yta-primary:not(.ghost),
+#yta-panel[data-style="shadcn-ui"] .yta-send.ready,
+#yta-panel[data-style="shadcn-ui"] .yta-bubble.user {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+  font-weight: 500;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-herobtn.pri:hover,
+#yta-panel[data-style="shadcn-ui"] .yta-primary:not(.ghost):hover,
+#yta-panel[data-style="shadcn-ui"] .yta-send.ready:hover {
+  opacity: 0.9;
+  filter: none;
+  transform: none;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-compbox {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+/* ---- MANDATORY SIGNATURE DOUBLE FOCUS RING (2px var(--bg) + 4px var(--sh-ring)) ---- */
+#yta-panel[data-style="shadcn-ui"] button:focus-visible,
+#yta-panel[data-style="shadcn-ui"] select:focus-visible,
+#yta-panel[data-style="shadcn-ui"] input:focus-visible,
+#yta-panel[data-style="shadcn-ui"] .yta-gcard:focus-visible,
+#yta-panel[data-style="shadcn-ui"] .yta-compbox:focus-within {
+  outline: none !important;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sh-ring) !important;
+}
+#yta-panel[data-style="shadcn-ui"] .yta-compbox textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+#yta-panel[data-style="shadcn-ui"] .yta-sheet,
+#yta-panel[data-style="shadcn-ui"] .yta-lib {
+  background: var(--bg);
+}

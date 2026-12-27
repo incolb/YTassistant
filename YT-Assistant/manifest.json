@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "6.0.0",
-  "description": "YouTube uchun aqlli AI yordamchi: 15 ta UI/UX uslubi, qo'shiq/subtitrsiz video sinxron matn (LRCLIB+Gemini), chuqur tahlil, kadr qirqimi va SponsorBlock (UZ/RU/EN).",
+  "version": "7.0.0",
+  "description": "YouTube uchun aqlli AI yordamchi: 16 ta arxitekturaviy UI/UX tizimi (D01-D16, iOS HIG), qo'shiq/subtitrsiz video sinxron matn (LRCLIB+Gemini), chuqur tahlil va SponsorBlock (UZ/RU/EN).",
   "permissions": [
     "storage"
   ],
@@ -26,11 +26,29 @@
       ],
       "js": [
         "styles_catalog.js",
+        "src/utils/themePointerTracker.js",
         "content.js"
       ],
       "css": [
         "content.css",
-        "styles_15.css"
+        "styles_15.css",
+        "src/styles/themes/base-tokens.css",
+        "src/styles/themes/d01-glassmorphism.css",
+        "src/styles/themes/d02-minimalism.css",
+        "src/styles/themes/d03-neumorphism.css",
+        "src/styles/themes/d04-bento.css",
+        "src/styles/themes/d05-hud.css",
+        "src/styles/themes/d06-industrial.css",
+        "src/styles/themes/d07-monochrome.css",
+        "src/styles/themes/d08-linear.css",
+        "src/styles/themes/d09-fluent.css",
+        "src/styles/themes/d10-spatial.css",
+        "src/styles/themes/d11-cad.css",
+        "src/styles/themes/d12-telemetry.css",
+        "src/styles/themes/d13-shadcn.css",
+        "src/styles/themes/d14-blueprint.css",
+        "src/styles/themes/d15-aurora.css",
+        "src/styles/themes/d16-ios.css"
       ],
       "run_at": "document_idle"
     }

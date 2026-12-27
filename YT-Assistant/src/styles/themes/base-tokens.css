@@ -1,0 +1,60 @@
+/* ==========================================================================
+   YT Assistant — Chapter 1 Shared Base Tokens & Ambient Infrastructure
+   src/styles/themes/base-tokens.css
+   ========================================================================== */
+
+#yta-panel {
+  --mouse-x: 50%;
+  --mouse-y: 20%;
+  --mx: 50%;
+  --my: 20%;
+  --t-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-dur: 220ms;
+  --mono-ff: "JetBrains Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
+  --serif-ff: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --sans-ff: "Plus Jakarta Sans", Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --round-ff: "Nunito", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Ambient drifting light orbs & 2% fractalNoise micro-texture (zero paint cost unless active theme enables them!) */
+.yta-ambient,
+.yta-noise {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.yta-ambient { z-index: 0; }
+.yta-noise { z-index: 0; }
+
+.yta-ambient .yta-orb {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(75px);
+  opacity: 0.35;
+  will-change: transform;
+}
+
+/* Guarantee main interactive chrome stays cleanly above ambient/noise layers */
+.yta-clip > .yta-chromebar,
+.yta-clip > .yta-head,
+.yta-clip > .yta-tabrow,
+.yta-clip > .yta-minitl,
+.yta-clip > .yta-main {
+  position: relative;
+  z-index: 2;
+}
+/* Guarantee zero horizontal scrollbar jitter across all 16 themes */
+#yta-panel .yta-body { overflow-x: hidden; }
+
+/* Theme-specific reduced-effects & reduced-motion guardrails */
+#yta-panel[data-effects="reduced"] .yta-ambient,
+#yta-panel[data-effects="reduced"] .yta-noise {
+  display: none !important;
+}
+#yta-panel[data-motion="reduced"] .yta-ambient .yta-orb {
+  animation: none !important;
+}

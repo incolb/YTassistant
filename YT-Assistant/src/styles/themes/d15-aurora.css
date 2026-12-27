@@ -1,0 +1,203 @@
+/* ==========================================================================
+   D15 — AURORA GRADIENT (Obsidian Cards + Living Nebula Mesh + Iridescent Rims)
+   src/styles/themes/d15-aurora.css
+   Blurred multi-stop nebula mesh (Emerald/Violet/Magenta/Cyan), masked 1px
+   iridescent gradient borders, pointer-tracked spotlight, 350ms bloom shift!
+   ========================================================================== */
+
+/* ---- Dark Mode (Signature Deep-Space Obsidian Aurora) ---- */
+#yta-panel[data-style="aurora-gradient"],
+#yta-panel[data-style="aurora-gradient"][data-mode="dark"] {
+  --bg: #06070B;
+  --aur-card: rgba(12, 14, 22, 0.82);
+  --aur-card-solid: #0D101B;
+  --aur-spot: rgba(139, 92, 246, 0.16);
+  --aur-rim: linear-gradient(135deg, rgba(139, 92, 246, 0.58), rgba(6, 182, 212, 0.28), rgba(236, 72, 153, 0.48));
+  --aur-rim-hover: linear-gradient(315deg, rgba(16, 185, 129, 0.72), rgba(139, 92, 246, 0.75), rgba(236, 72, 153, 0.72));
+  --aur-title-grad: linear-gradient(135deg, #38BDF8 0%, #C4B5FD 50%, #F472B6 100%);
+  --surface: rgba(12, 14, 22, 0.82);
+  --fg: #F8FAFC;
+  --muted: #A6B0C6;
+  --line: rgba(139, 92, 246, 0.24);
+  --accent: #A78BFA;
+  --on-accent: #090714;
+  --accent-fg: #090714;
+  --link: #C4B5FD;
+  --chip: rgba(139, 92, 246, 0.18);
+  --chip-fg: #DDD6FE;
+  --err-bg: rgba(236, 72, 153, 0.16);
+  --err-fg: #F9A8D4;
+  --r: 16px; --rb: 16px; --rc: 12px; --rchip: 999px; --padx: 15px; --row-h: 38px;
+  --ff: var(--sans-ff);
+  background: #06070B;
+  border: 1px solid rgba(139, 92, 246, 0.36);
+  box-shadow: 0 26px 72px rgba(6, 4, 22, 0.78), 0 0 28px rgba(139, 92, 246, 0.2);
+}
+
+/* ---- Light Mode (Iridescent Pearl Nebula) ---- */
+#yta-panel[data-style="aurora-gradient"][data-mode="light"] {
+  --bg: #F6F7FB;
+  --aur-card: rgba(255, 255, 255, 0.85);
+  --aur-card-solid: #FFFFFF;
+  --aur-spot: rgba(139, 92, 246, 0.11);
+  --aur-rim: linear-gradient(135deg, rgba(139, 92, 246, 0.45), rgba(6, 182, 212, 0.32), rgba(236, 72, 153, 0.42));
+  --aur-rim-hover: linear-gradient(315deg, rgba(16, 185, 129, 0.65), rgba(139, 92, 246, 0.68), rgba(236, 72, 153, 0.65));
+  --aur-title-grad: linear-gradient(135deg, #0284C7 0%, #6D28D9 52%, #DB2777 100%);
+  --surface: rgba(255, 255, 255, 0.85);
+  --fg: #0F172A;
+  --muted: #475569;
+  --line: rgba(139, 92, 246, 0.22);
+  --accent: #7C3AED;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #6D28D9;
+  --chip: rgba(124, 58, 237, 0.11);
+  --chip-fg: #5B21B6;
+  --err-bg: rgba(219, 39, 119, 0.1);
+  --err-fg: #BE185D;
+  background: #F6F7FB;
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  box-shadow: 0 22px 58px rgba(76, 29, 149, 0.14);
+}
+
+#yta-panel[data-style="aurora-gradient"]::after { display: none !important; }
+
+/* ---- Living Multi-Stop Nebula Mesh Orbs (Emerald, Violet, Magenta, Cyan) ---- */
+#yta-panel[data-style="aurora-gradient"] .yta-ambient { display: block; }
+#yta-panel[data-style="aurora-gradient"] .yta-ambient .o1 {
+  width: 270px; height: 240px; top: -40px; left: -35px;
+  background: radial-gradient(circle, #10B981 0%, #06B6D4 55%, transparent 100%);
+  opacity: 0.36;
+  animation: yta-aur-a 15s ease-in-out infinite alternate;
+}
+#yta-panel[data-style="aurora-gradient"] .yta-ambient .o2 {
+  width: 260px; height: 260px; top: 18%; right: -45px;
+  background: radial-gradient(circle, #8B5CF6 0%, #EC4899 58%, transparent 100%);
+  opacity: 0.4;
+  animation: yta-aur-b 18s ease-in-out infinite alternate;
+}
+#yta-panel[data-style="aurora-gradient"] .yta-ambient .o3 {
+  width: 240px; height: 200px; bottom: -30px; left: 16%;
+  background: radial-gradient(circle, #06B6D4 0%, #8B5CF6 60%, transparent 100%);
+  opacity: 0.32;
+  animation: yta-aur-a 21s ease-in-out -4s infinite alternate-reverse;
+}
+#yta-panel[data-style="aurora-gradient"][data-mode="light"] .yta-ambient .o1 { opacity: 0.3; }
+#yta-panel[data-style="aurora-gradient"][data-mode="light"] .yta-ambient .o2 { opacity: 0.28; }
+#yta-panel[data-style="aurora-gradient"][data-mode="light"] .yta-ambient .o3 { opacity: 0.24; }
+@keyframes yta-aur-a {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(26px, 20px) scale(1.1); }
+}
+@keyframes yta-aur-b {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-24px, 26px) scale(1.08); }
+}
+
+/* ---- Iridescent Gradient Headings ---- */
+#yta-panel[data-style="aurora-gradient"] .yta-title > span:nth-child(2),
+#yta-panel[data-style="aurora-gradient"] .yta-herotitle {
+  background: var(--aur-title-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- 999px Nebula Pill Tabs ---- */
+#yta-panel[data-style="aurora-gradient"] .yta-tabs {
+  border-radius: 999px;
+  padding: 3px;
+  background: var(--aur-card);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+#yta-panel[data-style="aurora-gradient"] .yta-tabs .yta-thumb,
+#yta-panel[data-style="aurora-gradient"] .yta-tabs:not(.has-thumb) button.on {
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10B981 0%, #06B6D4 35%, #8B5CF6 70%, #EC4899 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: 0 4px 18px rgba(139, 92, 246, 0.42);
+}
+#yta-panel[data-style="aurora-gradient"] .yta-tabs button.on { color: #FFFFFF; font-weight: 700; }
+
+/* ---- MANDATORY Masked 1px Iridescent Gradient Border Cards + Nebula Bloom Hover ---- */
+#yta-panel[data-style="aurora-gradient"] .yta-hero,
+#yta-panel[data-style="aurora-gradient"] .yta-chipq,
+#yta-panel[data-style="aurora-gradient"] .yta-acard,
+#yta-panel[data-style="aurora-gradient"] .yta-compbox,
+#yta-panel[data-style="aurora-gradient"] .yta-grp,
+#yta-panel[data-style="aurora-gradient"] .yta-gcard {
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--aur-card-solid), var(--aur-card-solid)) padding-box,
+    var(--aur-rim) border-box;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  transition: box-shadow 350ms cubic-bezier(0.22, 1, 0.36, 1), transform 350ms cubic-bezier(0.22, 1, 0.36, 1), background 350ms ease;
+}
+/* Pointer-tracked iridescent spotlight */
+#yta-panel[data-style="aurora-gradient"] .yta-hero::after,
+#yta-panel[data-style="aurora-gradient"] .yta-chipq::after,
+#yta-panel[data-style="aurora-gradient"] .yta-acard::after,
+#yta-panel[data-style="aurora-gradient"] .yta-gcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--mouse-x) var(--mouse-y), var(--aur-spot), transparent 65%);
+  transition: opacity 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#yta-panel[data-style="aurora-gradient"] .yta-hero.yta-lit::after,
+#yta-panel[data-style="aurora-gradient"] .yta-chipq:hover::after,
+#yta-panel[data-style="aurora-gradient"] .yta-chipq.yta-lit::after,
+#yta-panel[data-style="aurora-gradient"] .yta-acard.yta-lit::after,
+#yta-panel[data-style="aurora-gradient"] .yta-gcard:hover::after {
+  opacity: 1;
+}
+#yta-panel[data-style="aurora-gradient"] .yta-chipq:hover,
+#yta-panel[data-style="aurora-gradient"] .yta-acard:hover,
+#yta-panel[data-style="aurora-gradient"] .yta-gcard:hover {
+  background:
+    linear-gradient(var(--aur-card-solid), var(--aur-card-solid)) padding-box,
+    var(--aur-rim-hover) border-box;
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.32);
+  transform: translateY(-2px);
+}
+
+/* ---- 12px Aurora Buttons & 999px Iridescent Pills ---- */
+#yta-panel[data-style="aurora-gradient"] .yta-herobtn,
+#yta-panel[data-style="aurora-gradient"] .yta-primary,
+#yta-panel[data-style="aurora-gradient"] .yta-send {
+  border-radius: 12px;
+  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 350ms ease;
+}
+#yta-panel[data-style="aurora-gradient"] .yta-cppill,
+#yta-panel[data-style="aurora-gradient"] .yta-pillbtn,
+#yta-panel[data-style="aurora-gradient"] .yta-msel-mini,
+#yta-panel[data-style="aurora-gradient"] .yta-herobadge {
+  border-radius: 999px;
+}
+#yta-panel[data-style="aurora-gradient"] .yta-herobtn.pri,
+#yta-panel[data-style="aurora-gradient"] .yta-primary:not(.ghost),
+#yta-panel[data-style="aurora-gradient"] .yta-send.ready,
+#yta-panel[data-style="aurora-gradient"] .yta-bubble.user {
+  background: linear-gradient(135deg, #06B6D4 0%, #8B5CF6 52%, #EC4899 100%);
+  color: #FFFFFF;
+  border: 0;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.38);
+}
+#yta-panel[data-style="aurora-gradient"] .yta-foot { border-top: 0; }
+#yta-panel[data-style="aurora-gradient"] .yta-sheet,
+#yta-panel[data-style="aurora-gradient"] .yta-lib {
+  background: var(--bg);
+}
+#yta-panel[data-style="aurora-gradient"][data-effects="reduced"] {
+  background: var(--bg) !important;
+}

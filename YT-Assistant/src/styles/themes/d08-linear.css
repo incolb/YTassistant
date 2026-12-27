@@ -1,0 +1,238 @@
+/* ==========================================================================
+   D08 — LINEAR STYLE (Obsidian Precision + Top-Lit 1px Gradient Borders)
+   src/styles/themes/d08-linear.css
+   124px recessed left sidebar with 1-4 kbd caps, overhead 1px gradient borders,
+   indigo radial aura, pointer-tracked 220px spotlight, calibrated Dark + Light!
+   ========================================================================== */
+
+/* ---- Dark Mode (Signature Linear.app Obsidian) ---- */
+#yta-panel[data-style="linear"],
+#yta-panel[data-style="linear"][data-mode="dark"] {
+  --rail-w: 124px;
+  --bg: #08090A;
+  --lin-rail: #050607;
+  --surface: #101114;
+  --lin-elev: #18191E;
+  --lin-bdr-top: rgba(255, 255, 255, 0.14);
+  --lin-bdr-btm: rgba(255, 255, 255, 0.03);
+  --lin-spot: rgba(255, 255, 255, 0.065);
+  --lin-aura: rgba(94, 106, 210, 0.14);
+  --fg: #F7F8F8;
+  --muted: #8A8F98;
+  --line: rgba(255, 255, 255, 0.08);
+  --accent: #5E6AD2;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #9BA4F8;
+  --chip: rgba(94, 106, 210, 0.18);
+  --chip-fg: #B8BFFF;
+  --err-bg: rgba(239, 68, 68, 0.14);
+  --err-fg: #FCA5A5;
+  --r: 10px; --rb: 10px; --rc: 6px; --rchip: 6px; --padx: 12px; --row-h: 32px;
+  --ff: Inter, "Plus Jakarta Sans", -apple-system, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(ellipse 70% 34% at 62% 0%, var(--lin-aura), transparent 72%),
+    #08090A;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 26px 68px rgba(0, 0, 0, 0.76), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* ---- Light Mode (Precision Studio Light) ---- */
+#yta-panel[data-style="linear"][data-mode="light"] {
+  --bg: #F9FAFB;
+  --lin-rail: #F3F4F6;
+  --surface: #FFFFFF;
+  --lin-elev: #F3F4F6;
+  --lin-bdr-top: rgba(17, 24, 39, 0.13);
+  --lin-bdr-btm: rgba(17, 24, 39, 0.05);
+  --lin-spot: rgba(79, 70, 229, 0.06);
+  --lin-aura: rgba(79, 70, 229, 0.08);
+  --fg: #111827;
+  --muted: #6B7280;
+  --line: rgba(17, 24, 39, 0.09);
+  --accent: #4F46E5;
+  --on-accent: #FFFFFF;
+  --accent-fg: #FFFFFF;
+  --link: #4F46E5;
+  --chip: rgba(79, 70, 229, 0.1);
+  --chip-fg: #4338CA;
+  --err-bg: rgba(220, 38, 38, 0.08);
+  --err-fg: #B91C1C;
+  background:
+    radial-gradient(ellipse 70% 34% at 62% 0%, var(--lin-aura), transparent 72%),
+    #F9FAFB;
+  border: 1px solid rgba(17, 24, 39, 0.11);
+  box-shadow: 0 22px 54px rgba(17, 24, 39, 0.12), inset 0 1px 0 #FFFFFF;
+}
+
+#yta-panel[data-style="linear"]::after { display: none !important; }
+
+/* ---- Tight-Tracked Header & Recessed Left Sidebar with 1–4 <kbd> Caps ---- */
+#yta-panel[data-style="linear"] .yta-head {
+  background: var(--lin-rail);
+  border-bottom: 1px solid var(--line);
+  padding: 9px 10px 9px 12px;
+}
+#yta-panel[data-style="linear"] .yta-title {
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+#yta-panel[data-style="linear"] .yta-tabrow {
+  background: var(--lin-rail);
+  border-right: 1px solid var(--line);
+  padding: 10px 7px;
+}
+#yta-panel[data-style="linear"] .yta-tabs button {
+  position: relative;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--muted);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease, box-shadow 150ms ease;
+}
+#yta-panel[data-style="linear"] .yta-tico { display: inline-flex; opacity: 0.78; }
+#yta-panel[data-style="linear"] .yta-tlbl { flex: 1; text-align: left; }
+#yta-panel[data-style="linear"] .yta-tkey {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 8%, transparent);
+  font: 600 9px/1 var(--mono-ff);
+  color: var(--muted);
+}
+#yta-panel[data-style="linear"] .yta-tabs button:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+}
+#yta-panel[data-style="linear"] .yta-tabs button.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent) !important;
+}
+#yta-panel[data-style="linear"] .yta-tabs button.on .yta-tico { color: var(--accent); opacity: 1; }
+#yta-panel[data-style="linear"] .yta-tabs button.on .yta-tkey {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--fg);
+}
+
+/* ---- Top-Lit 1px Gradient Border Cards + Pointer-Tracking Spotlight ---- */
+#yta-panel[data-style="linear"] .yta-hero,
+#yta-panel[data-style="linear"] .yta-acard,
+#yta-panel[data-style="linear"] .yta-compbox,
+#yta-panel[data-style="linear"] .yta-grp,
+#yta-panel[data-style="linear"] .yta-gcard {
+  position: relative;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, var(--lin-elev) 0%, var(--surface) 100%) padding-box,
+    linear-gradient(180deg, var(--lin-bdr-top) 0%, var(--lin-bdr-btm) 100%) border-box;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #FFFFFF 8%, transparent);
+  transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), background 150ms ease, box-shadow 150ms ease;
+}
+#yta-panel[data-style="linear"] .yta-hero::after,
+#yta-panel[data-style="linear"] .yta-chipq::after,
+#yta-panel[data-style="linear"] .yta-acard::after,
+#yta-panel[data-style="linear"] .yta-gcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(220px circle at var(--mouse-x) var(--mouse-y), var(--lin-spot), transparent 70%);
+  transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+#yta-panel[data-style="linear"] .yta-hero.yta-lit::after,
+#yta-panel[data-style="linear"] .yta-chipq:hover::after,
+#yta-panel[data-style="linear"] .yta-chipq.yta-lit::after,
+#yta-panel[data-style="linear"] .yta-acard.yta-lit::after,
+#yta-panel[data-style="linear"] .yta-gcard:hover::after {
+  opacity: 1;
+}
+
+#yta-panel[data-style="linear"] .yta-herotitle {
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+/* Precision compact hairline action rows */
+#yta-panel[data-style="linear"] .yta-chips {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+#yta-panel[data-style="linear"] .yta-chipq {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  min-height: 36px;
+  padding: 7px 10px !important;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, var(--surface) 0%, var(--surface) 100%) padding-box,
+    linear-gradient(180deg, var(--lin-bdr-top) 0%, var(--lin-bdr-btm) 100%) border-box;
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: -0.015em;
+  transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
+}
+#yta-panel[data-style="linear"] .yta-chhead { width: auto; }
+#yta-panel[data-style="linear"] .yta-chtxt { flex: 1; padding: 0 8px; }
+#yta-panel[data-style="linear"] .yta-chipq:hover {
+  transform: none;
+  background:
+    linear-gradient(180deg, var(--lin-elev) 0%, var(--surface) 100%) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, var(--lin-bdr-top)) 0%, var(--lin-bdr-btm) 100%) border-box;
+}
+
+/* ---- Recessed Obsidian Chrome Buttons & Luminous Vertical Indigo CTA ---- */
+#yta-panel[data-style="linear"] .yta-herobtn,
+#yta-panel[data-style="linear"] .yta-primary,
+#yta-panel[data-style="linear"] .yta-cppill,
+#yta-panel[data-style="linear"] .yta-pillbtn,
+#yta-panel[data-style="linear"] .yta-msel-mini,
+#yta-panel[data-style="linear"] .yta-send {
+  border-radius: 6px;
+  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+#yta-panel[data-style="linear"] .yta-herobtn:not(.pri),
+#yta-panel[data-style="linear"] .yta-cppill,
+#yta-panel[data-style="linear"] .yta-pillbtn,
+#yta-panel[data-style="linear"] .yta-msel-mini {
+  background: var(--lin-elev);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--fg);
+}
+#yta-panel[data-style="linear"] .yta-herobtn:not(.pri):hover,
+#yta-panel[data-style="linear"] .yta-cppill:hover {
+  border-color: color-mix(in srgb, var(--fg) 22%, transparent);
+  transform: none;
+}
+#yta-panel[data-style="linear"] .yta-herobtn.pri,
+#yta-panel[data-style="linear"] .yta-primary:not(.ghost),
+#yta-panel[data-style="linear"] .yta-send.ready,
+#yta-panel[data-style="linear"] .yta-bubble.user {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #FFFFFF 15%) 0%, var(--accent) 100%);
+  color: #FFFFFF;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, #FFFFFF 30%);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 12px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+#yta-panel[data-style="linear"] .yta-compbox:focus-within {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+#yta-panel[data-style="linear"] .yta-sheet,
+#yta-panel[data-style="linear"] .yta-lib {
+  background: var(--bg);
+}
