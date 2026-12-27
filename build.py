@@ -17,10 +17,11 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- UI/UX tubdan isloh qilindi: to'liq kenglikdagi Sozlamalar/Galereya, yagona zamonaviy AI Composer kartasi (110px+ qo'shimcha joy), Hero karta + 2-ustunli Prompt Grid va gorizontal shablon tasmasi\n"
-    "- Har biri HAQIQIY o'ziga xos arxitekturaga ega 15 ta DiagnoComp uslubi (D01-D15): visionOS pastki suzuvchi kapsula dock (D10), 45-gradus qirqilgan HUD kokpit (D05), asimmetrik Bento mozaika (D04), bosiladigan Soft Clay relyef (D03), Shveytsariya brutalizmi (D07), Linear obsidian xrom (D08), Grafana sparkline (D12), Prussian Blue chizma varag'i (D14), kamalak hoshiyali Aurora (D15) va b.\n"
-    "- Kursor bo'yicha jonli yorug'lik refraksiyasi (--mx/--my), sarlavhada 1-bosish Uslublar studiyasi tugmasi va Mini-Timeline hover ko'rsatkichi\n"
-    "- Qo'shiqlar studiyasi: jonli konsertlar uchun tahrirlanadigan LRCLIB qidiruv + 2-tilli (Original + Tarjima) Gemini AI subtitr yaratish"
+    "- 15 ta HAQIQIY turlicha arxitekturaviy UI/UX topologiyasi (D01-D15) — shunchaki rang emas, butun oyna tuzilmasi o'zgaradi:\n"
+    "  * Chap yon panelli 4 xil arxitektura: Linear Obsidian Sidebar + 1-4 tugmalar (D08), Windows 11 NavigationView + Mica varaq (D09), HUD 58px taktik mikro-rel (D05), CAD daraxt-outliner + pastki breadcrumb (D11)\n"
+    "  * Pastki suzuvchi visionOS kapsula navigatsiya (D10), 2-qatorli tik Mint Bento mozaika (D04), 4 vintli po'lat Industrial SCADA korpus (D06), Shveytsariya brutalist invert plakat (D07), Grafana sarlavhali telemetriya panellari (D12), 3-katakli shtamp va calloutli Blueprint chizma varag'i (D14), Georgia serif ramkasiz jurnal (D02), 3D keramik Neumorphism (D03), ajralgan suzuvchi Glassmorphism (D01), shadcn/ui Zinc bloklar (D13) va kamalak qirrali Aurora (D15)\n"
+    "- YANGI Jonli Uslublar Studiyasi (sarlavhadagi rang palitrasi tugmasi): asosiy oynani yopmasdan turib barcha 15 uslubni real vaqtda almashtirib sinash!\n"
+    "- Galereyadagi kesilgan nomlar va yuqori qirqilish to'liq tuzatildi"
 )
 
 # 1. Remove old versioned zip files if present

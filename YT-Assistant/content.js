@@ -81,7 +81,7 @@
     const ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
     return "#" + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, "0")).join("");
   }
-  const PANEL_DEF = { w: 400, h: 600 };
+  const PANEL_DEF = { w: 440, h: 640 };
   const PANEL_MIN = { w: 300, h: 380 };
   function contrastFg(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -180,7 +180,8 @@
       heroVideo: "Video yordamchi", heroSong: "Qo'shiq studiyasi", heroQuickSum: "Tezkor xulosa", heroQuickLyrics: "Qo'shiq matni",
       heroSubOk: "Subtitr tayyor", heroSubNone: "Subtitr yo'q · AI audio", moreTools: "Qo'shimcha vositalar",
       lrcSearchPh: "Ijrochi — Qo'shiq nomi (tahrirlash mumkin)…", lrcSearchGo: "Topish",
-      aiSubBi: "2-til (Original + Tarjima) ko'rinishida yaratish", styleStudio: "15 ta UI uslubi (Galereya)",
+      aiSubBi: "2-til (Original + Tarjima) ko'rinishida yaratish", styleStudio: "Jonli uslublar studiyasi (15 ta dizayn)",
+      studioTitle: "Jonli uslublar studiyasi", studioGallery: "Galereya", studioLive: "Jonli ko'rish", studioPrev: "Oldingi uslub", studioNext: "Keyingi uslub",
       exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "Sozlamalar zaxirasi",
       cfgExported: "Sozlamalar eksport qilindi", cfgImported: "Sozlamalar yuklandi", cfgBad: "Noto'g'ri JSON fayl",
       saveSend: "Saqlash va yuborish",
@@ -311,7 +312,8 @@
       heroVideo: "Ассистент видео", heroSong: "Студия песни", heroQuickSum: "Быстрое саммари", heroQuickLyrics: "Текст песни",
       heroSubOk: "Субтитры готовы", heroSubNone: "Без субтитров · AI аудио", moreTools: "Ещё инструменты",
       lrcSearchPh: "Исполнитель — Название песни (можно править)…", lrcSearchGo: "Найти",
-      aiSubBi: "Создать в 2 строках (Оригинал + Перевод)", styleStudio: "15 стилей UI (Галерея)",
+      aiSubBi: "Создать в 2 строках (Оригинал + Перевод)", styleStudio: "Живая студия стилей (15 дизайнов)",
+      studioTitle: "Живая студия стилей", studioGallery: "Галерея", studioLive: "Живой просмотр", studioPrev: "Предыдущий стиль", studioNext: "Следующий стиль",
       exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Резервная копия настроек",
       cfgExported: "Настройки экспортированы", cfgImported: "Настройки загружены", cfgBad: "Неверный JSON-файл",
       saveSend: "Сохранить и отправить",
@@ -442,7 +444,8 @@
       heroVideo: "Video Assistant", heroSong: "Song Studio", heroQuickSum: "Quick Summary", heroQuickLyrics: "Get Lyrics",
       heroSubOk: "Captions ready", heroSubNone: "No captions · AI audio", moreTools: "More tools",
       lrcSearchPh: "Artist — Song title (editable)…", lrcSearchGo: "Search",
-      aiSubBi: "Generate bilingual (Original + Translation)", styleStudio: "15 UI Styles (Gallery)",
+      aiSubBi: "Generate bilingual (Original + Translation)", styleStudio: "Live Style Studio (15 Designs)",
+      studioTitle: "Live Style Studio", studioGallery: "Gallery", studioLive: "Live Preview", studioPrev: "Previous style", studioNext: "Next style",
       exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Settings backup",
       cfgExported: "Settings exported", cfgImported: "Settings imported", cfgBad: "Invalid JSON file",
       saveSend: "Save & send",
@@ -741,7 +744,7 @@
   let anLive = "", anError = null, anCancel = null, anToken = 0;
   let isMusicVid = false, subSource = ""; // "" | "youtube" | "lrclib" | "gemini"
   let aiSubProgTxt = "", lrcBusy = false, aiSubBilingual = false, customLrcQuery = "";
-  let cmdOpen = false, cmdQuery = "", cmdSel = 0, moreMenuOpen = false;
+  let cmdOpen = false, cmdQuery = "", cmdSel = 0, moreMenuOpen = false, studioOpen = false;
   let fontSize = "m"; // s | m | l
   let perf = "eco"; // eco | balanced | best
   let statusNote = "";
@@ -897,6 +900,9 @@
     palette: [[13.5, 6.5, 0.5], [17.5, 10.5, 0.5], [8.5, 7.5, 0.5], [6.5, 12.5, 0.5], "M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"],
     music: [[6, 18, 3], [18, 16, 3], "M9 18V5l12-2v13"],
     moreH: [[5, 12, 1.3], [12, 12, 1.3], [19, 12, 1.3]],
+    fileText: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M8 13h8", "M8 17h6"],
+    activity: ["M22 12h-4l-3 9L9 3l-3 9H2"],
+    alignLeft: ["M17 6H3", "M21 12H3", "M15 18H3"],
   };
   function icon(name, size = 18) {
     const s = document.createElementNS(NS, "svg");
@@ -3051,11 +3057,7 @@
   const headAct = el("div", "yta-hact");
   const styleHeadBtn = el("button", "yta-ib");
   styleHeadBtn.append(icon("palette", 16));
-  styleHeadBtn.onclick = () => {
-    settingsOpen = "ui";
-    setDrawer(true);
-    if (settingsUI && settingsUI.openGroup) settingsUI.openGroup("ui", true);
-  };
+  styleHeadBtn.onclick = () => setStudio(!studioOpen);
   const cmdHeadBtn = el("button", "yta-ib");
   cmdHeadBtn.append(icon("search", 16));
   cmdHeadBtn.onclick = () => setCmdPalette(!cmdOpen);
@@ -3070,12 +3072,13 @@
   headAct.append(styleHeadBtn, cmdHeadBtn, bmHeadBtn, libHeadBtn, xBtn);
   head.append(title, headAct);
 
-  // Uslubga xos arxitekturaviy xrom tasmasi (HUD cockpit / Industrial LED / CAD path / Grafana sparkline / Blueprint title block)
+  // Uslubga xos arxitekturaviy xrom tasmasi (HUD cockpit / Industrial dual-LED / CAD path / Grafana sparkline / Blueprint title block)
   const chromeBar = el("div", "yta-chromebar");
   const cbLeft = el("div", "yta-cbleft");
   const cbDot = el("i", "yta-cbdot");
+  const cbDot2 = el("i", "yta-cbdot2");
   const cbTxt = el("span", null, "SYS // READY");
-  cbLeft.append(cbDot, cbTxt);
+  cbLeft.append(cbDot, cbDot2, cbTxt);
   const cbSpark = document.createElementNS(NS, "svg");
   cbSpark.setAttribute("viewBox", "0 0 42 12");
   cbSpark.setAttribute("class", "yta-cbspark");
@@ -3086,24 +3089,37 @@
   cbPoly.setAttribute("stroke-width", "1.5");
   cbPoly.setAttribute("stroke-linecap", "round");
   cbSpark.append(cbPoly);
+  const cbMid = el("span", "yta-cbmid", "REV 6.0");
   const cbRight = el("span", "yta-cbright", "v" + VERSION);
-  chromeBar.append(cbLeft, cbSpark, cbRight);
+  chromeBar.append(cbLeft, cbSpark, cbMid, cbRight);
   function updateChromeBar() {
     const st = effectiveStyleId();
     const mName = (quickModelInfo.quickModel || quickModelInfo.mainModel || "gemini").replace(/^gemini-/, "g");
     const tabLbl = tab.toUpperCase();
     const mediaTag = isMusicVid ? "AUDIO/SONG" : "VIDEO";
-    if (st === "futuristic-hud") { cbTxt.textContent = `SYS // ${mediaTag} · ${tabLbl}`; cbRight.textContent = `LIVE · ${mName}`; }
-    else if (st === "industrial") { cbTxt.textContent = `UNIT: YT-AI // ${mediaTag}`; cbRight.textContent = `OK · v${VERSION}`; }
-    else if (st === "cad-engineering") { cbTxt.textContent = `ROOT ▸ ${mediaTag} ▸ ${tabLbl}`; cbRight.textContent = `NODE: ${getVideoId() || "---"}`; }
-    else if (st === "scientific-telemetry") { cbTxt.textContent = `TELEMETRY · ${mediaTag}`; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
-    else if (st === "blueprint") { cbTxt.textContent = `DWG YT-${VERSION.replace(/\./g, "")} · SHEET 01`; cbRight.textContent = `SCALE 1:1 · ${tabLbl}`; }
+    if (st === "futuristic-hud") { cbTxt.textContent = `SYS // ${mediaTag} · ${tabLbl}`; cbMid.textContent = "LINK OK"; cbRight.textContent = `${mName}`; }
+    else if (st === "industrial") { cbTxt.textContent = `RUN · UNIT YT-06 // ${mediaTag}`; cbMid.textContent = "CH-01"; cbRight.textContent = `v${VERSION}`; }
+    else if (st === "cad-engineering") { cbTxt.textContent = `ROOT ▸ ${mediaTag} ▸ ${tabLbl}`; cbMid.textContent = "SCALE 1:1"; cbRight.textContent = `NODE: ${getVideoId() || "---"}`; }
+    else if (st === "scientific-telemetry") { cbTxt.textContent = `TELEMETRY · ${mediaTag}`; cbMid.textContent = mName; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
+    else if (st === "blueprint") { cbTxt.textContent = `DWG NO: YT-${VERSION.replace(/\./g, "")}`; cbMid.textContent = `SHEET 01/01 · REV ${VERSION.slice(0, 3)}`; cbRight.textContent = `SCALE 1:1 · ${tabLbl}`; }
   }
 
   const tabsBox = el("div", "yta-tabs");
-  const tabBtns = ["summary", "analyze", "qa", "text"].map((id) => {
+  const TAB_META = [
+    { id: "summary", ico: "fileText", short: "SUM", key: "1" },
+    { id: "analyze", ico: "activity", short: "ANL", key: "2" },
+    { id: "qa", ico: "chat", short: "Q&A", key: "3" },
+    { id: "text", ico: "alignLeft", short: "TXT", key: "4" },
+  ];
+  const tabBtns = TAB_META.map((tm) => {
     const b = el("button");
-    b.dataset.tab = id;
+    b.dataset.tab = tm.id;
+    b.dataset.short = tm.short;
+    const icoSpan = el("span", "yta-tico");
+    icoSpan.append(icon(tm.ico, 14));
+    const lblSpan = el("span", "yta-tlbl", "");
+    const keySpan = el("span", "yta-tkey", tm.key);
+    b.append(icoSpan, lblSpan, keySpan);
     tabsBox.append(b);
     return b;
   });
@@ -3181,6 +3197,9 @@
   const sheetBody = el("div", "yta-sheetbody");
   const sheetPrevBar = el("div", "yta-prevbar");
   const sheetPrevTxt = el("span", "yta-prevtxt");
+  const sheetPrevLive = el("button", null, "");
+  sheetPrevLive.type = "button";
+  sheetPrevLive.onclick = () => { setDrawer(false, true); setStudio(true); };
   const sheetPrevApply = el("button", "apply", "");
   sheetPrevApply.type = "button";
   sheetPrevApply.onclick = () => commitStyle();
@@ -3190,9 +3209,102 @@
   const sheetPrevReset = el("button", null, "");
   sheetPrevReset.type = "button";
   sheetPrevReset.onclick = () => resetAppearance();
-  sheetPrevBar.append(sheetPrevTxt, sheetPrevApply, sheetPrevCancel, sheetPrevReset);
+  sheetPrevBar.append(sheetPrevTxt, sheetPrevLive, sheetPrevApply, sheetPrevCancel, sheetPrevReset);
   const sheetFoot = el("div", "yta-sheetfoot");
   sheet.append(sheetHead, sheetBody, sheetPrevBar, sheetFoot);
+  // Jonli Uslublar Studiyasi (asosiy oynani yopmasdan turib barcha 15 arxitekturani real vaqtda almashtirish!)
+  const studioBar = el("div", "yta-studio");
+  const stTop = el("div", "yta-sttop");
+  const stPrevBtn = el("button", "yta-stnav", "◀");
+  stPrevBtn.type = "button";
+  const stInfo = el("div", "yta-stinfo");
+  const stCode = el("span", "yta-stcode");
+  const stName = el("strong", "yta-stname");
+  const stBadge = el("span", "yta-stbadge");
+  stInfo.append(stCode, stName, stBadge);
+  const stNextBtn = el("button", "yta-stnav", "▶");
+  stNextBtn.type = "button";
+  const stGalBtn = el("button", "yta-stbtn");
+  stGalBtn.type = "button";
+  stGalBtn.onclick = () => {
+    setStudio(false, true);
+    settingsOpen = "ui";
+    setDrawer(true);
+    if (settingsUI && settingsUI.openGroup) settingsUI.openGroup("ui", true);
+  };
+  const stCloseBtn = el("button", "yta-stx", "×");
+  stCloseBtn.type = "button";
+  stCloseBtn.onclick = () => setStudio(false, false);
+  stTop.append(stPrevBtn, stInfo, stNextBtn, stGalBtn, stCloseBtn);
+  const stRail = el("div", "yta-strail");
+  const stChips = PRESET_API.PRESET_CATALOG.map((p) => {
+    const c = el("button", "yta-stchip");
+    c.type = "button";
+    c.dataset.preset = p.id;
+    c.title = `${p.code} · ${p.name} (${p.badge || ""})`;
+    const dot = el("i", "yta-stdot");
+    dot.style.background = p.colors.accent;
+    dot.style.boxShadow = `0 0 0 2px ${p.colors.bg}`;
+    c.append(dot, el("span", null, p.code));
+    c.onclick = () => previewStyle(p.id);
+    stRail.append(c);
+    return [p.id, c];
+  });
+  const stAct = el("div", "yta-stact");
+  const stApplyBtn = el("button", "yta-stbtn pri");
+  stApplyBtn.type = "button";
+  stApplyBtn.onclick = async () => { await commitStyle(); setStudio(false, true); };
+  const stCancelBtn = el("button", "yta-stbtn");
+  stCancelBtn.type = "button";
+  stCancelBtn.onclick = () => { cancelStylePreview(false); setStudio(false, true); };
+  const stResetBtn = el("button", "yta-stbtn");
+  stResetBtn.type = "button";
+  stResetBtn.onclick = () => resetAppearance();
+  stAct.append(stApplyBtn, stCancelBtn, stResetBtn);
+  studioBar.append(stTop, stRail, stAct);
+  const stepStudio = (delta) => {
+    const list = PRESET_API.PRESET_CATALOG;
+    const curIdx = Math.max(0, list.findIndex((p) => p.id === effectiveStyleId()));
+    const nxt = list[(curIdx + delta + list.length) % list.length];
+    previewStyle(nxt.id);
+  };
+  stPrevBtn.onclick = () => stepStudio(-1);
+  stNextBtn.onclick = () => stepStudio(1);
+  function syncStudioBar() {
+    if (!studioBar) return;
+    const eff = effectiveStyleId();
+    const p = PRESET_API.getPreset(eff);
+    stCode.textContent = p.code;
+    stName.textContent = p.name;
+    stBadge.textContent = p.badge || "";
+    stPrevBtn.title = t("studioPrev");
+    stNextBtn.title = t("studioNext");
+    stGalBtn.textContent = t("studioGallery");
+    stApplyBtn.textContent = t("galApply");
+    stCancelBtn.textContent = t("galCancel");
+    stResetBtn.textContent = t("galReset");
+    const dirty = !!previewStyleId && previewStyleId !== uiStyle;
+    stApplyBtn.disabled = !dirty;
+    stCancelBtn.style.display = dirty ? "" : "none";
+    stChips.forEach(([id, c]) => {
+      c.classList.toggle("on", id === eff);
+      c.classList.toggle("committed", id === uiStyle);
+      if (id === eff && studioOpen) c.scrollIntoView({ inline: "nearest", block: "nearest" });
+    });
+  }
+  function setStudio(open, keepPreview = false) {
+    if (open === studioOpen) return;
+    if (!open && !keepPreview && previewStyleId) cancelStylePreview(true);
+    if (open) {
+      if (showSettings) setDrawer(false, true);
+      if (showLibrary) setLibrary(false);
+    }
+    studioOpen = !!open;
+    studioBar.classList.toggle("open", studioOpen);
+    styleHeadBtn.classList.toggle("on", studioOpen);
+    clip.classList.toggle("studio-open", studioOpen);
+    if (studioOpen) syncStudioBar();
+  }
   // Kutubxona va vaqt belgili eslatmalar paneli
   const libDrawer = el("div", "yta-lib");
   const libHead = el("div", "yta-sheethead");
@@ -3206,7 +3318,7 @@
   const clip = el("div", "yta-clip");
   const selPop = el("button", "yta-selpop");
   selPop.append(icon("sparkles", 13), el("span", null, ""));
-  clip.append(chromeBar, head, tabRow, miniTl, mainWrap, selPop, scrim, sheet, libDrawer, cmdOv);
+  clip.append(chromeBar, head, tabRow, miniTl, mainWrap, studioBar, selPop, scrim, sheet, libDrawer, cmdOv);
   // Kursor bo'yicha jonli yorug'lik refraksiyasi (Spatial Glass / Glassmorphism / Fluent Reveal / Aurora)
   let mxRaf = 0, lastMx = 0, lastMy = 0;
   panel.addEventListener("pointermove", (e) => {
@@ -3625,10 +3737,12 @@
     if (isPrev) {
       const p = PRESET_API.getPreset(previewStyleId);
       sheetPrevTxt.textContent = `${t("galPreview")} ${p.code} · ${p.name}`;
+      sheetPrevLive.textContent = t("studioLive");
       sheetPrevApply.textContent = t("galApply");
       sheetPrevCancel.textContent = t("galCancel");
       sheetPrevReset.textContent = t("galReset");
     }
+    if (typeof syncStudioBar === "function") syncStudioBar();
   }
   function previewStyle(id) {
     const resolved = PRESET_API.resolvePresetId(id, uiStyle);
@@ -4223,13 +4337,15 @@
       card.dataset.preset = preset.id;
       card.setAttribute("role", "radio");
       const mini = PRESET_API.renderPresetMiniPreview(preset);
-      const gh = el("div", "yta-ghead");
+      const thumbWrap = el("div", "yta-gthumb");
       const badge = el("span", "yta-gbadge", t("galActive"));
       badge.style.display = "none";
+      thumbWrap.append(mini, badge);
+      if (preset.badge) thumbWrap.append(el("span", "yta-gtag", preset.badge));
+      const gh = el("div", "yta-ghead");
       gh.append(el("span", "yta-gcode", preset.code), el("span", "yta-gname", preset.name));
-      if (preset.badge) gh.append(el("span", "yta-gtag", preset.badge));
       const gd = el("div", "yta-gdesc", (preset.desc && preset.desc[lang]) || preset.desc.en || "");
-      card.append(badge, mini, gh, gd);
+      card.append(thumbWrap, gh, gd);
       card.onclick = () => previewStyle(preset.id);
       card.onkeydown = (ev) => {
         if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
@@ -5041,7 +5157,10 @@
     sub.style.display = "none";
     tabBtns.forEach((b) => {
       const key = { summary: "tabSummary", analyze: "tabAnalyze", qa: "tabQa", text: "tabText" }[b.dataset.tab];
-      b.textContent = t(key);
+      const lbl = b.querySelector(".yta-tlbl");
+      if (lbl) lbl.textContent = t(key);
+      else b.textContent = t(key);
+      b.title = t(key);
       b.classList.toggle("on", b.dataset.tab === tab);
     });
     placeTabThumb(tabThumbInstant);
@@ -5646,6 +5765,7 @@
     clearTimeout(closeT);
     btn.classList.toggle("active", open);
     if (!open) {
+      setStudio(false, false);
       setDrawer(false);
       setLibrary(false);
       stopVoiceInput();
@@ -5699,9 +5819,10 @@
     settingsUI.sync(true);
     sheetBody.scrollTop = keep;
   }
-  function setDrawer(open) {
+  function setDrawer(open, keepPreview = false) {
     if (open === showSettings) return;
-    if (!open && previewStyleId) cancelStylePreview(true);
+    if (!open && !keepPreview && previewStyleId) cancelStylePreview(true);
+    if (open && studioOpen) setStudio(false, true);
     if (open && showLibrary) setLibrary(false);
     showSettings = open;
     if (open) {
@@ -5822,6 +5943,7 @@
   panel.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (cmdOpen) { e.stopPropagation(); setCmdPalette(false); }
+      else if (studioOpen) { e.stopPropagation(); setStudio(false, false); }
       else if (previewStyleId) { e.stopPropagation(); cancelStylePreview(false); }
       else if (showSettings) { e.stopPropagation(); setDrawer(false); }
       else if (showLibrary) { e.stopPropagation(); setLibrary(false); }

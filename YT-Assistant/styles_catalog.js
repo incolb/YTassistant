@@ -258,47 +258,51 @@
       clay(152, 88, 34, 14, 7, false);
       add("circle", { cx: 169, cy: 95, r: 4, fill: c.accent });
     } else if (preset.id === "bento-grid") {
-      // True asymmetric Bento Mosaic!
-      add("rect", { x: 10, y: 10, width: 112, height: 48, rx: 9, fill: "#1B2333", stroke: "#2D394F", "stroke-width": 1 });
-      add("rect", { x: 18, y: 19, width: 52, height: 6, rx: 2, fill: c.accent });
-      add("rect", { x: 18, y: 30, width: 84, height: 4, rx: 1.5, fill: c.text, "fill-opacity": 0.75 });
-      add("polyline", { points: "18,50 38,44 58,47 82,36 112,40", fill: "none", stroke: c.accent, "stroke-width": 2, "stroke-linecap": "round" });
-      add("rect", { x: 128, y: 10, width: 62, height: 48, rx: 9, fill: c.accent });
-      add("rect", { x: 136, y: 20, width: 34, height: 10, rx: 3, fill: c.onAccent, "fill-opacity": 0.85 });
-      add("rect", { x: 136, y: 36, width: 44, height: 4, rx: 1.5, fill: c.onAccent, "fill-opacity": 0.55 });
-      add("rect", { x: 10, y: 64, width: 56, height: 38, rx: 9, fill: "#171D29", stroke: "#283244", "stroke-width": 1 });
-      add("rect", { x: 72, y: 64, width: 56, height: 38, rx: 9, fill: "#171D29", stroke: "#283244", "stroke-width": 1 });
-      add("rect", { x: 134, y: 64, width: 56, height: 38, rx: 9, fill: "#1E2738", stroke: c.accent, "stroke-opacity": 0.45, "stroke-width": 1 });
-      add("rect", { x: 18, y: 74, width: 32, height: 5, rx: 2, fill: c.text, "fill-opacity": 0.85 });
-      add("rect", { x: 80, y: 74, width: 36, height: 5, rx: 2, fill: c.accent });
-      add("rect", { x: 142, y: 74, width: 36, height: 5, rx: 2, fill: c.text, "fill-opacity": 0.85 });
+      // True asymmetric Bento Mosaic: tall-left mint hero tile + 2 stacked right tiles + wide bottom bar!
+      add("rect", { x: 8, y: 8, width: 74, height: 64, rx: 10, fill: c.accent });
+      add("rect", { x: 16, y: 17, width: 22, height: 12, rx: 3, fill: c.onAccent, "fill-opacity": 0.85 });
+      add("rect", { x: 16, y: 48, width: 52, height: 5, rx: 2, fill: c.onAccent, "fill-opacity": 0.8 });
+      add("rect", { x: 16, y: 57, width: 38, height: 4, rx: 2, fill: c.onAccent, "fill-opacity": 0.55 });
+      add("rect", { x: 88, y: 8, width: 104, height: 29, rx: 9, fill: "#1B2333", stroke: "#2D394F", "stroke-width": 1 });
+      add("polyline", { points: "96,30 118,22 142,26 164,16 184,20", fill: "none", stroke: c.accent, "stroke-width": 2, "stroke-linecap": "round" });
+      add("rect", { x: 88, y: 43, width: 49, height: 29, rx: 9, fill: "#171D29", stroke: "#283244", "stroke-width": 1 });
+      add("rect", { x: 143, y: 43, width: 49, height: 29, rx: 9, fill: "#1E2738", stroke: c.accent, "stroke-opacity": 0.45, "stroke-width": 1 });
+      add("rect", { x: 8, y: 78, width: 184, height: 26, rx: 9, fill: "#171D29", stroke: "#283244", "stroke-width": 1 });
+      add("rect", { x: 18, y: 88, width: 88, height: 5, rx: 2, fill: c.text, "fill-opacity": 0.8 });
+      add("rect", { x: 148, y: 85, width: 36, height: 12, rx: 6, fill: c.accent });
     } else if (preset.id === "futuristic-hud") {
-      // Chamfered 45° tactical cockpit + corner brackets
-      add("rect", { x: 8, y: 8, width: 184, height: 12, fill: "#0B1E29", stroke: c.accent, "stroke-opacity": 0.45, "stroke-width": 0.8 });
-      add("circle", { cx: 15, cy: 14, r: 2.2, fill: c.accent });
-      add("rect", { x: 22, y: 12, width: 46, height: 4, fill: c.accent, "fill-opacity": 0.85 });
-      add("rect", { x: 150, y: 12, width: 34, height: 4, fill: c.muted, "fill-opacity": 0.6 });
+      // Left tactical micro-rail + top telemetry strip + 45° chamfered polygon cockpit
+      add("rect", { x: 6, y: 6, width: 188, height: 11, fill: "#0B1E29", stroke: c.accent, "stroke-opacity": 0.48, "stroke-width": 0.8 });
+      add("circle", { cx: 13, cy: 11.5, r: 2, fill: c.accent });
+      add("rect", { x: 20, y: 9.5, width: 46, height: 4, fill: c.accent, "fill-opacity": 0.85 });
+      // Left vertical micro-rail
+      add("rect", { x: 6, y: 21, width: 24, height: 85, fill: "#081720", stroke: c.accent, "stroke-opacity": 0.35, "stroke-width": 0.8 });
+      add("rect", { x: 10, y: 27, width: 16, height: 14, fill: c.accent, "fill-opacity": 0.25, stroke: c.accent, "stroke-width": 0.9 });
+      add("rect", { x: 12, y: 47, width: 12, height: 10, fill: c.muted, "fill-opacity": 0.3 });
+      add("rect", { x: 12, y: 63, width: 12, height: 10, fill: c.muted, "fill-opacity": 0.3 });
       // Chamfered main panel polygon
-      add("polygon", { points: "18,26 192,26 192,72 182,82 8,82 8,36", fill: "#0B1E29", stroke: c.accent, "stroke-opacity": 0.55, "stroke-width": 1 });
-      // Corner targeting brackets
-      add("path", { d: "M12 36 V29 H22 M180 29 H189 V38 M12 72 V79 H22 M180 79 H189 V70", fill: "none", stroke: c.accent, "stroke-width": 1.5 });
-      add("polyline", { points: "22,68 48,54 78,60 112,40 144,48 176,36", fill: "none", stroke: c.accent, "stroke-width": 1.8 });
-      add("polygon", { points: "14,88 148,88 148,104 8,104 8,94", fill: "#0A1B24", stroke: c.accent, "stroke-opacity": 0.4, "stroke-width": 0.8 });
-      add("polygon", { points: "154,88 192,88 192,98 186,104 154,104", fill: c.accent });
+      add("polygon", { points: "44,21 194,21 194,72 184,82 35,82 35,30", fill: "#0B1E29", stroke: c.accent, "stroke-opacity": 0.55, "stroke-width": 1 });
+      add("path", { d: "M39 31 V24 H48 M182 24 H191 V33 M39 72 V79 H48 M182 79 H191 V70", fill: "none", stroke: c.accent, "stroke-width": 1.4 });
+      add("polyline", { points: "46,68 74,54 104,60 132,40 162,48 184,36", fill: "none", stroke: c.accent, "stroke-width": 1.8 });
+      add("polygon", { points: "40,88 152,88 152,105 35,105 35,93", fill: "#0A1B24", stroke: c.accent, "stroke-opacity": 0.4, "stroke-width": 0.8 });
+      add("polygon", { points: "157,88 194,88 194,99 188,105 157,105", fill: c.accent });
     } else if (preset.id === "industrial") {
-      // Hardware steel instrument frame
-      add("rect", { x: 4, y: 4, width: 192, height: 104, rx: 3, fill: c.bg, stroke: "#4B5D6B", "stroke-width": 2 });
-      add("rect", { x: 6, y: 6, width: 188, height: 16, fill: "#C1CCD4" });
-      add("circle", { cx: 14, cy: 14, r: 3, fill: "#16A34A" });
-      add("rect", { x: 22, y: 11, width: 52, height: 5, fill: c.text });
-      add("rect", { x: 10, y: 28, width: 52, height: 50, rx: 2, fill: c.surface, stroke: "#8A9AA6", "stroke-width": 1 });
-      add("rect", { x: 14, y: 34, width: 44, height: 9, fill: c.accent });
-      add("rect", { x: 14, y: 47, width: 38, height: 5, fill: c.muted, "fill-opacity": 0.5 });
-      add("rect", { x: 14, y: 56, width: 42, height: 5, fill: c.muted, "fill-opacity": 0.35 });
-      add("rect", { x: 68, y: 28, width: 122, height: 50, rx: 2, fill: c.surface, stroke: "#8A9AA6", "stroke-width": 1 });
-      add("polyline", { points: "76,66 96,54 120,58 148,42 180,46", fill: "none", stroke: c.accent, "stroke-width": 2 });
-      add("rect", { x: 10, y: 84, width: 180, height: 18, rx: 2, fill: "#C8D2DA", stroke: "#8A9AA6", "stroke-width": 1 });
-      add("rect", { x: 148, y: 87, width: 38, height: 12, rx: 1, fill: c.accent });
+      // Heavy gunmetal chassis + 4 corner screw rivets + dark LED header + aluminum faceplates
+      add("rect", { x: 3, y: 3, width: 194, height: 106, rx: 3, fill: c.bg, stroke: "#394854", "stroke-width": 3 });
+      add("rect", { x: 5, y: 5, width: 190, height: 16, fill: "#26323B" });
+      add("circle", { cx: 13, cy: 13, r: 2.8, fill: "#22C55E" });
+      add("circle", { cx: 22, cy: 13, r: 2.2, fill: "#F59E0B" });
+      add("rect", { x: 30, y: 10.5, width: 54, height: 4.5, fill: "#DCE4EA" });
+      // Corner rivets
+      [[8, 102], [192, 102]].forEach(([rx, ry]) => add("circle", { cx: rx, cy: ry, r: 2, fill: "#64748B" }));
+      add("rect", { x: 10, y: 26, width: 180, height: 14, rx: 2, fill: "#C1CCD4", stroke: "#6E808E", "stroke-width": 1 });
+      add("rect", { x: 13, y: 28, width: 44, height: 10, rx: 1, fill: c.accent });
+      add("rect", { x: 10, y: 45, width: 86, height: 34, rx: 2, fill: c.surface, stroke: "#8A9AA6", "stroke-width": 1 });
+      add("rect", { x: 10, y: 45, width: 86, height: 9, fill: "#CBD5DD" });
+      add("rect", { x: 104, y: 45, width: 86, height: 34, rx: 2, fill: c.surface, stroke: "#8A9AA6", "stroke-width": 1 });
+      add("polyline", { points: "110,72 128,60 148,64 166,52 184,55", fill: "none", stroke: c.accent, "stroke-width": 2 });
+      add("rect", { x: 10, y: 84, width: 180, height: 17, rx: 2, fill: "#C8D2DA", stroke: "#8A9AA6", "stroke-width": 1 });
+      add("rect", { x: 148, y: 87, width: 38, height: 11, rx: 1, fill: c.accent });
     } else if (preset.id === "monochrome") {
       // Stark Swiss brutalist monochrome (0px radius, bold inversions)
       add("rect", { x: 1, y: 1, width: 198, height: 110, fill: "#0A0A0A", stroke: "#FFFFFF", "stroke-width": 2 });
@@ -333,18 +337,19 @@
       add("rect", { x: 62, y: 85, width: 96, height: 16, rx: 5, fill: c.surface, stroke: "#FFFFFF", "stroke-opacity": 0.1, "stroke-width": 0.8 });
       add("rect", { x: 162, y: 85, width: 28, height: 16, rx: 5, fill: c.accent });
     } else if (preset.id === "fluent-2") {
-      // Win11 Fluent 2: left 3px vertical accent pill + Mica cards
-      add("rect", { x: 8, y: 10, width: 184, height: 16, rx: 5, fill: c.surface, stroke: "#000000", "stroke-opacity": 0.07, "stroke-width": 1 });
-      add("rect", { x: 16, y: 23, width: 28, height: 2.5, rx: 1.2, fill: c.accent });
-      add("rect", { x: 16, y: 15, width: 28, height: 4, rx: 2, fill: c.text });
-      add("rect", { x: 54, y: 15, width: 28, height: 4, rx: 2, fill: c.muted, "fill-opacity": 0.55 });
-      add("rect", { x: 8, y: 32, width: 184, height: 46, rx: 7, fill: c.surface, stroke: "#000000", "stroke-opacity": 0.08, "stroke-width": 1 });
-      add("rect", { x: 10, y: 40, width: 3, height: 14, rx: 1.5, fill: c.accent });
-      add("rect", { x: 20, y: 42, width: 72, height: 5, rx: 2, fill: c.text });
-      add("rect", { x: 20, y: 52, width: 108, height: 3.5, rx: 1.5, fill: c.muted, "fill-opacity": 0.6 });
-      add("polyline", { points: "136,68 150,58 164,62 182,46", fill: "none", stroke: c.accent, "stroke-width": 2, "stroke-linecap": "round" });
-      add("rect", { x: 8, y: 84, width: 140, height: 18, rx: 6, fill: c.surface, stroke: "#000000", "stroke-opacity": 0.1, "stroke-width": 1 });
-      add("rect", { x: 154, y: 84, width: 38, height: 18, rx: 6, fill: c.accent });
+      // Win11 Fluent 2: Left NavigationView rail with 3px vertical pill + elevated white Mica sheet!
+      add("rect", { x: 0, y: 0, width: 50, height: 112, fill: c.bg });
+      add("rect", { x: 6, y: 22, width: 38, height: 13, rx: 4, fill: c.surface });
+      add("rect", { x: 7, y: 25, width: 3, height: 7, rx: 1.5, fill: c.accent });
+      add("rect", { x: 14, y: 27, width: 22, height: 3, rx: 1.5, fill: c.text });
+      add("rect", { x: 14, y: 42, width: 24, height: 3, rx: 1.5, fill: c.muted, "fill-opacity": 0.5 });
+      add("rect", { x: 14, y: 53, width: 20, height: 3, rx: 1.5, fill: c.muted, "fill-opacity": 0.4 });
+      add("rect", { x: 52, y: 12, width: 148, height: 100, rx: 8, fill: c.surface, stroke: "#000000", "stroke-opacity": 0.08, "stroke-width": 1 });
+      add("rect", { x: 62, y: 22, width: 72, height: 5, rx: 2, fill: c.text });
+      add("rect", { x: 62, y: 32, width: 108, height: 3.5, rx: 1.5, fill: c.muted, "fill-opacity": 0.55 });
+      add("polyline", { points: "64,68 92,56 122,60 152,44 186,48", fill: "none", stroke: c.accent, "stroke-width": 2, "stroke-linecap": "round" });
+      add("rect", { x: 62, y: 84, width: 88, height: 18, rx: 5, fill: "#F6F8FB", stroke: "#000000", "stroke-opacity": 0.08, "stroke-width": 1 });
+      add("rect", { x: 156, y: 84, width: 34, height: 18, rx: 5, fill: c.accent });
     } else if (preset.id === "spatial-glass") {
       // Apple visionOS: curved R26 glass + FLOATING BOTTOM CAPSULE ORNAMENT!
       add("circle", { cx: 100, cy: 26, r: 58, fill: "#60A5FA", "fill-opacity": 0.22 });
