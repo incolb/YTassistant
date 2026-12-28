@@ -5,19 +5,19 @@
 
   const VERSION = chrome.runtime.getManifest().version;
   const PERF = {
-    eco: { maxChars: 100000, ctxChars: 35000, hist: 6, maxOut: 1600, eco: true },
-    balanced: { maxChars: 250000, ctxChars: 120000, hist: 12, maxOut: 2600, eco: false },
-    best: { maxChars: 400000, ctxChars: 400000, hist: 16, maxOut: 4096, eco: false },
+    eco: { maxChars: 34000, ctxChars: 26000, hist: 6, maxOut: 2200, eco: true },
+    balanced: { maxChars: 75000, ctxChars: 58000, hist: 10, maxOut: 4096, eco: false },
+    best: { maxChars: 145000, ctxChars: 120000, hist: 14, maxOut: 6144, eco: false },
   };
   const MODES = {
-    // fb: asosiy model birinchi bo'lakni shuncha ms ichida bermasa, zaxira modelga o'tiladi (yetarlicha o'ylash vaqti beriladi).
-    // map: bilim xaritasi faqat juda uzun videoda (transkript FULL_CHARS dan oshsa) "Keng/Batafsil" da tuziladi.
-    precise: { maxOut: 2200, full: false, budget: 250000, deep: true, think: "medium", fb: 28000, map: false },
-    fast: { maxOut: 700, full: false, budget: 120000, deep: false, think: "low", fb: 18000, map: false },
-    broad: { maxOut: 4000, full: true, deep: true, think: "medium", fb: 42000, map: true },
-    detailed: { maxOut: 8192, full: true, deep: true, think: "high", fb: 65000, map: true },
+    // fb: asosiy model birinchi bo'lakni shuncha ms ichida bermasa, zaxira modelga o'tiladi.
+    // maxOut thinking tokenlarini ham o'z ichiga olgani uchun yetarli zaxira bilan beriladi.
+    precise: { maxOut: 3200, full: false, budget: 55000, deep: true, think: "low", fb: 28000, map: false },
+    fast: { maxOut: 1400, full: false, budget: 24000, deep: false, think: "minimal", fb: 16000, map: false },
+    broad: { maxOut: 4800, full: true, budget: 75000, deep: true, think: "low", fb: 38000, map: false },
+    detailed: { maxOut: 8192, full: true, budget: 120000, deep: true, think: "medium", fb: 55000, map: true },
   };
-  const FULL_CHARS = 400000;
+  const FULL_CHARS = 145000;
   const PRESET_API = window.__YTA_PRESETS || {
     PRESET_CATALOG: [{ id: "fluent-2", code: "D09", name: "Fluent Design 2", tone: "light", r: 8, p: 16, h: 40, colors: { bg: "#F0F4F9", surface: "#FFFFFF", text: "#1C222B", muted: "#536173", accent: "#005FB8", onAccent: "#FFFFFF" }, desc: { uz: "Standart uslub", ru: "Стандартный стиль", en: "Default style" } }],
     DEFAULT_PRESET_ID: "fluent-2",
@@ -1701,8 +1701,48 @@
     return joined.length > 2600 ? joined.slice(0, 2600) + "…" : joined;
   }
 
-  // Savolga mos transkript bo'laklarini tanlaydi (juda uzun 4+ soatlik videolarda)
-  function selectContext(question, budget) {
+  // Savol niyatini aniqlash (aqlli kontekst, vizual kadr va tahlil chuqurligi uchun)
+  function classifyIntent(q) {
+    const s = String(q || "");
+    return {
+      visual: /(ekran|rasm|kadr|slayd|kod|grafik|jadval|chizma|ko['`]?rsat|ko['`]?rin|mana\s*bu|yozuv|rang|на\s*экран|кадр|слайд|код|график|таблиц|покаж|видно|screen|slide|chart|table|code|diagram|image|shown|look|frame|visual)/i.test(s),
+      moment: /(hozir|shu\s*(joy|yer|daqiqa|soniya|qism)|bu\s*(yer|joy)|oxirgi|сейчас|тут|здесь|этот\s*момент|right\s*now|this\s*part|here|\b\d{1,2}:\d{2}\b)/i.test(s),
+      extract: /(ro['`]?yxat|qadam|kod|buyruq|formula|link|havola|vosita|asbob|reja|jadval|список|шаг|команд|инструмент|steps|list|commands|tools|checklist|extract)/i.test(s),
+      analytical: /(tahlil|nega|sabab|solishtir|farq|xato|zaif|tanqid|mantiq|strategiya|bahola|chuqur|почему|анализ|сравни|ошибк|критик|логик|why|analy|compar|critiq|flaw|bias|trade.?off|strateg)/i.test(s),
+      overview: /(nima\s*haqida|asosiy|umumiy|xulosa|qisqacha|mazmun|о\s*ч[её]м|главн|итог|суть|summary|overview|takeaway|main\s*point)/i.test(s),
+    };
+  }
+  function intentGuidance(intent) {
+    if (!intent) return "";
+    const hints = [];
+    if (intent.analytical) {
+      hints.push("INTENT (DEEP ANALYSIS): structure cause-and-effect clearly, test assumptions, point out hidden trade-offs/weaknesses, and back every claim with [mm:ss] evidence.");
+    }
+    if (intent.extract) {
+      hints.push("INTENT (STRUCTURED EXTRACTION): output clean, scannable, copy-ready bullets or fenced ``` code/command blocks with exact values and [mm:ss].");
+    }
+    if (intent.moment) {
+      hints.push("INTENT (SPECIFIC MOMENT): anchor your answer directly on the exact timestamp/excerpt requested before adding wider context.");
+    }
+    if (intent.overview) {
+      hints.push("INTENT (OVERVIEW): synthesize the complete arc from thesis to conclusion without missing late turning points.");
+    }
+    return hints.join("\n");
+  }
+  function compactChatHistory(rawHist) {
+    if (!Array.isArray(rawHist) || rawHist.length <= 4) return rawHist;
+    const keepRecent = 4;
+    const splitAt = rawHist.length - keepRecent;
+    return rawHist.map((m, idx) => {
+      if (idx >= splitAt || m.role === "user") return m;
+      const c = String(m.content || "");
+      if (c.length <= 520) return m;
+      return { role: m.role, content: c.slice(0, 380) + "\n[...]\n" + c.slice(-110) };
+    });
+  }
+
+  // Savolga mos transkript bo'laklarini ko'p-signalli qidiruv bilan tanlaydi (BM25 + ibora + raqam + intent)
+  function selectContext(question, budget, intent) {
     const blocks = getBlocks();
     const N = blocks.length;
     if (!N) return { text: "", partial: false };
@@ -1710,11 +1750,17 @@
     const total = blocks.reduce((a, b) => a + b.text.length + 9, 0);
     if (total <= budget) return { text: blocks.map(lineOf).join("\n"), partial: false };
 
-    const q = new Set(tokens(question));
+    const qRaw = String(question || "").toLowerCase();
+    const qTokList = tokens(qRaw);
+    const q = new Set(qTokList);
+    const qBigrams = [];
+    for (let i = 0; i < qTokList.length - 1; i++) qBigrams.push(qTokList[i] + " " + qTokList[i + 1]);
+    const qNums = new Set((qRaw.match(/\b\d{2,}\b/g) || []).slice(0, 10));
+
     const toks = blocks.map((b) => tokens(b.text));
     const df = new Map();
     toks.forEach((ts) => new Set(ts).forEach((w) => df.set(w, (df.get(w) || 0) + 1)));
-    const scores = toks.map((ts) => {
+    const scores = toks.map((ts, bi) => {
       const tf = new Map();
       ts.forEach((w) => tf.set(w, (tf.get(w) || 0) + 1));
       let sc = 0;
@@ -1724,6 +1770,16 @@
         const d = df.get(w) || 0;
         sc += Math.log(1 + (N - d + 0.5) / (d + 0.5)) * ((f * 2.2) / (f + 1.2));
       });
+      if (qBigrams.length && sc > 0) {
+        const joinedTs = ts.join(" ");
+        for (const bg of qBigrams) {
+          if (joinedTs.includes(bg)) sc += 3.2;
+        }
+      }
+      if (qNums.size) {
+        const bt = blocks[bi].text;
+        qNums.forEach((num) => { if (bt.includes(num)) sc += 2.2; });
+      }
       return sc;
     });
 
@@ -1740,13 +1796,14 @@
       for (let d = -radius; d <= radius; d++) add(cur + d);
     };
     add(0); add(1); // kirish
-    addAroundTime(nowTime(), 2); // pleyerdagi joriy joy
+    add(N - 2); add(N - 1); // yakuniy xulosa
+    addAroundTime(nowTime(), intent && intent.moment ? 4 : 2); // pleyerdagi joriy joy
     // Savolda aniq vaqt belgilari (masalan 12:30, 1:05:10) bo'lsa, o'sha joylar atrofini majburiy qo'shamiz
     const mentioned = String(question || "").match(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g) || [];
-    mentioned.slice(0, 6).forEach((ts) => addAroundTime(parseTime(ts), 2));
+    mentioned.slice(0, 6).forEach((ts) => addAroundTime(parseTime(ts), 3));
 
-    const k = Math.min(10, N);
-    for (let j = 1; j <= k; j++) add(Math.floor((j * N) / (k + 1))); // umumiy manzara
+    const anchorCount = intent && intent.overview ? Math.min(18, N) : Math.min(12, N);
+    for (let j = 1; j <= anchorCount; j++) add(Math.floor((j * N) / (anchorCount + 1))); // butun video skeleti
     scores
       .map((sc, i) => [sc, i])
       .filter(([sc]) => sc > 0)
@@ -1755,9 +1812,9 @@
         if (size >= budget) return;
         add(i - 1); add(i); add(i + 1);
       });
-    if (size < budget * 0.65) {
-      const step = Math.max(1, Math.floor(N / Math.max(1, Math.floor((budget * 0.65 - size) / 350))));
-      for (let i = 0; i < N && size < budget * 0.75; i += step) add(i);
+    if (size < budget * 0.7) {
+      const step = Math.max(1, Math.floor(N / Math.max(1, Math.floor((budget * 0.7 - size) / 340))));
+      for (let i = 0; i < N && size < budget * 0.8; i += step) add(i);
     }
     const idx = [...chosen].sort((x, y) => x - y);
     const out = [];
@@ -1857,7 +1914,8 @@
   // Prefiks (qoidalar, meta, xarita, transkript) barqaror; o'zgaruvchan qismlar (uslub, vaqt, joriy parcha) oxirida (opts.tail)
   async function ask(instruction, messages, search, opts = {}) {
     const hasTr = !!(transcript && transcript.length);
-    const ctx = hasTr ? selectContext(opts.question || "", opts.budget || PERF[perf].maxChars) : { text: "", partial: false };
+    const effBudget = Math.min(opts.budget || PERF[perf].maxChars, PERF[perf].maxChars);
+    const ctx = hasTr ? selectContext(opts.question || "", effBudget, opts.intent || null) : { text: "", partial: false };
     const vid = getVideoId();
     // Subtitr bo'lmasa, Gemini ochiq YouTube videosini to'g'ridan-to'g'ri tahlil qiladi (fileData.fileUri)
     const videoUri = !hasTr && vid ? `https://www.youtube.com/watch?v=${vid}` : "";
@@ -1912,17 +1970,17 @@
     }
     return r;
   }
-  // Javob tili tekshiruvi: kod bloklarini chiqarib tashlab, haqiqiy til buzilishini tekshiradi
+  // Javob tili tekshiruvi: kod, URL va texnik atamalarni chiqarib tashlab, faqat jiddiy til buzilishidagina qayta tarjima qiladi (kvotani tejaydi)
   const EN_STOP = new Set(["the", "and", "is", "are", "of", "to", "in", "that", "it", "for", "with", "this", "you", "was", "on", "as", "be", "have", "not", "but", "they", "we", "he", "she"]);
   function langMismatch(text) {
-    const tx = String(text || "").replace(/```[\s\S]*?```/g, " ").replace(/`[^`]+`/g, " ");
+    const tx = String(text || "").replace(/```[\s\S]*?```/g, " ").replace(/`[^`]+`/g, " ").replace(/https?:\/\/\S+/g, " ");
     const letters = tx.replace(/[^\p{L}]/gu, "");
-    if (letters.length < 70) return false;
+    if (letters.length < 110) return false;
     const cyr = (letters.match(/[\u0400-\u04FF]/g) || []).length / letters.length;
-    if (lang === "ru") return (letters.match(/[A-Za-z]/g) || []).length / letters.length > 0.55;
-    if (cyr > 0.16) return true;
+    if (lang === "ru") return (letters.match(/[A-Za-z]/g) || []).length / letters.length > 0.65;
+    if (cyr > 0.28) return true;
     const words = tx.toLowerCase().match(/[a-z']+/g) || [];
-    if (lang === "uz" && words.length > 30) return words.filter((w) => EN_STOP.has(w)).length / words.length > 0.22;
+    if (lang === "uz" && words.length > 50) return words.filter((w) => EN_STOP.has(w)).length / words.length > 0.36;
     return false;
   }
   const FIX_LANG = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English" };
@@ -1946,49 +2004,62 @@
     const chunks = [];
     let cur = [], size = 0;
     blocks.forEach((b, i) => {
-      if (size + b.text.length > 60000 && cur.length) { chunks.push(cur); cur = []; size = 0; }
+      if (size + b.text.length > 35000 && cur.length) { chunks.push(cur); cur = []; size = 0; }
       cur.push(i);
       size += b.text.length + 9;
     });
     if (cur.length) chunks.push(cur);
+    // Juda uzun videoda RPM/TPM limitini urmaslik uchun ko'pi bilan 4 ta tekis bo'lak olinadi va ketma-ket ishlanadi
+    const pickedChunks = chunks.length > 4
+      ? [0, Math.floor(chunks.length / 3), Math.floor((2 * chunks.length) / 3), chunks.length - 1].map((idx) => chunks[idx])
+      : chunks;
     qaStage = "analysis";
-    analysisProg = { i: 0, n: chunks.length };
+    analysisProg = { i: 0, n: pickedChunks.length };
     render();
-    // Bo'laklar parallel (ko'pi bilan 3 ta) qayta ishlanadi: ketma-ket kutishdan ancha tez
-    const results = new Array(chunks.length);
-    let next = 0, failure = null;
-    const worker = async () => {
-      while (!failure) {
-        const ci = next++;
-        if (ci >= chunks.length) return;
-        const lines = chunks[ci].map((i) => `[${fmt(blocks[i].t)}] ${blocks[i].text}`).join("\n");
-        const sys = [
-          ANALYSIS_PROMPT,
-          metaText(),
-          chunks.length > 1 ? `This is part ${ci + 1} of ${chunks.length} of the transcript.` : "",
-          "Transcript:\n" + lines,
-        ].filter(Boolean).join("\n\n");
-        const r = await callBg(sys, [{ role: "user", content: "Build the knowledge map." }], { maxOut: 7000, eco: false, think: "low" });
-        if (vid !== getVideoId()) { failure = { error: "nav" }; return; }
-        if (r.error) { failure = r; return; }
-        results[ci] = r.text;
-        if (analysisProg) analysisProg.i++;
-        render();
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
+    const results = new Array(pickedChunks.length);
+    let failure = null;
+    for (let ci = 0; ci < pickedChunks.length; ci++) {
+      const lines = pickedChunks[ci].map((i) => `[${fmt(blocks[i].t)}] ${blocks[i].text}`).join("\n");
+      const sys = [
+        ANALYSIS_PROMPT,
+        metaText(),
+        pickedChunks.length > 1 ? `This is part ${ci + 1} of ${pickedChunks.length} of the transcript.` : "",
+        "Transcript:\n" + lines,
+      ].filter(Boolean).join("\n\n");
+      const r = await callBg(sys, [{ role: "user", content: "Build the knowledge map." }], { maxOut: 4096, eco: true, think: "low" });
+      if (vid !== getVideoId()) { failure = { error: "nav" }; break; }
+      if (r.error) { failure = r; break; }
+      results[ci] = r.text;
+      if (analysisProg) analysisProg.i++;
+      render();
+    }
     qaStage = "";
     analysisProg = null;
     if (failure) return failure;
-    analysisText = results.map((x, i) => (chunks.length > 1 ? `--- Part ${i + 1}/${chunks.length} ---\n${x}` : x)).join("\n\n");
+    analysisText = results.map((x, i) => (pickedChunks.length > 1 ? `--- Part ${i + 1}/${pickedChunks.length} ---\n${x}` : x)).join("\n\n");
     saveCache(k, analysisText);
     return { text: analysisText };
   }
   function errText(r) {
-    if (r.quotaKind === "day") return t("errQuotaDay");
-    if (r.quotaKind === "zero") return t("errQuotaZero");
-    if (r.quotaKind === "minute") return t("errQuotaMin").replace("{n}", String(r.retryAfter || 60));
-    return r.error;
+    const n = Array.isArray(r.triedModels) ? r.triedModels.length : 0;
+    const tried = n > 1 ? (lang === "ru" ? ` (проверено моделей: ${n})` : lang === "en" ? ` (${n} models tried)` : ` (${n} ta model sinaldi)`) : "";
+    const altTip =
+      lang === "ru"
+        ? " Подключите бесплатный резервный провайдер (Groq/OpenRouter) в Настройках, чтобы не упираться в лимит."
+        : lang === "en"
+        ? " Add a free backup provider (Groq/OpenRouter) in Settings to avoid daily quota stops."
+        : " Sozlamalarda bepul Groq/OpenRouter zaxira provayderini ulasangiz kunlik limitda to'xtab qolmaysiz.";
+    if (r.quotaKind === "day") return t("errQuotaDay") + tried + altTip;
+    if (r.quotaKind === "zero") return t("errQuotaZero") + tried + altTip;
+    if (r.quotaKind === "tpm") {
+      return lang === "ru"
+        ? `Слишком большой контекст (минутный лимит токенов)${tried}. Повторите запрос или выберите экономный режим.`
+        : lang === "en"
+        ? `Context too large for per-minute token limit${tried}. Retry or switch to Economy mode.`
+        : `Kontekst juda katta (daqiqalik token limiti)${tried}. Qayta urining yoki Tejamkor rejimni tanlang.`;
+    }
+    if (r.quotaKind === "minute") return t("errQuotaMin").replace("{n}", String(r.retryAfter || 45)) + tried;
+    return r.error + tried;
   }
 
   // ---------- Ulanish (API kalit) yo'riqnomasi ----------
@@ -2612,12 +2683,13 @@
     ensureTick();
     render();
     const cfg = {
-      music: { prompt: PROMPTS[lang].anMusic, ask: t("genAnMusic"), search: true, maxOut: 4096, think: "medium" },
-      deep: { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: useSearch, maxOut: 4096, think: "medium" },
-      score: { prompt: PROMPTS[lang].anScore, ask: t("genAnScore"), search: false, maxOut: 2600, think: "low" },
-    }[am] || { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: false, maxOut: 4096, think: "medium" };
+      music: { prompt: PROMPTS[lang].anMusic, ask: t("genAnMusic"), search: useSearch, maxOut: 5120, think: "low" },
+      deep: { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: useSearch, maxOut: 5120, think: "medium" },
+      score: { prompt: PROMPTS[lang].anScore, ask: t("genAnScore"), search: false, maxOut: 3200, think: "low" },
+    }[am] || { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: false, maxOut: 5120, think: "low" };
     const r = await ask(cfg.prompt, [{ role: "user", content: cfg.ask }], cfg.search, {
-      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: false, think: cfg.think, fb: 45000, ctrl,
+      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: PERF[perf].eco, think: cfg.think, fb: 45000, ctrl,
+      intent: { overview: true, analytical: am !== "score" },
       onDelta: (d) => { if (vid === getVideoId() && tok === anToken) { anLive += d; paintAnalyze(); } },
       onReset: () => { if (tok === anToken) { anLive = ""; paintAnalyze(); } },
     });
@@ -2789,10 +2861,12 @@
     const vid = getVideoId();
     const ctrl = { aborted: false, cancel: null };
     qaCancel = ctrl;
-    // Biriktirilgan kadrlar bo'lsa shularni yuboramiz; bo'lmasa useVision yoqiq bo'lsa joriy 1 ta kadrni olamiz
+    // Biriktirilgan kadrlar bo'lsa shularni yuboramiz; aks holda faqat vizual/joriy-lahza savolida yoki subtitrsiz videoda avto-kadr olamiz (token va TPM'ni tejaydi!)
+    const intent = classifyIntent(q);
     const pinned = attachedFrames.length ? attachedFrames.map(({ mimeType, data, at }) => ({ mimeType, data, at })) : [];
     attachedFrames = [];
-    const autoFrame = !pinned.length ? captureFrame(false) : null;
+    const wantAutoFrame = !pinned.length && useVision && (intent.visual || intent.moment || !transcript || !transcript.length);
+    const autoFrame = wantAutoFrame ? captureFrame(false) : null;
     const frames = pinned.length ? pinned : autoFrame ? [autoFrame] : [];
     const userMsg = { role: "user", content: q };
     chat.push(userMsg);
@@ -2803,10 +2877,12 @@
     sendFlash = true;
     ensureTick();
     render();
-    let history = chat
-      .filter((m) => !m.failed && (m.role === "user" || m.role === "assistant"))
-      .map(({ role, content }) => ({ role, content }))
-      .slice(-Math.max(PERF[perf].hist, 8));
+    let history = compactChatHistory(
+      chat
+        .filter((m) => !m.failed && (m.role === "user" || m.role === "assistant"))
+        .map(({ role, content }) => ({ role, content }))
+        .slice(-Math.max(PERF[perf].hist, 8))
+    );
     while (history.length && history[0].role !== "user") history.shift();
     const last = history[history.length - 1];
     last.content = last.content + "\n\n" + PROMPTS[lang].suffix;
@@ -2822,7 +2898,7 @@
       if (!commentsTxt) showToast(t("commentsNone"), "back");
       statusNote = "";
     }
-    // Xarita faqat transkript to'liq sig'masa (4-5+ soatlik video) va chuqur rejimda tuziladi.
+    // Xarita faqat transkript to'liq sig'masa (juda uzun video) va Batafsil rejimda tuziladi.
     if (transcript && mode.map && !analysisText && isPartial()) {
       const ar = await ensureAnalysis(vid);
       if (vid !== getVideoId() || tok !== qaToken) return;
@@ -2842,23 +2918,27 @@
         : PROMPTS[lang].noFrame;
     const tail = [
       PROMPTS[lang].modes[answerMode],
+      intentGuidance(intent),
       useSearch ? "" : PROMPTS[lang].noSearch,
       frameNote,
       pc.now ? `Current player time: ${pc.now}` : "",
       moment ? `Exact transcript around current player time (${pc.now}):\n${moment}` : "",
       answerMode !== "fast" ? PROMPTS[lang].followupHint : "",
     ].filter(Boolean).join("\n");
+    const qaThink = intent.analytical && mode.think === "low" ? "medium" : mode.think;
+    const qaBudget = Math.min(mode.full ? FULL_CHARS : mode.budget, PERF[perf].maxChars);
     const r = await ask(PROMPTS[lang].qa, history, useSearch, {
       question: qtext,
-      budget: mode.full ? FULL_CHARS : mode.budget,
+      budget: qaBudget,
+      intent,
       analysis: analysisText || null,
       comments: commentsTxt,
       maxOut: mode.maxOut,
-      think: mode.think,
+      think: qaThink,
       fb: mode.fb,
       frames: frames.length ? frames : null,
       ctrl,
-      eco: false, // savol-javobda doim asosiy (kuchli) model birinchi sinaladi
+      eco: answerMode === "fast" || PERF[perf].eco,
       tail,
       onDelta: (d) => { if (vid === getVideoId() && tok === qaToken) { streamText += d; paintStream(); } },
       onReset: () => { if (tok === qaToken) { streamText = ""; paintStream(); } },

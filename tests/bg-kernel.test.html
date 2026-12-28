@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YT Assistant Backend Kernel v2 — V8 Test Suite</title>
+</head>
+<body>
+<pre id="results">RUNNING</pre>
+<script>
+// ---- Realistic Mock Chrome MV3 Environment for V8 Verification ----
+(() => {
+  "use strict";
+
+  const makeEvent = () => {
+    const ls = new Set();
+    return {
+      addListener: (fn) => ls.add(fn),
+      removeListener: (fn) => ls.delete(fn),
+      _emit(...args) {
+        let last;
+        for (const fn of [...ls]) last = fn(...args);
+        return last;
+      },
+      _listeners: ls,
+    };
+  };
+
+  const makeArea = (onChanged, areaName) => {
+    const store = new Map();
+    return {
+      _store: store,
+      async get(keys) {
+        const out = {};
+        if (keys == null) {
+          for (const [k, v] of store.entries()) out[k] = structuredClone(v);
+          return out;
+        }
+        const list = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys);
+        for (const k of list) {
+          if (store.has(k)) out[k] = structuredClone(store.get(k));
+          else if (keys && typeof keys === "object" && !Array.isArray(keys) && k in keys) out[k] = keys[k];
+        }
+        return out;
+      },
+      async set(obj) {
+        const ch = {};
+        for (const [k, v] of Object.entries(obj || {})) {
+          const oldValue = store.has(k) ? structuredClone(store.get(k)) : undefined;
+          store.set(k, structuredClone(v));
+          ch[k] = { oldValue, newValue: structuredClone(v) };
+        }
+        onChanged._emit(ch, areaName);
+      },
+      async remove(keys) {
+        const list = Array.isArray(keys) ? keys : [keys];
+        const ch = {};
+        for (const k of list) {
+          if (store.has(k)) {
+            ch[k] = { oldValue: structuredClone(store.get(k)), newValue: undefined };
+            store.delete(k);
+          }
+        }
+        if (Object.keys(ch).length) onChanged._emit(ch, areaName);
+      },
+      async clear() {
+        store.clear();
+      },
+    };
+  };
+
+  const storageChanged = makeEvent();
+  const grantedPermissions = new Set(["storage", "alarms"]);
+  const grantedOrigins = new Set(["https://www.youtube.com/*", "https://m.youtube.com/*"]);
+  const mockTabs = new Map();
+  const sentTabMessages = [];
+  const createdAlarms = new Map();
+  let optionsOpened = 0;
+
+  const permAdded = makeEvent();
+  const permRemoved = makeEvent();
+
+  window.__MOCK_ENV = {
+    grantedPermissions,
+    grantedOrigins,
+    mockTabs,
+    sentTabMessages,
+    createdAlarms,
+    get optionsOpened() { return optionsOpened; },
+    fetchHandler: null,
+    resetFetch(fn) { this.fetchHandler = fn; },
+    grant(perms = [], origins = []) {
+      perms.forEach((p) => grantedPermissions.add(p));
+      origins.forEach((o) => grantedOrigins.add(o));
+      permAdded._emit({ permissions: perms, origins });
+    },
+    revoke(perms = [], origins = []) {
+      perms.forEach((p) => grantedPermissions.delete(p));
+      origins.forEach((o) => grantedOrigins.delete(o));
+      permRemoved._emit({ permissions: perms, origins });
+    },
+    makePortPair(name, sender) {
+      const makeHalf = () => {
+        const msgEv = makeEvent();
+        const discEv = makeEvent();
+        let peer = null;
+        let closed = false;
+        return {
+          name,
+          sender,
+          onMessage: msgEv,
+          onDisconnect: discEv,
+          postMessage(m) {
+            if (!closed && peer) setTimeout(() => peer && peer._recv(m), 0);
+          },
+          disconnect() {
+            if (closed) return;
+            closed = true;
+            discEv._emit();
+            if (peer) peer._peerClosed();
+          },
+          _recv(m) { if (!closed) msgEv._emit(m); },
+          _peerClosed() { if (!closed) { closed = true; discEv._emit(); } },
+          _link(o) { peer = o; },
+        };
+      };
+      const client = makeHalf();
+      const server = makeHalf();
+      client._link(server);
+      server._link(client);
+      return { client, server };
+    },
+  };
+
+  const runtimeOnMsg = makeEvent();
+  const runtimeOnConnect = makeEvent();
+  const tabsOnCreated = makeEvent();
+  const tabsOnUpdated = makeEvent();
+  const tabsOnRemoved = makeEvent();
+  const tabsOnActivated = makeEvent();
+  const tabsOnReplaced = makeEvent();
+  const alarmsOnAlarm = makeEvent();
+
+  window.chrome = {
+    action: { onClicked: makeEvent() },
+    runtime: {
+      id: "testext123456",
+      lastError: null,
+      getManifest: () => ({ version: "7.1.0" }),
+      getPlatformInfo: (cb) => cb && cb({ os: "win" }),
+      openOptionsPage: () => { optionsOpened++; },
+      onMessage: runtimeOnMsg,
+      onConnect: runtimeOnConnect,
+      onInstalled: makeEvent(),
+      _send(msg, sender) {
+        return new Promise((resolve) => {
+          let done = false;
+          let isAsync = false;
+          const sendResp = (res) => { if (!done) { done = true; resolve(res); } };
+          for (const fn of [...runtimeOnMsg._listeners]) {
+            if (fn(msg, sender, sendResp) === true) isAsync = true;
+          }
+          if (!isAsync && !done) resolve(undefined);
+        });
+      },
+      _connect(name, sender) {
+        const { client, server } = window.__MOCK_ENV.makePortPair(name, sender);
+        runtimeOnConnect._emit(server);
+        return client;
+      },
+    },
+    storage: {
+      local: makeArea(storageChanged, "local"),
+      session: makeArea(storageChanged, "session"),
+      onChanged: storageChanged,
+    },
+    permissions: {
+      onAdded: permAdded,
+      onRemoved: permRemoved,
+      async getAll() {
+        return { permissions: [...grantedPermissions], origins: [...grantedOrigins] };
+      },
+      async contains({ permissions = [], origins = [] }) {
+        const pOk = permissions.every((p) => grantedPermissions.has(p));
+        const oOk = origins.every((o) => grantedOrigins.has(o) || grantedOrigins.has("https://*/*"));
+        return pOk && oOk;
+      },
+    },
+    alarms: {
+      onAlarm: alarmsOnAlarm,
+      create(name, info) { createdAlarms.set(name, info); },
+      clear(name) { createdAlarms.delete(name); },
+    },
+    tabs: {
+      onCreated: tabsOnCreated,
+      onUpdated: tabsOnUpdated,
+      onRemoved: tabsOnRemoved,
+      onActivated: tabsOnActivated,
+      onReplaced: tabsOnReplaced,
+      async query() { return [...mockTabs.values()]; },
+      async sendMessage(tabId, msg) { sentTabMessages.push({ tabId, msg }); return { ack: true }; },
+      async update(tabId, patch) {
+        const t = mockTabs.get(tabId) || { id: tabId, windowId: 1 };
+        Object.assign(t, patch);
+        mockTabs.set(tabId, t);
+        return t;
+      },
+      async reload(tabId) { return tabId; },
+      async remove(tabId) { mockTabs.delete(tabId); tabsOnRemoved._emit(tabId); },
+      async create(info) {
+        const id = 900 + mockTabs.size;
+        const t = { id, windowId: 1, active: true, ...info };
+        mockTabs.set(id, t);
+        tabsOnCreated._emit(t);
+        return t;
+      },
+    },
+    windows: { async update() {} },
+    scripting: {
+      async executeScript({ target, files }) {
+        return [{ frameId: 0, result: { tabId: target.tabId, files } }];
+      },
+    },
+  };
+
+  window.fetch = async (url, init = {}) => {
+    if (window.__MOCK_ENV.fetchHandler) {
+      return window.__MOCK_ENV.fetchHandler(String(url), init);
+    }
+    throw new Error("Unexpected unmocked fetch: " + url);
+  };
+})();
+</script>
+
+<!-- Load the exact ordered MV3 Backend Kernel modules -->
+<script src="/YT-Assistant/src/bg/00-kernel.js"></script>
+<script src="/YT-Assistant/src/bg/01-storage.js"></script>
+<script src="/YT-Assistant/src/bg/02-policy.js"></script>
+<script src="/YT-Assistant/src/bg/03-scheduler.js"></script>
+<script src="/YT-Assistant/src/bg/04-tabs.js"></script>
+<script src="/YT-Assistant/src/bg/05-http.js"></script>
+<script src="/YT-Assistant/src/bg/06-providers.js"></script>
+<script src="/YT-Assistant/src/bg/07-router.js"></script>
+<script src="/YT-Assistant/src/bg/08-module-youtube.js"></script>
+<script src="/YT-Assistant/src/bg/09-module-updater.js"></script>
+<script src="/YT-Assistant/src/bg/10-bootstrap.js"></script>
+<script src="/YT-Assistant/background.js"></script>
+
+<script>
+(async () => {
+  "use strict";
+  const BG = globalThis.__YTA_BG;
+  const ENV = window.__MOCK_ENV;
+  const EXT_SENDER = { id: "testext123456", url: "chrome-extension://testext123456/options.html" };
+  const YT_SENDER = { id: "testext123456", tab: { id: 42, windowId: 1, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" };
+  const EXT_ROGUE = { id: "evil999", url: "chrome-extension://evil999/bg.html" };
+
+  const results = [];
+  const assert = (cond, msg) => { if (!cond) throw new Error("ASSERT FAILED: " + msg); };
+  const test = async (name, fn) => {
+    const t0 = Date.now();
+    try {
+      await fn();
+      results.push({ name, ok: true, ms: Date.now() - t0 });
+    } catch (e) {
+      results.push({ name, ok: false, ms: Date.now() - t0, error: String(e && e.stack ? e.stack : e) });
+    }
+  };
+
+  const makeJsonResp = (obj, status = 200, headers = {}) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (k) => headers[k.toLowerCase()] || "application/json" },
+    body: null,
+    async json() { return obj; },
+    async text() { return JSON.stringify(obj); },
+  });
+
+  const makeSseStreamResp = (chunks, status = 200) => {
+    const enc = new TextEncoder();
+    let idx = 0;
+    const body = new ReadableStream({
+      pull(ctrl) {
+        if (idx < chunks.length) ctrl.enqueue(enc.encode(chunks[idx++]));
+        else ctrl.close();
+      },
+    });
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: { get: (k) => (k.toLowerCase() === "content-type" ? "text/event-stream" : null) },
+      body,
+      async text() { return chunks.join(""); },
+      async json() { return JSON.parse(chunks.join("")); },
+    };
+  };
+
+  // ---- TEST 1: Kernel Boot & Health ----
+  await test("01. Kernel boots all 9 services and reports healthy via v2 RPC", async () => {
+    const r = await chrome.runtime._send({ v: 2, id: "t1", op: "core.health" }, EXT_SENDER);
+    assert(r && r.v === 2 && r.ok === true && r.id === "t1", "v2 envelope ok");
+    assert(r.data.ok === true, "overall health ok");
+    assert(r.data.kernelVersion === "2.1.0", "kernel v2.1.0");
+    assert(Object.keys(r.data.services).length >= 8, "all core services registered");
+  });
+
+  // ---- TEST 2: Secret Scrubber ----
+  await test("02. Secret Scrubber strips API keys, tokens, and handles circular objects", async () => {
+    const fakeKey = "AIzaSyD1234567890ABCDEFGHIJKLMNOPQ";
+    const fakeOpenAi = "sk-proj-1234567890abcdef1234567890";
+    const cyc = { apiKey: fakeKey, nested: { authorization: "Bearer supersecrettoken12345", note: `leak ${fakeKey} and ${fakeOpenAi}` } };
+    cyc.self = cyc;
+    BG.kernel.logger.warn("test", `Failed with ${fakeKey}`, cyc);
+    const diag = await chrome.runtime._send({ v: 2, op: "core.diagnostics" }, EXT_SENDER);
+    assert(diag.ok, "diagnostics ok");
+    const serialized = JSON.stringify(diag.data);
+    assert(!serialized.includes(fakeKey), "Google API key must never appear in diagnostics");
+    assert(!serialized.includes(fakeOpenAi), "OpenAI key must never appear in diagnostics");
+    assert(!serialized.includes("supersecrettoken12345"), "Bearer token must never appear");
+  });
+
+  // ---- TEST 3: Storage Atomic Mutex Transactions ----
+  await test("03. StorageEngine.transaction serializes 25 concurrent increments with zero lost updates", async () => {
+    await BG.storage.remove("raceCounter", "local");
+    await Promise.all(
+      Array.from({ length: 25 }, () =>
+        BG.storage.transaction("raceCounter", async (cur) => {
+          await new Promise((r) => setTimeout(r, Math.random() * 5));
+          return (cur || 0) + 1;
+        })
+      )
+    );
+    const finalVal = await BG.storage.getOne("raceCounter", 0, "local");
+    assert(finalVal === 25, `Expected 25, got ${finalVal}`);
+  });
+
+  // ---- TEST 4: Schema Migration Preserves Legacy v7 Data ----
+  await test("04. Schema migration v0->v2 preserves legacy v7 keys and upgrades single-model fallback pool", async () => {
+    await chrome.storage.local.set({
+      _bgSchemaVersion: 0,
+      apiKey: "AIzaSyTestLegacyKey000000000000000",
+      uiStyle: "ios",
+      fallbacks: "gemini-3.5-flash-lite",
+      bookmarks: { vid1: [{ t: 12, note: "important" }] },
+      "sum:vid1:uz": "Cached summary text",
+      blocked: { "old-model": Date.now() - 5000, "active-model": Date.now() + 60000 },
+    });
+    const m = await BG.storage.migrate();
+    assert(m.from === 0 && m.to === 2 && m.ran.length === 2, "migrations v1+v2 ran");
+    const after = await chrome.storage.local.get(["apiKey", "uiStyle", "fallbacks", "bookmarks", "sum:vid1:uz", "blocked", "corePolicy"]);
+    assert(after.apiKey === "AIzaSyTestLegacyKey000000000000000", "apiKey preserved");
+    assert(after.uiStyle === "ios", "uiStyle preserved");
+    assert(after["sum:vid1:uz"] === "Cached summary text", "summary cache preserved");
+    assert(after.fallbacks.includes("gemini-3.6-flash") && after.fallbacks.includes("gemini-2.5-flash"), "fallback pool upgraded");
+    assert(after.corePolicy && after.corePolicy.globalMode === "standard", "corePolicy initialized");
+  });
+
+  // ---- TEST 5: Export / Import Excludes Secrets ----
+  await test("05. Storage export/import strips secrets and caches safely", async () => {
+    const exp = await chrome.runtime._send({ v: 2, op: "storage.export" }, EXT_SENDER);
+    assert(exp.ok && exp.data.settings.uiStyle === "ios", "uiStyle exported");
+    assert(!("apiKey" in exp.data.settings), "apiKey excluded from export");
+    assert(!("sum:vid1:uz" in exp.data.settings), "cache excluded from export");
+
+    const imp = await chrome.runtime._send(
+      { v: 2, op: "storage.import", payload: { data: { settings: { uiStyle: "linear", apiKey: "HIJACKED" } } } },
+      EXT_SENDER
+    );
+    assert(imp.ok && imp.data.importedKeys === 1, "only non-secret imported");
+    const curKey = await BG.storage.getOne("apiKey");
+    assert(curKey === "AIzaSyTestLegacyKey000000000000000", "apiKey cannot be overwritten by import");
+  });
+
+  // ---- TEST 6: Policy Engine Security & Sender Trust ----
+  await test("06. PolicyEngine enforces restricted origins, sensitive-site protection, wildcards, and sender trust", async () => {
+    // Hard invariant: chrome:// and web store always denied for mutations even in permissive mode
+    await chrome.runtime._send({ v: 2, op: "policy.setGlobalMode", payload: { mode: "permissive" } }, EXT_SENDER);
+    assert(!BG.policy.evaluateUrl("chrome://settings", "page:script").allowed, "chrome:// blocked");
+    assert(!BG.policy.evaluateUrl("chrome-extension://abc/x.html", "tab:control").allowed, "chrome-extension:// blocked");
+    assert(!BG.policy.evaluateUrl("https://chromewebstore.google.com/detail/a", "page:script").allowed, "webstore blocked");
+
+    // Sensitive site protected by default
+    await chrome.runtime._send({ v: 2, op: "policy.setGlobalMode", payload: { mode: "standard" } }, EXT_SENDER);
+    const bankCheck = BG.policy.evaluateUrl("https://accounts.google.com/signin", "page:script");
+    assert(!bankCheck.allowed && bankCheck.reason === "sensitive_site_protected", "Google accounts protected");
+    assert(BG.policy.evaluateUrl("https://accounts.google.com/signin", "site:read").allowed, "read allowed");
+
+    // Explicit allow overrides sensitive protection; deny blocks even reads
+    await chrome.runtime._send({ v: 2, op: "policy.setRule", payload: { host: "*.github.com", access: "allow" } }, EXT_SENDER);
+    await chrome.runtime._send({ v: 2, op: "policy.setRule", payload: { host: "evil.example", access: "deny" } }, EXT_SENDER);
+    assert(BG.policy.evaluateUrl("https://gist.github.com/u/1", "page:script").allowed, "wildcard allow matches");
+    assert(!BG.policy.evaluateUrl("https://evil.example/page", "site:read").allowed, "deny blocks site:read");
+
+    // Sender trust: content script cannot mutate policy or clear cache
+    const unauth = await chrome.runtime._send({ v: 2, op: "policy.setRule", payload: { host: "a.com", access: "allow" } }, YT_SENDER);
+    assert(!unauth.ok && unauth.error.code === "ERR_UNAUTHORIZED", "content script rejected for core:write");
+
+    // External extension blocked completely
+    const rogue = await chrome.runtime._send({ v: 2, op: "core.health" }, EXT_ROGUE);
+    assert(!rogue.ok && rogue.error.code === "ERR_UNAUTHORIZED", "external sender rejected");
+  });
+
+  // ---- TEST 7: Tab Supervisor (Passive, Active, Cross-Tab, Permissions, Adapter Injection) ----
+  await test("07. TabSupervisor tracks passive + active tabs, aggregates context, and guards control/injection", async () => {
+    // Passive registration from YouTube content script
+    const reg = await chrome.runtime._send(
+      { v: 2, op: "tabs.register", payload: { title: "Demo Video", context: { videoId: "dQw4w9WgXcQ" } } },
+      YT_SENDER
+    );
+    assert(reg.ok && reg.data.siteType === "youtube", "YouTube tab classified passively");
+
+    // Control without `tabs` permission returns ERR_PERMISSION_MISSING
+    const noPerm = await chrome.runtime._send({ v: 2, op: "tabs.control", payload: { action: "focus", tabId: 42 } }, EXT_SENDER);
+    assert(!noPerm.ok && noPerm.error.code === "ERR_PERMISSION_MISSING", "tabs.control requires tabs permission");
+
+    // Grant `tabs` permission dynamically -> active sync picks up all browser tabs!
+    ENV.mockTabs.set(42, { id: 42, windowId: 1, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "Demo Video", active: true });
+    ENV.mockTabs.set(43, { id: 43, windowId: 1, url: "https://github.com/incolb/YTassistant", title: "YTassistant", active: false });
+    ENV.mockTabs.set(44, { id: 44, windowId: 1, url: "chrome://extensions", title: "Extensions", active: false });
+    ENV.grant(["tabs"]);
+    await BG.tabs.syncFromChromeTabs();
+
+    const list = await chrome.runtime._send({ v: 2, op: "tabs.list" }, EXT_SENDER);
+    assert(list.ok && list.data.length === 3, "all 3 tabs tracked in active mode");
+    const ctx = await chrome.runtime._send({ v: 2, op: "tabs.context" }, EXT_SENDER);
+    assert(ctx.ok && ctx.data.tabs.length === 2, "cross-tab context excludes chrome://extensions");
+
+    // Focus allowed tab succeeds; focus chrome:// blocked by policy!
+    const focusOk = await chrome.runtime._send({ v: 2, op: "tabs.control", payload: { action: "focus", tabId: 43 } }, EXT_SENDER);
+    assert(focusOk.ok, "focus github tab ok");
+    const focusDenied = await chrome.runtime._send({ v: 2, op: "tabs.control", payload: { action: "focus", tabId: 44 } }, EXT_SENDER);
+    assert(!focusDenied.ok && focusDenied.error.code === "ERR_POLICY_DENIED", "focus chrome:// denied");
+
+    // Execute adapter path traversal rejected; valid script succeeds after granting scripting + https://*/*
+    ENV.grant(["scripting"], ["https://*/*"]);
+    const badPath = await chrome.runtime._send({ v: 2, op: "tabs.executeAdapter", payload: { tabId: 43, files: ["../hack.js"] } }, EXT_SENDER);
+    assert(!badPath.ok && badPath.error.code === "ERR_VALIDATION", "path traversal rejected");
+    const goodInj = await chrome.runtime._send({ v: 2, op: "tabs.executeAdapter", payload: { tabId: 43, files: ["src/adapters/github.js"] } }, EXT_SENDER);
+    assert(goodInj.ok && goodInj.data.frames === 1, "valid adapter injection succeeds");
+  });
+
+  // ---- TEST 8: HTTP Null-Body Safe SSE, Deduplication, and Circuit Breaker ----
+  await test("08. HTTP handles null-body SSE without crash, dedupes concurrent calls, and trips Circuit Breaker", async () => {
+    // Null-body buffered SSE response
+    const nullBodyRes = {
+      ok: true,
+      status: 200,
+      headers: { get: () => "text/event-stream" },
+      body: null,
+      async text() {
+        return 'data: {"candidates":[{"content":{"parts":[{"text":"Salom "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"dunyo!"}]}}]}\n\n';
+      },
+    };
+    const parts = [];
+    const sse = await BG.http.readSse(nullBodyRes, {
+      mode: "event",
+      onEvent: (lines) => {
+        const d = JSON.parse(lines.join("\n"));
+        parts.push(d.candidates[0].content.parts[0].text);
+      },
+    });
+    assert(sse.streamed && parts.join("") === "Salom dunyo!", "null-body SSE parsed without crash");
+
+    // In-flight deduplication
+    let fetchCount = 0;
+    ENV.resetFetch(async () => {
+      fetchCount++;
+      await new Promise((r) => setTimeout(r, 25));
+      return makeJsonResp([{ UUID: "u1", category: "sponsor", segment: [10, 25] }]);
+    });
+    await BG.storage.cacheDelete("sb", "dQw4w9WgXcQ:sponsor");
+    const calls = await Promise.all(
+      Array.from({ length: 5 }, () => BG.youtubeModule.fetchSponsorBlock("dQw4w9WgXcQ", ["sponsor"]))
+    );
+    assert(fetchCount === 1, `Expected 1 deduped fetch, got ${fetchCount}`);
+    assert(calls.every((c) => c.segments.length === 1 && c.segments[0].start === 10), "all 5 callers got segment");
+
+    // Circuit Breaker trips after 5 failures
+    BG.http.resetCircuits();
+    ENV.resetFetch(async () => { throw new Error("Failed to fetch"); });
+    for (let i = 0; i < 5; i++) {
+      try { await BG.http.request("https://flaky.test/api", {}, { timeoutMs: 1000 }); } catch (_) {}
+    }
+    let tripped = false;
+    try {
+      await BG.http.request("https://flaky.test/api", {}, { timeoutMs: 1000 });
+    } catch (e) {
+      tripped = e && e.code === "ERR_CIRCUIT_OPEN";
+    }
+    assert(tripped, "circuit breaker tripped with ERR_CIRCUIT_OPEN");
+    BG.http.resetCircuits();
+  });
+
+  // ---- TEST 9: Multi-Provider AI Gateway (Concurrency, Fallback, Abortable Quota Wait, Streams) ----
+  await test("09. AI Gateway bounds concurrency, falls back on 429, aborts quota waits immediately, and streams", async () => {
+    await chrome.storage.local.set({
+      apiKey: "AIzaSyTestKey12345678901234567890",
+      model: "gemini-3.8-flash",
+      fallbacks: "gemini-3.5-flash-lite",
+      blocked: {},
+      quickModel: "",
+    });
+
+    // Concurrency limit check (limit = 2, launch 5 parallel calls)
+    BG.ai.setConcurrencyLimit(2);
+    let inFlight = 0, maxObserved = 0;
+    ENV.resetFetch(async () => {
+      inFlight++;
+      if (inFlight > maxObserved) maxObserved = inFlight;
+      await new Promise((r) => setTimeout(r, 30));
+      inFlight--;
+      return makeJsonResp({
+        candidates: [{ content: { parts: [{ text: "ok" }] } }],
+        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
+      });
+    });
+    const parallel = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        BG.ai.ask({ system: "s", messages: [{ role: "user", content: "hi" }] }, 42)
+      )
+    );
+    assert(maxObserved <= 2, `Concurrency exceeded limit: ${maxObserved}`);
+    assert(parallel.every((r) => r.text === "ok"), "all 5 parallel calls succeeded");
+    BG.ai.setConcurrencyLimit(4);
+
+    // Fallback on 429 from primary -> secondary
+    ENV.resetFetch(async (url) => {
+      if (url.includes("gemini-3.8-flash")) {
+        return makeJsonResp({ error: { message: "Quota exceeded", details: [{ "@type": "RetryInfo", retryDelay: "30s" }] } }, 429);
+      }
+      return makeJsonResp({ candidates: [{ content: { parts: [{ text: "from-fallback" }] } }] });
+    });
+    const fbRes = await BG.ai.ask({ system: "s", messages: [{ role: "user", content: "q" }] }, 42);
+    assert(fbRes.text === "from-fallback" && fbRes.model === "gemini-3.5-flash-lite", "fell back cleanly");
+
+    // Abortable minute-quota wait (all models 429 -> abort in 50ms -> finishes fast!)
+    await chrome.storage.local.set({ blocked: {}, cachedModels: [] });
+    ENV.resetFetch(async (url) => {
+      if (url.includes("/v1beta/models?pageSize")) return makeJsonResp({ models: [] });
+      return makeJsonResp({ error: { message: "RPM limit", details: [{ "@type": "RetryInfo", retryDelay: "40s" }] } }, 429);
+    });
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), 50);
+    const t0 = Date.now();
+    const cancelRes = await BG.ai.ask({ system: "s", messages: [{ role: "user", content: "q" }] }, 42, { signal: ac.signal });
+    const elapsed = Date.now() - t0;
+    assert(cancelRes.cancelled === true && elapsed < 1000, `Quota wait must abort immediately, took ${elapsed}ms`);
+
+    // Legacy ask-stream port streaming
+    await chrome.storage.local.set({ blocked: {} });
+    ENV.resetFetch(async () =>
+      makeSseStreamResp([
+        'data: {"candidates":[{"content":{"parts":[{"text":"Assalomu "}]}}]}\n\n',
+        'data: {"candidates":[{"content":{"parts":[{"text":"alaykum!"}]}}]}\n\n',
+      ])
+    );
+    const streamed = await new Promise((resolve, reject) => {
+      const port = chrome.runtime._connect("ask-stream", YT_SENDER);
+      let acc = "";
+      port.onMessage.addListener((m) => {
+        if (m.type === "delta") acc += m.text;
+        else if (m.type === "done") resolve({ acc, result: m.result });
+      });
+      port.postMessage({ type: "ask", system: "s", messages: [{ role: "user", content: "salom" }] });
+      setTimeout(() => reject(new Error("stream timeout")), 3000);
+    });
+    assert(streamed.acc === "Assalomu alaykum!" && streamed.result.text === "Assalomu alaykum!", "ask-stream delta + done ok");
+
+    // Supervisor v2 port real-time event subscription
+    const evtReceived = await new Promise((resolve, reject) => {
+      const port = chrome.runtime._connect("supervisor-stream", EXT_SENDER);
+      port.onMessage.addListener((m) => {
+        if (m.kind === "ack") {
+          BG.kernel.bus.emit("tabs.updated", { tabId: 99, test: true });
+        } else if (m.kind === "event" && m.event === "tabs.updated") {
+          port.disconnect();
+          resolve(m.payload);
+        }
+      });
+      port.postMessage({ id: "sub1", kind: "subscribe", events: ["tabs.*"] });
+      setTimeout(() => reject(new Error("supervisor event timeout")), 2000);
+    });
+    assert(evtReceived && evtReceived.tabId === 99, "supervisor-stream event delivery ok");
+  });
+
+  // ---- TEST 10: Legacy v1 Compatibility Routes ----
+  await test("10. All legacy v1 messages remain 100% backward compatible", async () => {
+    const ks = await chrome.runtime._send({ type: "key-status" }, YT_SENDER);
+    assert(ks && ks.ok === true && ks.mode === "key", "key-status ok");
+
+    const qm = await chrome.runtime._send({ type: "model-quick-list" }, YT_SENDER);
+    assert(qm && Array.isArray(qm.options) && qm.options.length > 0, "model-quick-list ok");
+
+    const sq = await chrome.runtime._send({ type: "set-quick-model", value: "gemini-3.5-flash-lite" }, YT_SENDER);
+    assert(sq && sq.quickModel === "gemini-3.5-flash-lite", "set-quick-model ok");
+
+    ENV.resetFetch(async (url) => {
+      if (url.includes("version.json")) return makeJsonResp({ version: "7.2.0", notes: "New!" });
+      if (url.includes("lrclib.net")) return makeJsonResp({ syncedLyrics: "[00:05.00] First line\n[00:10.50] Second line", trackName: "Song", artistName: "Artist", duration: 120 });
+      if (url.includes("/v1beta/models")) return makeJsonResp({ models: [{ name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent"] }] });
+      return makeJsonResp({});
+    });
+
+    const lm = await chrome.runtime._send({ type: "list-models" }, EXT_SENDER);
+    assert(lm && lm.models && lm.models.includes("gemini-3.8-flash"), "list-models ok");
+
+    const upd = await chrome.runtime._send({ type: "check-update", force: true }, YT_SENDER);
+    assert(upd && upd.ok && upd.hasUpdate === true && upd.latest === "7.2.0", "check-update ok");
+
+    const lrc = await chrome.runtime._send({ type: "lrclib", artist: "Artist", track: "Song", duration: 120 }, YT_SENDER);
+    assert(lrc && lrc.ok && lrc.synced && lrc.lines.length === 2, "lrclib ok");
+
+    const beforeOpt = ENV.optionsOpened;
+    await chrome.runtime._send({ type: "open-options" }, YT_SENDER);
+    assert(ENV.optionsOpened === beforeOpt + 1, "open-options ok");
+  });
+
+  // ---- TEST 11: Free-Tier Google Search 429 Auto-Strip (Never Blacklists Model!) ----
+  await test("11. Free-Tier Google Search 429 auto-strips search tool and succeeds on same model", async () => {
+    await BG.ai.resetCooldowns();
+    await chrome.storage.local.set({ quickModel: "", blocked: {}, model: "gemini-3.8-flash" });
+    let searchCalls = 0, plainCalls = 0;
+    ENV.resetFetch(async (url, init) => {
+      const body = JSON.parse(init.body || "{}");
+      if (body.tools) {
+        searchCalls++;
+        return makeJsonResp({ error: { message: "Quota exceeded for google_search_grounding, limit: 0" } }, 429);
+      }
+      plainCalls++;
+      return makeJsonResp({ candidates: [{ content: { parts: [{ text: "answer-without-search" }] } }] });
+    });
+    const r = await BG.ai.ask({ system: "s", messages: [{ role: "user", content: "q" }], search: true }, 42);
+    assert(r.text === "answer-without-search" && r.model === "gemini-3.8-flash", "same model succeeded without search");
+    assert(searchCalls === 1 && plainCalls === 1, `expected 1 search + 1 plain call, got ${searchCalls}/${plainCalls}`);
+    const blocked = await BG.storage.getOne("blocked", {}, "local");
+    assert(!blocked["gemini-3.8-flash"], "model must NOT be blacklisted after search-only 429");
+  });
+
+  // ---- TEST 12: TPM / Context-Too-Large Auto-Shrink & Retry ----
+  await test("12. TPM input-token 429 automatically compacts large context and succeeds", async () => {
+    await BG.ai.resetCooldowns();
+    let observedLens = [];
+    ENV.resetFetch(async (url, init) => {
+      const body = JSON.parse(init.body || "{}");
+      const sysLen = (body.systemInstruction && body.systemInstruction.parts[0].text.length) || 0;
+      observedLens.push(sysLen);
+      if (sysLen > 35000) {
+        return makeJsonResp({
+          error: {
+            message: "Input token count exceeds TokensPerMinute quota",
+            details: [{ "@type": "QuotaFailure", violations: [{ quotaId: "GenerateContentInputTokensPerModelPerMinute" }] }],
+          },
+        }, 429);
+      }
+      return makeJsonResp({ candidates: [{ content: { parts: [{ text: "compacted-ok" }] } }] });
+    });
+    const hugeSys = "VIDEO TRANSCRIPT ".repeat(4000); // ~68,000 chars
+    const r = await BG.ai.ask({ system: hugeSys, messages: [{ role: "user", content: "xulosa" }] }, 42);
+    assert(r.text === "compacted-ok" && r.compacted === true, "TPM auto-compact succeeded");
+    assert(observedLens.length === 2 && observedLens[1] <= 33000, `expected shrunk retry <=33k, got ${observedLens}`);
+  });
+
+  // ---- TEST 13: Thinking MAX_TOKENS Empty-Reply Recovery ----
+  await test("13. MAX_TOKENS thinking starvation retries with minimal thinking and returns visible answer", async () => {
+    await BG.ai.resetCooldowns();
+    let calls = 0;
+    ENV.resetFetch(async (url, init) => {
+      calls++;
+      const body = JSON.parse(init.body || "{}");
+      const lvl = body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel;
+      if (lvl === "high") {
+        return makeJsonResp({
+          candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ thought: true, text: "deep thoughts..." }] } }],
+        });
+      }
+      return makeJsonResp({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "visible-recovered" }] } }] });
+    });
+    const r = await BG.ai.ask({ system: "s", messages: [{ role: "user", content: "q" }], think: "high", maxOut: 1200 }, 42);
+    assert(r.text === "visible-recovered" && calls === 2, `recovered from MAX_TOKENS empty reply: r=${JSON.stringify(r)} calls=${calls}`);
+  });
+
+  // ---- TEST 14: Auto-Discovery Account Spillover (including Gemma) + Reset Cooldowns ----
+  await test("14. Auto-discovery spills over to account Gemma model when all Flash buckets hit 429", async () => {
+    await BG.ai.resetCooldowns();
+    await chrome.storage.local.set({ cachedModels: ["gemma-3-27b-it"], model: "gemini-3.8-flash", fallbacks: "gemini-3.5-flash-lite" });
+    ENV.resetFetch(async (url, init) => {
+      if (url.includes("gemma-3-27b-it")) {
+        const body = JSON.parse(init.body || "{}");
+        assert(!body.systemInstruction, "Gemma must inline system text without systemInstruction");
+        return makeJsonResp({ candidates: [{ content: { parts: [{ text: "saved-by-gemma" }] } }] });
+      }
+      return makeJsonResp({ error: { message: "Daily quota exceeded", details: [{ "@type": "QuotaFailure", violations: [{ quotaId: "PerDay" }] }] } }, 429);
+    });
+    const r = await BG.ai.ask({ system: "sys", messages: [{ role: "user", content: "q" }] }, 42);
+    assert(r.text === "saved-by-gemma" && r.model === "gemma-3-27b-it", "auto-discovered spillover succeeded");
+
+    const clr = await chrome.runtime._send({ v: 2, op: "ai.resetCooldowns" }, EXT_SENDER);
+    assert(clr.ok && clr.data.cleared === true, "ai.resetCooldowns ok");
+    const blk = await BG.storage.getOne("blocked", {}, "local");
+    assert(Object.keys(blk).length === 0, "cooldowns cleared");
+  });
+
+  const passed = results.filter((r) => r.ok).length;
+  const failed = results.length - passed;
+  document.getElementById("results").textContent = JSON.stringify({ ok: failed === 0, passed, failed, results }, null, 2);
+})();
+</script>
+</body>
+</html>

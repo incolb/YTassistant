@@ -1,0 +1,438 @@
+// YT Assistant Backend Kernel — 01-storage.js
+// Atomic per-key transaction engine, local + session storage, schema migrations, LRU cache, and backup/restore.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { CONSTANTS, ERR, KernelError, kernel } = BG;
+
+  const CACHE_PREFIX = /^(sum|an|an2|tr|chat|aisub):/;
+  const SECRET_KEYS = new Set([
+    "apiKey",
+    "altKey",
+    "blocked",
+    "_cacheIdx",
+    "cachedModels",
+    "usageStats",
+    "updateInfo",
+    "updateCheckedAt",
+    "_bgSchemaVersion",
+    "_bgMeta",
+  ]);
+  const SESSION_CACHE_PREFIX = "_sc:";
+
+  function hasChromeArea(area) {
+    try {
+      return !!(
+        typeof chrome !== "undefined" &&
+        chrome.storage &&
+        chrome.storage[area] &&
+        typeof chrome.storage[area].get === "function"
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function createMemoryArea() {
+    const store = new Map();
+    return {
+      async get(keys) {
+        const out = {};
+        if (keys == null) {
+          for (const [k, v] of store.entries()) out[k] = v;
+          return out;
+        }
+        const list = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys);
+        for (const k of list) {
+          if (store.has(k)) out[k] = store.get(k);
+          else if (keys && typeof keys === "object" && !Array.isArray(keys) && k in keys) out[k] = keys[k];
+        }
+        return out;
+      },
+      async set(obj) {
+        Object.keys(obj || {}).forEach((k) => store.set(k, obj[k]));
+      },
+      async remove(keys) {
+        const list = Array.isArray(keys) ? keys : [keys];
+        list.forEach((k) => store.delete(k));
+      },
+      async clear() {
+        store.clear();
+      },
+    };
+  }
+
+  function createStorageEngine() {
+    const memSession = createMemoryArea();
+    const memLocalFallback = createMemoryArea();
+    const l1Cache = new Map(); // fast L1 mirror for hot session cache
+    const locks = new Map(); // per-key async mutex chains
+    let migratedVersion = 0;
+
+    const getArea = (area) => {
+      if (area === "session") {
+        return hasChromeArea("session") ? chrome.storage.session : memSession;
+      }
+      return hasChromeArea("local") ? chrome.storage.local : memLocalFallback;
+    };
+
+    // Per-key FIFO async mutex: serializes read-modify-write transactions cleanly
+    function withLock(lockKey, fn) {
+      const k = String(lockKey || "__global");
+      const prev = locks.get(k) || Promise.resolve();
+      const next = prev.catch(() => {}).then(fn);
+      const cleanup = next.finally(() => {
+        if (locks.get(k) === cleanup) locks.delete(k);
+      });
+      locks.set(k, cleanup);
+      return next;
+    }
+
+    async function get(keys, area = "local") {
+      return getArea(area).get(keys);
+    }
+
+    async function getOne(key, defaultValue = undefined, area = "local") {
+      const res = await getArea(area).get(key);
+      return res && key in res ? res[key] : defaultValue;
+    }
+
+    async function set(obj, area = "local") {
+      if (!obj || typeof obj !== "object") return;
+      await getArea(area).set(obj);
+    }
+
+    async function remove(keys, area = "local") {
+      if (!keys || (Array.isArray(keys) && !keys.length)) return;
+      await getArea(area).remove(keys);
+    }
+
+    // Atomic read-modify-write for a single key (eliminates usageStats/blocked/policy races!)
+    function transaction(key, mutator, opts = {}) {
+      const area = opts.area || "local";
+      const lockKey = `${area}:${key}`;
+      return withLock(lockKey, async () => {
+        const res = await getArea(area).get(key);
+        const cur = res && key in res ? res[key] : opts.defaultValue;
+        const next = await mutator(cur);
+        if (next === undefined) {
+          await getArea(area).remove(key);
+        } else {
+          await getArea(area).set({ [key]: next });
+        }
+        return next;
+      });
+    }
+
+    // Namespaced store factory for future browser-wide modules
+    function namespace(prefix, area = "local") {
+      const pfx = `ns:${String(prefix).replace(/[^a-zA-Z0-9_-]/g, "_")}:`;
+      return {
+        prefix: pfx,
+        async get(key, def = undefined) {
+          return getOne(pfx + key, def, area);
+        },
+        async set(key, val) {
+          return set({ [pfx + key]: val }, area);
+        },
+        async remove(key) {
+          return remove(pfx + key, area);
+        },
+        transaction(key, mutator, def = undefined) {
+          return transaction(pfx + key, mutator, { area, defaultValue: def });
+        },
+        async list() {
+          const all = await get(null, area);
+          const out = {};
+          for (const k of Object.keys(all || {})) {
+            if (k.startsWith(pfx)) out[k.slice(pfx.length)] = all[k];
+          }
+          return out;
+        },
+        async clear() {
+          const all = await get(null, area);
+          const ks = Object.keys(all || {}).filter((k) => k.startsWith(pfx));
+          if (ks.length) await remove(ks, area);
+          return ks.length;
+        },
+      };
+    }
+
+    // ---- Hot Session Cache (survives MV3 Service Worker sleep; bounded LRU + TTL) ----
+    const MAX_L1 = 200;
+
+    async function cacheGet(bucket, key) {
+      const fullKey = `${SESSION_CACHE_PREFIX}${bucket}:${key}`;
+      const now = Date.now();
+      if (l1Cache.has(fullKey)) {
+        const hit = l1Cache.get(fullKey);
+        if (!hit.exp || hit.exp > now) {
+          // refresh LRU order
+          l1Cache.delete(fullKey);
+          l1Cache.set(fullKey, hit);
+          return { hit: true, value: hit.v };
+        }
+        l1Cache.delete(fullKey);
+      }
+      try {
+        const stored = await getOne(fullKey, null, "session");
+        if (stored && typeof stored === "object" && (!stored.exp || stored.exp > now)) {
+          l1Cache.set(fullKey, stored);
+          if (l1Cache.size > MAX_L1) l1Cache.delete(l1Cache.keys().next().value);
+          return { hit: true, value: stored.v };
+        }
+        if (stored) remove(fullKey, "session").catch(() => {});
+      } catch (_) {}
+      return { hit: false, value: undefined };
+    }
+
+    async function cacheSet(bucket, key, value, ttlMs = 30 * 60 * 1000) {
+      const fullKey = `${SESSION_CACHE_PREFIX}${bucket}:${key}`;
+      const entry = { v: value, exp: ttlMs > 0 ? Date.now() + ttlMs : 0, t: Date.now() };
+      l1Cache.delete(fullKey);
+      l1Cache.set(fullKey, entry);
+      if (l1Cache.size > MAX_L1) l1Cache.delete(l1Cache.keys().next().value);
+      try {
+        await set({ [fullKey]: entry }, "session");
+      } catch (_) {
+        // Session quota full: prune oldest entries and retry once
+        await cachePrune(true).catch(() => {});
+        try {
+          await set({ [fullKey]: entry }, "session");
+        } catch (__) {}
+      }
+    }
+
+    async function cacheDelete(bucket, key) {
+      const fullKey = `${SESSION_CACHE_PREFIX}${bucket}:${key}`;
+      l1Cache.delete(fullKey);
+      await remove(fullKey, "session").catch(() => {});
+    }
+
+    async function cachePrune(aggressive = false) {
+      const now = Date.now();
+      let removed = 0;
+      for (const [k, v] of l1Cache.entries()) {
+        if (v.exp && v.exp <= now) {
+          l1Cache.delete(k);
+          removed++;
+        }
+      }
+      try {
+        const all = await get(null, "session");
+        const cacheEntries = [];
+        const expired = [];
+        for (const k of Object.keys(all || {})) {
+          if (!k.startsWith(SESSION_CACHE_PREFIX)) continue;
+          const item = all[k];
+          if (!item || (item.exp && item.exp <= now)) expired.push(k);
+          else cacheEntries.push({ k, t: item.t || 0 });
+        }
+        if (expired.length) {
+          await remove(expired, "session");
+          removed += expired.length;
+        }
+        const maxStored = aggressive ? 60 : 180;
+        if (cacheEntries.length > maxStored) {
+          cacheEntries.sort((a, b) => a.t - b.t);
+          const drop = cacheEntries.slice(0, cacheEntries.length - maxStored).map((x) => x.k);
+          drop.forEach((k) => l1Cache.delete(k));
+          await remove(drop, "session");
+          removed += drop.length;
+        }
+      } catch (_) {}
+      return removed;
+    }
+
+    // ---- Ordered Idempotent Schema Migrations (preserves 100% of v7 keys) ----
+    const MIGRATIONS = [
+      {
+        to: 1,
+        name: "init-v1-kernel-metadata-and-prune-expired-blocks",
+        async up() {
+          const all = await get(["_bgMeta", "blocked", "corePolicy"], "local");
+          const patch = {};
+          const now = Date.now();
+          if (all.blocked && typeof all.blocked === "object") {
+            const cleanBlocked = {};
+            let changed = false;
+            for (const [m, until] of Object.entries(all.blocked)) {
+              if (typeof until === "number" && until > now) cleanBlocked[m] = until;
+              else changed = true;
+            }
+            if (changed) patch.blocked = cleanBlocked;
+          }
+          if (!all.corePolicy || typeof all.corePolicy !== "object") {
+            patch.corePolicy = {
+              schemaVersion: 1,
+              globalMode: "standard",
+              protectSensitiveSites: true,
+              rules: {},
+            };
+          }
+          const prevMeta = all._bgMeta && typeof all._bgMeta === "object" ? all._bgMeta : {};
+          patch._bgMeta = {
+            installedAt: prevMeta.installedAt || now,
+            migratedAt: now,
+            kernelVersion: CONSTANTS.KERNEL_VERSION,
+          };
+          patch._bgSchemaVersion = 1;
+          await set(patch, "local");
+        },
+      },
+      {
+        to: 2,
+        name: "upgrade-v2-multi-bucket-fallback-pool-and-reset-stale-blocks",
+        async up() {
+          const all = await get(["fallbacks", "blocked"], "local");
+          const patch = { _bgSchemaVersion: 2, blocked: {} };
+          // Only upgrade untouched legacy default fallbacks; preserve user custom fallbacks
+          const fb = typeof all.fallbacks === "string" ? all.fallbacks.trim() : null;
+          if (fb === null || fb === "" || fb === CONSTANTS.LEGACY_SINGLE_FALLBACK) {
+            patch.fallbacks = CONSTANTS.DEFAULT_FALLBACKS;
+          }
+          await set(patch, "local");
+        },
+      },
+    ];
+
+    async function migrate() {
+      return withLock("local:_bgSchemaVersion", async () => {
+        const cur = Number(await getOne("_bgSchemaVersion", 0, "local")) || 0;
+        migratedVersion = cur;
+        if (cur >= CONSTANTS.SCHEMA_VERSION) return { from: cur, to: cur, ran: [] };
+        const ran = [];
+        for (const m of MIGRATIONS) {
+          if (m.to > migratedVersion) {
+            await m.up();
+            migratedVersion = m.to;
+            ran.push(m.name);
+            kernel.logger.info("storage", `Migration applied -> v${m.to}: ${m.name}`);
+          }
+        }
+        return { from: cur, to: migratedVersion, ran };
+      });
+    }
+
+    // ---- Stats, Cache Clear, Safe Config Export/Import ----
+    async function getStats() {
+      const all = (await get(null, "local")) || {};
+      const stats = {
+        schemaVersion: migratedVersion || Number(all._bgSchemaVersion) || 0,
+        sessionBackedByChrome: hasChromeArea("session"),
+        totalKeys: 0,
+        totalBytes: 0,
+        buckets: {
+          contentCache: { keys: 0, bytes: 0 },
+          library: { keys: 0, bytes: 0 },
+          core: { keys: 0, bytes: 0 },
+          settings: { keys: 0, bytes: 0 },
+        },
+      };
+      for (const k of Object.keys(all)) {
+        const sz = k.length + JSON.stringify(all[k] === undefined ? "" : all[k]).length;
+        stats.totalKeys++;
+        stats.totalBytes += sz;
+        if (CACHE_PREFIX.test(k) || k === "_cacheIdx") {
+          stats.buckets.contentCache.keys++;
+          stats.buckets.contentCache.bytes += sz;
+        } else if (k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos") {
+          stats.buckets.library.keys++;
+          stats.buckets.library.bytes += sz;
+        } else if (k.startsWith("_bg") || k.startsWith("ns:") || k === "corePolicy") {
+          stats.buckets.core.keys++;
+          stats.buckets.core.bytes += sz;
+        } else {
+          stats.buckets.settings.keys++;
+          stats.buckets.settings.bytes += sz;
+        }
+      }
+      return stats;
+    }
+
+    async function clearContentCache() {
+      const all = (await get(null, "local")) || {};
+      const cacheKeys = Object.keys(all).filter((k) => CACHE_PREFIX.test(k) || k === "_cacheIdx");
+      if (cacheKeys.length) await remove(cacheKeys, "local");
+      const prunedSession = await cachePrune(true);
+      return { removedLocal: cacheKeys.length, removedSession: prunedSession };
+    }
+
+    async function exportConfig() {
+      const all = (await get(null, "local")) || {};
+      const out = {};
+      for (const k of Object.keys(all)) {
+        if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k)) out[k] = all[k];
+      }
+      return {
+        _yta: "settings",
+        version: BG.getCurVersion(),
+        schemaVersion: CONSTANTS.SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(),
+        settings: out,
+      };
+    }
+
+    async function importConfig(parsed) {
+      const data = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new KernelError(ERR.VALIDATION, "Noto'g'ri sozlamalar JSON formati.");
+      }
+      const clean = {};
+      for (const k of Object.keys(data)) {
+        if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k) && !k.startsWith("_")) {
+          clean[k] = data[k];
+        }
+      }
+      const count = Object.keys(clean).length;
+      if (!count) throw new KernelError(ERR.VALIDATION, "Import qilinadigan sozlamalar topilmadi.");
+      await set(clean, "local");
+      return { importedKeys: count, keys: Object.keys(clean) };
+    }
+
+    return {
+      CACHE_PREFIX,
+      SECRET_KEYS,
+      get,
+      getOne,
+      set,
+      remove,
+      withLock,
+      transaction,
+      namespace,
+      cacheGet,
+      cacheSet,
+      cacheDelete,
+      cachePrune,
+      migrate,
+      getStats,
+      clearContentCache,
+      exportConfig,
+      importConfig,
+      async init() {
+        await migrate();
+      },
+      async health() {
+        const s = await getStats();
+        return {
+          ok: true,
+          schemaVersion: s.schemaVersion,
+          sessionBacked: s.sessionBackedByChrome,
+          totalKeys: s.totalKeys,
+          totalKB: Number((s.totalBytes / 1024).toFixed(1)),
+          l1Entries: l1Cache.size,
+        };
+      },
+    };
+  }
+
+  const storage = createStorageEngine();
+  kernel.registerService("storage", storage);
+  BG.storage = storage;
+  BG.createStorageEngine = createStorageEngine;
+})();

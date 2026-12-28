@@ -2,54 +2,72 @@
 <html lang="uz">
 <head>
   <meta charset="utf-8">
-  <title>YT Assistant — API sozlamalari</title>
+  <title>YT Assistant — API va Brauzer Nazorati</title>
   <style>
-    :root { color-scheme: light dark; --bg:#fff; --fg:#15171c; --muted:#6b7280; --line:rgba(15,23,42,.14); --surface:#f3f4f7; --accent:#5b5bd6; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#17181c; --fg:#ececf1; --muted:#9a9aa6; --line:rgba(255,255,255,.16); --surface:#23252b; --accent:#6e6ef0; } }
+    :root { color-scheme: light dark; --bg:#fff; --fg:#15171c; --muted:#6b7280; --line:rgba(15,23,42,.14); --surface:#f3f4f7; --accent:#5b5bd6; --ok:#1a7f37; --warn:#b45309; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#17181c; --fg:#ececf1; --muted:#9a9aa6; --line:rgba(255,255,255,.16); --surface:#23252b; --accent:#6e6ef0; --ok:#4ade80; --warn:#fbbf24; } }
     body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 Roboto, "Segoe UI", system-ui, sans-serif; }
-    main { max-width: 520px; margin: 42px auto; padding: 0 20px 48px; }
+    main { max-width: 620px; margin: 42px auto; padding: 0 20px 56px; }
     h1 { display: flex; align-items: center; gap: 10px; font-size: 22px; margin: 0 0 6px; }
     p.lead { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
     label { display: block; margin-top: 18px; font-weight: 600; font-size: 14px; }
-    input[type=text], input[type=password] { width: 100%; margin-top: 6px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; box-sizing: border-box; }
-    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    input[type=text], input[type=password], select { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; box-sizing: border-box; }
+    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
     small { display: block; margin-top: 6px; color: var(--muted); font-size: 12.5px; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
     button { padding: 10px 16px; border: 0; border-radius: 10px; font: 600 13.5px/1 inherit; cursor: pointer; background: var(--accent); color: #fff; }
-    button.ghost { background: var(--surface); color: var(--fg); }
+    button.ghost { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
     button.danger { background: rgba(220,38,38,.12); color: #dc2626; }
+    button.sm { padding: 7px 11px; font-size: 12.5px; border-radius: 8px; }
     @media (prefers-color-scheme: dark) { button.danger { background: rgba(248,113,113,.15); color: #fca5a5; } }
-    #status { color: #1a7f37; font-size: 13px; }
-    @media (prefers-color-scheme: dark) { #status { color: #4ade80; } }
-    pre { white-space: pre-wrap; margin-top: 16px; padding: 12px; border-radius: 10px; background: var(--surface); font: 13px/1.5 ui-monospace, Consolas, monospace; }
+    #status { color: var(--ok); font-size: 13px; }
+    pre { white-space: pre-wrap; margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--surface); font: 12.5px/1.5 ui-monospace, Consolas, monospace; max-height: 280px; overflow: auto; }
     pre:empty { display: none; }
     #modelChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
     #modelChips:empty { display: none; }
     .mchip { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: 500 12px/1 ui-monospace, Consolas, monospace; cursor: pointer; }
     .mchip:hover { border-color: var(--accent); color: var(--accent); }
-    h2 { font-size: 16px; margin: 32px 0 6px; }
+    h2 { font-size: 16.5px; margin: 34px 0 6px; }
     code { background: var(--surface); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
-    .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface); font-size: 13px; }
+    .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: var(--surface); font-size: 13px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .stat-card { padding: 11px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+    .stat-k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+    .stat-v { font-size: 14.5px; font-weight: 700; margin-top: 3px; }
+    .perm-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .perm-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
+    .perm-badge { font: 700 11px/1 ui-monospace, Consolas, monospace; padding: 3px 7px; border-radius: 99px; background: rgba(128,128,128,.16); color: var(--muted); }
+    .perm-badge.on { background: rgba(26,127,55,.16); color: var(--ok); }
+    .rule-form { display: grid; grid-template-columns: 1fr 124px auto; gap: 8px; margin-top: 10px; }
+    .rule-form input, .rule-form select { margin-top: 0; }
+    .rule-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .rule-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 9px; background: var(--surface); font-size: 13px; }
+    .chk-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; cursor: pointer; }
   </style>
 </head>
 <body>
 <main>
   <h1><svg width="30" height="21" viewBox="0 0 28 20"><rect width="28" height="20" rx="6" fill="#8a8a8a"/><polygon points="11.2,5.4 19.2,10 11.2,14.6" fill="#fff"/></svg> YT Assistant</h1>
-  <p class="lead">API sozlamalari. Interfeys sozlamalari (rejim, til, podsvetka, tezlik tabloi) YouTube'dagi panelda, ⚙ tugmasi ostida.</p>
+  <p class="lead">API, Backend Kernel v2 va Brauzer Nazorati sozlamalari. Interfeys uslublari YouTube panelida (⚙ tugmasi ostida).</p>
 
   <label for="apiKey">Gemini API kalit</label>
   <input id="apiKey" type="password" autocomplete="off" placeholder="AIza...">
-  <small>Kalit: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. U faqat shu brauzerda saqlanadi va to'g'ridan-to'g'ri Google serveriga yuboriladi.</small>
+  <small>Kalit: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Faqat shu brauzerda saqlanadi va to'g'ridan-to'g'ri Google serveriga yuboriladi.</small>
 
   <label for="model">Asosiy model</label>
   <input id="model" type="text" placeholder="gemini-3.8-flash">
 
   <label for="fallbacks">Zaxira modellar (vergul bilan)</label>
-  <input id="fallbacks" type="text" placeholder="gemini-3.5-flash-lite">
-  <small>Asosiy model limiti tugasa yoki band bo'lsa, plagin navbat bilan shularga o'tadi. Kvota har model uchun alohida hisoblanadi.</small>
+  <input id="fallbacks" type="text" placeholder="gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite">
+  <small>Asosiy model limiti tugasa, plagin har bir zaxira model va hisobingizdagi boshqa mavjud modellarga avtomatik o'tadi (har bir modelning bepul kvotasi alohida).</small>
 
-  <h2>Qo'shimcha / muqobil AI provayder (ixtiyoriy)</h2>
-  <p class="lead">Gemini kaliti kiritilmagan bo'lsa asosiy sifatida, kiritilgan bo'lsa zaxira sifatida ishlaydi. OpenAI-mos (<code>/chat/completions</code>) istalgan xizmat: Groq, OpenRouter, DeepSeek yoki lokal Ollama (<code>http://localhost:11434/v1</code>).</p>
+  <h2>Qo'shimcha / muqobil AI provayder (bepul zaxira — tavsiya etiladi)</h2>
+  <p class="lead">Gemini kunlik limiti tugaganda plagin avtomatik shu provayderga o'tadi. 1-bosishda tayyor andozani tanlang:</p>
+  <div class="row" style="margin-top:8px">
+    <button type="button" id="presetGroq" class="ghost sm">Groq (bepul, tez)</button>
+    <button type="button" id="presetOr" class="ghost sm">OpenRouter (bepul)</button>
+    <button type="button" id="presetOllama" class="ghost sm">Ollama (lokal, limitsiz)</button>
+  </div>
 
   <label for="altBase">Base URL</label>
   <input id="altBase" type="text" placeholder="https://api.groq.com/openai/v1">
@@ -65,10 +83,47 @@
     <button id="save">Saqlash</button>
     <button id="test" class="ghost">Tekshirish</button>
     <button id="models" class="ghost">Mavjud modellar</button>
+    <button id="resetCooldowns" class="ghost">Limit blokini tozalash</button>
     <span id="status"></span>
   </div>
   <div id="modelChips"></div>
   <pre id="out"></pre>
+
+  <h2>Brauzer nazorati (Backend Kernel v2)</h2>
+  <p class="lead">Kengaytma endi butun brauzer bo'ylab ko'p-tab kuzatuvi, xavfsizlik siyosati va modulli adapterlarni qo'llab-quvvatlaydi.</p>
+  <div class="grid2" id="healthGrid">
+    <div class="stat-card"><div class="stat-k">Kernel holati</div><div class="stat-v" id="hKernel">Yuklanmoqda…</div></div>
+    <div class="stat-card"><div class="stat-k">Tab nazoratchi</div><div class="stat-v" id="hTabs">…</div></div>
+    <div class="stat-card"><div class="stat-k">AI provayderlar</div><div class="stat-v" id="hAi">…</div></div>
+    <div class="stat-card"><div class="stat-k">Xotira / Sxema</div><div class="stat-v" id="hStorage">…</div></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="refreshHealth" class="ghost sm">Holatni yangilash</button>
+    <button id="downloadDiag" class="ghost sm">Diagnostika (.json)</button>
+  </div>
+
+  <h2>Brauzer-keng ruxsatlar (Ixtiyoriy)</h2>
+  <p class="lead">Faqat kerakli imkoniyatlarni yoqing — istalgan vaqtda o'chirish mumkin.</p>
+  <div class="perm-list" id="permList"></div>
+
+  <h2>Xavfsizlik siyosati (Domen qoidalari)</h2>
+  <label for="policyMode">Global rejim</label>
+  <select id="policyMode">
+    <option value="standard">Standard — bank/avtorizatsiya himoyalangan, qolganlari ruxsatli</option>
+    <option value="strict">Strict — boshqa saytlarda faqat aniq ruxsat berilgan domenlar</option>
+    <option value="permissive">Permissive — brauzer ichki sahifalaridan tashqari ruxsatli</option>
+  </select>
+  <label class="chk-row"><input id="protectSensitive" type="checkbox" checked> Bank, to'lov va parol menejeri saytlarini avtomatik himoyalash</label>
+  <div class="rule-form">
+    <input id="ruleHost" type="text" placeholder="masalan: github.com yoki *.example.com">
+    <select id="ruleAccess">
+      <option value="allow">Ruxsat (allow)</option>
+      <option value="readonly">Faqat o'qish</option>
+      <option value="deny">Bloklash (deny)</option>
+    </select>
+    <button id="addRule" class="sm">Qo'shish</button>
+  </div>
+  <div class="rule-list" id="ruleList"></div>
 
   <h2>Yangilanish</h2>
   <div class="cache-row">
@@ -90,7 +145,7 @@
     <button id="importCfg" class="ghost">Import (.json)</button>
     <input id="importFile" type="file" accept="application/json,.json" hidden>
   </div>
-  <small>Eksport fayliga API kalitlar xavfsizlik uchun kiritilmaydi — faqat interfeys, tezlik, kanal tezliklari va tugmalar saqlanadi.</small>
+  <small>Eksport fayliga API kalitlar xavfsizlik uchun kiritilmaydi — faqat interfeys, tezlik, siyosat qoidalari va tugmalar saqlanadi.</small>
 </main>
 <script src="options.js"></script>
 </body>

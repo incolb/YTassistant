@@ -1,28 +1,43 @@
-# YT Assistant v6.0
+# YT Assistant v7.2.0
 
-YouTube uchun yangi avlod AI yordamchi (**UZ / RU / EN**) — **15 ta haqiqiy turlicha arxitekturaviy UI/UX topologiyasi**, **Jonli Uslublar Studiyasi**, **Qo'shiq studiyasi** va **Chuqur Tahlil**:
+YouTube va brauzer uchun yangi avlod modulli AI nazoratchi (**UZ / RU / EN**) — **Backend Kernel v2.1**, **Limitlarga chidamli aqlli chatbot**, **16 ta fizik UI/UX arxitekturasi (`D01`–`D16`)**, **Qo'shiq studiyasi** va **Chuqur tahlil**.
 
-## v6.0 dagi asosiy yangiliklar
-- **15 ta HAQIQIY turlicha arxitekturaviy UI/UX tizimi (`D01`–`D15`, DiagnoComp standarti)** — shunchaki rang almashtirish emas, har bir uslub butun ilova topologiyasi, navigatsiyasi, materiali va komponent anatomiyasini o'zgartiradi:
-  - **4 ta noyob chap yon panelli (Left-Rail) arxitektura:**
-    - `D05 Futuristic HUD / FUI` — `58px` chap taktik mikro-rel (`SUM / ANL / Q&A / TXT`), yuqori kokpit telemetry tasmasi, 45° kesilgan poligonlar va nishon qavslari.
-    - `D08 Linear Style` — `124px` chuqur obsidian chap menyu (`1–4` klaviatura indikatorlari), 1px nozik ajratgichlar va tekis qatorlar.
-    - `D09 Fluent Design 2` — Windows 11 chap `NavigationView` (`3px` vertikal aksent indikatori) + ko'tarilgan yumaloq Mica kontent varag'i (Light/Dark).
-    - `D11 CAD Engineering` — chap iyerarxik komponent daraxti (`├─`), o'tkir `R2` inspektor ramkalari va pastki CAD breadcrumb yo'li.
-  - **11 ta boshqa mustaqil fazoviy arxitektura:**
-    - `D01 Glassmorphism` (ajralgan suzuvchi muzlagan shisha orollar + kursor refraksiyasi), `D02 Modern Minimalism` (ramkasiz Georgia Serif jurnal + chiziqli yozish satri), `D03 Soft UI / Neumorphism` (0 chegarali 3D keramik relyef + botiq ariqlar), `D04 Bento Grid` (2-qatorli tik Mint `01` mozaika kartasi + ustma-ust `02/03` + keng `04`), `D06 Industrial UI` (4 vintli po'lat korpus + 2 LED SCADA tasmasi + mexanik tugmalar), `D07 Monochrome UI` (invert oq plakat sarlavha + `0px` Shveytsariya brutalizmi), `D10 Spatial Glass` (Apple visionOS pastki suzuvchi kapsula navigatsiya), `D12 Scientific Telemetry` (Grafana sparkline + chizg'ichli timeline + rangli sarlavhali panellar), `D13 shadcn/ui Style` (tiniq Zinc bloklar), `D14 Blueprint UI` (Prussiya ko'ki ikki to'rli chizma + aylana calloutlar `①──` + 3-katakli shtamp), `D15 Aurora Gradient` (Shimoliy yog'du + 2-qatlamli kamalak hoshiyalar).
-- **Jonli Uslublar Studiyasi (`🎨`):** Asosiy oynani berkitmasdan turib pastki ixcham suzuvchi panelda `◀ / ▶` yoki `D01–D15` tugmalari bilan barcha 15 arxitekturani real vaqtda almashtirib ko'rish + `Qo'llash / Bekor / Standart / Galereya`.
-- **To'liq kenglikdagi 15-uslub Galereyasi:** Kesilmaydigan to'liq nomlar, har uslubning o'z arxitekturaviy SVG miniatyurasi va `Jonli ko'rish` tugmasi.
-- **Qo'shiqlar studiyasi va Tahlil:** Tahrirlanadigan LRCLIB qidiruv (0 token) + ikki tilli (`Original + Tarjima`) Gemini Audio/Video AI subtitr + Karaoke + `.LRC`/`.SRT` eksport + Genius-uslubidagi chuqur tahlil.
-- **Plugindan chiqmasdan yangilash:** `version.json` + Tampermonkey `@updateURL` / `@downloadURL`.
+## v7.2.0 dagi asosiy yangiliklar
 
-## O'rnatish (Yandex, Chrome, Edge, Brave, Opera)
+### 1. Aqlli Chatbot va Limitlarga chidamli AI Gateway v2.1
+- **6 ta alohida bepul kvotali model zanjiri:** `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-2.5-flash` → `gemini-2.5-flash-lite` + **Auto-Discovery Spillover** (barcha asosiy modellar 429 bersa, hisobingizdagi boshqa mavjud modellarga, jumladan `gemma-3-*` ga avtomatik o'tadi).
+- **Free-Tier Google Search 429 himoyasi:** Bepul tarifda `google_search` rad etilsa, modelni bloklamasdan qidiruvsiz qayta urinadi.
+- **TPM / katta kontekst tiklash:** Daqiqalik token limitiga tegilganda kontekstni avtomatik siqib darhol qayta yuboradi; `MAX_TOKENS` bo'sh javoblarni avtomatik tiklaydi.
+- **Savol niyatini aniqlash (`Intent Router`):** Savol tahliliy, kod/ro'yxat ajratish, vizual kadr, aniq daqiqa yoki umumiy sharh ekanini aniqlab, ko'p-signalli `BM25 + ibora + raqam` qidiruvi, aqlli kadr biriktirish va ixcham chat tarixi bilan **3–6x kamroq token** sarflaydi.
+- **1-bosishda bepul zaxira provayderlar (`options.html`):** **Groq (bepul, tez)**, **OpenRouter (bepul)**, **Ollama (lokal, limitsiz)** va **Limit blokini tozalash**.
 
-### 1-usul: Tampermonkey (bepul, doimiy aktiv + 1-bosishda yangilanish)
-1. Brauzer do'konidan **Tampermonkey** o'rnating va `browser://extensions` → **Tampermonkey → Сведения / Details** da **«Разрешить пользовательские скрипты»** (va **Режим разработчика**) yoqing.
+### 2. Modulli Backend Kernel v2.1 (Butun brauzer bo'ylab nazoratchi poydevori)
+- **11 ta ajratilgan yadro moduli** (`YT-Assistant/src/bg/00..10`): `Kernel` / `EventBus` / kalit yashiruvchi Logger, atomar tranzaksiyali `StorageEngine` (`local` + `session` + sxema migratsiyasi), `PolicyEngine` (domen qoidalari va bank/avtorizatsiya himoyasi), MV3 `Scheduler` (`chrome.alarms`), brauzer-keng `Tab Supervisor` (Site Adapter Registry + ko'p-tab kontekst), `Resilient HTTP` (Circuit Breaker + Deduplication + null-body xavfsiz SSE), `Multi-Provider AI Gateway` va `v2 RPC` + `v1` mos Router.
+- Batafsil arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### 3. 16 ta Modulli Fizik UI/UX Arxitekturasi (`D01`–`D16`, Dark + Light)
+- **Yangi `D16 iOS Style` (Apple HIG):** `systemGroupedBackground`, guruhli kartalar, 36×5px sheet tutqichi, prujinali iOS kalitlar va shisha sarlavha.
+- **rAF Pointer-Tracking yorug'lik dvigateli:** `D01 Glassmorphism`, `D08 Linear`, `D09 Fluent 2`, `D10 Spatial Glass (visionOS)`, `D15 Aurora Gradient`.
+- **Chap yon panelli va muhandislik uslublar:** `D02 Modern Minimalism`, `D03 Soft UI / Neumorphism`, `D04 Bento Grid`, `D05 Futuristic HUD`, `D06 Industrial UI`, `D07 Brutalist Monochrome`, `D11 CAD Engineering`, `D12 Scientific Telemetry (Grafana)`, `D13 shadcn/ui`, `D14 Blueprint UI`.
+- **Qo'shiqlar studiyasi va Tahlil:** LRCLIB (0 token) + Gemini Audio/Video AI subtitr + Karaoke + `.LRC`/`.SRT` eksport + Genius-uslubidagi chuqur tahlil + SponsorBlock.
+
+---
+
+## O'rnatish (Chrome, Yandex, Edge, Brave, Opera)
+
+### 1-usul: Kengaytma (Tavsiya etiladi — barcha brauzer-keng nazorat imkoniyatlari)
+1. Eng so'nggi arxivni yuklab oling va oching: [YT-Assistant.zip](https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.zip)
+2. Brauzerda `chrome://extensions` (Yandex'da `browser://extensions`, Edge'da `edge://extensions`) ni oching.
+3. **Developer mode** (**Режим разработчика**) ni yoqing → **Load unpacked** (**Загрузить распакованное расширение**) → ochilgan papkani tanlang.
+4. Kengaytma ikonkasini bosib `options.html` da **Gemini API kalit** (va ixtiyoriy bepul **Groq** zaxira) hamda kerakli brauzer-keng ruxsatlarni yoqing.
+
+### 2-usul: Tampermonkey (Faqat YouTube, 1-bosishda avto-yangilanish)
+1. Brauzer do'konidan **Tampermonkey** o'rnating va `browser://extensions` → **Tampermonkey → Details / Сведения** da **Allow User Scripts / Разрешить пользовательские скрипты** ni yoqing.
 2. [YT-Assistant.user.js](https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js) havolasini oching (yoki Tampermonkey → Dashboard → Utilities → **Install from URL**).
 3. YouTube'da `F5` bosing → pastki o'ng burchak tugmasi, `Alt + Y` (panel) yoki `Alt + K` (buyruqlar palitrasi).
-4. Yangi versiya chiqqanda panel ichidagi **`v6.0.0`** belgisini yoki **Sozlamalar → Yangilanish** bo'limini bosing.
 
-### 2-usul: Kengaytma (`.zip`)
-- Eng so'nggi arxiv: [YT-Assistant.zip](https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.zip)
+## Ishlab chiquvchilar uchun tekshiruv
+```bash
+python build.py
+python tests/run_tests.py
+```

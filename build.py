@@ -12,16 +12,32 @@ GH_URL = f"https://github.com/{REPO}"
 USERSCRIPT_URL = f"{RAW_BASE}/YT-Assistant.user.js"
 ZIP_URL = f"{RAW_BASE}/YT-Assistant.zip"
 
+BG_MODULES = [
+    "src/bg/00-kernel.js",
+    "src/bg/01-storage.js",
+    "src/bg/02-policy.js",
+    "src/bg/03-scheduler.js",
+    "src/bg/04-tabs.js",
+    "src/bg/05-http.js",
+    "src/bg/06-providers.js",
+    "src/bg/07-router.js",
+    "src/bg/08-module-youtube.js",
+    "src/bg/09-module-updater.js",
+    "src/bg/10-bootstrap.js",
+]
+
 manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
 VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- 16 ta to'liq modulli fizik UI/UX arxitekturasi (D01–D16, Dark + Light rejimlar to'liq kalibrlangan):\n"
-    "  * YANGI D16 iOS Style (Apple HIG): systemGroupedBackground, 16px chapdan chekingan chiziqli guruhli ro'yxatlar, 36×5px sheet tutqichi, 51×31px yashil prujinali iOS kalit va shisha sarlavha\n"
-    "  * Pointer-tracking specular yorug'lik dvigateli (rAF): D01 Glassmorphism (3 ambient orb + 2% fractalNoise), D08 Linear (1px top-lit gradient chegaralar), D09 Fluent 2 (3px aksent kapsula + Reveal), D10 visionOS (44px hajmli shisha + pastki kapsula-dok), D15 Aurora (nebula + kamalak 1px qirra)\n"
-    "  * Fizik va muhandislik uslublar: D02 Modern Minimalism, D03 Soft Clay Neumorphism (LED kalit), D04 Bento Grid (30px KPI), D05 Futuristic HUD (0px + 45° chamfer + L-qavslar), D06 Industrial Hardware (qora LCD displey + qirrali kalit), D07 Brutalist Monochrome (0ms + [ON]/[OFF]), D11 CAD (20px to'r + 4px tugunlar), D12 Grafana Telemetry, D13 shadcn/ui (qo'sh fokus halqasi), D14 Blueprint (10/50px to'r + DWG-14 shtamp)\n"
-    "- Har bir 16 uslub uchun yuqori aniqlikdagi SVG mini-kartalar va Jonli Uslublar Studiyasi"
+    "- Aqlli Chatbot + Limitlarga chidamli AI Gateway v2.1:\n"
+    "  * Ko'p-modellli bepul kvota zanjiri (gemini-3.8-flash -> 3.6-flash -> 3.5-flash-lite -> 3.1-flash-lite -> 2.5-flash -> 2.5-flash-lite) + hisobdagi boshqa mavjud modellarga avtomatik o'tish (Auto-Discovery Spillover)\n"
+    "  * Free-Tier Google Search 429 xatosini avtomatik chetlab o'tish (modelni bloklamasdan qayta urinish)\n"
+    "  * TPM/kontekst katta bo'lganda avtomatik siqib qayta yuborish + thinking MAX_TOKENS bo'sh javobni tiklash\n"
+    "  * Savol niyatini aniqlash (Intent Router: tahlil/kod-ro'yxat/vizual/joriy lahza/umumiy), ko'p-signalli BM25+ibora kontekst qidiruvi, aqlli kadr biriktirish va suhbat tarixini siqish (3-6x kamroq token)\n"
+    "  * Sozlamalarda 1-bosishda bepul zaxira provayder andozalari (Groq / OpenRouter / Ollama) va 'Limit blokini tozalash'\n"
+    "- Modulli Backend Kernel v2.1 (brauzer-keng nazoratchi poydevori, 11 ta modul) + 16 ta UI/UX arxitekturasi"
 )
 
 # 1. Remove old versioned zip files if present
@@ -51,7 +67,15 @@ version_path.write_text(json.dumps(version_info, ensure_ascii=False, indent=2) +
 print("Created:", version_path.name)
 
 # 4. Build standalone Tampermonkey/Violentmonkey userscript (YT-Assistant.user.js)
-bg_src = (EXT / "background.js").read_text(encoding="utf-8")
+bg_parts = []
+for rel in BG_MODULES:
+    mod_path = EXT / rel
+    if not mod_path.exists():
+        raise FileNotFoundError(f"Missing backend module: {mod_path}")
+    bg_parts.append(mod_path.read_text(encoding="utf-8"))
+bg_parts.append((EXT / "background.js").read_text(encoding="utf-8"))
+bg_src = "\n\n".join(bg_parts)
+
 cat_src = (EXT / "styles_catalog.js").read_text(encoding="utf-8")
 ptr_path = EXT / "src" / "utils" / "themePointerTracker.js"
 ptr_src = ptr_path.read_text(encoding="utf-8") if ptr_path.exists() else ""
@@ -112,7 +136,7 @@ userscript = f"""// ==UserScript==
     document.head.append(st);
   }}
 
-  // ---- Cross-origin fetch shim via GM_xmlhttpRequest (with true progressive SSE streaming) ----
+  // ---- Cross-origin fetch shim via GM_xmlhttpRequest (with lazy SSE ReadableStream allocation) ----
   function parseHeaders(raw) {{
     const map = Object.create(null);
     String(raw || "").split(/\\r?\\n/).forEach((line) => {{
@@ -130,14 +154,24 @@ userscript = f"""// ==UserScript==
       const enc = new TextEncoder();
       let settled = false;
       let lastLen = 0;
+      let bodyStream = null;
       let streamCtrl = null;
       let streamClosed = false;
       let req = null;
 
+      const ensureStream = () => {{
+        if (!bodyStream) {{
+          bodyStream = new ReadableStream({{
+            start(c) {{ streamCtrl = c; }},
+            cancel() {{ try {{ req && req.abort(); }} catch (_) {{}} streamClosed = true; }},
+          }});
+        }}
+        return bodyStream;
+      }};
       const closeStream = () => {{
-        if (streamClosed) return;
+        if (streamClosed || !streamCtrl) return;
         streamClosed = true;
-        try {{ streamCtrl && streamCtrl.close(); }} catch (_) {{}}
+        try {{ streamCtrl.close(); }} catch (_) {{}}
       }};
       const failAll = (err) => {{
         if (!settled) {{ settled = true; reject(err); }}
@@ -157,16 +191,11 @@ userscript = f"""// ==UserScript==
         init.signal.addEventListener("abort", onAbort, {{ once: true }});
       }}
 
-      const bodyStream = new ReadableStream({{
-        start(c) {{ streamCtrl = c; }},
-        cancel() {{ try {{ req && req.abort(); }} catch (_) {{}} streamClosed = true; }},
-      }});
-
       const makeResp = (r, isStreaming) => ({{
         ok: r.status >= 200 && r.status < 300,
         status: r.status,
         headers: parseHeaders(r.responseHeaders),
-        body: isStreaming ? bodyStream : null,
+        body: isStreaming ? ensureStream() : null,
         text: async () => r.responseText || "",
         json: async () => JSON.parse(r.responseText || "{{}}"),
       }});
@@ -184,7 +213,7 @@ userscript = f"""// ==UserScript==
               resolve(makeResp(r, true));
             }}
           }}
-          if (settled && !streamClosed && typeof r.responseText === "string" && r.responseText.length > lastLen) {{
+          if (settled && bodyStream && !streamClosed && typeof r.responseText === "string" && r.responseText.length > lastLen) {{
             const chunk = r.responseText.slice(lastLen);
             lastLen = r.responseText.length;
             try {{ streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); }} catch (_) {{}}
@@ -196,18 +225,19 @@ userscript = f"""// ==UserScript==
             settled = true;
             const ct = parseHeaders(r.responseHeaders).get("content-type") || "";
             if (ct.includes("event-stream") && r.status >= 200 && r.status < 300) {{
+              const resp = makeResp(r, true);
               if (typeof r.responseText === "string" && r.responseText.length > lastLen) {{
                 const chunk = r.responseText.slice(lastLen);
                 lastLen = r.responseText.length;
                 try {{ streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); }} catch (_) {{}}
               }}
               closeStream();
-              resolve(makeResp(r, true));
+              resolve(resp);
             }} else {{
               resolve(makeResp(r, false));
             }}
           }} else {{
-            if (typeof r.responseText === "string" && r.responseText.length > lastLen) {{
+            if (bodyStream && typeof r.responseText === "string" && r.responseText.length > lastLen) {{
               const chunk = r.responseText.slice(lastLen);
               lastLen = r.responseText.length;
               try {{ streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); }} catch (_) {{}}
@@ -229,14 +259,14 @@ userscript = f"""// ==UserScript==
     }});
   }}
 
-  // ---- Lightweight chrome.* API shim backed by GM storage & in-process background handlers ----
+  // ---- Lightweight chrome.* API shim backed by GM storage & in-process Backend Kernel v2 ----
   const storageListeners = [];
   const runtimeMsgListeners = [];
   const runtimeConnectListeners = [];
   const tabMsgListeners = [];
-  const emitStorage = (changes) => {{
+  const emitStorage = (changes, area = "local") => {{
     if (!Object.keys(changes).length) return;
-    storageListeners.forEach((fn) => {{ try {{ fn(changes, "local"); }} catch (_) {{}} }});
+    storageListeners.forEach((fn) => {{ try {{ fn(changes, area); }} catch (_) {{}} }});
   }};
   const storage = {{
     async get(keys) {{
@@ -261,7 +291,7 @@ userscript = f"""// ==UserScript==
         GM_setValue(k, obj[k]);
         changes[k] = {{ oldValue, newValue: obj[k] }};
       }});
-      emitStorage(changes);
+      emitStorage(changes, "local");
     }},
     async remove(keys) {{
       const list = Array.isArray(keys) ? keys : [keys];
@@ -271,9 +301,28 @@ userscript = f"""// ==UserScript==
         if (typeof GM_deleteValue === "function") GM_deleteValue(k);
         if (oldValue !== undefined) changes[k] = {{ oldValue, newValue: undefined }};
       }});
-      emitStorage(changes);
+      emitStorage(changes, "local");
     }},
     onChanged: {{ addListener: (fn) => storageListeners.push(fn) }},
+  }};
+
+  const sessionMap = new Map();
+  const sessionStorageArea = {{
+    async get(keys) {{
+      const out = {{}};
+      if (keys == null) {{
+        for (const [k, v] of sessionMap.entries()) out[k] = v;
+        return out;
+      }}
+      const list = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys);
+      list.forEach((k) => {{
+        if (sessionMap.has(k)) out[k] = sessionMap.get(k);
+        else if (keys && typeof keys === "object" && !Array.isArray(keys) && k in keys) out[k] = keys[k];
+      }});
+      return out;
+    }},
+    async set(obj) {{ Object.keys(obj || {{}}).forEach((k) => sessionMap.set(k, obj[k])); }},
+    async remove(keys) {{ (Array.isArray(keys) ? keys : [keys]).forEach((k) => sessionMap.delete(k)); }},
   }};
 
   const makePortPair = (name) => {{
@@ -282,7 +331,7 @@ userscript = f"""// ==UserScript==
       let peer = null, closed = false;
       return {{
         name,
-        sender: {{ tab: {{ id: 0 }} }},
+        sender: {{ tab: {{ id: 0, url: location.href }} }},
         onMessage: {{ addListener: (fn) => msgLs.push(fn) }},
         onDisconnect: {{ addListener: (fn) => discLs.push(fn) }},
         postMessage(m) {{
@@ -309,6 +358,18 @@ userscript = f"""// ==UserScript==
     return {{ client, server }};
   }};
 
+  function sendInternalMessage(msg, trusted = false) {{
+    return new Promise((resolve) => {{
+      let responded = false, isAsync = false;
+      const sendResp = (res) => {{ if (!responded) {{ responded = true; resolve(res); }} }};
+      const sender = {{ tab: {{ id: 0, url: location.href }}, _trusted: trusted }};
+      runtimeMsgListeners.forEach((fn) => {{
+        try {{ if (fn(msg, sender, sendResp) === true) isAsync = true; }} catch (e) {{ sendResp({{ error: String(e.message || e) }}); }}
+      }});
+      if (!isAsync && !responded) resolve(undefined);
+    }});
+  }}
+
   // ---- In-page API Settings Modal (replaces options.html in userscript mode; Trusted-Types safe, zero innerHTML) ----
   function openSettingsModal() {{
     const existing = document.getElementById("yta-umodal");
@@ -321,11 +382,12 @@ userscript = f"""// ==UserScript==
     }};
     const ov = mk("div", "position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.55);display:grid;place-items:center;font:14px/1.45 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(4px);");
     ov.id = "yta-umodal";
-    const card = mk("div", "width:min(480px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);");
+    const card = mk("div", "width:min(510px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);");
     const inpCss = "width:100%;margin-top:5px;padding:9px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#262830;color:#fff;font:inherit;box-sizing:border-box;";
     const lblCss = "display:block;margin-top:13px;font-weight:600;font-size:13px;";
     const btnCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
     const ghostCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#2d2f39;color:#fff;";
+    const dangerCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:rgba(248,113,113,.18);color:#fca5a5;";
 
     const hdr = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;");
     const closeBtn = mk("button", "background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;", "×");
@@ -349,7 +411,7 @@ userscript = f"""// ==UserScript==
 
     const inKey = addField("Gemini API kalit", "ytau-key", "password", "AIza...", keyHint);
     const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-3.8-flash");
-    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.5-flash-lite");
+    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite");
     const inAb = addField("Muqobil provayder Base URL (ixtiyoriy: Groq/OpenRouter/Ollama)", "ytau-ab", "text", "https://api.groq.com/openai/v1");
     const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "...");
     const inAm = addField("Muqobil model nomi", "ytau-am", "text", "llama-3.3-70b-versatile");
@@ -362,9 +424,18 @@ userscript = f"""// ==UserScript==
     const stEl = mk("span", "color:#4ade80;font-size:12.5px;"); stEl.id = "ytau-st";
     row.append(btnSave, btnTest, btnModels, btnUpd, stEl);
 
+    const row2 = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;");
+    const btnClear = mk("button", dangerCss, "Keshni tozalash");
+    const btnExp = mk("button", ghostCss, "Eksport (.json)");
+    const btnImp = mk("button", ghostCss, "Import (.json)");
+    const btnDiag = mk("button", ghostCss, "Diagnostika");
+    const impFile = mk("input", "display:none;");
+    impFile.type = "file"; impFile.accept = "application/json,.json";
+    row2.append(btnClear, btnExp, btnImp, btnDiag, impFile);
+
     const chips = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"); chips.id = "ytau-chips";
-    const out = mk("pre", "white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;"); out.id = "ytau-out";
-    card.append(row, chips, out);
+    const out = mk("pre", "white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;max-height:220px;overflow:auto;"); out.id = "ytau-out";
+    card.append(row, row2, chips, out);
 
     ov.append(card);
     ov.addEventListener("keydown", (e) => e.stopPropagation());
@@ -375,7 +446,7 @@ userscript = f"""// ==UserScript==
     storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {{
       inKey.value = s.apiKey || "";
       inModel.value = s.model || "gemini-3.8-flash";
-      inFb.value = s.fallbacks == null ? "gemini-3.5-flash-lite" : s.fallbacks;
+      inFb.value = s.fallbacks == null ? "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite" : s.fallbacks;
       inAb.value = s.altBase || "";
       inAk.value = s.altKey || "";
       inAm.value = s.altModel || "";
@@ -398,14 +469,14 @@ userscript = f"""// ==UserScript==
       await doSave();
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
       const t0 = Date.now();
-      const r = await chromeShim.runtime.sendMessage({{ type: "ask", system: "Qisqa javob ber.", messages: [{{ role: "user", content: "Faqat 'tayyor' deb yoz." }}], search: false, maxOut: 64, eco: false }});
+      const r = await sendInternalMessage({{ type: "ask", system: "Qisqa javob ber.", messages: [{{ role: "user", content: "Faqat 'tayyor' deb yoz." }}], search: false, maxOut: 64, eco: false }}, true);
       const sec = ((Date.now() - t0) / 1000).toFixed(1);
       out.textContent = r && r.text ? `OK (${{sec}} s)\\nModel: ${{r.model}}\\nJavob: ${{r.text}}` : `XATO (${{sec}} s)\\n${{(r && r.error) || "javob yo'q"}}`;
     }};
     btnModels.onclick = async () => {{
       await doSave();
       chips.replaceChildren(); out.style.display = "block"; out.textContent = "So'ralmoqda...";
-      const r = await chromeShim.runtime.sendMessage({{ type: "list-models" }});
+      const r = await sendInternalMessage({{ type: "list-models" }}, true);
       if (r && r.models) {{
         out.textContent = `${{r.models.length}} ta model (bosish: asosiy, Shift+bosish: zaxira):`;
         r.models.forEach((m) => {{
@@ -425,7 +496,7 @@ userscript = f"""// ==UserScript==
     }};
     btnUpd.onclick = async () => {{
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
-      const r = await chromeShim.runtime.sendMessage({{ type: "check-update", force: true }});
+      const r = await sendInternalMessage({{ type: "check-update", force: true }}, true);
       if (!r || !r.ok) {{
         out.textContent = r && r.error === "repo_private"
           ? "GitHub repo yopiq (private) — Public qiling."
@@ -439,6 +510,44 @@ userscript = f"""// ==UserScript==
         out.textContent = `Eng so'nggi versiya o'rnatilgan (v${{r.current}}).`;
       }}
     }};
+    btnClear.onclick = async () => {{
+      const r = await sendInternalMessage({{ v: 2, op: "storage.clearCache" }}, true);
+      stEl.textContent = r && r.ok ? `Kesh tozalandi (${{r.data.removedLocal}})` : "Xato";
+      setTimeout(() => (stEl.textContent = ""), 2500);
+    }};
+    btnExp.onclick = async () => {{
+      const r = await sendInternalMessage({{ v: 2, op: "storage.export" }}, true);
+      if (!r || !r.ok) return;
+      const blob = new Blob([JSON.stringify(r.data, null, 2)], {{ type: "application/json" }});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "yt-assistant-settings.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      stEl.textContent = "Eksport qilindi";
+      setTimeout(() => (stEl.textContent = ""), 2500);
+    }};
+    btnImp.onclick = () => impFile.click();
+    impFile.onchange = async (e) => {{
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      try {{
+        const parsed = JSON.parse(await f.text());
+        const r = await sendInternalMessage({{ v: 2, op: "storage.import", payload: {{ data: parsed }} }}, true);
+        if (!r || !r.ok) throw new Error((r && r.error && r.error.message) || "Import xatosi");
+        stEl.textContent = `Import (${{r.data.importedKeys}})`;
+        setTimeout(() => (stEl.textContent = ""), 3000);
+      }} catch (err) {{
+        out.style.display = "block";
+        out.textContent = "Import xatosi: " + String(err && err.message ? err.message : err);
+      }}
+    }};
+    btnDiag.onclick = async () => {{
+      out.style.display = "block";
+      const r = await sendInternalMessage({{ v: 2, op: "core.health" }}, true);
+      out.textContent = JSON.stringify(r && r.ok ? r.data : r, null, 2);
+    }};
   }}
 
   if (typeof GM_registerMenuCommand === "function") {{
@@ -447,7 +556,7 @@ userscript = f"""// ==UserScript==
 
   const chromeShim = {{
     action: {{ onClicked: {{ addListener() {{}} }} }},
-    storage: {{ local: storage, onChanged: storage.onChanged }},
+    storage: {{ local: storage, session: sessionStorageArea, onChanged: storage.onChanged }},
     tabs: {{
       sendMessage: async (_id, msg) => {{
         tabMsgListeners.forEach((fn) => {{ try {{ fn(msg); }} catch (_) {{}} }});
@@ -467,14 +576,7 @@ userscript = f"""// ==UserScript==
         addListener(fn) {{ runtimeConnectListeners.push(fn); }},
       }},
       sendMessage(msg) {{
-        return new Promise((resolve) => {{
-          let responded = false, isAsync = false;
-          const sendResp = (res) => {{ if (!responded) {{ responded = true; resolve(res); }} }};
-          runtimeMsgListeners.forEach((fn) => {{
-            try {{ if (fn(msg, {{ tab: {{ id: 0 }} }}, sendResp) === true) isAsync = true; }} catch (e) {{ sendResp({{ error: String(e.message || e) }}); }}
-          }});
-          if (!isAsync && !responded) resolve(undefined);
-        }});
+        return sendInternalMessage(msg, false);
       }},
       connect({{ name }}) {{
         const {{ client, server }} = makePortPair(name);
@@ -493,12 +595,14 @@ userscript = f"""// ==UserScript==
     }},
   }};
 
-  // ---- Start embedded background engine ----
+  // ---- Start embedded Backend Kernel v2 ----
   (function (chrome, fetch) {{
+    const __YTA_BG_BUNDLED = true;
+    const __YTA_BG_SCOPE = Object.create(null);
 {bg_src}
   }})(bgChrome, gmFetch);
 
-  // ---- Load 15-style Preset Catalog ----
+  // ---- Load 16-style Preset Catalog ----
 {cat_src}
 
   // ---- Load Pointer-Tracking Specular Engine ----

@@ -1,10 +1,17 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "7.0.0",
-  "description": "YouTube uchun aqlli AI yordamchi: 16 ta arxitekturaviy UI/UX tizimi (D01-D16, iOS HIG), qo'shiq/subtitrsiz video sinxron matn (LRCLIB+Gemini), chuqur tahlil va SponsorBlock (UZ/RU/EN).",
+  "version": "7.2.0",
+  "description": "YouTube va brauzer uchun modulli AI nazoratchi: 16 ta UI/UX tizimi, Backend Kernel v2 (ko'p-tab, xavfsizlik siyosati, ko'p-provayder), LRCLIB+Gemini va SponsorBlock (UZ/RU/EN).",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms"
+  ],
+  "optional_permissions": [
+    "tabs",
+    "scripting",
+    "webNavigation",
+    "contextMenus"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",

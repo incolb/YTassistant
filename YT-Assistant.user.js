@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YT Assistant
 // @namespace    https://github.com/incolb/YTassistant
-// @version      7.0.0
+// @version      7.2.0
 // @description  YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi, izohlar tahlili va tezlik boshqaruvi (UZ/RU/EN).
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -41,7 +41,7 @@
     document.head.append(st);
   }
 
-  // ---- Cross-origin fetch shim via GM_xmlhttpRequest (with true progressive SSE streaming) ----
+  // ---- Cross-origin fetch shim via GM_xmlhttpRequest (with lazy SSE ReadableStream allocation) ----
   function parseHeaders(raw) {
     const map = Object.create(null);
     String(raw || "").split(/\r?\n/).forEach((line) => {
@@ -59,14 +59,24 @@
       const enc = new TextEncoder();
       let settled = false;
       let lastLen = 0;
+      let bodyStream = null;
       let streamCtrl = null;
       let streamClosed = false;
       let req = null;
 
+      const ensureStream = () => {
+        if (!bodyStream) {
+          bodyStream = new ReadableStream({
+            start(c) { streamCtrl = c; },
+            cancel() { try { req && req.abort(); } catch (_) {} streamClosed = true; },
+          });
+        }
+        return bodyStream;
+      };
       const closeStream = () => {
-        if (streamClosed) return;
+        if (streamClosed || !streamCtrl) return;
         streamClosed = true;
-        try { streamCtrl && streamCtrl.close(); } catch (_) {}
+        try { streamCtrl.close(); } catch (_) {}
       };
       const failAll = (err) => {
         if (!settled) { settled = true; reject(err); }
@@ -86,16 +96,11 @@
         init.signal.addEventListener("abort", onAbort, { once: true });
       }
 
-      const bodyStream = new ReadableStream({
-        start(c) { streamCtrl = c; },
-        cancel() { try { req && req.abort(); } catch (_) {} streamClosed = true; },
-      });
-
       const makeResp = (r, isStreaming) => ({
         ok: r.status >= 200 && r.status < 300,
         status: r.status,
         headers: parseHeaders(r.responseHeaders),
-        body: isStreaming ? bodyStream : null,
+        body: isStreaming ? ensureStream() : null,
         text: async () => r.responseText || "",
         json: async () => JSON.parse(r.responseText || "{}"),
       });
@@ -113,7 +118,7 @@
               resolve(makeResp(r, true));
             }
           }
-          if (settled && !streamClosed && typeof r.responseText === "string" && r.responseText.length > lastLen) {
+          if (settled && bodyStream && !streamClosed && typeof r.responseText === "string" && r.responseText.length > lastLen) {
             const chunk = r.responseText.slice(lastLen);
             lastLen = r.responseText.length;
             try { streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); } catch (_) {}
@@ -125,18 +130,19 @@
             settled = true;
             const ct = parseHeaders(r.responseHeaders).get("content-type") || "";
             if (ct.includes("event-stream") && r.status >= 200 && r.status < 300) {
+              const resp = makeResp(r, true);
               if (typeof r.responseText === "string" && r.responseText.length > lastLen) {
                 const chunk = r.responseText.slice(lastLen);
                 lastLen = r.responseText.length;
                 try { streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); } catch (_) {}
               }
               closeStream();
-              resolve(makeResp(r, true));
+              resolve(resp);
             } else {
               resolve(makeResp(r, false));
             }
           } else {
-            if (typeof r.responseText === "string" && r.responseText.length > lastLen) {
+            if (bodyStream && typeof r.responseText === "string" && r.responseText.length > lastLen) {
               const chunk = r.responseText.slice(lastLen);
               lastLen = r.responseText.length;
               try { streamCtrl && streamCtrl.enqueue(enc.encode(chunk)); } catch (_) {}
@@ -158,14 +164,14 @@
     });
   }
 
-  // ---- Lightweight chrome.* API shim backed by GM storage & in-process background handlers ----
+  // ---- Lightweight chrome.* API shim backed by GM storage & in-process Backend Kernel v2 ----
   const storageListeners = [];
   const runtimeMsgListeners = [];
   const runtimeConnectListeners = [];
   const tabMsgListeners = [];
-  const emitStorage = (changes) => {
+  const emitStorage = (changes, area = "local") => {
     if (!Object.keys(changes).length) return;
-    storageListeners.forEach((fn) => { try { fn(changes, "local"); } catch (_) {} });
+    storageListeners.forEach((fn) => { try { fn(changes, area); } catch (_) {} });
   };
   const storage = {
     async get(keys) {
@@ -190,7 +196,7 @@
         GM_setValue(k, obj[k]);
         changes[k] = { oldValue, newValue: obj[k] };
       });
-      emitStorage(changes);
+      emitStorage(changes, "local");
     },
     async remove(keys) {
       const list = Array.isArray(keys) ? keys : [keys];
@@ -200,9 +206,28 @@
         if (typeof GM_deleteValue === "function") GM_deleteValue(k);
         if (oldValue !== undefined) changes[k] = { oldValue, newValue: undefined };
       });
-      emitStorage(changes);
+      emitStorage(changes, "local");
     },
     onChanged: { addListener: (fn) => storageListeners.push(fn) },
+  };
+
+  const sessionMap = new Map();
+  const sessionStorageArea = {
+    async get(keys) {
+      const out = {};
+      if (keys == null) {
+        for (const [k, v] of sessionMap.entries()) out[k] = v;
+        return out;
+      }
+      const list = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys);
+      list.forEach((k) => {
+        if (sessionMap.has(k)) out[k] = sessionMap.get(k);
+        else if (keys && typeof keys === "object" && !Array.isArray(keys) && k in keys) out[k] = keys[k];
+      });
+      return out;
+    },
+    async set(obj) { Object.keys(obj || {}).forEach((k) => sessionMap.set(k, obj[k])); },
+    async remove(keys) { (Array.isArray(keys) ? keys : [keys]).forEach((k) => sessionMap.delete(k)); },
   };
 
   const makePortPair = (name) => {
@@ -211,7 +236,7 @@
       let peer = null, closed = false;
       return {
         name,
-        sender: { tab: { id: 0 } },
+        sender: { tab: { id: 0, url: location.href } },
         onMessage: { addListener: (fn) => msgLs.push(fn) },
         onDisconnect: { addListener: (fn) => discLs.push(fn) },
         postMessage(m) {
@@ -238,6 +263,18 @@
     return { client, server };
   };
 
+  function sendInternalMessage(msg, trusted = false) {
+    return new Promise((resolve) => {
+      let responded = false, isAsync = false;
+      const sendResp = (res) => { if (!responded) { responded = true; resolve(res); } };
+      const sender = { tab: { id: 0, url: location.href }, _trusted: trusted };
+      runtimeMsgListeners.forEach((fn) => {
+        try { if (fn(msg, sender, sendResp) === true) isAsync = true; } catch (e) { sendResp({ error: String(e.message || e) }); }
+      });
+      if (!isAsync && !responded) resolve(undefined);
+    });
+  }
+
   // ---- In-page API Settings Modal (replaces options.html in userscript mode; Trusted-Types safe, zero innerHTML) ----
   function openSettingsModal() {
     const existing = document.getElementById("yta-umodal");
@@ -250,16 +287,17 @@
     };
     const ov = mk("div", "position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.55);display:grid;place-items:center;font:14px/1.45 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(4px);");
     ov.id = "yta-umodal";
-    const card = mk("div", "width:min(480px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);");
+    const card = mk("div", "width:min(510px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);");
     const inpCss = "width:100%;margin-top:5px;padding:9px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#262830;color:#fff;font:inherit;box-sizing:border-box;";
     const lblCss = "display:block;margin-top:13px;font-weight:600;font-size:13px;";
     const btnCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
     const ghostCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#2d2f39;color:#fff;";
+    const dangerCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:rgba(248,113,113,.18);color:#fca5a5;";
 
     const hdr = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;");
     const closeBtn = mk("button", "background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;", "×");
     closeBtn.id = "ytau-close";
-    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v7.0.0)"), closeBtn);
+    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v7.2.0)"), closeBtn);
 
     const addField = (label, id, type, ph, hintNode) => {
       card.append(mk("label", lblCss, label));
@@ -278,7 +316,7 @@
 
     const inKey = addField("Gemini API kalit", "ytau-key", "password", "AIza...", keyHint);
     const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-3.8-flash");
-    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.5-flash-lite");
+    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite");
     const inAb = addField("Muqobil provayder Base URL (ixtiyoriy: Groq/OpenRouter/Ollama)", "ytau-ab", "text", "https://api.groq.com/openai/v1");
     const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "...");
     const inAm = addField("Muqobil model nomi", "ytau-am", "text", "llama-3.3-70b-versatile");
@@ -291,9 +329,18 @@
     const stEl = mk("span", "color:#4ade80;font-size:12.5px;"); stEl.id = "ytau-st";
     row.append(btnSave, btnTest, btnModels, btnUpd, stEl);
 
+    const row2 = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;");
+    const btnClear = mk("button", dangerCss, "Keshni tozalash");
+    const btnExp = mk("button", ghostCss, "Eksport (.json)");
+    const btnImp = mk("button", ghostCss, "Import (.json)");
+    const btnDiag = mk("button", ghostCss, "Diagnostika");
+    const impFile = mk("input", "display:none;");
+    impFile.type = "file"; impFile.accept = "application/json,.json";
+    row2.append(btnClear, btnExp, btnImp, btnDiag, impFile);
+
     const chips = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"); chips.id = "ytau-chips";
-    const out = mk("pre", "white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;"); out.id = "ytau-out";
-    card.append(row, chips, out);
+    const out = mk("pre", "white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;max-height:220px;overflow:auto;"); out.id = "ytau-out";
+    card.append(row, row2, chips, out);
 
     ov.append(card);
     ov.addEventListener("keydown", (e) => e.stopPropagation());
@@ -304,7 +351,7 @@
     storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {
       inKey.value = s.apiKey || "";
       inModel.value = s.model || "gemini-3.8-flash";
-      inFb.value = s.fallbacks == null ? "gemini-3.5-flash-lite" : s.fallbacks;
+      inFb.value = s.fallbacks == null ? "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite" : s.fallbacks;
       inAb.value = s.altBase || "";
       inAk.value = s.altKey || "";
       inAm.value = s.altModel || "";
@@ -327,14 +374,14 @@
       await doSave();
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
       const t0 = Date.now();
-      const r = await chromeShim.runtime.sendMessage({ type: "ask", system: "Qisqa javob ber.", messages: [{ role: "user", content: "Faqat 'tayyor' deb yoz." }], search: false, maxOut: 64, eco: false });
+      const r = await sendInternalMessage({ type: "ask", system: "Qisqa javob ber.", messages: [{ role: "user", content: "Faqat 'tayyor' deb yoz." }], search: false, maxOut: 64, eco: false }, true);
       const sec = ((Date.now() - t0) / 1000).toFixed(1);
       out.textContent = r && r.text ? `OK (${sec} s)\nModel: ${r.model}\nJavob: ${r.text}` : `XATO (${sec} s)\n${(r && r.error) || "javob yo'q"}`;
     };
     btnModels.onclick = async () => {
       await doSave();
       chips.replaceChildren(); out.style.display = "block"; out.textContent = "So'ralmoqda...";
-      const r = await chromeShim.runtime.sendMessage({ type: "list-models" });
+      const r = await sendInternalMessage({ type: "list-models" }, true);
       if (r && r.models) {
         out.textContent = `${r.models.length} ta model (bosish: asosiy, Shift+bosish: zaxira):`;
         r.models.forEach((m) => {
@@ -354,7 +401,7 @@
     };
     btnUpd.onclick = async () => {
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
-      const r = await chromeShim.runtime.sendMessage({ type: "check-update", force: true });
+      const r = await sendInternalMessage({ type: "check-update", force: true }, true);
       if (!r || !r.ok) {
         out.textContent = r && r.error === "repo_private"
           ? "GitHub repo yopiq (private) — Public qiling."
@@ -368,6 +415,44 @@
         out.textContent = `Eng so'nggi versiya o'rnatilgan (v${r.current}).`;
       }
     };
+    btnClear.onclick = async () => {
+      const r = await sendInternalMessage({ v: 2, op: "storage.clearCache" }, true);
+      stEl.textContent = r && r.ok ? `Kesh tozalandi (${r.data.removedLocal})` : "Xato";
+      setTimeout(() => (stEl.textContent = ""), 2500);
+    };
+    btnExp.onclick = async () => {
+      const r = await sendInternalMessage({ v: 2, op: "storage.export" }, true);
+      if (!r || !r.ok) return;
+      const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "yt-assistant-settings.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      stEl.textContent = "Eksport qilindi";
+      setTimeout(() => (stEl.textContent = ""), 2500);
+    };
+    btnImp.onclick = () => impFile.click();
+    impFile.onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        const r = await sendInternalMessage({ v: 2, op: "storage.import", payload: { data: parsed } }, true);
+        if (!r || !r.ok) throw new Error((r && r.error && r.error.message) || "Import xatosi");
+        stEl.textContent = `Import (${r.data.importedKeys})`;
+        setTimeout(() => (stEl.textContent = ""), 3000);
+      } catch (err) {
+        out.style.display = "block";
+        out.textContent = "Import xatosi: " + String(err && err.message ? err.message : err);
+      }
+    };
+    btnDiag.onclick = async () => {
+      out.style.display = "block";
+      const r = await sendInternalMessage({ v: 2, op: "core.health" }, true);
+      out.textContent = JSON.stringify(r && r.ok ? r.data : r, null, 2);
+    };
   }
 
   if (typeof GM_registerMenuCommand === "function") {
@@ -376,7 +461,7 @@
 
   const chromeShim = {
     action: { onClicked: { addListener() {} } },
-    storage: { local: storage, onChanged: storage.onChanged },
+    storage: { local: storage, session: sessionStorageArea, onChanged: storage.onChanged },
     tabs: {
       sendMessage: async (_id, msg) => {
         tabMsgListeners.forEach((fn) => { try { fn(msg); } catch (_) {} });
@@ -384,7 +469,7 @@
     },
     runtime: {
       lastError: null,
-      getManifest: () => ({ version: "7.0.0" }),
+      getManifest: () => ({ version: "7.2.0" }),
       getPlatformInfo: (cb) => { if (cb) cb({ os: "win" }); },
       openOptionsPage: openSettingsModal,
       onMessage: {
@@ -396,14 +481,7 @@
         addListener(fn) { runtimeConnectListeners.push(fn); },
       },
       sendMessage(msg) {
-        return new Promise((resolve) => {
-          let responded = false, isAsync = false;
-          const sendResp = (res) => { if (!responded) { responded = true; resolve(res); } };
-          runtimeMsgListeners.forEach((fn) => {
-            try { if (fn(msg, { tab: { id: 0 } }, sendResp) === true) isAsync = true; } catch (e) { sendResp({ error: String(e.message || e) }); }
-          });
-          if (!isAsync && !responded) resolve(undefined);
-        });
+        return sendInternalMessage(msg, false);
       },
       connect({ name }) {
         const { client, server } = makePortPair(name);
@@ -422,932 +500,4654 @@
     },
   };
 
-  // ---- Start embedded background engine ----
+  // ---- Start embedded Backend Kernel v2 ----
   (function (chrome, fetch) {
-// Gemini (va ixtiyoriy OpenAI-mos zaxira provayder) ga so'rov yuboradi.
-// Kalitlar faqat foydalanuvchining brauzerida (chrome.storage.local) saqlanadi.
-const GOOGLE = "https://generativelanguage.googleapis.com";
-const DEFAULT_MODEL = "gemini-3.8-flash";
-const DEFAULT_FALLBACKS = "gemini-3.5-flash-lite";
-const UPDATE_REPO = "incolb/YTassistant";
-const UPDATE_RAW = `https://raw.githubusercontent.com/${UPDATE_REPO}/main/`;
-const UPDATE_USERSCRIPT_URL = UPDATE_RAW + "YT-Assistant.user.js";
-const UPDATE_ZIP_URL = UPDATE_RAW + "YT-Assistant.zip";
-const UPDATE_PAGE_URL = `https://github.com/${UPDATE_REPO}`;
-const UPDATE_CHECK_TTL = 6 * 3600e3; // 6 soat
-const TIMEOUT_MS = 95000; // oqimsiz so'rov: umumiy kutish
-const FIRST_BYTE_MS = 75000; // oqimli so'rov: birinchi bo'lakkacha (o'ylash vaqti ham shu yerda)
-const IDLE_MS = 35000; // oqimli so'rov: bo'laklar orasidagi eng uzun tanaffus
-const MAX_AUTO_WAIT = 65; // soniya: daqiqalik limitda shuncha kutib, o'zi qayta uriniladi
+    const __YTA_BG_BUNDLED = true;
+    const __YTA_BG_SCOPE = Object.create(null);
+// YT Assistant Backend Kernel — 00-kernel.js
+// Core namespace, constants, error model, secret-scrubbing ring logger, EventBus, and service container.
+(() => {
+  "use strict";
 
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
 
-const isLocalUrl = (u) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(String(u || "").trim());
-
-function friendlyError(e) {
-  return e.name === "AbortError"
-    ? "Server javob bermadi (vaqt tugadi)."
-    : /Failed to fetch/i.test(String(e.message))
-    ? "Serverga ulanib bo'lmadi (internet yoki hudud bloki)."
-    : String(e.message || e);
-}
-
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.type === "ask") {
-    askGemini(msg, sender.tab && sender.tab.id)
-      .then(sendResponse)
-      .catch((e) => sendResponse({ error: friendlyError(e) }));
-    return true; // javob asinxron
-  }
-  if (msg.type === "key-status") {
-    getConnState()
-      .then((s) => sendResponse({ ok: !!(s.conn || s.alt), mode: s.conn ? "key" : s.alt ? "alt" : null }))
-      .catch(() => sendResponse({ ok: false, mode: null }));
-    return true;
-  }
-  if (msg.type === "validate-key") {
-    validateKey(msg.key).then(sendResponse).catch(() => sendResponse({ ok: false, kind: "network" }));
-    return true;
-  }
-  if (msg.type === "list-models") {
-    listModels()
-      .then(sendResponse)
-      .catch((e) => sendResponse({ error: String(e.message || e) }));
-    return true;
-  }
-  if (msg.type === "check-update") {
-    checkUpdate(!!msg.force)
-      .then(sendResponse)
-      .catch((e) => sendResponse({ ok: false, current: getCurVersion(), error: friendlyError(e) }));
-    return true;
-  }
-  if (msg.type === "model-quick-list") {
-    getQuickModelInfo()
-      .then(sendResponse)
-      .catch((e) => sendResponse({ error: friendlyError(e) }));
-    return true;
-  }
-  if (msg.type === "set-quick-model") {
-    chrome.storage.local.set({ quickModel: String(msg.value || "") })
-      .then(() => getQuickModelInfo())
-      .then(sendResponse)
-      .catch((e) => sendResponse({ error: friendlyError(e) }));
-    return true;
-  }
-  if (msg.type === "sponsorblock") {
-    fetchSponsorBlock(msg.vid, msg.categories)
-      .then(sendResponse)
-      .catch(() => sendResponse({ segments: [] }));
-    return true;
-  }
-  if (msg.type === "lrclib") {
-    fetchLrclibLyrics(msg)
-      .then(sendResponse)
-      .catch((e) => sendResponse({ ok: false, error: friendlyError(e) }));
-    return true;
-  }
-  if (msg.type === "open-options") {
-    chrome.runtime.openOptionsPage();
-  }
-});
-
-// Oqimli javob: kontent skript port ochadi, javob bo'laklab ({delta}) keladi, oxirida {done}
-chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== "ask-stream") return;
-  const ac = new AbortController();
-  let closed = false;
-  port.onDisconnect.addListener(() => { closed = true; ac.abort(); });
-  const post = (m) => { if (!closed) { try { port.postMessage(m); } catch (_) { /* port yopilgan */ } } };
-  // Kontent skript "fon jarayoni tirikmi" deb bilishi uchun har 8 soniyada ping yuboramiz
-  const hb = setInterval(() => post({ type: "ping" }), 8000);
-  port.onDisconnect.addListener(() => clearInterval(hb));
-  port.onMessage.addListener(async (msg) => {
-    if (!msg || msg.type !== "ask") return;
-    try {
-      const r = await askGemini(msg, port.sender && port.sender.tab && port.sender.tab.id, {
-        signal: ac.signal,
-        onDelta: (text) => post({ type: "delta", text }),
-        onReset: () => post({ type: "reset" }),
-      });
-      clearInterval(hb);
-      post({ type: "done", result: r });
-    } catch (e) {
-      clearInterval(hb);
-      post({ type: "done", result: { error: friendlyError(e) } });
-    }
+  const CONSTANTS = Object.freeze({
+    KERNEL_VERSION: "2.1.0",
+    SCHEMA_VERSION: 2,
+    GOOGLE_API_BASE: "https://generativelanguage.googleapis.com",
+    DEFAULT_MODEL: "gemini-3.8-flash",
+    DEFAULT_FALLBACKS: "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite",
+    LEGACY_SINGLE_FALLBACK: "gemini-3.5-flash-lite",
+    UPDATE_REPO: "incolb/YTassistant",
+    UPDATE_RAW: "https://raw.githubusercontent.com/incolb/YTassistant/main/",
+    UPDATE_USERSCRIPT_URL: "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js",
+    UPDATE_ZIP_URL: "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.zip",
+    UPDATE_PAGE_URL: "https://github.com/incolb/YTassistant",
+    UPDATE_CHECK_TTL: 6 * 3600e3,
+    TIMEOUT_MS: 95000,
+    FIRST_BYTE_MS: 75000,
+    IDLE_MS: 35000,
+    MAX_AUTO_WAIT: 65,
+    KEEPALIVE_MS: 20000,
+    HEARTBEAT_MS: 8000,
+    MAX_LOG_ENTRIES: 200,
+    MAX_CONCURRENT_AI: 4,
+    MAX_PAYLOAD_BYTES: 12 * 1024 * 1024,
+    MAX_TABS_TRACKED: 250,
+    TAB_STALE_MS: 10 * 60 * 1000,
   });
-});
 
-// MV3 service worker 30 soniya hech narsa bo'lmasa o'chiriladi (uzoq "o'ylash" yoki limit kutish paytida ham).
-// So'rov davomida har 20 soniyada kengaytma API'sini chaqirib, uni tirik ushlaymiz.
-const KEEPALIVE_MS = 20000;
-let kaCount = 0, kaTimer = null;
-function keepAlive(on) {
-  kaCount = Math.max(0, kaCount + (on ? 1 : -1));
-  if (kaCount > 0 && !kaTimer) {
-    kaTimer = setInterval(() => {
-      try { chrome.runtime.getPlatformInfo(() => void chrome.runtime.lastError); } catch (_) { /* API yo'q bo'lsa e'tibor bermaymiz */ }
-    }, KEEPALIVE_MS);
-  } else if (kaCount === 0 && kaTimer) { clearInterval(kaTimer); kaTimer = null; }
-}
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ERR = Object.freeze({
+    VALIDATION: "ERR_VALIDATION",
+    UNAUTHORIZED: "ERR_UNAUTHORIZED",
+    POLICY_DENIED: "ERR_POLICY_DENIED",
+    PERMISSION_MISSING: "ERR_PERMISSION_MISSING",
+    RATE_LIMITED: "ERR_RATE_LIMITED",
+    NOT_FOUND: "ERR_NOT_FOUND",
+    TIMEOUT: "ERR_TIMEOUT",
+    CANCELLED: "ERR_CANCELLED",
+    NETWORK: "ERR_NETWORK",
+    PROVIDER_QUOTA: "ERR_PROVIDER_QUOTA",
+    PROVIDER_BUSY: "ERR_PROVIDER_BUSY",
+    PROVIDER_ERROR: "ERR_PROVIDER_ERROR",
+    CIRCUIT_OPEN: "ERR_CIRCUIT_OPEN",
+    INTERNAL: "ERR_INTERNAL",
+  });
 
-function notify(tabId, n) {
-  if (tabId == null) return;
-  try {
-    chrome.tabs.sendMessage(tabId, { type: "status", n }).catch(() => {});
-  } catch (_) { /* e'tiborsiz */ }
-}
-
-// Google xatosidan limit turini va kutish vaqtini ajratib olish
-function parseQuota(data) {
-  const details = data?.error?.details || [];
-  let retry = 0, day = false, zero = /limit:\s*0\b/.test(data?.error?.message || "");
-  for (const d of details) {
-    const type = d["@type"] || "";
-    if (/RetryInfo/.test(type) && d.retryDelay) retry = Math.ceil(parseFloat(d.retryDelay)) || 0;
-    if (/QuotaFailure/.test(type)) {
-      for (const v of d.violations || []) {
-        if (/PerDay/i.test(v.quotaId || "")) day = true;
-        if (String(v.quotaValue) === "0") zero = true;
-      }
+  class KernelError extends Error {
+    constructor(code, message, opts = {}) {
+      super(String(message || code || "Unknown error"));
+      this.name = "KernelError";
+      this.code = code || ERR.INTERNAL;
+      this.retryable = !!opts.retryable;
+      this.details = opts.details !== undefined ? opts.details : null;
     }
-  }
-  return { kind: zero ? "zero" : day ? "day" : "minute", retry };
-}
-
-function httpError(res, data, model) {
-  const busy = res.status === 503 || data?.error?.status === "UNAVAILABLE";
-  if (res.status === 429) {
-    const q = parseQuota(data);
-    return {
-      error: `Limit (${model}): ${data?.error?.message || ""}`.trim(),
-      quota: true, quotaKind: q.kind, retryAfter: q.retry,
-    };
-  }
-  return { error: data?.error?.message || `API xatosi (${res.status})`, busy };
-}
-const partTexts = (cand) => (cand?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "");
-function sourcesOf(cand) {
-  return (cand?.groundingMetadata?.groundingChunks || [])
-    .map((c) => c.web)
-    .filter((w) => w && w.uri)
-    .map((w) => ({ title: w.title || "", uri: w.uri }))
-    .filter((s, i, a) => a.findIndex((x) => x.uri === s.uri) === i)
-    .slice(0, 5);
-}
-
-// Ulanish holati: Gemini shaxsiy kalit va/yoki OpenAI-mos zaxira provayder (jumladan lokal Ollama/LM Studio)
-async function getConnState(cfg) {
-  const c = cfg && "apiKey" in cfg
-    ? cfg
-    : await chrome.storage.local.get(["apiKey", "altBase", "altKey", "altModel"]);
-  const conn = c.apiKey ? { kind: "key", apiKey: c.apiKey, base: GOOGLE } : null;
-  const altBase = String(c.altBase || "").trim();
-  const altKey = String(c.altKey || "").trim();
-  const altModel = String(c.altModel || "").trim();
-  const alt = altBase && altModel && (altKey || isLocalUrl(altBase))
-    ? { base: altBase, key: altKey, model: altModel }
-    : null;
-  return { conn, alt };
-}
-
-// Model avlodiga mos thinkingConfig: Gemini 3/4 -> thinkingLevel, Gemini 2.5 -> thinkingBudget
-function buildThinkingConfig(model, think) {
-  if (think === null || think === undefined) return null;
-  if (/^gemini-(3|4)/i.test(model)) {
-    return { thinkingLevel: think || "low" };
-  }
-  if (/^gemini-2\.5/i.test(model)) {
-    const isPro = /pro/i.test(model);
-    const map = { minimal: isPro ? 1024 : 0, low: 1024, medium: 4096, high: 8192 };
-    const budget = map[think] !== undefined ? map[think] : -1;
-    return { thinkingBudget: budget };
-  }
-  return null;
-}
-
-const isValidYtUrl = (u) => /^https:\/\/(?:www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(String(u || "").trim());
-
-// Gemini: bitta modelga bitta so'rov. ctx.onDelta berilsa, javob oqim (SSE) bilan bo'laklab keladi.
-async function callModel(model, conn, system, messages, search, maxOut, think, frames, videoUri, ctx = {}) {
-  const stream = typeof ctx.onDelta === "function";
-  const ctrl = new AbortController();
-  let timer;
-  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), ms); };
-  const onExt = () => ctrl.abort();
-  if (ctx.signal) {
-    if (ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
-    ctx.signal.addEventListener("abort", onExt);
-  }
-  arm(stream ? ctx.firstByteMs || FIRST_BYTE_MS : TIMEOUT_MS);
-  let emitted = false;
-  try {
-    const thinkingConfig = buildThinkingConfig(model, think);
-    const imgList = Array.isArray(frames) ? frames.filter((f) => f && f.data) : frames && frames.data ? [frames] : [];
-    const safeVideoUri = isValidYtUrl(videoUri) ? videoUri : "";
-    const lastUserIdx = (() => {
-      for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role !== "assistant") return i;
-      return -1;
-    })();
-    const body = {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: messages.map((x, idx) => {
-        const parts = [];
-        if (idx === lastUserIdx && safeVideoUri) {
-          parts.push({ fileData: { fileUri: safeVideoUri } });
-        }
-        if (idx === lastUserIdx && imgList.length) {
-          imgList.forEach((im) => parts.push({ inlineData: { mimeType: im.mimeType || "image/jpeg", data: im.data } }));
-        }
-        parts.push({ text: x.content });
-        return {
-          role: x.role === "assistant" ? "model" : "user",
-          parts,
-        };
-      }),
-      generationConfig: {
-        maxOutputTokens: maxOut || 2048,
-        ...(thinkingConfig ? { thinkingConfig } : {}),
-      },
-    };
-    if (search) body.tools = [{ google_search: {} }];
-
-    const res = await fetch(
-      `${conn.base}/v1beta/models/${encodeURIComponent(model)}:${
-        stream ? "streamGenerateContent?alt=sse" : "generateContent"
-      }`,
-      {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { "content-type": "application/json", "x-goog-api-key": conn.apiKey },
-        body: JSON.stringify(body),
-      }
-    );
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      return httpError(res, data, model);
-    }
-
-    if (!stream) {
-      const data = await res.json().catch(() => ({}));
-      const cand = data.candidates?.[0];
-      const text = partTexts(cand).join("\n").trim();
-      if (!text) return { error: "Model bo'sh javob qaytardi (kontent bloklangan bo'lishi mumkin)." };
-      const um = data.usageMetadata || null;
-      const usage = um ? {
-        inTok: um.promptTokenCount || 0,
-        outTok: um.candidatesTokenCount || 0,
-        totalTok: um.totalTokenCount || ((um.promptTokenCount || 0) + (um.candidatesTokenCount || 0)),
-      } : null;
-      return { text, sources: sourcesOf(cand), model, usage };
-    }
-
-    // ---- Oqimli javob (Server-Sent Events) ----
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "", text = "", grounding = null, blocked = "", usage = null;
-    const handle = (lines) => {
-      let data;
-      try { data = JSON.parse(lines.join("\n")); } catch (_) { return; }
-      if (data.error) { const e = new Error(data.error.message || "Oqim xatosi"); e.apiErr = data; throw e; }
-      if (data.usageMetadata) {
-        const um = data.usageMetadata;
-        usage = {
-          inTok: um.promptTokenCount || 0,
-          outTok: um.candidatesTokenCount || 0,
-          totalTok: um.totalTokenCount || ((um.promptTokenCount || 0) + (um.candidatesTokenCount || 0)),
-        };
-      }
-      const c = data.candidates?.[0];
-      if (!c) { if (data.promptFeedback?.blockReason) blocked = data.promptFeedback.blockReason; return; }
-      if (c.groundingMetadata) grounding = c.groundingMetadata;
-      const piece = partTexts(c).join("");
-      if (piece) { text += piece; emitted = true; ctx.onDelta(piece); }
-    };
-    const dataLines = (evt) => evt.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).replace(/^ /, ""));
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      arm(IDLE_MS);
-      buf += dec.decode(value, { stream: true });
-      let m;
-      while ((m = /\r?\n\r?\n/.exec(buf))) {
-        const evt = buf.slice(0, m.index);
-        buf = buf.slice(m.index + m[0].length);
-        const dl = dataLines(evt);
-        if (dl.length) handle(dl);
-      }
-    }
-    buf += dec.decode();
-    if (buf.trim()) { const dl = dataLines(buf); if (dl.length) handle(dl); }
-    if (!text.trim()) {
-      return { error: "Model bo'sh javob qaytardi" + (blocked ? ` (${blocked})` : " (kontent bloklangan bo'lishi mumkin).") };
-    }
-    return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model, usage };
-  } catch (e) {
-    if (e.apiErr) {
-      return { ...httpError({ status: e.apiErr.error?.code }, e.apiErr, model), emitted };
-    }
-    if (e.name === "AbortError") {
-      if (ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+    toJSON() {
       return {
-        error: stream
-          ? `${model}: javob uzilib qoldi (javob kelmay qoldi).`
-          : `${model}: ${TIMEOUT_MS / 1000} soniyada javob bermadi.`,
-        timeout: true, emitted,
+        code: this.code,
+        message: this.message,
+        retryable: this.retryable,
+        ...(this.details != null ? { details: scrubSecrets(this.details) } : {}),
       };
     }
-    throw e;
-  } finally {
-    clearTimeout(timer);
-    if (ctx.signal) ctx.signal.removeEventListener("abort", onExt);
   }
-}
 
-// Ixtiyoriy zaxira provayder (OpenAI-mos /chat/completions: Groq, OpenRouter, DeepSeek, Ollama, LM Studio)
-async function callAlt(cfg, system, messages, maxOut, frames, ctx = {}) {
-  const stream = typeof ctx.onDelta === "function";
-  const ctrl = new AbortController();
-  let timer;
-  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), ms); };
-  const onExt = () => ctrl.abort();
-  if (ctx.signal) {
-    if (ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
-    ctx.signal.addEventListener("abort", onExt);
+  function ok(data, meta) {
+    return meta ? { ok: true, data, meta } : { ok: true, data };
   }
-  arm(75000);
-  try {
-    const sys = system.length > 160000 ? system.slice(0, 160000) + "\n[...]" : system;
-    const imgList = Array.isArray(frames) ? frames.filter((f) => f && f.data) : frames && frames.data ? [frames] : [];
-    const lastUserIdx = (() => {
-      for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role !== "assistant") return i;
-      return -1;
-    })();
-    const payloadMsgs = [
-      { role: "system", content: sys },
-      ...messages.map(({ role, content }, idx) => {
-        if (idx === lastUserIdx && imgList.length) {
-          return {
-            role,
-            content: [
-              { type: "text", text: content },
-              ...imgList.map((im) => ({
-                type: "image_url",
-                image_url: { url: `data:${im.mimeType || "image/jpeg"};base64,${im.data}` },
-              })),
-            ],
-          };
-        }
-        return { role, content };
-      }),
-    ];
-    const headers = { "content-type": "application/json" };
-    if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
 
-    const res = await fetch(cfg.base.replace(/\/+$/, "") + "/chat/completions", {
-      method: "POST",
-      signal: ctrl.signal,
-      headers,
-      body: JSON.stringify({
-        model: cfg.model,
-        max_tokens: maxOut || 2048,
-        stream,
-        messages: payloadMsgs,
-      }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      return { error: data?.error?.message || `Zaxira provayder xatosi (${res.status})`, model: cfg.model };
-    }
-    const ct = res.headers.get("content-type") || "";
-    if (!stream || !ct.includes("event-stream") || !res.body) {
-      const data = await res.json().catch(() => ({}));
-      const text = (data.choices?.[0]?.message?.content || "").trim();
-      if (!text) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
-      if (stream) ctx.onDelta(text);
-      const u = data.usage || null;
-      const usage = u ? { inTok: u.prompt_tokens || 0, outTok: u.completion_tokens || 0, totalTok: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)) } : null;
-      return { text, sources: [], model: cfg.model, usage };
-    }
+  function fail(code, message, details = null, retryable = false) {
+    const err =
+      code instanceof KernelError
+        ? code
+        : new KernelError(code || ERR.INTERNAL, message || "Internal error", { details, retryable });
+    return { ok: false, error: err.toJSON() };
+  }
 
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "", text = "", usage = null;
-    const handle = (line) => {
-      const raw = line.slice(5).trim();
-      if (!raw || raw === "[DONE]") return;
-      let data;
-      try { data = JSON.parse(raw); } catch (_) { return; }
-      if (data.usage) {
-        const u = data.usage;
-        usage = { inTok: u.prompt_tokens || 0, outTok: u.completion_tokens || 0, totalTok: u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0)) };
+  // Preserves exact user-facing Uzbek error wording for v1 compatibility
+  function friendlyError(e) {
+    if (!e) return "Noma'lum xato";
+    if (e instanceof KernelError) return e.message;
+    if (e.name === "AbortError") return "Server javob bermadi (vaqt tugadi).";
+    if (/Failed to fetch/i.test(String(e.message || e))) {
+      return "Serverga ulanib bo'lmadi (internet yoki hudud bloki).";
+    }
+    return String(e.message || e);
+  }
+
+  const isLocalUrl = (u) =>
+    /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(String(u || "").trim());
+
+  const isValidYtUrl = (u) =>
+    /^https:\/\/(?:www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(String(u || "").trim());
+
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  let uidSeq = 0;
+  function uid(prefix = "id") {
+    uidSeq = (uidSeq + 1) % 1e9;
+    return `${prefix}_${Date.now().toString(36)}_${uidSeq.toString(36)}`;
+  }
+
+  function getCurVersion() {
+    try {
+      return (chrome && chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "7.1.0";
+    } catch (_) {
+      return "7.1.0";
+    }
+  }
+
+  function detectRuntime() {
+    if (typeof __YTA_BG_BUNDLED !== "undefined" && __YTA_BG_BUNDLED) return "userscript";
+    try {
+      if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.id === "string" && chrome.runtime.id) {
+        return "extension";
       }
-      const piece = data.choices?.[0]?.delta?.content || "";
-      if (piece) { text += piece; ctx.onDelta(piece); }
-    };
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      arm(IDLE_MS);
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split(/\r?\n/);
-      buf = lines.pop() || "";
-      for (const l of lines) if (l.startsWith("data:")) handle(l);
+    } catch (_) {}
+    return "userscript";
+  }
+
+  // Abortable sleep: immediately rejects or resolves cleanly when caller cancels or tab closes
+  function abortableSleep(ms, signal) {
+    const delay = Math.max(0, Number(ms) || 0);
+    if (signal && signal.aborted) {
+      const e = new Error("Aborted");
+      e.name = "AbortError";
+      return Promise.reject(e);
     }
-    if (buf.startsWith("data:")) handle(buf);
-    if (!text.trim()) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model };
-    return { text: text.trim(), sources: [], model: cfg.model, usage };
-  } catch (e) {
-    if (e.name === "AbortError" && ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+    return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        clearTimeout(t);
+        const e = new Error("Aborted");
+        e.name = "AbortError";
+        reject(e);
+      };
+      const t = setTimeout(() => {
+        if (signal) signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, delay);
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  // ---- Secret Scrubber (keeps API keys, tokens, cookies out of logs & diagnostics) ----
+  const SECRET_KEY_RE = /^(api[_-]?key|alt[_-]?key|x-goog-api-key|authorization|auth|token|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|set-cookie|private[_-]?key)$/i;
+  const SECRET_VALUE_PATTERNS = [
+    /\bAIza[0-9A-Za-z_-]{20,}\b/g,
+    /\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{16,}\b/g,
+    /\bgsk_[0-9A-Za-z_-]{16,}\b/g,
+    /\bgh[pousr]_[0-9A-Za-z]{20,}\b/g,
+    /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+    /([?&](?:key|api_key|token|auth)=)[^&\s]+/gi,
+  ];
+
+  function scrubString(str) {
+    let out = String(str);
+    out = out.replace(SECRET_VALUE_PATTERNS[0], "[REDACTED_GOOGLE_KEY]");
+    out = out.replace(SECRET_VALUE_PATTERNS[1], "[REDACTED_API_KEY]");
+    out = out.replace(SECRET_VALUE_PATTERNS[2], "[REDACTED_API_KEY]");
+    out = out.replace(SECRET_VALUE_PATTERNS[3], "[REDACTED_GH_TOKEN]");
+    out = out.replace(SECRET_VALUE_PATTERNS[4], "Bearer [REDACTED]");
+    out = out.replace(SECRET_VALUE_PATTERNS[5], "$1[REDACTED]");
+    return out;
+  }
+
+  function scrubSecrets(val, depth = 0, seen = null) {
+    if (val == null) return val;
+    if (typeof val === "string") return scrubString(val);
+    if (typeof val === "number" || typeof val === "boolean") return val;
+    if (val instanceof Error) {
+      return { name: val.name, message: scrubString(val.message || ""), code: val.code || undefined };
+    }
+    if (depth > 5) return "[TRUNCATED]";
+    if (typeof val !== "object") return String(val);
+    const s = seen || new WeakSet();
+    if (s.has(val)) return "[CIRCULAR]";
+    s.add(val);
+    if (Array.isArray(val)) {
+      return val.slice(0, 50).map((item) => scrubSecrets(item, depth + 1, s));
+    }
+    const out = {};
+    const keys = Object.keys(val).slice(0, 60);
+    for (const k of keys) {
+      if (SECRET_KEY_RE.test(k)) {
+        out[k] = val[k] ? "[REDACTED]" : "";
+      } else {
+        out[k] = scrubSecrets(val[k], depth + 1, s);
+      }
+    }
+    return out;
+  }
+
+  // ---- Structured Bounded Ring-Buffer Logger ----
+  const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
+  function createLogger(maxEntries = CONSTANTS.MAX_LOG_ENTRIES) {
+    const entries = [];
+    let minLevel = LOG_LEVELS.info;
+    const record = (level, mod, msg, meta) => {
+      const lvlNum = LOG_LEVELS[level] || LOG_LEVELS.info;
+      if (lvlNum < minLevel) return;
+      const entry = {
+        ts: Date.now(),
+        level,
+        mod: String(mod || "kernel"),
+        msg: scrubString(String(msg || "")).slice(0, 400),
+      };
+      if (meta !== undefined) entry.meta = scrubSecrets(meta);
+      entries.push(entry);
+      if (entries.length > maxEntries) entries.splice(0, entries.length - maxEntries);
+    };
     return {
-      error: e.name === "AbortError" ? "Zaxira provayder javob bermadi." : "Zaxira provayderga ulanib bo'lmadi: " + e.message,
-      model: cfg.model,
-    };
-  } finally {
-    clearTimeout(timer);
-    if (ctx.signal) ctx.signal.removeEventListener("abort", onExt);
-  }
-}
-
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-async function recordUsage(usage, text, messages, system) {
-  const approxIn = Math.ceil((String(system || "").length + JSON.stringify(messages || []).length) / 4);
-  const approxOut = Math.ceil(String(text || "").length / 4);
-  const u = usage && (usage.inTok || usage.outTok)
-    ? usage
-    : { inTok: approxIn, outTok: approxOut, totalTok: approxIn + approxOut, approx: true };
-  try {
-    const day = todayKey();
-    const { usageStats } = await chrome.storage.local.get("usageStats");
-    const st = usageStats && usageStats.day === day ? { ...usageStats } : { day, reqs: 0, inTok: 0, outTok: 0 };
-    st.reqs += 1;
-    st.inTok += u.inTok || 0;
-    st.outTok += u.outTok || 0;
-    await chrome.storage.local.set({ usageStats: st });
-    return { usage: u, usageStats: st };
-  } catch (_) {
-    return { usage: u, usageStats: null };
-  }
-}
-
-async function askOnce({ system, messages, search, maxOut, eco, think, fb, frame, frames, videoUri, requireVideoUri, preferModel }, ctx = {}) {
-  const cfgAll = await chrome.storage.local.get([
-    "apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel", "quickModel",
-  ]);
-  const { model, fallbacks, blocked, quickModel } = cfgAll;
-  const { conn, alt } = await getConnState(cfgAll);
-  if (!conn && !alt) return { error: "NO_KEY" };
-  const imgInput = Array.isArray(frames) && frames.length ? frames : frame ? [frame] : null;
-  const ytUri = isValidYtUrl(videoUri) ? videoUri : "";
-  const chosen = String(preferModel != null ? preferModel : (quickModel || "")).trim();
-  const preferAlt = chosen === "alt" && !!alt && !requireVideoUri;
-
-  const main = model && !model.startsWith("claude") ? model : DEFAULT_MODEL;
-  const extra = (fallbacks == null ? DEFAULT_FALLBACKS : fallbacks)
-    .split(",").map((s) => s.trim()).filter(Boolean);
-  // Tejamkor rejimda kichik (zaxira) modellar birinchi sinaladi; foydalanuvchi panelda model tanlagan bo'lsa, u 1-o'rinda
-  let chain = eco ? [...extra, main] : [main, ...extra];
-  if (chosen && chosen !== "alt") chain = [chosen, ...chain];
-  chain = chain.filter((m, i, a) => a.indexOf(m) === i);
-  if (!conn) chain = [];
-
-  // Limiti tugagan modellarni vaqtincha o'tkazib yuboramiz
-  const now = Date.now();
-  const block = { ...(blocked || {}) };
-  let models = chain.filter((m) => !(block[m] > now));
-  if (chain.length && !models.length) {
-    const soonest = Math.min(...chain.map((m) => (block[m] || 0) - now));
-    if (soonest <= MAX_AUTO_WAIT * 1000) {
-      if (!alt || requireVideoUri) return { error: "Limit", quota: true, quotaKind: "minute", retryAfter: Math.max(1, Math.ceil(soonest / 1000)) };
-      models = []; // faqat zaxira provayder
-    } else models = chain; // blok eskirgan bo'lishi mumkin: bir marta sinab ko'ramiz
-  }
-
-  let last = { error: "Noma'lum xato" };
-  // Oqim: model almashganda (yoki qayta urinishda) oldingi yarim javob UI da tozalanadi
-  let emitted = false;
-  const cx = {
-    signal: ctx.signal,
-    onDelta: ctx.onDelta ? (d) => { emitted = true; ctx.onDelta(d); } : null,
-  };
-  const reset = () => { if (emitted && ctx.onReset) ctx.onReset(); emitted = false; };
-
-  if (preferAlt) {
-    reset();
-    let a = await callAlt(alt, system, messages, maxOut, imgInput, cx);
-    if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
-      reset();
-      a = await callAlt(alt, system, messages, maxOut, null, cx);
-    }
-    if (a.text) {
-      const rec = await recordUsage(a.usage, a.text, messages, system);
-      a.usage = rec.usage; a.usageStats = rec.usageStats;
-      return a;
-    }
-    if (a.cancelled) return a;
-    last = a;
-  }
-
-  let mi = 0;
-  for (const m of models) {
-    // Asosiy modelga yetarli o'ylash vaqti beriladi; video URI yuborilganda ko'proq vaqt kerak
-    cx.firstByteMs = mi++ === 0 && fb ? (ytUri ? Math.max(fb, 75000) : fb) : undefined;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      let useSearch = !!search;
-      let useThink = think;
-      let useFrames = imgInput;
-      let useVideoUri = ytUri;
-      const call = () => { reset(); return callModel(m, conn, system, messages, useSearch, maxOut, useThink, useFrames, useVideoUri, cx); };
-      last = await call();
-      if (last.cancelled) return last;
-      // Qidiruv vositasi qo'llab-quvvatlanmasa, usiz qayta urinamiz
-      if (!last.text && useSearch && !last.busy && !last.timeout && !last.quota && /search|ground|tool/i.test(last.error || "")) {
-        useSearch = false;
-        last = await call();
-        if (last.cancelled) return last;
-      }
-      // "O'ylash darajasi" qo'llab-quvvatlanmasa, usiz qayta urinamiz (useSearch o'chgan bo'lsa qayta yoqilmaydi)
-      if (!last.text && useThink !== null && !last.busy && !last.timeout && !last.quota && /think/i.test(last.error || "")) {
-        useThink = null;
-        last = await call();
-        if (last.cancelled) return last;
-      }
-      // To'g'ridan-to'g'ri YouTube video URI qo'llab-quvvatlanmasa (yoki xususiy video bo'lsa)
-      if (!last.text && useVideoUri && !last.busy && !last.timeout && !last.quota && /file_?data|file_?uri|video|youtube|private|unsupported|invalid argument|not found|access/i.test(last.error || "")) {
-        if (requireVideoUri) {
-          last.error = "VIDEO_URI_UNSUPPORTED";
-          break;
+      setLevel(lvl) {
+        if (LOG_LEVELS[lvl]) minLevel = LOG_LEVELS[lvl];
+      },
+      debug: (mod, msg, meta) => record("debug", mod, msg, meta),
+      info: (mod, msg, meta) => record("info", mod, msg, meta),
+      warn: (mod, msg, meta) => record("warn", mod, msg, meta),
+      error: (mod, msg, meta) => record("error", mod, msg, meta),
+      getEntries({ level, mod, limit = 60 } = {}) {
+        const minN = level && LOG_LEVELS[level] ? LOG_LEVELS[level] : 0;
+        const filtered = entries.filter(
+          (e) => (!minN || (LOG_LEVELS[e.level] || 0) >= minN) && (!mod || e.mod === mod)
+        );
+        const cap = Math.max(1, Math.min(maxEntries, Number(limit) || 60));
+        return filtered.slice(-cap);
+      },
+      stats() {
+        let warns = 0, errors = 0;
+        for (const e of entries) {
+          if (e.level === "warn") warns++;
+          else if (e.level === "error") errors++;
         }
-        useVideoUri = "";
-        last = await call();
-        if (last.cancelled) return last;
-      }
-      // Rasm (kadr) qo'llab-quvvatlanmasa, faqat matn bilan qayta urinamiz
-      if (!last.text && useFrames && !last.busy && !last.timeout && !last.quota && /image|inline|multimodal|media|mime/i.test(last.error || "")) {
-        useFrames = null;
-        last = await call();
-        if (last.cancelled) return last;
-      }
-      last.model = m;
-      if (last.text) {
-        if (useVideoUri) last.nativeVideo = true;
-        if (block[m]) { delete block[m]; await chrome.storage.local.set({ blocked: block }); }
-        const rec = await recordUsage(last.usage, last.text, messages, system);
-        last.usage = rec.usage; last.usageStats = rec.usageStats;
-        return last;
-      }
-      if (!last.busy) break;
-      await sleep(2500);
-    }
-    if (last.quota) {
-      const ms =
-        last.quotaKind === "day" ? 3 * 3600e3
-        : last.quotaKind === "zero" ? 12 * 3600e3
-        : ((last.retryAfter || 60) + 1) * 1000;
-      block[m] = Date.now() + ms;
-      await chrome.storage.local.set({ blocked: block });
-    }
-    const next = last.busy || last.timeout || last.quota || /not found|no longer available|not supported|VIDEO_URI_UNSUPPORTED/i.test(last.error || "");
-    if (!next) { reset(); return last; }
-  }
-
-  // Gemini zanjiri tugadi (yoki faqat zaxira provayder sozlangan): zaxira provayderga o'tamiz
-  if (alt && !preferAlt && !requireVideoUri) {
-    reset();
-    let a = await callAlt(alt, system, messages, maxOut, imgInput, cx);
-    if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
-      reset();
-      a = await callAlt(alt, system, messages, maxOut, null, cx);
-    }
-    if (a.text) {
-      const rec = await recordUsage(a.usage, a.text, messages, system);
-      a.usage = rec.usage; a.usageStats = rec.usageStats;
-      return a;
-    }
-    if (a.cancelled) return a;
-    if (!models.length) return a;
-  }
-  return last;
-}
-
-async function askGemini(msg, tabId, ctx = {}) {
-  keepAlive(true);
-  try { return await askGeminiInner(msg, tabId, ctx); } finally { keepAlive(false); }
-}
-async function askGeminiInner(msg, tabId, ctx = {}) {
-  let r = await askOnce(msg, ctx);
-  // Daqiqalik limit bo'lsa, foydalanuvchini qo'ldan-qo'lga o'tkazmay, o'zimiz kutib qayta urinamiz
-  if (!r.text && !r.cancelled && r.quota && r.quotaKind === "minute" && (r.retryAfter || 60) <= MAX_AUTO_WAIT) {
-    const wait = (r.retryAfter || 60) + 1;
-    notify(tabId, wait);
-    await sleep(wait * 1000);
-    if (ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
-    r = await askOnce(msg, ctx);
-  }
-  return r;
-}
-
-// Hisobda mavjud modellar ro'yxati (chat uchun mos modellar birinchi chiqadi)
-async function listModels() {
-  const { conn } = await getConnState();
-  if (!conn) return { error: "NO_KEY" };
-  const res = await fetch(`${GOOGLE}/v1beta/models?pageSize=200`, {
-    headers: { "x-goog-api-key": conn.apiKey },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) return { error: data?.error?.message || `API xatosi (${res.status})` };
-  const models = (data.models || [])
-    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
-    .map((m) => m.name.replace(/^models\//, ""))
-    .filter((n) => !/(embedding|imagen|veo|aqa|tts|audio|robotics)/i.test(n))
-    .sort((a, b) => {
-      const rank = (x) => (/^gemini-4/.test(x) ? 0 : /^gemini-3/.test(x) ? 1 : /^gemini-2/.test(x) ? 2 : 3);
-      return rank(a) - rank(b) || b.localeCompare(a);
-    });
-  chrome.storage.local.set({ cachedModels: models.slice(0, 12) }).catch(() => {});
-  return { models };
-}
-
-// Panel ichida tezkor model almashtirish va kunlik kvota statistikasi
-async function getQuickModelInfo() {
-  const s = await chrome.storage.local.get([
-    "apiKey", "model", "fallbacks", "altBase", "altModel", "quickModel", "cachedModels", "usageStats", "blocked",
-  ]);
-  const main = s.model && !s.model.startsWith("claude") ? s.model : DEFAULT_MODEL;
-  const fbs = (s.fallbacks == null ? DEFAULT_FALLBACKS : s.fallbacks).split(",").map((x) => x.trim()).filter(Boolean);
-  const discovered = Array.isArray(s.cachedModels) ? s.cachedModels : [];
-  const options = [];
-  const seen = new Set();
-  const pushOpt = (value, label) => { if (!seen.has(value)) { seen.add(value); options.push({ value, label }); } };
-  if (String(s.apiKey || "").trim()) {
-    pushOpt("", `Avto (${main})`);
-    [main, ...fbs, ...discovered.slice(0, 8)].forEach((m) => pushOpt(m, m));
-  }
-  if (String(s.altBase || "").trim() && String(s.altModel || "").trim()) {
-    let host = "Alt";
-    try { host = new URL(s.altBase).hostname.replace(/^www\./, "").split(".")[0]; } catch (_) {}
-    pushOpt("alt", `${host}: ${s.altModel}`);
-  }
-  const day = todayKey();
-  const st = s.usageStats && s.usageStats.day === day ? s.usageStats : { day, reqs: 0, inTok: 0, outTok: 0 };
-  const now = Date.now();
-  const blockedModels = Object.keys(s.blocked || {}).filter((k) => s.blocked[k] > now);
-  return { quickModel: s.quickModel || "", mainModel: main, options, usageStats: st, blockedModels };
-}
-
-// SponsorBlock (ochiq API): reklama / kirish / xayrlashuv qismlarini olish
-const sbCache = new Map();
-async function fetchSponsorBlock(vid, categories) {
-  if (!vid || !/^[A-Za-z0-9_-]{11}$/.test(vid)) return { segments: [] };
-  const cats = Array.isArray(categories) && categories.length
-    ? categories
-    : ["sponsor", "selfpromo", "intro", "outro", "interaction"];
-  const key = vid + ":" + cats.slice().sort().join(",");
-  if (sbCache.has(key)) return { segments: sbCache.get(key) };
-  try {
-    const u = `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(vid)}&categories=${encodeURIComponent(JSON.stringify(cats))}`;
-    const r = await fetch(u, { cache: "no-store" });
-    if (!r.ok) {
-      if (r.status === 404) sbCache.set(key, []);
-      return { segments: [] };
-    }
-    const raw = await r.json();
-    const segs = (Array.isArray(raw) ? raw : [])
-      .filter((x) => Array.isArray(x.segment) && x.segment.length === 2 && x.segment[1] > x.segment[0])
-      .map((x) => ({
-        uuid: String(x.UUID || `${x.category}-${x.segment[0]}`),
-        category: String(x.category || "sponsor"),
-        start: Number(x.segment[0]),
-        end: Number(x.segment[1]),
-      }))
-      .sort((a, b) => a.start - b.start);
-    if (sbCache.size > 100) sbCache.delete(sbCache.keys().next().value);
-    sbCache.set(key, segs);
-    return { segments: segs };
-  } catch (_) {
-    return { segments: [] };
-  }
-}
-
-// LRCLIB (ochiq, bepul, kalitsiz): qo'shiqlar uchun millisekundlik sinxron LRC matn qidirish
-const lrcCache = new Map();
-function parseLrcLines(lrcText) {
-  const out = [];
-  String(lrcText || "").split(/\r?\n/).forEach((line) => {
-    const tags = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
-    if (!tags.length) return;
-    const text = line.replace(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g, "").trim();
-    if (!text) return;
-    tags.forEach((m) => {
-      const mins = parseInt(m[1], 10) || 0;
-      const secs = parseInt(m[2], 10) || 0;
-      const frac = m[3] ? parseInt(m[3].padEnd(3, "0").slice(0, 3), 10) / 1000 : 0;
-      out.push({ t: Math.round((mins * 60 + secs + frac) * 10) / 10, text });
-    });
-  });
-  return out.sort((a, b) => a.t - b.t);
-}
-async function fetchLrclibLyrics({ track, artist, query, duration }) {
-  const tr = String(track || "").trim();
-  const ar = String(artist || "").trim();
-  const q = String(query || `${ar} ${tr}`).trim();
-  if (!q) return { ok: false, error: "empty" };
-  const dur = Number(duration) || 0;
-  const ck = `${ar.toLowerCase()}|${tr.toLowerCase()}|${q.toLowerCase()}|${Math.round(dur)}`;
-  if (lrcCache.has(ck)) return lrcCache.get(ck);
-
-  const pickBest = (list) => {
-    if (!Array.isArray(list) || !list.length) return null;
-    const scored = list.map((it) => {
-      let score = 0;
-      if (it.syncedLyrics) score += 100;
-      else if (it.plainLyrics) score += 20;
-      if (dur && it.duration) {
-        const diff = Math.abs(Number(it.duration) - dur);
-        if (diff <= 5) score += 40;
-        else if (diff <= 14) score += 20;
-        else if (diff > 45) score -= 35;
-      }
-      if (ar && String(it.artistName || "").toLowerCase().includes(ar.toLowerCase())) score += 15;
-      if (tr && String(it.trackName || "").toLowerCase().includes(tr.toLowerCase())) score += 15;
-      return { it, score };
-    }).sort((a, b) => b.score - a.score);
-    return scored[0] && scored[0].score > 0 ? scored[0].it : null;
-  };
-
-  let hit = null;
-  try {
-    if (ar && tr) {
-      const p = new URLSearchParams({ artist_name: ar, track_name: tr });
-      if (dur > 10) p.set("duration", String(Math.round(dur)));
-      const r = await fetch(`https://lrclib.net/api/get?${p.toString()}`, { headers: { Accept: "application/json" } });
-      if (r.ok) {
-        const d = await r.json().catch(() => null);
-        if (d && (d.syncedLyrics || d.plainLyrics)) hit = d;
-      }
-    }
-    if (!hit) {
-      const p = new URLSearchParams({ q });
-      const r = await fetch(`https://lrclib.net/api/search?${p.toString()}`, { headers: { Accept: "application/json" } });
-      if (r.ok) {
-        const list = await r.json().catch(() => []);
-        hit = pickBest(list);
-      }
-    }
-    if (!hit && tr && tr !== q) {
-      const p = new URLSearchParams({ q: tr });
-      const r = await fetch(`https://lrclib.net/api/search?${p.toString()}`, { headers: { Accept: "application/json" } });
-      if (r.ok) {
-        const list = await r.json().catch(() => []);
-        hit = pickBest(list);
-      }
-    }
-  } catch (e) {
-    return { ok: false, error: friendlyError(e) };
-  }
-
-  let res = { ok: false, error: "not_found" };
-  if (hit) {
-    const synced = hit.syncedLyrics ? parseLrcLines(hit.syncedLyrics) : [];
-    res = {
-      ok: true,
-      synced: synced.length > 0,
-      lines: synced,
-      plainLyrics: String(hit.plainLyrics || "").trim(),
-      trackName: String(hit.trackName || tr),
-      artistName: String(hit.artistName || ar),
-      duration: Number(hit.duration) || dur,
+        return { total: entries.length, warns, errors };
+      },
+      clear() {
+        entries.length = 0;
+      },
     };
   }
-  if (lrcCache.size > 100) lrcCache.delete(lrcCache.keys().next().value);
-  lrcCache.set(ck, res);
-  return res;
-}
 
-// Foydalanuvchi qo'ygan kalitni tekshiradi (modellar ro'yxatini so'rab) va to'g'ri bo'lsa saqlaydi.
-async function validateKey(raw) {
-  const key = String(raw || "").trim().replace(/^["']+|["']+$/g, "");
-  if (key.length < 20 || /\s/.test(key)) return { ok: false, kind: "invalid" };
-  try {
-    const res = await fetch(`${GOOGLE}/v1beta/models?pageSize=5`, {
-      headers: { "x-goog-api-key": key },
-      ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}),
-    });
-    const data = await res.json().catch(() => ({}));
-    const msg = String(data?.error?.message || "");
-    if (res.ok || res.status === 429) { // 429: kalit to'g'ri, faqat vaqtincha limit
-      await chrome.storage.local.set({ apiKey: key });
-      return { ok: true, quota: res.status === 429 };
+  // ---- Isolated Typed EventBus ----
+  function createEventBus(logger) {
+    const map = new Map();
+    const on = (evt, fn) => {
+      if (typeof fn !== "function") return () => {};
+      let set = map.get(evt);
+      if (!set) {
+        set = new Set();
+        map.set(evt, set);
+      }
+      set.add(fn);
+      return () => off(evt, fn);
+    };
+    const off = (evt, fn) => {
+      const set = map.get(evt);
+      if (set) {
+        set.delete(fn);
+        if (!set.size) map.delete(evt);
+      }
+    };
+    const once = (evt, fn) => {
+      const wrap = (payload) => {
+        off(evt, wrap);
+        fn(payload);
+      };
+      return on(evt, wrap);
+    };
+    const emit = (evt, payload) => {
+      const listeners = [
+        ...(map.get(evt) || []),
+        ...(evt !== "*" ? map.get("*") || [] : []),
+      ];
+      for (const fn of listeners) {
+        try {
+          fn(payload, evt);
+        } catch (e) {
+          logger && logger.error("bus", `Listener error on ${evt}`, e);
+        }
+      }
+    };
+    return { on, off, once, emit, listenerCount: (evt) => (map.get(evt) ? map.get(evt).size : 0) };
+  }
+
+  // ---- Service Container & Boot Lifecycle ----
+  const logger = createLogger();
+  const bus = createEventBus(logger);
+  const services = new Map();
+  const bootOrder = [];
+  let bootPromise = null;
+  let bootedAt = 0;
+  const startedAt = Date.now();
+
+  const kernel = {
+    version: CONSTANTS.KERNEL_VERSION,
+    startedAt,
+    logger,
+    bus,
+    registerService(name, svc) {
+      if (!name || !svc) throw new KernelError(ERR.VALIDATION, "Invalid service registration");
+      if (!services.has(name)) bootOrder.push(name);
+      services.set(name, svc);
+      return svc;
+    },
+    getService(name) {
+      return services.get(name) || null;
+    },
+    listServices() {
+      return [...bootOrder];
+    },
+    async boot() {
+      if (bootPromise) return bootPromise;
+      bootPromise = (async () => {
+        const results = {};
+        for (const name of bootOrder) {
+          const svc = services.get(name);
+          if (svc && typeof svc.init === "function") {
+            const t0 = Date.now();
+            try {
+              await svc.init(kernel);
+              results[name] = { ok: true, ms: Date.now() - t0 };
+            } catch (e) {
+              logger.error("kernel", `Service init failed: ${name}`, e);
+              results[name] = { ok: false, error: scrubString(e && e.message ? e.message : String(e)) };
+            }
+          } else {
+            results[name] = { ok: true, ms: 0 };
+          }
+        }
+        bootedAt = Date.now();
+        logger.info("kernel", "Backend kernel booted", {
+          runtime: detectRuntime(),
+          version: getCurVersion(),
+          services: Object.keys(results).length,
+        });
+        bus.emit("kernel.booted", { bootedAt, results });
+        return results;
+      })();
+      return bootPromise;
+    },
+    resetBootForTest() {
+      bootPromise = null;
+      bootedAt = 0;
+    },
+    async getHealth() {
+      const svcHealth = {};
+      for (const name of bootOrder) {
+        const svc = services.get(name);
+        if (svc && typeof svc.health === "function") {
+          try {
+            svcHealth[name] = await svc.health();
+          } catch (e) {
+            svcHealth[name] = { ok: false, error: scrubString(e && e.message ? e.message : String(e)) };
+          }
+        } else {
+          svcHealth[name] = { ok: true };
+        }
+      }
+      return {
+        ok: Object.values(svcHealth).every((s) => s && s.ok !== false),
+        kernelVersion: CONSTANTS.KERNEL_VERSION,
+        extensionVersion: getCurVersion(),
+        runtime: detectRuntime(),
+        startedAt,
+        bootedAt,
+        uptimeMs: Date.now() - startedAt,
+        logs: logger.stats(),
+        services: svcHealth,
+      };
+    },
+  };
+
+  BG.CONSTANTS = CONSTANTS;
+  BG.ERR = ERR;
+  BG.KernelError = KernelError;
+  BG.ok = ok;
+  BG.fail = fail;
+  BG.friendlyError = friendlyError;
+  BG.isLocalUrl = isLocalUrl;
+  BG.isValidYtUrl = isValidYtUrl;
+  BG.todayKey = todayKey;
+  BG.uid = uid;
+  BG.getCurVersion = getCurVersion;
+  BG.detectRuntime = detectRuntime;
+  BG.abortableSleep = abortableSleep;
+  BG.scrubString = scrubString;
+  BG.scrubSecrets = scrubSecrets;
+  BG.createLogger = createLogger;
+  BG.createEventBus = createEventBus;
+  BG.kernel = kernel;
+})();
+
+
+// YT Assistant Backend Kernel — 01-storage.js
+// Atomic per-key transaction engine, local + session storage, schema migrations, LRU cache, and backup/restore.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { CONSTANTS, ERR, KernelError, kernel } = BG;
+
+  const CACHE_PREFIX = /^(sum|an|an2|tr|chat|aisub):/;
+  const SECRET_KEYS = new Set([
+    "apiKey",
+    "altKey",
+    "blocked",
+    "_cacheIdx",
+    "cachedModels",
+    "usageStats",
+    "updateInfo",
+    "updateCheckedAt",
+    "_bgSchemaVersion",
+    "_bgMeta",
+  ]);
+  const SESSION_CACHE_PREFIX = "_sc:";
+
+  function hasChromeArea(area) {
+    try {
+      return !!(
+        typeof chrome !== "undefined" &&
+        chrome.storage &&
+        chrome.storage[area] &&
+        typeof chrome.storage[area].get === "function"
+      );
+    } catch (_) {
+      return false;
     }
-    if (res.status === 400 || /api key not valid|API_KEY_INVALID/i.test(msg + JSON.stringify(data?.error?.details || ""))) return { ok: false, kind: "invalid" };
-    if (res.status === 403 && /location|region|not supported|unavailable/i.test(msg)) return { ok: false, kind: "region" };
-    if (res.status === 401 || res.status === 403) return { ok: false, kind: "invalid", error: msg };
-    return { ok: false, kind: "other", error: msg || `API xatosi (${res.status})` };
-  } catch (_) {
-    return { ok: false, kind: "network" };
   }
-}
 
-// ---------- Versiyani tekshirish (GitHub'dan) ----------
-function getCurVersion() {
-  try { return (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "2.2.0"; } catch (_) { return "2.2.0"; }
-}
-function compareVersions(a, b) {
-  const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
-  const pb = String(b || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
-  const len = Math.max(pa.length, pb.length, 3);
-  for (let i = 0; i < len; i++) {
-    const da = pa[i] || 0, db = pb[i] || 0;
-    if (da > db) return 1;
-    if (da < db) return -1;
+  function createMemoryArea() {
+    const store = new Map();
+    return {
+      async get(keys) {
+        const out = {};
+        if (keys == null) {
+          for (const [k, v] of store.entries()) out[k] = v;
+          return out;
+        }
+        const list = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys);
+        for (const k of list) {
+          if (store.has(k)) out[k] = store.get(k);
+          else if (keys && typeof keys === "object" && !Array.isArray(keys) && k in keys) out[k] = keys[k];
+        }
+        return out;
+      },
+      async set(obj) {
+        Object.keys(obj || {}).forEach((k) => store.set(k, obj[k]));
+      },
+      async remove(keys) {
+        const list = Array.isArray(keys) ? keys : [keys];
+        list.forEach((k) => store.delete(k));
+      },
+      async clear() {
+        store.clear();
+      },
+    };
   }
-  return 0;
-}
-async function checkUpdate(force = false) {
-  const current = getCurVersion();
-  const cached = await chrome.storage.local.get(["updateInfo", "updateCheckedAt"]);
-  if (
-    !force &&
-    cached.updateInfo &&
-    cached.updateInfo.ok &&
-    cached.updateInfo.current === current &&
-    Date.now() - (cached.updateCheckedAt || 0) < UPDATE_CHECK_TTL
-  ) {
-    return cached.updateInfo;
+
+  function createStorageEngine() {
+    const memSession = createMemoryArea();
+    const memLocalFallback = createMemoryArea();
+    const l1Cache = new Map(); // fast L1 mirror for hot session cache
+    const locks = new Map(); // per-key async mutex chains
+    let migratedVersion = 0;
+
+    const getArea = (area) => {
+      if (area === "session") {
+        return hasChromeArea("session") ? chrome.storage.session : memSession;
+      }
+      return hasChromeArea("local") ? chrome.storage.local : memLocalFallback;
+    };
+
+    // Per-key FIFO async mutex: serializes read-modify-write transactions cleanly
+    function withLock(lockKey, fn) {
+      const k = String(lockKey || "__global");
+      const prev = locks.get(k) || Promise.resolve();
+      const next = prev.catch(() => {}).then(fn);
+      const cleanup = next.finally(() => {
+        if (locks.get(k) === cleanup) locks.delete(k);
+      });
+      locks.set(k, cleanup);
+      return next;
+    }
+
+    async function get(keys, area = "local") {
+      return getArea(area).get(keys);
+    }
+
+    async function getOne(key, defaultValue = undefined, area = "local") {
+      const res = await getArea(area).get(key);
+      return res && key in res ? res[key] : defaultValue;
+    }
+
+    async function set(obj, area = "local") {
+      if (!obj || typeof obj !== "object") return;
+      await getArea(area).set(obj);
+    }
+
+    async function remove(keys, area = "local") {
+      if (!keys || (Array.isArray(keys) && !keys.length)) return;
+      await getArea(area).remove(keys);
+    }
+
+    // Atomic read-modify-write for a single key (eliminates usageStats/blocked/policy races!)
+    function transaction(key, mutator, opts = {}) {
+      const area = opts.area || "local";
+      const lockKey = `${area}:${key}`;
+      return withLock(lockKey, async () => {
+        const res = await getArea(area).get(key);
+        const cur = res && key in res ? res[key] : opts.defaultValue;
+        const next = await mutator(cur);
+        if (next === undefined) {
+          await getArea(area).remove(key);
+        } else {
+          await getArea(area).set({ [key]: next });
+        }
+        return next;
+      });
+    }
+
+    // Namespaced store factory for future browser-wide modules
+    function namespace(prefix, area = "local") {
+      const pfx = `ns:${String(prefix).replace(/[^a-zA-Z0-9_-]/g, "_")}:`;
+      return {
+        prefix: pfx,
+        async get(key, def = undefined) {
+          return getOne(pfx + key, def, area);
+        },
+        async set(key, val) {
+          return set({ [pfx + key]: val }, area);
+        },
+        async remove(key) {
+          return remove(pfx + key, area);
+        },
+        transaction(key, mutator, def = undefined) {
+          return transaction(pfx + key, mutator, { area, defaultValue: def });
+        },
+        async list() {
+          const all = await get(null, area);
+          const out = {};
+          for (const k of Object.keys(all || {})) {
+            if (k.startsWith(pfx)) out[k.slice(pfx.length)] = all[k];
+          }
+          return out;
+        },
+        async clear() {
+          const all = await get(null, area);
+          const ks = Object.keys(all || {}).filter((k) => k.startsWith(pfx));
+          if (ks.length) await remove(ks, area);
+          return ks.length;
+        },
+      };
+    }
+
+    // ---- Hot Session Cache (survives MV3 Service Worker sleep; bounded LRU + TTL) ----
+    const MAX_L1 = 200;
+
+    async function cacheGet(bucket, key) {
+      const fullKey = `${SESSION_CACHE_PREFIX}${bucket}:${key}`;
+      const now = Date.now();
+      if (l1Cache.has(fullKey)) {
+        const hit = l1Cache.get(fullKey);
+        if (!hit.exp || hit.exp > now) {
+          // refresh LRU order
+          l1Cache.delete(fullKey);
+          l1Cache.set(fullKey, hit);
+          return { hit: true, value: hit.v };
+        }
+        l1Cache.delete(fullKey);
+      }
+      try {
+        const stored = await getOne(fullKey, null, "session");
+        if (stored && typeof stored === "object" && (!stored.exp || stored.exp > now)) {
+          l1Cache.set(fullKey, stored);
+          if (l1Cache.size > MAX_L1) l1Cache.delete(l1Cache.keys().next().value);
+          return { hit: true, value: stored.v };
+        }
+        if (stored) remove(fullKey, "session").catch(() => {});
+      } catch (_) {}
+      return { hit: false, value: undefined };
+    }
+
+    async function cacheSet(bucket, key, value, ttlMs = 30 * 60 * 1000) {
+      const fullKey = `${SESSION_CACHE_PREFIX}${bucket}:${key}`;
+      const entry = { v: value, exp: ttlMs > 0 ? Date.now() + ttlMs : 0, t: Date.now() };
+      l1Cache.delete(fullKey);
+      l1Cache.set(fullKey, entry);
+      if (l1Cache.size > MAX_L1) l1Cache.delete(l1Cache.keys().next().value);
+      try {
+        await set({ [fullKey]: entry }, "session");
+      } catch (_) {
+        // Session quota full: prune oldest entries and retry once
+        await cachePrune(true).catch(() => {});
+        try {
+          await set({ [fullKey]: entry }, "session");
+        } catch (__) {}
+      }
+    }
+
+    async function cacheDelete(bucket, key) {
+      const fullKey = `${SESSION_CACHE_PREFIX}${bucket}:${key}`;
+      l1Cache.delete(fullKey);
+      await remove(fullKey, "session").catch(() => {});
+    }
+
+    async function cachePrune(aggressive = false) {
+      const now = Date.now();
+      let removed = 0;
+      for (const [k, v] of l1Cache.entries()) {
+        if (v.exp && v.exp <= now) {
+          l1Cache.delete(k);
+          removed++;
+        }
+      }
+      try {
+        const all = await get(null, "session");
+        const cacheEntries = [];
+        const expired = [];
+        for (const k of Object.keys(all || {})) {
+          if (!k.startsWith(SESSION_CACHE_PREFIX)) continue;
+          const item = all[k];
+          if (!item || (item.exp && item.exp <= now)) expired.push(k);
+          else cacheEntries.push({ k, t: item.t || 0 });
+        }
+        if (expired.length) {
+          await remove(expired, "session");
+          removed += expired.length;
+        }
+        const maxStored = aggressive ? 60 : 180;
+        if (cacheEntries.length > maxStored) {
+          cacheEntries.sort((a, b) => a.t - b.t);
+          const drop = cacheEntries.slice(0, cacheEntries.length - maxStored).map((x) => x.k);
+          drop.forEach((k) => l1Cache.delete(k));
+          await remove(drop, "session");
+          removed += drop.length;
+        }
+      } catch (_) {}
+      return removed;
+    }
+
+    // ---- Ordered Idempotent Schema Migrations (preserves 100% of v7 keys) ----
+    const MIGRATIONS = [
+      {
+        to: 1,
+        name: "init-v1-kernel-metadata-and-prune-expired-blocks",
+        async up() {
+          const all = await get(["_bgMeta", "blocked", "corePolicy"], "local");
+          const patch = {};
+          const now = Date.now();
+          if (all.blocked && typeof all.blocked === "object") {
+            const cleanBlocked = {};
+            let changed = false;
+            for (const [m, until] of Object.entries(all.blocked)) {
+              if (typeof until === "number" && until > now) cleanBlocked[m] = until;
+              else changed = true;
+            }
+            if (changed) patch.blocked = cleanBlocked;
+          }
+          if (!all.corePolicy || typeof all.corePolicy !== "object") {
+            patch.corePolicy = {
+              schemaVersion: 1,
+              globalMode: "standard",
+              protectSensitiveSites: true,
+              rules: {},
+            };
+          }
+          const prevMeta = all._bgMeta && typeof all._bgMeta === "object" ? all._bgMeta : {};
+          patch._bgMeta = {
+            installedAt: prevMeta.installedAt || now,
+            migratedAt: now,
+            kernelVersion: CONSTANTS.KERNEL_VERSION,
+          };
+          patch._bgSchemaVersion = 1;
+          await set(patch, "local");
+        },
+      },
+      {
+        to: 2,
+        name: "upgrade-v2-multi-bucket-fallback-pool-and-reset-stale-blocks",
+        async up() {
+          const all = await get(["fallbacks", "blocked"], "local");
+          const patch = { _bgSchemaVersion: 2, blocked: {} };
+          // Only upgrade untouched legacy default fallbacks; preserve user custom fallbacks
+          const fb = typeof all.fallbacks === "string" ? all.fallbacks.trim() : null;
+          if (fb === null || fb === "" || fb === CONSTANTS.LEGACY_SINGLE_FALLBACK) {
+            patch.fallbacks = CONSTANTS.DEFAULT_FALLBACKS;
+          }
+          await set(patch, "local");
+        },
+      },
+    ];
+
+    async function migrate() {
+      return withLock("local:_bgSchemaVersion", async () => {
+        const cur = Number(await getOne("_bgSchemaVersion", 0, "local")) || 0;
+        migratedVersion = cur;
+        if (cur >= CONSTANTS.SCHEMA_VERSION) return { from: cur, to: cur, ran: [] };
+        const ran = [];
+        for (const m of MIGRATIONS) {
+          if (m.to > migratedVersion) {
+            await m.up();
+            migratedVersion = m.to;
+            ran.push(m.name);
+            kernel.logger.info("storage", `Migration applied -> v${m.to}: ${m.name}`);
+          }
+        }
+        return { from: cur, to: migratedVersion, ran };
+      });
+    }
+
+    // ---- Stats, Cache Clear, Safe Config Export/Import ----
+    async function getStats() {
+      const all = (await get(null, "local")) || {};
+      const stats = {
+        schemaVersion: migratedVersion || Number(all._bgSchemaVersion) || 0,
+        sessionBackedByChrome: hasChromeArea("session"),
+        totalKeys: 0,
+        totalBytes: 0,
+        buckets: {
+          contentCache: { keys: 0, bytes: 0 },
+          library: { keys: 0, bytes: 0 },
+          core: { keys: 0, bytes: 0 },
+          settings: { keys: 0, bytes: 0 },
+        },
+      };
+      for (const k of Object.keys(all)) {
+        const sz = k.length + JSON.stringify(all[k] === undefined ? "" : all[k]).length;
+        stats.totalKeys++;
+        stats.totalBytes += sz;
+        if (CACHE_PREFIX.test(k) || k === "_cacheIdx") {
+          stats.buckets.contentCache.keys++;
+          stats.buckets.contentCache.bytes += sz;
+        } else if (k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos") {
+          stats.buckets.library.keys++;
+          stats.buckets.library.bytes += sz;
+        } else if (k.startsWith("_bg") || k.startsWith("ns:") || k === "corePolicy") {
+          stats.buckets.core.keys++;
+          stats.buckets.core.bytes += sz;
+        } else {
+          stats.buckets.settings.keys++;
+          stats.buckets.settings.bytes += sz;
+        }
+      }
+      return stats;
+    }
+
+    async function clearContentCache() {
+      const all = (await get(null, "local")) || {};
+      const cacheKeys = Object.keys(all).filter((k) => CACHE_PREFIX.test(k) || k === "_cacheIdx");
+      if (cacheKeys.length) await remove(cacheKeys, "local");
+      const prunedSession = await cachePrune(true);
+      return { removedLocal: cacheKeys.length, removedSession: prunedSession };
+    }
+
+    async function exportConfig() {
+      const all = (await get(null, "local")) || {};
+      const out = {};
+      for (const k of Object.keys(all)) {
+        if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k)) out[k] = all[k];
+      }
+      return {
+        _yta: "settings",
+        version: BG.getCurVersion(),
+        schemaVersion: CONSTANTS.SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(),
+        settings: out,
+      };
+    }
+
+    async function importConfig(parsed) {
+      const data = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new KernelError(ERR.VALIDATION, "Noto'g'ri sozlamalar JSON formati.");
+      }
+      const clean = {};
+      for (const k of Object.keys(data)) {
+        if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k) && !k.startsWith("_")) {
+          clean[k] = data[k];
+        }
+      }
+      const count = Object.keys(clean).length;
+      if (!count) throw new KernelError(ERR.VALIDATION, "Import qilinadigan sozlamalar topilmadi.");
+      await set(clean, "local");
+      return { importedKeys: count, keys: Object.keys(clean) };
+    }
+
+    return {
+      CACHE_PREFIX,
+      SECRET_KEYS,
+      get,
+      getOne,
+      set,
+      remove,
+      withLock,
+      transaction,
+      namespace,
+      cacheGet,
+      cacheSet,
+      cacheDelete,
+      cachePrune,
+      migrate,
+      getStats,
+      clearContentCache,
+      exportConfig,
+      importConfig,
+      async init() {
+        await migrate();
+      },
+      async health() {
+        const s = await getStats();
+        return {
+          ok: true,
+          schemaVersion: s.schemaVersion,
+          sessionBacked: s.sessionBackedByChrome,
+          totalKeys: s.totalKeys,
+          totalKB: Number((s.totalBytes / 1024).toFixed(1)),
+          l1Entries: l1Cache.size,
+        };
+      },
+    };
   }
-  let saw404 = false;
-  let remote = null;
-  const bust = `?_t=${Date.now()}`;
-  const reqInit = { cache: "no-store" };
-  try {
-    const r = await fetch(UPDATE_RAW + "version.json" + bust, reqInit);
-    if (r.ok) {
-      const d = await r.json();
-      if (d && d.version) {
-        remote = {
-          version: String(d.version).replace(/^v/i, ""),
-          notes: String(d.notes || "").trim(),
-          userscriptUrl: String(d.userscriptUrl || UPDATE_USERSCRIPT_URL),
-          zipUrl: String(d.zipUrl || UPDATE_ZIP_URL),
-          pageUrl: String(d.releaseUrl || UPDATE_PAGE_URL),
+
+  const storage = createStorageEngine();
+  kernel.registerService("storage", storage);
+  BG.storage = storage;
+  BG.createStorageEngine = createStorageEngine;
+})();
+
+
+// YT Assistant Backend Kernel — 02-policy.js
+// Browser-wide Security, Origin Classification, Domain Policy Rules, Runtime Permission Inspector, and Rate Limiter.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { ERR, KernelError, kernel, storage, detectRuntime, isLocalUrl } = BG;
+
+  const RESTRICTED_PROTOCOLS = new Set([
+    "chrome:",
+    "chrome-extension:",
+    "chrome-search:",
+    "chrome-untrusted:",
+    "devtools:",
+    "edge:",
+    "extension:",
+    "moz-extension:",
+    "opera:",
+    "brave:",
+    "vivaldi:",
+    "about:",
+    "view-source:",
+    "data:",
+    "blob:",
+    "javascript:",
+  ]);
+
+  const RESTRICTED_HOSTS = new Set([
+    "chrome.google.com",
+    "chromewebstore.google.com",
+    "microsoftedge.microsoft.com",
+    "addons.mozilla.org",
+  ]);
+
+  // Sensitive auth/banking/vault origins protected from automated mutations by default
+  const SENSITIVE_HOST_PATTERNS = [
+    /^accounts\.google\.com$/i,
+    /^login\.microsoftonline\.com$/i,
+    /^login\.live\.com$/i,
+    /^appleid\.apple\.com$/i,
+    /^id\.apple\.com$/i,
+    /(^|\.)(1password|bitwarden|lastpass|dashlane|keepersecurity|proton\.me)\./i,
+    /(^|\.)(paypal|stripe|wise|revolut|chase|bankofamerica|wellsfargo|citibank|hsbc|sberbank|tbank|tinkoff|click\.uz|payme\.uz|uzum\.bank)\b/i,
+    /^(vault|auth|sso|oauth|signin|checkout|billing|pay|onlinebank)\./i,
+  ];
+
+  // Capability matrix: what browser permissions & sender trust each capability requires
+  const CAPABILITIES = Object.freeze({
+    "core:read": { permissions: [], trust: "any" },
+    "core:write": { permissions: [], trust: "extension" },
+    "ai:invoke": { permissions: [], trust: "any" },
+    "site:read": { permissions: [], trust: "any" },
+    "tab:observe": { permissions: [], optionalPermissions: ["tabs"], trust: "any" },
+    "tab:control": { permissions: ["tabs"], trust: "extension" },
+    "page:script": { permissions: ["scripting"], requiresHost: true, trust: "extension" },
+    "system:update": { permissions: [], trust: "any" },
+  });
+
+  const DEFAULT_POLICY = Object.freeze({
+    schemaVersion: 1,
+    globalMode: "standard", // standard | strict | permissive
+    protectSensitiveSites: true,
+    rules: {}, // { [hostOrWildcard]: { access: "allow"|"readonly"|"deny", note?: string, updatedAt: number } }
+  });
+
+  function classifyUrl(rawUrl) {
+    const str = String(rawUrl || "").trim();
+    if (!str) {
+      return { valid: false, url: "", origin: "", host: "", protocol: "", category: "restricted", sensitive: false };
+    }
+    try {
+      const u = new URL(str);
+      const protocol = u.protocol.toLowerCase();
+      const host = u.hostname.toLowerCase();
+      if (RESTRICTED_PROTOCOLS.has(protocol)) {
+        return { valid: true, url: u.href, origin: u.origin, host, protocol, category: "restricted", sensitive: true };
+      }
+      if (protocol === "file:") {
+        return { valid: true, url: u.href, origin: "file://", host: "", protocol, category: "restricted", sensitive: true };
+      }
+      if (protocol !== "http:" && protocol !== "https:") {
+        return { valid: true, url: u.href, origin: u.origin, host, protocol, category: "restricted", sensitive: true };
+      }
+      if (RESTRICTED_HOSTS.has(host)) {
+        return { valid: true, url: u.href, origin: u.origin, host, protocol, category: "restricted", sensitive: true };
+      }
+      const local = isLocalUrl(u.href);
+      const sensitive = !local && SENSITIVE_HOST_PATTERNS.some((re) => re.test(host));
+      return {
+        valid: true,
+        url: u.href,
+        origin: u.origin,
+        host,
+        protocol,
+        category: local ? "local" : "web",
+        sensitive,
+      };
+    } catch (_) {
+      return { valid: false, url: str, origin: "", host: "", protocol: "", category: "restricted", sensitive: false };
+    }
+  }
+
+  function normalizeHostPattern(raw) {
+    const s = String(raw || "").trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0].split(":")[0];
+    if (!s || s.length > 253 || !/^(\*\.)?[a-z0-9.-]+$/.test(s)) return "";
+    return s;
+  }
+
+  function matchRule(host, rules) {
+    if (!host || !rules || typeof rules !== "object") return null;
+    const h = host.toLowerCase();
+    if (rules[h]) return { pattern: h, ...rules[h] };
+    // Check wildcard rules (*.example.com) from most specific to least specific
+    const parts = h.split(".");
+    for (let i = 0; i < parts.length - 1; i++) {
+      const wild = "*." + parts.slice(i).join(".");
+      if (rules[wild]) return { pattern: wild, ...rules[wild] };
+      const bare = parts.slice(i).join(".");
+      if (i > 0 && rules[bare]) return { pattern: bare, ...rules[bare] };
+    }
+    return null;
+  }
+
+  function createPolicyEngine() {
+    let cachedPolicy = { ...DEFAULT_POLICY, rules: {} };
+    const rateBuckets = new Map(); // key -> { tokens, lastRefill }
+
+    async function loadPolicy() {
+      const saved = await storage.getOne("corePolicy", null, "local");
+      if (saved && typeof saved === "object") {
+        cachedPolicy = {
+          schemaVersion: 1,
+          globalMode: ["standard", "strict", "permissive"].includes(saved.globalMode)
+            ? saved.globalMode
+            : "standard",
+          protectSensitiveSites: saved.protectSensitiveSites !== false,
+          rules: saved.rules && typeof saved.rules === "object" && !Array.isArray(saved.rules) ? { ...saved.rules } : {},
         };
       }
-    } else if (r.status === 404) {
-      saw404 = true;
+      return cachedPolicy;
     }
-  } catch (_) { /* fallback sinab ko'ramiz */ }
 
-  if (!remote) {
+    function getPolicy() {
+      return {
+        ...cachedPolicy,
+        rules: { ...cachedPolicy.rules },
+      };
+    }
+
+    async function setGlobalMode(mode) {
+      if (!["standard", "strict", "permissive"].includes(mode)) {
+        throw new KernelError(ERR.VALIDATION, "Noto'g'ri policy rejimi (standard | strict | permissive).");
+      }
+      const next = await storage.transaction(
+        "corePolicy",
+        (cur) => ({
+          ...(cur || DEFAULT_POLICY),
+          globalMode: mode,
+        }),
+        { defaultValue: DEFAULT_POLICY }
+      );
+      cachedPolicy = next;
+      kernel.bus.emit("policy.changed", { globalMode: mode });
+      return getPolicy();
+    }
+
+    async function setProtectSensitiveSites(enabled) {
+      const flag = !!enabled;
+      const next = await storage.transaction(
+        "corePolicy",
+        (cur) => ({
+          ...(cur || DEFAULT_POLICY),
+          protectSensitiveSites: flag,
+        }),
+        { defaultValue: DEFAULT_POLICY }
+      );
+      cachedPolicy = next;
+      kernel.bus.emit("policy.changed", { protectSensitiveSites: flag });
+      return getPolicy();
+    }
+
+    async function setDomainRule(rawHost, access, note = "") {
+      const pattern = normalizeHostPattern(rawHost);
+      if (!pattern) throw new KernelError(ERR.VALIDATION, "Noto'g'ri domen nomi.");
+      if (access !== null && !["allow", "readonly", "deny"].includes(access)) {
+        throw new KernelError(ERR.VALIDATION, "Noto'g'ri ruxsat turi (allow | readonly | deny | null).");
+      }
+      const next = await storage.transaction(
+        "corePolicy",
+        (cur) => {
+          const base = cur && typeof cur === "object" ? cur : { ...DEFAULT_POLICY };
+          const rules = { ...(base.rules || {}) };
+          if (access === null) {
+            delete rules[pattern];
+          } else {
+            rules[pattern] = {
+              access,
+              note: String(note || "").slice(0, 140),
+              updatedAt: Date.now(),
+            };
+          }
+          return { ...base, rules };
+        },
+        { defaultValue: DEFAULT_POLICY }
+      );
+      cachedPolicy = next;
+      kernel.bus.emit("policy.changed", { pattern, access });
+      return getPolicy();
+    }
+
+    // Evaluates whether a given capability is allowed on a target URL
+    function evaluateUrl(rawUrl, capability = "site:read") {
+      const info = classifyUrl(rawUrl);
+      const isMutation = capability === "page:script" || capability === "tab:control";
+
+      // Hard invariant: browser-internal & store URLs can NEVER be scripted/injected
+      if (info.category === "restricted") {
+        if (capability === "tab:observe" || capability === "core:read") {
+          return { allowed: true, reason: "metadata-only", access: "readonly", info };
+        }
+        return { allowed: false, reason: "restricted_origin", access: "deny", info };
+      }
+
+      const rule = matchRule(info.host, cachedPolicy.rules);
+      if (rule) {
+        if (rule.access === "deny") {
+          return { allowed: false, reason: `rule_deny:${rule.pattern}`, access: "deny", info };
+        }
+        if (rule.access === "readonly" && isMutation) {
+          return { allowed: false, reason: `rule_readonly:${rule.pattern}`, access: "readonly", info };
+        }
+        return { allowed: true, reason: `rule_${rule.access}:${rule.pattern}`, access: rule.access, info };
+      }
+
+      // Sensitive auth/banking/vault protection (default on unless explicit allow rule exists)
+      if (cachedPolicy.protectSensitiveSites && info.sensitive && isMutation) {
+        return { allowed: false, reason: "sensitive_site_protected", access: "readonly", info };
+      }
+
+      // Strict mode requires explicit allow rule for cross-site page mutations
+      if (cachedPolicy.globalMode === "strict" && isMutation) {
+        return { allowed: false, reason: "strict_mode_requires_allow_rule", access: "readonly", info };
+      }
+
+      return { allowed: true, reason: "default_allow", access: "allow", info };
+    }
+
+    // ---- Chrome Runtime Permission Inspector ----
+    async function getPermissions() {
+      const runtime = detectRuntime();
+      if (runtime !== "extension" || !chrome.permissions || typeof chrome.permissions.getAll !== "function") {
+        return {
+          runtime,
+          permissions: ["storage"],
+          origins: ["https://www.youtube.com/*", "https://m.youtube.com/*"],
+          capabilities: {
+            tabs: false,
+            scripting: false,
+            alarms: false,
+            webNavigation: false,
+            contextMenus: false,
+            allHttps: false,
+          },
+        };
+      }
+      try {
+        const all = await chrome.permissions.getAll();
+        const perms = Array.isArray(all.permissions) ? all.permissions : [];
+        const origins = Array.isArray(all.origins) ? all.origins : [];
+        const pset = new Set(perms);
+        const allHttps = origins.some((o) => o === "https://*/*" || o === "<all_urls>" || o === "*://*/*");
+        return {
+          runtime,
+          permissions: perms,
+          origins,
+          capabilities: {
+            tabs: pset.has("tabs"),
+            scripting: pset.has("scripting"),
+            alarms: pset.has("alarms"),
+            webNavigation: pset.has("webNavigation"),
+            contextMenus: pset.has("contextMenus"),
+            allHttps,
+          },
+        };
+      } catch (e) {
+        kernel.logger.warn("policy", "Failed to inspect chrome.permissions", e);
+        return { runtime, permissions: [], origins: [], capabilities: {} };
+      }
+    }
+
+    async function hasPermissions(permissions = [], origins = []) {
+      if (!permissions.length && !origins.length) return { ok: true, missingPermissions: [], missingOrigins: [] };
+      const snap = await getPermissions();
+      const pset = new Set(snap.permissions);
+      const missingPermissions = permissions.filter((p) => !pset.has(p));
+      let missingOrigins = [];
+      if (origins.length) {
+        if (snap.runtime === "extension" && chrome.permissions && typeof chrome.permissions.contains === "function") {
+          for (const orig of origins) {
+            try {
+              const ok = await chrome.permissions.contains({ origins: [orig] });
+              if (!ok) missingOrigins.push(orig);
+            } catch (_) {
+              missingOrigins.push(orig);
+            }
+          }
+        } else {
+          missingOrigins = origins.filter((o) => !snap.origins.includes(o));
+        }
+      }
+      return {
+        ok: !missingPermissions.length && !missingOrigins.length,
+        missingPermissions,
+        missingOrigins,
+      };
+    }
+
+    // ---- Sender Trust Classification ----
+    function classifySender(sender) {
+      if (!sender) return { trust: "internal", tabId: null, url: "", origin: "" };
+      const runtime = detectRuntime();
+      if (runtime === "userscript") {
+        // In userscript sandbox, in-process calls share the sandboxed chromeShim
+        const tabId = sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : 0;
+        const url = (sender.tab && sender.tab.url) || sender.url || "";
+        return { trust: sender._trusted ? "extension" : "content", tabId, url, origin: classifyUrl(url).origin };
+      }
+      const extId = chrome.runtime && chrome.runtime.id;
+      if (sender.id && extId && sender.id !== extId) {
+        return { trust: "external", tabId: null, url: sender.url || "", origin: "" };
+      }
+      const url = sender.url || (sender.tab && sender.tab.url) || "";
+      const isExtPage = !sender.tab && typeof url === "string" && url.startsWith(`chrome-extension://${extId}/`);
+      if (isExtPage || (!sender.tab && sender.id === extId)) {
+        return { trust: "extension", tabId: null, url, origin: `chrome-extension://${extId}` };
+      }
+      const tabId = sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : null;
+      return { trust: "content", tabId, url, origin: classifyUrl(url).origin };
+    }
+
+    async function assertAuthorized({ sender, capability = "core:read", targetUrl = "" }) {
+      const cap = CAPABILITIES[capability];
+      if (!cap) throw new KernelError(ERR.INTERNAL, `Unknown capability: ${capability}`);
+
+      const s = classifySender(sender);
+      if (s.trust === "external") {
+        throw new KernelError(ERR.UNAUTHORIZED, "Tashqi manbadan so'rov taqiqlangan.");
+      }
+      if (cap.trust === "extension" && s.trust !== "extension" && s.trust !== "internal") {
+        // Userscript in-page settings modal is trusted if explicitly marked
+        throw new KernelError(ERR.UNAUTHORIZED, `Bu amal faqat kengaytma boshqaruv oynasidan bajariladi (${capability}).`);
+      }
+
+      // Extension pages (options/sidePanel/popup) act ON targetUrl, not on their own chrome-extension:// URL
+      const urlToCheck = targetUrl || (s.trust === "content" ? s.url : "");
+      if (urlToCheck && (capability === "page:script" || capability === "tab:control" || capability === "site:read")) {
+        const verdict = evaluateUrl(urlToCheck, capability);
+        if (!verdict.allowed) {
+          throw new KernelError(ERR.POLICY_DENIED, `Xavfsizlik siyosati rad etdi (${verdict.reason}).`, {
+            reason: verdict.reason,
+            url: verdict.info.origin || verdict.info.host,
+            capability,
+          });
+        }
+      }
+
+      const requiredPerms = cap.permissions || [];
+      const requiredOrigins = [];
+      if (cap.requiresHost && urlToCheck) {
+        const info = classifyUrl(urlToCheck);
+        if (info.origin && info.category !== "restricted") requiredOrigins.push(info.origin + "/*");
+      }
+      if (requiredPerms.length || requiredOrigins.length) {
+        const check = await hasPermissions(requiredPerms, requiredOrigins);
+        if (!check.ok) {
+          throw new KernelError(ERR.PERMISSION_MISSING, "Brauzer ruxsati berilmagan.", {
+            capability,
+            missingPermissions: check.missingPermissions,
+            missingOrigins: check.missingOrigins,
+          });
+        }
+      }
+      return s;
+    }
+
+    // ---- Sliding Token-Bucket Rate Limiter ----
+    function checkRateLimit(bucketKey, { capacity = 30, refillPerSec = 1 } = {}) {
+      const now = Date.now();
+      let b = rateBuckets.get(bucketKey);
+      if (!b) {
+        b = { tokens: capacity, lastRefill: now };
+        rateBuckets.set(bucketKey, b);
+      } else {
+        const elapsedSec = Math.max(0, (now - b.lastRefill) / 1000);
+        b.tokens = Math.min(capacity, b.tokens + elapsedSec * refillPerSec);
+        b.lastRefill = now;
+      }
+      if (b.tokens >= 1) {
+        b.tokens -= 1;
+        // Bound map size
+        if (rateBuckets.size > 400) rateBuckets.delete(rateBuckets.keys().next().value);
+        return { allowed: true, remaining: Math.floor(b.tokens) };
+      }
+      const retryAfterMs = Math.ceil(((1 - b.tokens) / Math.max(0.01, refillPerSec)) * 1000);
+      return { allowed: false, remaining: 0, retryAfterMs };
+    }
+
+    return {
+      CAPABILITIES,
+      DEFAULT_POLICY,
+      classifyUrl,
+      normalizeHostPattern,
+      getPolicy,
+      loadPolicy,
+      setGlobalMode,
+      setProtectSensitiveSites,
+      setDomainRule,
+      evaluateUrl,
+      getPermissions,
+      hasPermissions,
+      classifySender,
+      assertAuthorized,
+      checkRateLimit,
+      async init() {
+        await loadPolicy();
+      },
+      async health() {
+        const perms = await getPermissions();
+        return {
+          ok: true,
+          globalMode: cachedPolicy.globalMode,
+          protectSensitiveSites: cachedPolicy.protectSensitiveSites,
+          ruleCount: Object.keys(cachedPolicy.rules || {}).length,
+          capabilities: perms.capabilities,
+        };
+      },
+    };
+  }
+
+  const policy = createPolicyEngine();
+  kernel.registerService("policy", policy);
+  BG.policy = policy;
+  BG.createPolicyEngine = createPolicyEngine;
+})();
+
+
+// YT Assistant Backend Kernel — 03-scheduler.js
+// MV3 Service Worker KeepAlive ref-counter & chrome.alarms-backed Job Scheduler (with Userscript timer fallback).
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { CONSTANTS, kernel, storage } = BG;
+
+  const ALARM_PREFIX = "yta_job:";
+
+  function hasChromeAlarms() {
     try {
-      const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, {
-        cache: "no-store",
-        headers: { Accept: "application/vnd.github+json" },
+      return !!(
+        typeof chrome !== "undefined" &&
+        chrome.alarms &&
+        typeof chrome.alarms.create === "function" &&
+        chrome.alarms.onAlarm &&
+        typeof chrome.alarms.onAlarm.addListener === "function"
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function createScheduler() {
+    let kaCount = 0;
+    let kaTimer = null;
+    const jobs = new Map(); // name -> { name, periodInMinutes, run, running, timerId, lastRunAt, lastStatus, runCount }
+    let alarmHooked = false;
+
+    // Keeps MV3 Service Worker alive during long AI streams / quota waits
+    function keepAlive(on) {
+      kaCount = Math.max(0, kaCount + (on ? 1 : -1));
+      if (kaCount > 0 && !kaTimer) {
+        kaTimer = setInterval(() => {
+          try {
+            if (chrome && chrome.runtime && typeof chrome.runtime.getPlatformInfo === "function") {
+              chrome.runtime.getPlatformInfo(() => void (chrome.runtime && chrome.runtime.lastError));
+            }
+          } catch (_) {}
+        }, CONSTANTS.KEEPALIVE_MS);
+      } else if (kaCount === 0 && kaTimer) {
+        clearInterval(kaTimer);
+        kaTimer = null;
+      }
+      return kaCount;
+    }
+
+    async function executeJob(name, trigger = "alarm") {
+      const job = jobs.get(name);
+      if (!job || job.running) return { ok: false, skipped: true };
+      job.running = true;
+      const t0 = Date.now();
+      try {
+        await job.run({ trigger, kernel });
+        job.lastRunAt = Date.now();
+        job.lastMs = job.lastRunAt - t0;
+        job.lastStatus = "ok";
+        job.runCount++;
+        return { ok: true, ms: job.lastMs };
+      } catch (e) {
+        job.lastRunAt = Date.now();
+        job.lastMs = job.lastRunAt - t0;
+        job.lastStatus = "error";
+        kernel.logger.error("scheduler", `Job failed: ${name}`, e);
+        return { ok: false, error: String(e && e.message ? e.message : e) };
+      } finally {
+        job.running = false;
+      }
+    }
+
+    function hookAlarmListener() {
+      if (alarmHooked || !hasChromeAlarms()) return;
+      alarmHooked = true;
+      chrome.alarms.onAlarm.addListener((alarm) => {
+        if (!alarm || typeof alarm.name !== "string" || !alarm.name.startsWith(ALARM_PREFIX)) return;
+        const jobName = alarm.name.slice(ALARM_PREFIX.length);
+        kernel.boot().then(() => executeJob(jobName, "alarm")).catch(() => {});
       });
-      if (r.ok) {
-        const d = await r.json();
-        if (d && d.tag_name) {
-          const assets = Array.isArray(d.assets) ? d.assets : [];
-          const usAsset = assets.find((a) => /\.user\.js$/i.test(a.name || ""));
-          const zipAsset = assets.find((a) => /\.zip$/i.test(a.name || ""));
-          remote = {
-            version: String(d.tag_name).replace(/^v/i, ""),
-            notes: String(d.body || "").trim(),
-            userscriptUrl: (usAsset && usAsset.browser_download_url) || UPDATE_USERSCRIPT_URL,
-            zipUrl: (zipAsset && zipAsset.browser_download_url) || UPDATE_ZIP_URL,
-            pageUrl: String(d.html_url || UPDATE_PAGE_URL),
+    }
+
+    function registerJob(name, { periodInMinutes, delayInMinutes, run }) {
+      if (!name || typeof run !== "function") return;
+      const existing = jobs.get(name);
+      if (existing && existing.timerId) clearInterval(existing.timerId);
+      const entry = {
+        name,
+        periodInMinutes: Number(periodInMinutes) || 0,
+        delayInMinutes: Number(delayInMinutes) || 0,
+        run,
+        running: false,
+        timerId: null,
+        lastRunAt: existing ? existing.lastRunAt : 0,
+        lastMs: existing ? existing.lastMs : 0,
+        lastStatus: existing ? existing.lastStatus : "idle",
+        runCount: existing ? existing.runCount : 0,
+      };
+      jobs.set(name, entry);
+      scheduleJob(entry);
+    }
+
+    function scheduleJob(entry) {
+      if (!entry.periodInMinutes && !entry.delayInMinutes) return;
+      if (hasChromeAlarms()) {
+        hookAlarmListener();
+        const alarmName = ALARM_PREFIX + entry.name;
+        const info = {};
+        if (entry.periodInMinutes > 0) info.periodInMinutes = Math.max(1, entry.periodInMinutes);
+        if (entry.delayInMinutes > 0) info.delayInMinutes = Math.max(0.5, entry.delayInMinutes);
+        try {
+          chrome.alarms.create(alarmName, info);
+        } catch (e) {
+          kernel.logger.warn("scheduler", `Failed to schedule alarm ${entry.name}`, e);
+        }
+      } else if (entry.periodInMinutes > 0) {
+        // Userscript fallback: bounded interval
+        const ms = Math.max(60000, entry.periodInMinutes * 60000);
+        entry.timerId = setInterval(() => {
+          executeJob(entry.name, "timer").catch(() => {});
+        }, ms);
+      }
+    }
+
+    function unregisterJob(name) {
+      const entry = jobs.get(name);
+      if (!entry) return;
+      if (entry.timerId) clearInterval(entry.timerId);
+      if (hasChromeAlarms()) {
+        try {
+          chrome.alarms.clear(ALARM_PREFIX + name);
+        } catch (_) {}
+      }
+      jobs.delete(name);
+    }
+
+    function listJobs() {
+      return [...jobs.values()].map((j) => ({
+        name: j.name,
+        periodInMinutes: j.periodInMinutes,
+        running: j.running,
+        lastRunAt: j.lastRunAt,
+        lastMs: j.lastMs,
+        lastStatus: j.lastStatus,
+        runCount: j.runCount,
+      }));
+    }
+
+    return {
+      keepAlive,
+      hookAlarmListener,
+      registerJob,
+      unregisterJob,
+      executeJob,
+      listJobs,
+      async init() {
+        hookAlarmListener();
+        // Built-in periodic maintenance: prune expired model blocks & session caches
+        registerJob("core.maintenance", {
+          periodInMinutes: 30,
+          run: async () => {
+            await storage.cachePrune(false);
+            await storage.transaction(
+              "blocked",
+              (cur) => {
+                if (!cur || typeof cur !== "object") return cur;
+                const now = Date.now();
+                const out = {};
+                let dropped = 0;
+                for (const [m, until] of Object.entries(cur)) {
+                  if (typeof until === "number" && until > now) out[m] = until;
+                  else dropped++;
+                }
+                return dropped ? out : cur;
+              },
+              { defaultValue: {} }
+            );
+            const tabsSvc = kernel.getService("tabs");
+            if (tabsSvc && typeof tabsSvc.pruneStale === "function") {
+              await tabsSvc.pruneStale();
+            }
+          },
+        });
+      },
+      async health() {
+        return {
+          ok: true,
+          chromeAlarms: hasChromeAlarms(),
+          activeKeepAlives: kaCount,
+          jobs: listJobs(),
+        };
+      },
+    };
+  }
+
+  const scheduler = createScheduler();
+  kernel.registerService("scheduler", scheduler);
+  BG.scheduler = scheduler;
+  BG.createScheduler = createScheduler;
+})();
+
+
+// YT Assistant Backend Kernel — 04-tabs.js
+// Browser-wide Tab & Site Supervisor: active Chrome tabs tracking + passive content heartbeats + adapter registry + cross-tab orchestration.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { CONSTANTS, ERR, KernelError, kernel, storage, policy } = BG;
+
+  const SESSION_TABS_KEY = "_bgTabsSnapshot";
+
+  function hasChromeTabsApi() {
+    try {
+      return !!(
+        typeof chrome !== "undefined" &&
+        chrome.tabs &&
+        typeof chrome.tabs.query === "function" &&
+        chrome.tabs.onUpdated &&
+        typeof chrome.tabs.onUpdated.addListener === "function"
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hasChromeScriptingApi() {
+    try {
+      return !!(typeof chrome !== "undefined" && chrome.scripting && typeof chrome.scripting.executeScript === "function");
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function createTabSupervisor() {
+    const tabs = new Map(); // tabId -> TabRecord
+    const adapters = new Map(); // id -> { id, priority, match, capabilities, label }
+    let activeTabId = null;
+    let activeWindowId = null;
+    let chromeListenersHooked = false;
+    let persistTimer = null;
+
+    // ---- Pluggable Site Adapter Registry ----
+    function registerAdapter(id, spec) {
+      if (!id || !spec || typeof spec.match !== "function") {
+        throw new KernelError(ERR.VALIDATION, "Invalid site adapter registration");
+      }
+      adapters.set(id, {
+        id,
+        label: spec.label || id,
+        priority: Number(spec.priority) || 50,
+        match: spec.match,
+        capabilities: Array.isArray(spec.capabilities) ? [...spec.capabilities] : ["read"],
+      });
+    }
+
+    function listAdapters() {
+      return [...adapters.values()]
+        .sort((a, b) => b.priority - a.priority)
+        .map((a) => ({ id: a.id, label: a.label, priority: a.priority, capabilities: a.capabilities }));
+    }
+
+    function classifySite(rawUrl) {
+      const info = policy.classifyUrl(rawUrl);
+      if (info.category === "restricted" || !info.valid) {
+        return { siteType: "restricted", adapterId: null, info };
+      }
+      const ordered = [...adapters.values()].sort((a, b) => b.priority - a.priority);
+      for (const ad of ordered) {
+        try {
+          if (ad.match(info)) return { siteType: ad.id, adapterId: ad.id, info };
+        } catch (_) {}
+      }
+      return { siteType: "generic", adapterId: "generic", info };
+    }
+
+    // Built-in Site Adapters (future upgrades can register dedicated domain adapters without editing core)
+    registerAdapter("youtube", {
+      label: "YouTube",
+      priority: 100,
+      capabilities: ["transcript", "video-ai", "lyrics", "sponsorblock", "speed-hud", "overlay"],
+      match: (info) => /(^|\.)youtube\.com$/i.test(info.host) || info.host === "youtu.be",
+    });
+    registerAdapter("github", {
+      label: "GitHub",
+      priority: 80,
+      capabilities: ["page-read", "code-context"],
+      match: (info) => /(^|\.)github\.com$/i.test(info.host),
+    });
+    registerAdapter("docs", {
+      label: "Docs & Knowledge",
+      priority: 70,
+      capabilities: ["page-read", "article-summary"],
+      match: (info) =>
+        /(^|\.)(docs\.google\.com|notion\.so|developer\.mozilla\.org|wikipedia\.org|medium\.com|substack\.com)$/i.test(
+          info.host
+        ),
+    });
+    registerAdapter("media", {
+      label: "Streaming Media",
+      priority: 65,
+      capabilities: ["media-control", "page-read"],
+      match: (info) =>
+        /(^|\.)(vimeo\.com|twitch\.tv|netflix\.com|spotify\.com|soundcloud\.com|coursera\.org|udemy\.com)$/i.test(
+          info.host
+        ),
+    });
+    registerAdapter("generic", {
+      label: "Universal Web",
+      priority: 1,
+      capabilities: ["page-read"],
+      match: (info) => info.category === "web" || info.category === "local",
+    });
+
+    // ---- Session Persistence (survives MV3 Service Worker restart) ----
+    function schedulePersist() {
+      if (persistTimer) return;
+      persistTimer = setTimeout(async () => {
+        persistTimer = null;
+        try {
+          const arr = [...tabs.values()].slice(-CONSTANTS.MAX_TABS_TRACKED);
+          await storage.set({ [SESSION_TABS_KEY]: { activeTabId, activeWindowId, tabs: arr, savedAt: Date.now() } }, "session");
+        } catch (_) {}
+      }, 350);
+    }
+
+    async function restoreFromSession() {
+      try {
+        const snap = await storage.getOne(SESSION_TABS_KEY, null, "session");
+        if (snap && Array.isArray(snap.tabs)) {
+          for (const rec of snap.tabs) {
+            if (rec && typeof rec.tabId === "number") tabs.set(rec.tabId, rec);
+          }
+          if (typeof snap.activeTabId === "number") activeTabId = snap.activeTabId;
+          if (typeof snap.activeWindowId === "number") activeWindowId = snap.activeWindowId;
+        }
+      } catch (_) {}
+    }
+
+    // ---- Tab Record Upsert & Queries ----
+    function upsertTab(tabId, patch, source = "passive") {
+      if (typeof tabId !== "number" || tabId < 0) return null;
+      const now = Date.now();
+      const prev = tabs.get(tabId) || {
+        tabId,
+        windowId: null,
+        url: "",
+        origin: "",
+        host: "",
+        title: "",
+        siteType: "generic",
+        adapterId: null,
+        active: false,
+        audible: false,
+        pinned: false,
+        muted: false,
+        status: "complete",
+        hasContentScript: false,
+        context: {},
+        source,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const url = patch.url !== undefined ? String(patch.url || "") : prev.url;
+      const cls = url ? classifySite(url) : { siteType: prev.siteType, adapterId: prev.adapterId, info: { origin: prev.origin, host: prev.host } };
+      const next = {
+        ...prev,
+        windowId: patch.windowId !== undefined ? patch.windowId : prev.windowId,
+        url,
+        origin: cls.info.origin || prev.origin,
+        host: cls.info.host || prev.host,
+        title: patch.title !== undefined ? String(patch.title || "").slice(0, 300) : prev.title,
+        siteType: patch.siteType || cls.siteType,
+        adapterId: cls.adapterId,
+        active: patch.active !== undefined ? !!patch.active : prev.active,
+        audible: patch.audible !== undefined ? !!patch.audible : prev.audible,
+        pinned: patch.pinned !== undefined ? !!patch.pinned : prev.pinned,
+        muted: patch.muted !== undefined ? !!patch.muted : prev.muted,
+        status: patch.status !== undefined ? String(patch.status) : prev.status,
+        hasContentScript: patch.hasContentScript !== undefined ? !!patch.hasContentScript : prev.hasContentScript,
+        context: patch.context ? { ...prev.context, ...patch.context } : prev.context,
+        source: source === "chrome" ? "chrome" : prev.source || source,
+        updatedAt: now,
+      };
+      tabs.set(tabId, next);
+      if (tabs.size > CONSTANTS.MAX_TABS_TRACKED) {
+        const oldestKey = tabs.keys().next().value;
+        if (oldestKey !== tabId) tabs.delete(oldestKey);
+      }
+      if (next.active) {
+        activeTabId = tabId;
+        if (next.windowId != null) activeWindowId = next.windowId;
+      }
+      schedulePersist();
+      kernel.bus.emit("tabs.updated", { tabId, tab: summarizeTab(next) });
+      return next;
+    }
+
+    function removeTab(tabId) {
+      if (!tabs.has(tabId)) return;
+      tabs.delete(tabId);
+      if (activeTabId === tabId) activeTabId = null;
+      schedulePersist();
+      kernel.bus.emit("tabs.removed", { tabId });
+    }
+
+    function summarizeTab(rec) {
+      const verdict = policy.evaluateUrl(rec.url, "page:script");
+      return {
+        tabId: rec.tabId,
+        windowId: rec.windowId,
+        url: rec.url,
+        host: rec.host,
+        title: rec.title,
+        siteType: rec.siteType,
+        adapterId: rec.adapterId,
+        active: rec.active,
+        audible: rec.audible,
+        pinned: rec.pinned,
+        muted: rec.muted,
+        status: rec.status,
+        hasContentScript: rec.hasContentScript,
+        policyAccess: verdict.access,
+        contextKeys: Object.keys(rec.context || {}),
+        updatedAt: rec.updatedAt,
+      };
+    }
+
+    // ---- Active Chrome Tabs Sync (auto-activates when `tabs` permission is granted) ----
+    async function syncFromChromeTabs() {
+      const perms = await policy.getPermissions();
+      if (!perms.capabilities.tabs || !hasChromeTabsApi()) return false;
+      try {
+        const list = await chrome.tabs.query({});
+        const liveIds = new Set();
+        for (const t of list || []) {
+          if (typeof t.id !== "number") continue;
+          liveIds.add(t.id);
+          upsertTab(
+            t.id,
+            {
+              windowId: t.windowId,
+              url: t.url || t.pendingUrl || "",
+              title: t.title || "",
+              active: !!t.active,
+              audible: !!t.audible,
+              pinned: !!t.pinned,
+              muted: !!(t.mutedInfo && t.mutedInfo.muted),
+              status: t.status || "complete",
+            },
+            "chrome"
+          );
+        }
+        // Drop closed tabs that are no longer open in Chrome
+        for (const id of [...tabs.keys()]) {
+          if (!liveIds.has(id)) tabs.delete(id);
+        }
+        schedulePersist();
+        return true;
+      } catch (e) {
+        kernel.logger.warn("tabs", "chrome.tabs.query failed", e);
+        return false;
+      }
+    }
+
+    function hookChromeTabListeners() {
+      if (chromeListenersHooked || !hasChromeTabsApi()) return false;
+      chromeListenersHooked = true;
+      chrome.tabs.onCreated.addListener((t) => {
+        if (t && typeof t.id === "number") {
+          upsertTab(
+            t.id,
+            {
+              windowId: t.windowId,
+              url: t.url || t.pendingUrl || "",
+              title: t.title || "",
+              active: !!t.active,
+              pinned: !!t.pinned,
+              status: t.status || "loading",
+            },
+            "chrome"
+          );
+        }
+      });
+      chrome.tabs.onUpdated.addListener((tabId, changeInfo, t) => {
+        if (typeof tabId !== "number") return;
+        const patch = {};
+        if (changeInfo.url !== undefined) patch.url = changeInfo.url;
+        else if (t && t.url) patch.url = t.url;
+        if (changeInfo.title !== undefined) patch.title = changeInfo.title;
+        else if (t && t.title) patch.title = t.title;
+        if (changeInfo.audible !== undefined) patch.audible = changeInfo.audible;
+        if (changeInfo.pinned !== undefined) patch.pinned = changeInfo.pinned;
+        if (changeInfo.mutedInfo !== undefined) patch.muted = !!changeInfo.mutedInfo.muted;
+        if (changeInfo.status !== undefined) patch.status = changeInfo.status;
+        if (t && t.windowId != null) patch.windowId = t.windowId;
+        if (t && t.active !== undefined) patch.active = !!t.active;
+        upsertTab(tabId, patch, "chrome");
+      });
+      chrome.tabs.onRemoved.addListener((tabId) => removeTab(tabId));
+      chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+        for (const rec of tabs.values()) {
+          if (rec.windowId === windowId && rec.active && rec.tabId !== tabId) rec.active = false;
+        }
+        activeTabId = tabId;
+        activeWindowId = windowId;
+        const existing = tabs.get(tabId);
+        if (existing) {
+          existing.active = true;
+          existing.windowId = windowId;
+          existing.updatedAt = Date.now();
+          schedulePersist();
+        }
+        kernel.bus.emit("tabs.activated", { tabId, windowId });
+      });
+      if (chrome.tabs.onReplaced && typeof chrome.tabs.onReplaced.addListener === "function") {
+        chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
+          const old = tabs.get(removedTabId);
+          removeTab(removedTabId);
+          if (old) upsertTab(addedTabId, old, "chrome");
+        });
+      }
+      return true;
+    }
+
+    async function refreshActiveMode() {
+      const perms = await policy.getPermissions();
+      if (perms.capabilities.tabs && hasChromeTabsApi()) {
+        hookChromeTabListeners();
+        await syncFromChromeTabs();
+        return true;
+      }
+      return false;
+    }
+
+    // ---- Passive Content Registration & Cross-Tab Context ----
+    function registerContentTab(sender, payload = {}) {
+      const tabId = sender && sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : 0;
+      const url = payload.url || (sender && sender.tab && sender.tab.url) || (sender && sender.url) || "";
+      return upsertTab(
+        tabId,
+        {
+          windowId: sender && sender.tab ? sender.tab.windowId : null,
+          url,
+          title: payload.title,
+          siteType: payload.siteType,
+          hasContentScript: true,
+          context: payload.context && typeof payload.context === "object" ? payload.context : undefined,
+        },
+        "passive"
+      );
+    }
+
+    async function listTabs({ siteType, activeOnly = false, includeRestricted = true, refresh = false } = {}) {
+      if (refresh) await syncFromChromeTabs();
+      let arr = [...tabs.values()];
+      if (siteType) arr = arr.filter((r) => r.siteType === siteType);
+      if (activeOnly) arr = arr.filter((r) => r.active || r.tabId === activeTabId);
+      if (!includeRestricted) arr = arr.filter((r) => r.siteType !== "restricted");
+      arr.sort((a, b) => Number(b.active) - Number(a.active) || b.updatedAt - a.updatedAt);
+      return arr.map(summarizeTab);
+    }
+
+    function getTab(tabId) {
+      const rec = tabs.get(tabId);
+      return rec ? { ...summarizeTab(rec), context: { ...rec.context } } : null;
+    }
+
+    function getCrossTabContext({ tabIds, siteType, maxTabs = 12 } = {}) {
+      let arr = [...tabs.values()].filter((r) => r.siteType !== "restricted");
+      if (Array.isArray(tabIds) && tabIds.length) {
+        const set = new Set(tabIds);
+        arr = arr.filter((r) => set.has(r.tabId));
+      }
+      if (siteType) arr = arr.filter((r) => r.siteType === siteType);
+      arr.sort((a, b) => Number(b.active) - Number(a.active) || b.updatedAt - a.updatedAt);
+      return arr.slice(0, Math.max(1, Math.min(30, Number(maxTabs) || 12))).map((r) => ({
+        tabId: r.tabId,
+        url: r.url,
+        host: r.host,
+        title: r.title,
+        siteType: r.siteType,
+        active: r.active,
+        audible: r.audible,
+        context: r.context || {},
+      }));
+    }
+
+    // ---- Tab Messaging & Broadcast ----
+    async function sendToTab(tabId, message) {
+      if (tabId == null || !chrome || !chrome.tabs || typeof chrome.tabs.sendMessage !== "function") {
+        return { ok: false, error: "tabs.sendMessage unavailable" };
+      }
+      try {
+        const reply = await chrome.tabs.sendMessage(tabId, message);
+        return { ok: true, reply };
+      } catch (e) {
+        return { ok: false, error: String(e && e.message ? e.message : e) };
+      }
+    }
+
+    async function broadcast(message, { siteType, excludeTabId = null, onlyWithContentScript = false } = {}) {
+      const targets = [...tabs.values()].filter((r) => {
+        if (excludeTabId !== null && r.tabId === excludeTabId) return false;
+        if (r.siteType === "restricted") return false;
+        if (siteType && r.siteType !== siteType) return false;
+        if (onlyWithContentScript && !r.hasContentScript) return false;
+        return policy.evaluateUrl(r.url, "site:read").allowed;
+      });
+      const results = await Promise.all(
+        targets.map(async (r) => ({ tabId: r.tabId, ...(await sendToTab(r.tabId, message)) }))
+      );
+      return {
+        targeted: targets.length,
+        delivered: results.filter((x) => x.ok).length,
+        results,
+      };
+    }
+
+    // ---- Policy-Guarded Browser Tab Controls (Foundation for Browser-Wide Controller) ----
+    async function controlTab(action, params = {}) {
+      const check = await policy.hasPermissions(["tabs"]);
+      if (!check.ok || !hasChromeTabsApi()) {
+        throw new KernelError(ERR.PERMISSION_MISSING, "Tablarni boshqarish uchun 'tabs' ruxsati kerak.", {
+          missingPermissions: ["tabs"],
+        });
+      }
+      const tabId = params.tabId != null ? Number(params.tabId) : activeTabId;
+      const targetRec = tabId != null ? tabs.get(tabId) : null;
+      if (targetRec && targetRec.url) {
+        const verdict = policy.evaluateUrl(targetRec.url, "tab:control");
+        if (!verdict.allowed) {
+          throw new KernelError(ERR.POLICY_DENIED, `Bu sahifada tab boshqaruvi cheklangan (${verdict.reason}).`, {
+            reason: verdict.reason,
+            host: targetRec.host,
+          });
+        }
+      }
+
+      switch (action) {
+        case "focus": {
+          if (tabId == null) throw new KernelError(ERR.VALIDATION, "tabId kerak.");
+          const updated = await chrome.tabs.update(tabId, { active: true });
+          if (updated && updated.windowId != null && chrome.windows && typeof chrome.windows.update === "function") {
+            await chrome.windows.update(updated.windowId, { focused: true }).catch(() => {});
+          }
+          return { action, tabId, ok: true };
+        }
+        case "mute":
+        case "unmute": {
+          if (tabId == null) throw new KernelError(ERR.VALIDATION, "tabId kerak.");
+          await chrome.tabs.update(tabId, { muted: action === "mute" });
+          return { action, tabId, muted: action === "mute" };
+        }
+        case "pin":
+        case "unpin": {
+          if (tabId == null) throw new KernelError(ERR.VALIDATION, "tabId kerak.");
+          await chrome.tabs.update(tabId, { pinned: action === "pin" });
+          return { action, tabId, pinned: action === "pin" };
+        }
+        case "reload": {
+          if (tabId == null) throw new KernelError(ERR.VALIDATION, "tabId kerak.");
+          await chrome.tabs.reload(tabId, { bypassCache: !!params.bypassCache });
+          return { action, tabId, reloaded: true };
+        }
+        case "close": {
+          if (tabId == null) throw new KernelError(ERR.VALIDATION, "tabId kerak.");
+          await chrome.tabs.remove(tabId);
+          return { action, tabId, closed: true };
+        }
+        case "open": {
+          const url = String(params.url || "").trim();
+          const info = policy.classifyUrl(url);
+          if (!info.valid || info.category === "restricted") {
+            throw new KernelError(ERR.POLICY_DENIED, "Faqat xavfsiz http/https manzil ochish mumkin.");
+          }
+          const created = await chrome.tabs.create({ url: info.url, active: params.active !== false });
+          return { action, tabId: created && created.id, url: info.url };
+        }
+        default:
+          throw new KernelError(ERR.VALIDATION, `Noma'lum tab amali: ${action}`);
+      }
+    }
+
+    // ---- Policy-Guarded Cross-Site Adapter Script Execution ----
+    async function executeAdapterFiles(tabId, files = []) {
+      if (typeof tabId !== "number" || !Array.isArray(files) || !files.length) {
+        throw new KernelError(ERR.VALIDATION, "tabId va files[] kerak.");
+      }
+      // Prevent arbitrary external script paths; only relative extension scripts allowed
+      const safeFiles = files.filter((f) => typeof f === "string" && /^[a-zA-Z0-9_./-]+\.js$/.test(f) && !f.includes(".."));
+      if (safeFiles.length !== files.length) {
+        throw new KernelError(ERR.VALIDATION, "Noto'g'ri skript fayl yo'li.");
+      }
+      const rec = tabs.get(tabId);
+      const url = (rec && rec.url) || "";
+      if (url) {
+        const verdict = policy.evaluateUrl(url, "page:script");
+        if (!verdict.allowed) {
+          throw new KernelError(ERR.POLICY_DENIED, `Sahifaga skript kiritish cheklangan (${verdict.reason}).`, {
+            reason: verdict.reason,
+          });
+        }
+      }
+      const permCheck = await policy.hasPermissions(["scripting"], url ? [policy.classifyUrl(url).origin + "/*"] : []);
+      if (!permCheck.ok || !hasChromeScriptingApi()) {
+        throw new KernelError(ERR.PERMISSION_MISSING, "Skript ishga tushirish uchun ruxsat kerak.", permCheck);
+      }
+      const res = await chrome.scripting.executeScript({ target: { tabId }, files: safeFiles });
+      upsertTab(tabId, { hasContentScript: true }, "chrome");
+      return { tabId, files: safeFiles, frames: Array.isArray(res) ? res.length : 0 };
+    }
+
+    async function pruneStale() {
+      const perms = await policy.getPermissions();
+      if (perms.capabilities.tabs && hasChromeTabsApi()) {
+        await syncFromChromeTabs();
+        return 0;
+      }
+      const cutoff = Date.now() - CONSTANTS.TAB_STALE_MS;
+      let removed = 0;
+      for (const [id, rec] of tabs.entries()) {
+        if (rec.source === "passive" && rec.updatedAt < cutoff) {
+          tabs.delete(id);
+          removed++;
+        }
+      }
+      if (removed) schedulePersist();
+      return removed;
+    }
+
+    return {
+      registerAdapter,
+      listAdapters,
+      classifySite,
+      upsertTab,
+      removeTab,
+      registerContentTab,
+      hookChromeTabListeners,
+      refreshActiveMode,
+      syncFromChromeTabs,
+      listTabs,
+      getTab,
+      getCrossTabContext,
+      sendToTab,
+      broadcast,
+      controlTab,
+      executeAdapterFiles,
+      pruneStale,
+      async init() {
+        await restoreFromSession();
+        await refreshActiveMode();
+      },
+      async health() {
+        const perms = await policy.getPermissions();
+        return {
+          ok: true,
+          mode: perms.capabilities.tabs && chromeListenersHooked ? "active-browser-wide" : "passive-tab-registry",
+          trackedTabs: tabs.size,
+          activeTabId,
+          adapters: adapters.size,
+        };
+      },
+    };
+  }
+
+  const tabs = createTabSupervisor();
+  kernel.registerService("tabs", tabs);
+  BG.tabs = tabs;
+  BG.createTabSupervisor = createTabSupervisor;
+})();
+
+
+// YT Assistant Backend Kernel — 05-http.js
+// Resilient HTTP Transport: Abort/Timeout/Idle Watchdog, Null-Body Safe SSE Parser, In-Flight Deduplication, Circuit Breaker.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { CONSTANTS, ERR, KernelError, kernel } = BG;
+
+  function originKey(url) {
+    try {
+      return new URL(String(url)).origin;
+    } catch (_) {
+      return "unknown";
+    }
+  }
+
+  function createHttpTransport() {
+    const inflight = new Map(); // dedupeKey -> Promise
+    const circuits = new Map(); // origin -> { failures, openUntil, halfOpenProbe }
+
+    const CB_THRESHOLD = 5;
+    const CB_OPEN_MS = 30000;
+
+    function getCircuit(origin) {
+      let c = circuits.get(origin);
+      if (!c) {
+        c = { failures: 0, openUntil: 0, halfOpenProbe: false };
+        circuits.set(origin, c);
+      }
+      return c;
+    }
+
+    function checkCircuit(url, useCircuit = true) {
+      if (!useCircuit) return null;
+      const orig = originKey(url);
+      const c = getCircuit(orig);
+      const now = Date.now();
+      if (c.openUntil > now) {
+        throw new KernelError(ERR.CIRCUIT_OPEN, `Server vaqtincha bloklangan (${orig}), qayta urinish birozdan keyin.`, {
+          origin: orig,
+          retryAfterMs: c.openUntil - now,
+        }, true);
+      }
+      if (c.openUntil > 0 && c.openUntil <= now) {
+        c.halfOpenProbe = true;
+      }
+      return orig;
+    }
+
+    function recordSuccess(orig) {
+      if (!orig) return;
+      const c = getCircuit(orig);
+      c.failures = 0;
+      c.openUntil = 0;
+      c.halfOpenProbe = false;
+    }
+
+    function recordInfraFailure(orig) {
+      if (!orig) return;
+      const c = getCircuit(orig);
+      c.failures += 1;
+      if (c.halfOpenProbe || c.failures >= CB_THRESHOLD) {
+        c.openUntil = Date.now() + CB_OPEN_MS;
+        c.halfOpenProbe = false;
+        kernel.logger.warn("http", `Circuit breaker opened for ${orig}`, { failures: c.failures, openMs: CB_OPEN_MS });
+      }
+    }
+
+    function resetCircuits() {
+      circuits.clear();
+    }
+
+    // Deduplicates concurrent identical read-only network calls (SponsorBlock, LRCLIB, Updater)
+    function dedupe(key, fn) {
+      if (!key) return fn();
+      if (inflight.has(key)) return inflight.get(key);
+      const p = Promise.resolve()
+        .then(fn)
+        .finally(() => {
+          if (inflight.get(key) === p) inflight.delete(key);
+        });
+      inflight.set(key, p);
+      return p;
+    }
+
+    // Fetch with timeout, external AbortSignal chaining, and optional circuit breaker
+    async function request(url, init = {}, opts = {}) {
+      const timeoutMs = Number(opts.timeoutMs) || CONSTANTS.TIMEOUT_MS;
+      const useCircuit = opts.circuitBreaker !== false;
+      const orig = checkCircuit(url, useCircuit);
+
+      const ctrl = new AbortController();
+      let timedOut = false;
+      let timer = setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+      }, timeoutMs);
+
+      const onExtAbort = () => ctrl.abort();
+      if (opts.signal) {
+        if (opts.signal.aborted) {
+          clearTimeout(timer);
+          const e = new Error("Aborted");
+          e.name = "AbortError";
+          e.externalAbort = true;
+          throw e;
+        }
+        opts.signal.addEventListener("abort", onExtAbort, { once: true });
+      }
+
+      const resetTimer = (ms) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          timedOut = true;
+          ctrl.abort();
+        }, ms);
+      };
+
+      const cleanup = () => {
+        clearTimeout(timer);
+        if (opts.signal) opts.signal.removeEventListener("abort", onExtAbort);
+      };
+
+      try {
+        const res = await fetch(url, { ...init, signal: ctrl.signal });
+        if (res.status >= 500 && res.status !== 503) {
+          recordInfraFailure(orig);
+        } else {
+          recordSuccess(orig);
+        }
+        return {
+          res,
+          resetTimer,
+          cleanup,
+          wasTimedOut: () => timedOut,
+          isExtAborted: () => !!(opts.signal && opts.signal.aborted),
+        };
+      } catch (e) {
+        cleanup();
+        const extAborted = !!(opts.signal && opts.signal.aborted);
+        if (!extAborted) recordInfraFailure(orig);
+        if (e && typeof e === "object") {
+          e.timedOut = timedOut;
+          e.externalAbort = extAborted;
+        }
+        throw e;
+      }
+    }
+
+    // Null-body safe SSE stream reader (fixes res.body.getReader() null crash in MV3 proxies & Userscript gmFetch!)
+    // mode: "event" (double-newline event blocks, e.g. Gemini) | "line" (line-by-line data:, e.g. OpenAI)
+    async function readSse(res, { mode = "event", idleMs = CONSTANTS.IDLE_MS, resetTimer, onEvent }) {
+      const extractDataLines = (evt) =>
+        evt
+          .split(/\r?\n/)
+          .filter((l) => l.startsWith("data:"))
+          .map((l) => l.slice(5).replace(/^ /, ""));
+
+      const feedTextBlock = (text) => {
+        if (mode === "line") {
+          for (const l of String(text || "").split(/\r?\n/)) {
+            if (l.startsWith("data:")) onEvent([l.slice(5).replace(/^ /, "")]);
+          }
+          return;
+        }
+        let buf = String(text || "");
+        let m;
+        while ((m = /\r?\n\r?\n/.exec(buf))) {
+          const evt = buf.slice(0, m.index);
+          buf = buf.slice(m.index + m[0].length);
+          const dl = extractDataLines(evt);
+          if (dl.length) onEvent(dl);
+        }
+        if (buf.trim()) {
+          const dl = extractDataLines(buf);
+          if (dl.length) onEvent(dl);
+        }
+      };
+
+      // Graceful fallback when body stream is null (proxy/gmFetch buffered response)
+      if (!res.body || typeof res.body.getReader !== "function") {
+        const raw = await res.text().catch(() => "");
+        if (!raw) return { streamed: false, raw: "" };
+        if (raw.includes("data:")) {
+          feedTextBlock(raw);
+          return { streamed: true, raw };
+        }
+        return { streamed: false, raw };
+      }
+
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (typeof resetTimer === "function") resetTimer(idleMs);
+          buf += dec.decode(value, { stream: true });
+          if (mode === "line") {
+            const lines = buf.split(/\r?\n/);
+            buf = lines.pop() || "";
+            for (const l of lines) {
+              if (l.startsWith("data:")) onEvent([l.slice(5).replace(/^ /, "")]);
+            }
+          } else {
+            let m;
+            while ((m = /\r?\n\r?\n/.exec(buf))) {
+              const evt = buf.slice(0, m.index);
+              buf = buf.slice(m.index + m[0].length);
+              const dl = extractDataLines(evt);
+              if (dl.length) onEvent(dl);
+            }
+          }
+        }
+        buf += dec.decode();
+        if (buf.trim()) {
+          if (mode === "line") {
+            for (const l of buf.split(/\r?\n/)) {
+              if (l.startsWith("data:")) onEvent([l.slice(5).replace(/^ /, "")]);
+            }
+          } else {
+            const dl = extractDataLines(buf);
+            if (dl.length) onEvent(dl);
+          }
+        }
+        return { streamed: true, raw: "" };
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch (_) {}
+      }
+    }
+
+    return {
+      request,
+      readSse,
+      dedupe,
+      resetCircuits,
+      getCircuitSnapshot() {
+        const out = {};
+        const now = Date.now();
+        for (const [k, c] of circuits.entries()) {
+          out[k] = {
+            state: c.openUntil > now ? "open" : c.halfOpenProbe ? "half-open" : "closed",
+            failures: c.failures,
+            retryAfterMs: c.openUntil > now ? c.openUntil - now : 0,
           };
         }
-      } else if (r.status === 404) {
-        saw404 = true;
-      }
-    } catch (_) { /* pastda xato qaytaramiz */ }
+        return out;
+      },
+      async health() {
+        const snap = this.getCircuitSnapshot();
+        const openCount = Object.values(snap).filter((x) => x.state === "open").length;
+        return {
+          ok: true,
+          inflightDeduped: inflight.size,
+          openCircuits: openCount,
+          circuits: snap,
+        };
+      },
+    };
   }
 
-  if (!remote) {
-    return { ok: false, current, error: saw404 ? "repo_private" : "network", pageUrl: UPDATE_PAGE_URL };
+  const http = createHttpTransport();
+  kernel.registerService("http", http);
+  BG.http = http;
+  BG.createHttpTransport = createHttpTransport;
+})();
+
+
+// YT Assistant Backend Kernel — 06-providers.js
+// Pluggable Multi-Provider AI Gateway v2.1:
+// - Multi-bucket Free-Tier fallback pool + automatic account model discovery spillover
+// - Free-Tier Google Search 429 auto-strip (never blacklists working models!)
+// - TPM / context-too-large detection + automatic adaptive prompt shrinking & retry
+// - Thinking-budget MAX_TOKENS empty-reply recovery
+// - Signal-aware concurrency queue + abortable cooldown waits + atomic usage telemetry
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const {
+    CONSTANTS,
+    ERR,
+    KernelError,
+    kernel,
+    storage,
+    scheduler,
+    http,
+    isLocalUrl,
+    isValidYtUrl,
+    todayKey,
+    abortableSleep,
+  } = BG;
+
+  // ---- Smart Quota & Error Classification ----
+  function parseQuota(data) {
+    const details = (data && data.error && data.error.details) || [];
+    const msg = String((data && data.error && data.error.message) || "");
+    let retry = 0;
+    let day = false;
+    let tpm = /tokens?\s*per\s*minute|input\s*token|token\s*count\s*exceeds|context\s*length|payload\s*too\s*large/i.test(msg);
+    let searchQuota = /grounding|google[_\s-]?search|search\s*request/i.test(msg);
+    let zero = /limit:\s*0\b/.test(msg);
+
+    for (const d of details) {
+      const type = d["@type"] || "";
+      if (/RetryInfo/.test(type) && d.retryDelay) retry = Math.ceil(parseFloat(d.retryDelay)) || 0;
+      if (/QuotaFailure/.test(type)) {
+        for (const v of d.violations || []) {
+          const qid = String(v.quotaId || "") + " " + String(v.quotaMetric || "");
+          if (/PerDay/i.test(qid)) day = true;
+          if (/Token/i.test(qid) && /PerMinute|Input/i.test(qid)) tpm = true;
+          if (/Search|Ground/i.test(qid)) searchQuota = true;
+          if (String(v.quotaValue) === "0") zero = true;
+        }
+      }
+    }
+    const kind = searchQuota ? "search" : tpm && !day && !zero ? "tpm" : zero ? "zero" : day ? "day" : "minute";
+    return { kind, retry, tpm, searchQuota, zero, day };
   }
-  const info = {
-    ok: true,
-    current,
-    latest: remote.version,
-    hasUpdate: compareVersions(remote.version, current) > 0,
-    notes: remote.notes,
-    userscriptUrl: remote.userscriptUrl,
-    zipUrl: remote.zipUrl,
-    pageUrl: remote.pageUrl,
-    checkedAt: Date.now(),
+
+  function httpError(res, data, model) {
+    const msg = String((data && data.error && data.error.message) || "");
+    const busy = res.status === 503 || (data && data.error && data.error.status === "UNAVAILABLE");
+    const tooLarge =
+      res.status === 413 ||
+      /token count exceeds|exceeds the maximum|context length|request payload size exceeds|too many tokens/i.test(msg);
+    if (res.status === 429) {
+      const q = parseQuota(data);
+      return {
+        error: `Limit (${model}): ${msg}`.trim(),
+        quota: true,
+        quotaKind: q.kind,
+        retryAfter: q.retry,
+        tpm: q.tpm,
+        searchQuota: q.searchQuota,
+      };
+    }
+    if (tooLarge) {
+      return {
+        error: msg || `Kontekst juda katta (${model})`,
+        quota: false,
+        tpm: true,
+        tooLarge: true,
+      };
+    }
+    return { error: msg || `API xatosi (${res.status})`, busy };
+  }
+
+  const partTexts = (cand) =>
+    ((cand && cand.content && cand.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || "");
+
+  function sourcesOf(cand) {
+    return ((cand && cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [])
+      .map((c) => c.web)
+      .filter((w) => w && w.uri)
+      .map((w) => ({ title: w.title || "", uri: w.uri }))
+      .filter((s, i, a) => a.findIndex((x) => x.uri === s.uri) === i)
+      .slice(0, 5);
+  }
+
+  function isLiteOrSmallModel(model) {
+    return /(flash-lite|^gemma\b|[-_]mini\b|[-_]8b\b|[-_]nano\b)/i.test(String(model || ""));
+  }
+
+  function buildThinkingConfig(model, think) {
+    if (think === null || think === undefined || think === "off") return null;
+    // Gemma models do not support Gemini thinkingConfig
+    if (/^gemma/i.test(model)) return null;
+    // Cap thinking on flash-lite models so they stay fast and don't starve output budget
+    const effThink = isLiteOrSmallModel(model) && (think === "high" || think === "medium") ? "low" : think;
+    if (/^gemini-(3|4)/i.test(model)) {
+      return { thinkingLevel: effThink || "low" };
+    }
+    if (/^gemini-2\.5/i.test(model)) {
+      const isPro = /pro/i.test(model);
+      const map = { minimal: isPro ? 1024 : 0, low: 1024, medium: 3072, high: 6144 };
+      const budget = map[effThink] !== undefined ? map[effThink] : -1;
+      return { thinkingBudget: budget };
+    }
+    return null;
+  }
+
+  // ---- Adaptive Prompt Compaction for TPM / Context-Size Recovery ----
+  function shrinkTextKeepEnds(text, targetChars) {
+    const s = String(text || "");
+    if (s.length <= targetChars) return s;
+    const headLen = Math.floor(targetChars * 0.58);
+    const tailLen = Math.max(0, targetChars - headLen - 40);
+    return (
+      s.slice(0, headLen) +
+      "\n\n[... qisqartirildi (TPM/kontekst limiti) ...]\n\n" +
+      (tailLen > 0 ? s.slice(s.length - tailLen) : "")
+    );
+  }
+
+  function compactMessages(messages, maxTurns = 4, maxMsgChars = 1200) {
+    if (!Array.isArray(messages) || !messages.length) return [];
+    const sliced = messages.slice(-Math.max(1, maxTurns));
+    while (sliced.length > 1 && sliced[0].role === "assistant") sliced.shift();
+    return sliced.map((m, idx) => {
+      const isLast = idx === sliced.length - 1;
+      const lim = isLast ? maxMsgChars * 2 : maxMsgChars;
+      const content = String(m.content || "");
+      return {
+        role: m.role,
+        content: content.length > lim ? content.slice(0, lim) + "…" : content,
+      };
+    });
+  }
+
+  function compactPayloadForTpm(system, messages, level = 1) {
+    const sysCap = level === 1 ? 32000 : 12000;
+    const turnCap = level === 1 ? 4 : 2;
+    const msgCap = level === 1 ? 1400 : 800;
+    return {
+      system: shrinkTextKeepEnds(system, sysCap),
+      messages: compactMessages(messages, turnCap, msgCap),
+    };
+  }
+
+  function rankGeminiModel(name) {
+    const n = String(name || "").toLowerCase();
+    if (/^gemini-3\.8-flash$/.test(n)) return 10;
+    if (/^gemini-3\.6-flash$/.test(n)) return 15;
+    if (/^gemini-3\.5-flash-lite$/.test(n)) return 20;
+    if (/^gemini-3\.1-flash-lite$/.test(n)) return 25;
+    if (/^gemini-2\.5-flash$/.test(n)) return 30;
+    if (/^gemini-2\.5-flash-lite$/.test(n)) return 35;
+    if (/^gemini-4/.test(n)) return 12;
+    if (/^gemini-3.*flash/.test(n)) return 22;
+    if (/^gemini-3/.test(n)) return 28;
+    if (/^gemini-2\.5/.test(n)) return 38;
+    if (/^gemini-2/.test(n)) return 45;
+    if (/^gemma-3/.test(n)) return 60;
+    if (/^gemma/.test(n)) return 70;
+    return 90;
+  }
+
+  // ---- Built-in Provider #1: Google Gemini ----
+  const geminiProvider = {
+    id: "gemini",
+    label: "Google Gemini",
+    supportsStreaming: true,
+    supportsVision: true,
+    supportsVideoUri: true,
+    supportsSearch: true,
+
+    async invoke({ model, conn, system, messages, search, maxOut, think, frames, videoUri }, ctx = {}) {
+      const stream = typeof ctx.onDelta === "function";
+      let emitted = false;
+      let handle = null;
+      try {
+        const thinkingConfig = buildThinkingConfig(model, think);
+        const imgList = Array.isArray(frames)
+          ? frames.filter((f) => f && f.data)
+          : frames && frames.data
+          ? [frames]
+          : [];
+        const safeVideoUri = isValidYtUrl(videoUri) ? videoUri : "";
+        let lastUserIdx = -1;
+        for (let i = messages.length - 1; i >= 0; i--) {
+          if (messages[i].role !== "assistant") {
+            lastUserIdx = i;
+            break;
+          }
+        }
+        // Gemma models do not support systemInstruction on all endpoints; inline system prefix cleanly
+        const isGemma = /^gemma/i.test(model);
+        const effMaxOut = Math.max(1024, Number(maxOut) || 2048);
+        const contents = messages.map((x, idx) => {
+          const parts = [];
+          if (idx === lastUserIdx && safeVideoUri && !isGemma) {
+            parts.push({ fileData: { fileUri: safeVideoUri } });
+          }
+          if (idx === lastUserIdx && imgList.length && !isGemma) {
+            imgList.forEach((im) =>
+              parts.push({ inlineData: { mimeType: im.mimeType || "image/jpeg", data: im.data } })
+            );
+          }
+          const txt = isGemma && idx === 0 && system ? `${system}\n\n---\n${x.content}` : x.content;
+          parts.push({ text: txt });
+          return { role: x.role === "assistant" ? "model" : "user", parts };
+        });
+
+        const body = {
+          ...(isGemma ? {} : { systemInstruction: { parts: [{ text: system }] } }),
+          contents,
+          generationConfig: {
+            maxOutputTokens: effMaxOut,
+            ...(thinkingConfig ? { thinkingConfig } : {}),
+          },
+        };
+        if (search && !isGemma) body.tools = [{ google_search: {} }];
+
+        const url = `${conn.base}/v1beta/models/${encodeURIComponent(model)}:${
+          stream ? "streamGenerateContent?alt=sse" : "generateContent"
+        }`;
+        handle = await http.request(
+          url,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": conn.apiKey },
+            body: JSON.stringify(body),
+          },
+          {
+            timeoutMs: stream ? ctx.firstByteMs || CONSTANTS.FIRST_BYTE_MS : CONSTANTS.TIMEOUT_MS,
+            signal: ctx.signal,
+            circuitBreaker: false,
+          }
+        );
+
+        const { res, resetTimer } = handle;
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          return httpError(res, data, model);
+        }
+
+        if (!stream) {
+          const data = await res.json().catch(() => ({}));
+          const cand = data.candidates && data.candidates[0];
+          const text = partTexts(cand).join("\n").trim();
+          const finishReason = (cand && cand.finishReason) || "";
+          if (!text) {
+            return {
+              error: "Model bo'sh javob qaytardi (kontent bloklangan yoki o'ylash limiti tugagan).",
+              emptyMaxTokens: finishReason === "MAX_TOKENS",
+              finishReason,
+            };
+          }
+          const um = data.usageMetadata || null;
+          const usage = um
+            ? {
+                inTok: um.promptTokenCount || 0,
+                outTok: um.candidatesTokenCount || 0,
+                totalTok: um.totalTokenCount || (um.promptTokenCount || 0) + (um.candidatesTokenCount || 0),
+              }
+            : null;
+          return { text, sources: sourcesOf(cand), model, provider: "gemini", usage };
+        }
+
+        let text = "";
+        let grounding = null;
+        let blocked = "";
+        let finishReason = "";
+        let usage = null;
+
+        const handleChunk = (lines) => {
+          let data;
+          try {
+            data = JSON.parse(lines.join("\n"));
+          } catch (_) {
+            return;
+          }
+          if (data.error) {
+            const e = new Error(data.error.message || "Oqim xatosi");
+            e.apiErr = data;
+            throw e;
+          }
+          if (data.usageMetadata) {
+            const um = data.usageMetadata;
+            usage = {
+              inTok: um.promptTokenCount || 0,
+              outTok: um.candidatesTokenCount || 0,
+              totalTok: um.totalTokenCount || (um.promptTokenCount || 0) + (um.candidatesTokenCount || 0),
+            };
+          }
+          const c = data.candidates && data.candidates[0];
+          if (!c) {
+            if (data.promptFeedback && data.promptFeedback.blockReason) blocked = data.promptFeedback.blockReason;
+            return;
+          }
+          if (c.finishReason) finishReason = c.finishReason;
+          if (c.groundingMetadata) grounding = c.groundingMetadata;
+          const piece = partTexts(c).join("");
+          if (piece) {
+            text += piece;
+            emitted = true;
+            ctx.onDelta(piece);
+          }
+        };
+
+        const sseRes = await http.readSse(res, {
+          mode: "event",
+          idleMs: CONSTANTS.IDLE_MS,
+          resetTimer,
+          onEvent: handleChunk,
+        });
+
+        if (!sseRes.streamed && sseRes.raw) {
+          try {
+            const data = JSON.parse(sseRes.raw);
+            const items = Array.isArray(data) ? data : [data];
+            items.forEach((d) => handleChunk([JSON.stringify(d)]));
+          } catch (_) {}
+        }
+
+        if (!text.trim()) {
+          return {
+            error: "Model bo'sh javob qaytardi" + (blocked ? ` (${blocked})` : " (kontent bloklangan yoki o'ylash limiti tugagan)."),
+            emptyMaxTokens: finishReason === "MAX_TOKENS",
+            finishReason,
+          };
+        }
+        return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model, provider: "gemini", usage };
+      } catch (e) {
+        if (e && e.apiErr) {
+          return { ...httpError({ status: e.apiErr.error && e.apiErr.error.code }, e.apiErr, model), emitted };
+        }
+        if (e && e.name === "AbortError") {
+          if (e.externalAbort || (ctx.signal && ctx.signal.aborted)) {
+            return { error: "Bekor qilindi", cancelled: true };
+          }
+          return {
+            error: stream
+              ? `${model}: javob uzilib qoldi (javob kelmay qoldi).`
+              : `${model}: ${CONSTANTS.TIMEOUT_MS / 1000} soniyada javob bermadi.`,
+            timeout: true,
+            emitted,
+          };
+        }
+        throw e;
+      } finally {
+        if (handle) handle.cleanup();
+      }
+    },
   };
-  await chrome.storage.local.set({ updateInfo: info, updateCheckedAt: info.checkedAt });
-  return info;
-}
+
+  // ---- Built-in Provider #2: OpenAI-Compatible (Groq, OpenRouter, DeepSeek, Ollama, LM Studio) ----
+  const openaiCompatProvider = {
+    id: "openai-compat",
+    label: "OpenAI-Compatible",
+    supportsStreaming: true,
+    supportsVision: true,
+    supportsVideoUri: false,
+    supportsSearch: false,
+
+    async invoke({ cfg, system, messages, maxOut, frames }, ctx = {}) {
+      const stream = typeof ctx.onDelta === "function";
+      let handle = null;
+      try {
+        const sys = system.length > 100000 ? shrinkTextKeepEnds(system, 100000) : system;
+        const imgList = Array.isArray(frames)
+          ? frames.filter((f) => f && f.data)
+          : frames && frames.data
+          ? [frames]
+          : [];
+        let lastUserIdx = -1;
+        for (let i = messages.length - 1; i >= 0; i--) {
+          if (messages[i].role !== "assistant") {
+            lastUserIdx = i;
+            break;
+          }
+        }
+        const payloadMsgs = [
+          { role: "system", content: sys },
+          ...messages.map(({ role, content }, idx) => {
+            if (idx === lastUserIdx && imgList.length) {
+              return {
+                role,
+                content: [
+                  { type: "text", text: content },
+                  ...imgList.map((im) => ({
+                    type: "image_url",
+                    image_url: { url: `data:${im.mimeType || "image/jpeg"};base64,${im.data}` },
+                  })),
+                ],
+              };
+            }
+            return { role, content };
+          }),
+        ];
+        const headers = { "content-type": "application/json" };
+        if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
+
+        handle = await http.request(
+          cfg.base.replace(/\/+$/, "") + "/chat/completions",
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              model: cfg.model,
+              max_tokens: maxOut || 2048,
+              stream,
+              messages: payloadMsgs,
+            }),
+          },
+          { timeoutMs: 75000, signal: ctx.signal, circuitBreaker: false }
+        );
+
+        const { res, resetTimer } = handle;
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const msg = (data && data.error && data.error.message) || `Zaxira provayder xatosi (${res.status})`;
+          const tooLarge = res.status === 413 || /context|token|too large|length/i.test(msg);
+          return { error: msg, model: cfg.model, provider: "openai-compat", tpm: tooLarge || res.status === 429 };
+        }
+
+        const ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
+        if (!stream || !ct.includes("event-stream") || !res.body) {
+          const data = await res.json().catch(() => ({}));
+          const text = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "").trim();
+          if (!text) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat" };
+          if (stream) ctx.onDelta(text);
+          const u = data.usage || null;
+          const usage = u
+            ? {
+                inTok: u.prompt_tokens || 0,
+                outTok: u.completion_tokens || 0,
+                totalTok: u.total_tokens || (u.prompt_tokens || 0) + (u.completion_tokens || 0),
+              }
+            : null;
+          return { text, sources: [], model: cfg.model, provider: "openai-compat", usage };
+        }
+
+        let text = "";
+        let usage = null;
+        await http.readSse(res, {
+          mode: "line",
+          idleMs: CONSTANTS.IDLE_MS,
+          resetTimer,
+          onEvent(lines) {
+            const raw = (lines[0] || "").trim();
+            if (!raw || raw === "[DONE]") return;
+            let data;
+            try {
+              data = JSON.parse(raw);
+            } catch (_) {
+              return;
+            }
+            if (data.usage) {
+              const u = data.usage;
+              usage = {
+                inTok: u.prompt_tokens || 0,
+                outTok: u.completion_tokens || 0,
+                totalTok: u.total_tokens || (u.prompt_tokens || 0) + (u.completion_tokens || 0),
+              };
+            }
+            const piece =
+              (data.choices && data.choices[0] && data.choices[0].delta && data.choices[0].delta.content) || "";
+            if (piece) {
+              text += piece;
+              ctx.onDelta(piece);
+            }
+          },
+        });
+
+        if (!text.trim()) {
+          return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat" };
+        }
+        return { text: text.trim(), sources: [], model: cfg.model, provider: "openai-compat", usage };
+      } catch (e) {
+        if (e && e.name === "AbortError" && (e.externalAbort || (ctx.signal && ctx.signal.aborted))) {
+          return { error: "Bekor qilindi", cancelled: true };
+        }
+        return {
+          error:
+            e && e.name === "AbortError"
+              ? "Zaxira provayder javob bermadi."
+              : "Zaxira provayderga ulanib bo'lmadi: " + (e && e.message ? e.message : String(e)),
+          model: cfg.model,
+          provider: "openai-compat",
+        };
+      } finally {
+        if (handle) handle.cleanup();
+      }
+    },
+  };
+
+  // ---- Concurrency Queue with Signal-Aware Cancellation ----
+  function createConcurrencyLimiter(maxConcurrent = CONSTANTS.MAX_CONCURRENT_AI) {
+    let active = 0;
+    let peak = 0;
+    const queue = [];
+
+    function acquire(signal) {
+      if (signal && signal.aborted) {
+        const e = new Error("Aborted");
+        e.name = "AbortError";
+        return Promise.reject(e);
+      }
+      if (active < maxConcurrent) {
+        active++;
+        if (active > peak) peak = active;
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        const item = { resolve, reject, onAbort: null };
+        item.onAbort = () => {
+          const idx = queue.indexOf(item);
+          if (idx >= 0) queue.splice(idx, 1);
+          const e = new Error("Aborted");
+          e.name = "AbortError";
+          reject(e);
+        };
+        if (signal) signal.addEventListener("abort", item.onAbort, { once: true });
+        queue.push(item);
+      });
+    }
+
+    function release() {
+      active = Math.max(0, active - 1);
+      while (active < maxConcurrent && queue.length) {
+        const next = queue.shift();
+        active++;
+        if (active > peak) peak = active;
+        next.resolve();
+      }
+    }
+
+    async function run(fn, signal) {
+      await acquire(signal);
+      try {
+        return await fn();
+      } finally {
+        release();
+      }
+    }
+
+    return {
+      run,
+      stats: () => ({ active, queued: queue.length, peak, maxConcurrent }),
+    };
+  }
+
+  // ---- Multi-Provider AI Gateway Service ----
+  function createAiGateway() {
+    const registry = new Map();
+    let limiter = createConcurrencyLimiter(CONSTANTS.MAX_CONCURRENT_AI);
+    let searchBlockedUntil = 0; // remembers Free-Tier google_search block for 30m to avoid wasting 429s
+    let lastDiscoveryAt = 0;
+
+    function registerProvider(id, impl) {
+      if (!id || !impl || typeof impl.invoke !== "function") {
+        throw new KernelError(ERR.VALIDATION, "Invalid AI provider registration");
+      }
+      registry.set(id, impl);
+      return impl;
+    }
+
+    function listProviders() {
+      return [...registry.values()].map((p) => ({
+        id: p.id,
+        label: p.label || p.id,
+        supportsStreaming: !!p.supportsStreaming,
+        supportsVision: !!p.supportsVision,
+        supportsVideoUri: !!p.supportsVideoUri,
+        supportsSearch: !!p.supportsSearch,
+      }));
+    }
+
+    registerProvider("gemini", geminiProvider);
+    registerProvider("openai-compat", openaiCompatProvider);
+
+    async function getConnState(cfg) {
+      const c =
+        cfg && "apiKey" in cfg
+          ? cfg
+          : await storage.get(["apiKey", "altBase", "altKey", "altModel"], "local");
+      const conn = c.apiKey ? { kind: "key", apiKey: c.apiKey, base: CONSTANTS.GOOGLE_API_BASE } : null;
+      const altBase = String(c.altBase || "").trim();
+      const altKey = String(c.altKey || "").trim();
+      const altModel = String(c.altModel || "").trim();
+      const alt =
+        altBase && altModel && (altKey || isLocalUrl(altBase))
+          ? { base: altBase, key: altKey, model: altModel }
+          : null;
+      return { conn, alt };
+    }
+
+    async function recordUsage(usage, text, messages, system, providerId = "gemini") {
+      const approxIn = Math.ceil((String(system || "").length + JSON.stringify(messages || []).length) / 4);
+      const approxOut = Math.ceil(String(text || "").length / 4);
+      const u =
+        usage && (usage.inTok || usage.outTok)
+          ? usage
+          : { inTok: approxIn, outTok: approxOut, totalTok: approxIn + approxOut, approx: true };
+      try {
+        const day = todayKey();
+        const st = await storage.transaction(
+          "usageStats",
+          (cur) => {
+            const base =
+              cur && cur.day === day
+                ? { ...cur, byProvider: { ...(cur.byProvider || {}) } }
+                : { day, reqs: 0, inTok: 0, outTok: 0, byProvider: {} };
+            base.reqs += 1;
+            base.inTok += u.inTok || 0;
+            base.outTok += u.outTok || 0;
+            const prevP = base.byProvider[providerId] || { reqs: 0, inTok: 0, outTok: 0 };
+            base.byProvider[providerId] = {
+              reqs: prevP.reqs + 1,
+              inTok: prevP.inTok + (u.inTok || 0),
+              outTok: prevP.outTok + (u.outTok || 0),
+            };
+            return base;
+          },
+          { defaultValue: null }
+        );
+        kernel.bus.emit("ai.usage", { provider: providerId, usage: u, usageStats: st });
+        return { usage: u, usageStats: st };
+      } catch (_) {
+        return { usage: u, usageStats: null };
+      }
+    }
+
+    async function setModelBlock(model, untilMs) {
+      await storage.transaction(
+        "blocked",
+        (cur) => {
+          const next = { ...(cur || {}) };
+          if (untilMs == null) delete next[model];
+          else next[model] = untilMs;
+          return next;
+        },
+        { defaultValue: {} }
+      );
+    }
+
+    async function resetCooldowns() {
+      searchBlockedUntil = 0;
+      await storage.set({ blocked: {} }, "local");
+      kernel.logger.info("ai", "Model cooldowns reset");
+      return { ok: true, cleared: true };
+    }
+
+    function notifyTabQuotaWait(tabId, waitSec) {
+      if (tabId == null) return;
+      const tabsSvc = kernel.getService("tabs");
+      if (tabsSvc) {
+        tabsSvc.sendToTab(tabId, { type: "status", n: waitSec }).catch(() => {});
+      }
+    }
+
+    async function listModels() {
+      const { conn } = await getConnState();
+      if (!conn) return { error: "NO_KEY" };
+      const handle = await http.request(
+        `${CONSTANTS.GOOGLE_API_BASE}/v1beta/models?pageSize=200`,
+        { headers: { "x-goog-api-key": conn.apiKey } },
+        { timeoutMs: 25000, circuitBreaker: false }
+      );
+      try {
+        const data = await handle.res.json().catch(() => ({}));
+        if (!handle.res.ok) return { error: (data && data.error && data.error.message) || `API xatosi (${handle.res.status})` };
+        const models = (data.models || [])
+          .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+          .map((m) => m.name.replace(/^models\//, ""))
+          .filter((n) => !/(embedding|imagen|veo|aqa|tts|audio|robotics|image|computer-use|deep-research|live|transcribe|decision)/i.test(n))
+          .sort((a, b) => rankGeminiModel(a) - rankGeminiModel(b) || b.localeCompare(a));
+        storage.set({ cachedModels: models.slice(0, 16) }, "local").catch(() => {});
+        lastDiscoveryAt = Date.now();
+        return { models };
+      } finally {
+        handle.cleanup();
+      }
+    }
+
+    async function getSpilloverModels(existingSet, blockMap, now) {
+      let pool = await storage.getOne("cachedModels", [], "local");
+      if ((!Array.isArray(pool) || !pool.length) && Date.now() - lastDiscoveryAt > 30 * 60 * 1000) {
+        try {
+          const r = await listModels();
+          if (r && Array.isArray(r.models)) pool = r.models;
+        } catch (_) {}
+      }
+      if (!Array.isArray(pool)) return [];
+      return pool
+        .filter((m) => m && !existingSet.has(m) && !(blockMap[m] > now))
+        .slice(0, 6);
+    }
+
+    async function askOnce(req, ctx = {}) {
+      const {
+        system = "",
+        messages = [],
+        search,
+        maxOut,
+        eco,
+        think,
+        fb,
+        frame,
+        frames,
+        videoUri,
+        requireVideoUri,
+        preferModel,
+        provider: explicitProvider,
+      } = req || {};
+
+      if (explicitProvider && explicitProvider !== "gemini" && explicitProvider !== "openai-compat") {
+        const customProv = registry.get(explicitProvider);
+        if (!customProv) return { error: `Noma'lum provayder: ${explicitProvider}` };
+        const res = await customProv.invoke(req, ctx);
+        if (res && res.text) {
+          const rec = await recordUsage(res.usage, res.text, messages, system, explicitProvider);
+          res.usage = rec.usage;
+          res.usageStats = rec.usageStats;
+        }
+        return res;
+      }
+
+      const cfgAll = await storage.get(
+        ["apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel", "quickModel", "cachedModels"],
+        "local"
+      );
+      const { model, fallbacks, blocked, quickModel } = cfgAll;
+      const { conn, alt } = await getConnState(cfgAll);
+      if (!conn && !alt) return { error: "NO_KEY" };
+
+      const imgInput = Array.isArray(frames) && frames.length ? frames : frame ? [frame] : null;
+      const ytUri = isValidYtUrl(videoUri) ? videoUri : "";
+      const chosen = String(preferModel != null ? preferModel : quickModel || "").trim();
+      const preferAlt = (chosen === "alt" || explicitProvider === "openai-compat") && !!alt && !requireVideoUri;
+
+      const main = model && !model.startsWith("claude") ? model : CONSTANTS.DEFAULT_MODEL;
+      const rawFb = fallbacks == null ? CONSTANTS.DEFAULT_FALLBACKS : fallbacks;
+      const extra = rawFb
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      // Merge built-in free-tier safety net models after configured fallbacks so separate quota buckets are always available
+      const safetyPool = CONSTANTS.DEFAULT_FALLBACKS.split(",").map((s) => s.trim()).filter(Boolean);
+      let chain = eco ? [...extra, main, ...safetyPool] : [main, ...extra, ...safetyPool];
+      if (chosen && chosen !== "alt") chain = [chosen, ...chain];
+      chain = chain.filter((m, i, a) => a.indexOf(m) === i);
+      if (!conn) chain = [];
+
+      const now = Date.now();
+      const block = { ...(blocked || {}) };
+      let models = chain.filter((m) => !(block[m] > now));
+      const triedSet = new Set(chain);
+
+      // If all configured models are on cooldown, check discovered account models BEFORE giving up!
+      if (conn && !models.length) {
+        const extraDisc = await getSpilloverModels(triedSet, block, now);
+        extraDisc.forEach((m) => triedSet.add(m));
+        if (extraDisc.length) {
+          models = extraDisc;
+        } else {
+          const soonest = Math.min(...chain.map((m) => (block[m] || 0) - now));
+          if (soonest <= CONSTANTS.MAX_AUTO_WAIT * 1000 && soonest > 0) {
+            if (!alt || requireVideoUri) {
+              return {
+                error: "Limit",
+                quota: true,
+                quotaKind: "minute",
+                retryAfter: Math.max(1, Math.ceil(soonest / 1000)),
+              };
+            }
+            models = [];
+          } else {
+            // Probe soonest-blocked model once instead of permanently deadlocking
+            models = [chain.slice().sort((a, b) => (block[a] || 0) - (block[b] || 0))[0]];
+          }
+        }
+      }
+
+      let last = { error: "Noma'lum xato" };
+      let emitted = false;
+      const triedModels = [];
+      const cx = {
+        signal: ctx.signal,
+        onDelta: ctx.onDelta
+          ? (d) => {
+              emitted = true;
+              ctx.onDelta(d);
+            }
+          : null,
+      };
+      const reset = () => {
+        if (emitted && ctx.onReset) ctx.onReset();
+        emitted = false;
+      };
+
+      const runAlt = async () => {
+        const prov = registry.get("openai-compat");
+        reset();
+        let a = await prov.invoke({ cfg: alt, system, messages, maxOut, frames: imgInput }, cx);
+        if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
+          reset();
+          a = await prov.invoke({ cfg: alt, system, messages, maxOut, frames: null }, cx);
+        }
+        if (!a.text && !a.cancelled && a.tpm) {
+          const comp = compactPayloadForTpm(system, messages, 1);
+          reset();
+          a = await prov.invoke({ cfg: alt, system: comp.system, messages: comp.messages, maxOut, frames: null }, cx);
+        }
+        if (a.text) {
+          const rec = await recordUsage(a.usage, a.text, messages, system, "openai-compat");
+          a.usage = rec.usage;
+          a.usageStats = rec.usageStats;
+        }
+        return a;
+      };
+
+      if (preferAlt) {
+        const a = await runAlt();
+        if (a.text || a.cancelled) return a;
+        last = a;
+      }
+
+      const gemProv = registry.get("gemini");
+      let spilloverLoaded = false;
+
+      for (let idx = 0; idx < models.length; idx++) {
+        const m = models[idx];
+        triedModels.push(m);
+        cx.firstByteMs = idx === 0 && fb ? (ytUri ? Math.max(fb, 75000) : fb) : undefined;
+
+        let curSystem = system;
+        let curMessages = messages;
+        let curMaxOut = maxOut;
+        let curThink = think;
+        let curFrames = imgInput;
+        let curVideoUri = ytUri;
+        let useSearch = !!search && !(Date.now() < searchBlockedUntil);
+        let tpmShrinks = 0;
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const call = () => {
+            reset();
+            return gemProv.invoke(
+              {
+                model: m,
+                conn,
+                system: curSystem,
+                messages: curMessages,
+                search: useSearch,
+                maxOut: curMaxOut,
+                think: curThink,
+                frames: curFrames,
+                videoUri: curVideoUri,
+              },
+              cx
+            );
+          };
+
+          last = await call();
+          if (last.cancelled) return last;
+
+          // 1. Free-Tier Google Search 429 / 400 auto-strip: NEVER let search grounding block the whole model!
+          if (
+            !last.text &&
+            useSearch &&
+            !last.busy &&
+            !last.timeout &&
+            (last.searchQuota ||
+              (last.quota && last.quotaKind === "zero") ||
+              /search|ground|tool|tier|billing/i.test(last.error || ""))
+          ) {
+            useSearch = false;
+            if (last.searchQuota || (last.quota && last.quotaKind === "zero")) {
+              searchBlockedUntil = Date.now() + 30 * 60 * 1000;
+            }
+            kernel.logger.info("ai", `Stripping google_search on ${m} and retrying`, { reason: last.error });
+            last = await call();
+            if (last.cancelled) return last;
+          }
+
+          // 2. Thinking unsupported OR MAX_TOKENS consumed by thinking -> downgrade thinking & retry
+          if (
+            !last.text &&
+            curThink !== null &&
+            !last.busy &&
+            !last.timeout &&
+            !last.quota &&
+            (last.emptyMaxTokens || /think/i.test(last.error || ""))
+          ) {
+            curThink = last.emptyMaxTokens ? "minimal" : null;
+            if (last.emptyMaxTokens) curMaxOut = Math.max(curMaxOut || 2048, 4096);
+            last = await call();
+            if (last.cancelled) return last;
+          }
+
+          // 3. TPM / Context-too-large recovery: shrink prompt + drop heavy media + retry immediately!
+          if (!last.text && (last.tpm || last.tooLarge) && tpmShrinks < 2 && !requireVideoUri) {
+            tpmShrinks++;
+            const comp = compactPayloadForTpm(curSystem, curMessages, tpmShrinks);
+            curSystem = comp.system;
+            curMessages = comp.messages;
+            curVideoUri = "";
+            if (tpmShrinks >= 2) curFrames = null;
+            curThink = "minimal";
+            kernel.logger.info("ai", `TPM/size auto-compact level ${tpmShrinks} on ${m}`, {
+              sysLen: curSystem.length,
+              turns: curMessages.length,
+            });
+            last = await call();
+            if (last.cancelled) return last;
+          }
+
+          // 4. YouTube video URI rejected -> fallback to text/frames unless strictly required
+          if (
+            !last.text &&
+            curVideoUri &&
+            !last.busy &&
+            !last.timeout &&
+            !last.quota &&
+            /file_?data|file_?uri|video|youtube|private|unsupported|invalid argument|not found|access/i.test(
+              last.error || ""
+            )
+          ) {
+            if (requireVideoUri) {
+              last.error = "VIDEO_URI_UNSUPPORTED";
+              break;
+            }
+            curVideoUri = "";
+            last = await call();
+            if (last.cancelled) return last;
+          }
+
+          // 5. Image frames unsupported -> fallback to text-only
+          if (
+            !last.text &&
+            curFrames &&
+            !last.busy &&
+            !last.timeout &&
+            !last.quota &&
+            /image|inline|multimodal|media|mime/i.test(last.error || "")
+          ) {
+            curFrames = null;
+            last = await call();
+            if (last.cancelled) return last;
+          }
+
+          last.model = m;
+          if (last.text) {
+            if (curVideoUri) last.nativeVideo = true;
+            if (tpmShrinks > 0) last.compacted = true;
+            if (block[m]) await setModelBlock(m, null);
+            const rec = await recordUsage(last.usage, last.text, curMessages, curSystem, "gemini");
+            last.usage = rec.usage;
+            last.usageStats = rec.usageStats;
+            return last;
+          }
+          if (!last.busy) break;
+          try {
+            await abortableSleep(2200, ctx.signal);
+          } catch (_) {
+            return { error: "Bekor qilindi", cancelled: true };
+          }
+        }
+
+        // Smart cooldown (short & safe: never lock out a model for 12 hours on TPM or temporary glitches)
+        if (last.quota && !last.tpm) {
+          const ms =
+            last.quotaKind === "day"
+              ? 20 * 60 * 1000
+              : last.quotaKind === "zero"
+              ? 60 * 60 * 1000
+              : Math.min(62, (last.retryAfter || 45) + 1) * 1000;
+          block[m] = Date.now() + ms;
+          await setModelBlock(m, block[m]);
+        }
+
+        const canSpill =
+          last.busy ||
+          last.timeout ||
+          last.quota ||
+          last.tpm ||
+          last.tooLarge ||
+          /not found|no longer available|not supported|VIDEO_URI_UNSUPPORTED/i.test(last.error || "");
+
+        // Dynamically append discovered account models if we reached the end of static pool!
+        if (canSpill && idx === models.length - 1 && !spilloverLoaded) {
+          spilloverLoaded = true;
+          const extraDisc = await getSpilloverModels(triedSet, block, Date.now());
+          if (extraDisc.length) {
+            extraDisc.forEach((em) => {
+              triedSet.add(em);
+              models.push(em);
+            });
+            kernel.logger.info("ai", `Spilling over to ${extraDisc.length} discovered account model(s)`, { models: extraDisc });
+          }
+        }
+
+        if (!canSpill) {
+          reset();
+          return last;
+        }
+      }
+
+      if (alt && !preferAlt && !requireVideoUri) {
+        const a = await runAlt();
+        if (a.text || a.cancelled) return a;
+        if (!models.length) return a;
+      }
+      if (triedModels.length) last.triedModels = triedModels;
+      return last;
+    }
+
+    async function ask(msg, tabId, ctx = {}) {
+      scheduler.keepAlive(true);
+      try {
+        return await limiter.run(async () => {
+          let r = await askOnce(msg, ctx);
+          if (
+            !r.text &&
+            !r.cancelled &&
+            r.quota &&
+            (r.quotaKind === "minute" || r.quotaKind === "tpm") &&
+            (r.retryAfter || 45) <= CONSTANTS.MAX_AUTO_WAIT
+          ) {
+            const wait = Math.min(CONSTANTS.MAX_AUTO_WAIT, (r.retryAfter || 30) + 1);
+            notifyTabQuotaWait(tabId, wait);
+            try {
+              await abortableSleep(wait * 1000, ctx.signal);
+            } catch (_) {
+              return { error: "Bekor qilindi", cancelled: true };
+            }
+            if (ctx.signal && ctx.signal.aborted) return { error: "Bekor qilindi", cancelled: true };
+            // On auto-retry after TPM/minute wait, also shrink prompt lightly so retry succeeds cleanly
+            const retryMsg =
+              r.tpm && msg && msg.system
+                ? { ...msg, ...compactPayloadForTpm(msg.system, msg.messages, 1), frames: null, videoUri: "" }
+                : msg;
+            r = await askOnce(retryMsg, ctx);
+          }
+          return r;
+        }, ctx.signal);
+      } catch (e) {
+        if (e && e.name === "AbortError" && ctx.signal && ctx.signal.aborted) {
+          return { error: "Bekor qilindi", cancelled: true };
+        }
+        throw e;
+      } finally {
+        scheduler.keepAlive(false);
+      }
+    }
+
+    async function getQuickModelInfo() {
+      const s = await storage.get(
+        ["apiKey", "model", "fallbacks", "altBase", "altModel", "quickModel", "cachedModels", "usageStats", "blocked"],
+        "local"
+      );
+      const main = s.model && !s.model.startsWith("claude") ? s.model : CONSTANTS.DEFAULT_MODEL;
+      const fbs = (s.fallbacks == null ? CONSTANTS.DEFAULT_FALLBACKS : s.fallbacks)
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
+      const discovered = Array.isArray(s.cachedModels) ? s.cachedModels : [];
+      const options = [];
+      const seen = new Set();
+      const pushOpt = (value, label) => {
+        if (!seen.has(value)) {
+          seen.add(value);
+          options.push({ value, label });
+        }
+      };
+      if (String(s.apiKey || "").trim()) {
+        pushOpt("", `Avto (${main})`);
+        [main, ...fbs, ...discovered.slice(0, 10)].forEach((m) => pushOpt(m, m));
+      }
+      if (String(s.altBase || "").trim() && String(s.altModel || "").trim()) {
+        let host = "Alt";
+        try {
+          host = new URL(s.altBase).hostname.replace(/^www\./, "").split(".")[0];
+        } catch (_) {}
+        pushOpt("alt", `${host}: ${s.altModel}`);
+      }
+      const day = todayKey();
+      const st = s.usageStats && s.usageStats.day === day ? s.usageStats : { day, reqs: 0, inTok: 0, outTok: 0 };
+      const now = Date.now();
+      const blockedModels = Object.keys(s.blocked || {}).filter((k) => s.blocked[k] > now);
+      return { quickModel: s.quickModel || "", mainModel: main, options, usageStats: st, blockedModels };
+    }
+
+    async function validateKey(raw) {
+      const key = String(raw || "").trim().replace(/^["']+|["']+$/g, "");
+      if (key.length < 20 || /\s/.test(key)) return { ok: false, kind: "invalid" };
+      let handle = null;
+      try {
+        handle = await http.request(
+          `${CONSTANTS.GOOGLE_API_BASE}/v1beta/models?pageSize=5`,
+          { headers: { "x-goog-api-key": key } },
+          { timeoutMs: 15000, circuitBreaker: false }
+        );
+        const data = await handle.res.json().catch(() => ({}));
+        const msg = String((data && data.error && data.error.message) || "");
+        if (handle.res.ok || handle.res.status === 429) {
+          await storage.set({ apiKey: key, blocked: {} }, "local");
+          // Warm up discovered models list in background so spillover pool is ready immediately
+          listModels().catch(() => {});
+          return { ok: true, quota: handle.res.status === 429 };
+        }
+        if (
+          handle.res.status === 400 ||
+          /api key not valid|API_KEY_INVALID/i.test(msg + JSON.stringify((data && data.error && data.error.details) || ""))
+        ) {
+          return { ok: false, kind: "invalid" };
+        }
+        if (handle.res.status === 403 && /location|region|not supported|unavailable/i.test(msg)) {
+          return { ok: false, kind: "region" };
+        }
+        if (handle.res.status === 401 || handle.res.status === 403) {
+          return { ok: false, kind: "invalid", error: msg };
+        }
+        return { ok: false, kind: "other", error: msg || `API xatosi (${handle.res.status})` };
+      } catch (_) {
+        return { ok: false, kind: "network" };
+      } finally {
+        if (handle) handle.cleanup();
+      }
+    }
+
+    function setConcurrencyLimit(n) {
+      limiter = createConcurrencyLimiter(Math.max(1, Math.min(16, Number(n) || CONSTANTS.MAX_CONCURRENT_AI)));
+    }
+
+    return {
+      registerProvider,
+      listProviders,
+      getConnState,
+      ask,
+      listModels,
+      getQuickModelInfo,
+      validateKey,
+      resetCooldowns,
+      setConcurrencyLimit,
+      buildThinkingConfig,
+      parseQuota,
+      compactPayloadForTpm,
+      async health() {
+        const s = await getConnState();
+        const st = limiter.stats();
+        const blocked = await storage.getOne("blocked", {}, "local");
+        const now = Date.now();
+        const activeCooldowns = Object.keys(blocked || {}).filter((k) => blocked[k] > now);
+        return {
+          ok: true,
+          configured: { gemini: !!s.conn, alt: !!s.alt },
+          providers: [...registry.keys()],
+          concurrency: st,
+          activeCooldowns,
+          searchBlocked: Date.now() < searchBlockedUntil,
+        };
+      },
+    };
+  }
+
+  const ai = createAiGateway();
+  kernel.registerService("ai", ai);
+  BG.ai = ai;
+  BG.createAiGateway = createAiGateway;
+})();
+
+
+// YT Assistant Backend Kernel — 07-router.js
+// Versioned v2 RPC Router + Legacy v1 Compatibility Bridge + Streaming Port Multiplexer (`ask-stream` & `supervisor-stream`).
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { CONSTANTS, ERR, KernelError, ok, fail, friendlyError, kernel, policy, ai } = BG;
+
+  function createRouter() {
+    const v2Routes = new Map(); // op -> { handler, capability, rateLimit, description }
+    const v1Routes = new Map(); // legacy type -> { handler, capability, rateLimit }
+    const supervisorPorts = new Set();
+    let totalRequests = 0;
+    let totalErrors = 0;
+
+    function registerOp(op, spec) {
+      if (!op || !spec || typeof spec.handler !== "function") {
+        throw new KernelError(ERR.VALIDATION, `Invalid v2 route registration: ${op}`);
+      }
+      v2Routes.set(op, {
+        op,
+        handler: spec.handler,
+        capability: spec.capability || "core:read",
+        rateLimit: spec.rateLimit || null,
+        description: spec.description || "",
+      });
+    }
+
+    function registerLegacy(type, spec) {
+      if (!type || !spec || typeof spec.handler !== "function") {
+        throw new KernelError(ERR.VALIDATION, `Invalid legacy route registration: ${type}`);
+      }
+      v1Routes.set(type, {
+        type,
+        handler: spec.handler,
+        capability: spec.capability || "core:read",
+        rateLimit: spec.rateLimit || null,
+      });
+    }
+
+    function listRoutes() {
+      return {
+        v2: [...v2Routes.values()].map((r) => ({
+          op: r.op,
+          capability: r.capability,
+          description: r.description,
+        })),
+        v1: [...v1Routes.keys()],
+      };
+    }
+
+    function checkPayloadBudget(msg) {
+      try {
+        const size = JSON.stringify(msg).length;
+        if (size > CONSTANTS.MAX_PAYLOAD_BYTES) {
+          throw new KernelError(ERR.VALIDATION, "So'rov hajmi ruxsat etilgan chegaradan katta.", {
+            bytes: size,
+            maxBytes: CONSTANTS.MAX_PAYLOAD_BYTES,
+          });
+        }
+      } catch (e) {
+        if (e instanceof KernelError) throw e;
+      }
+    }
+
+    // ---- Dispatch v2 Structured RPC ----
+    async function dispatchV2(msg, sender) {
+      const t0 = Date.now();
+      const reqId = msg.id || null;
+      const op = String(msg.op || "").trim();
+      totalRequests++;
+      try {
+        await kernel.boot();
+        checkPayloadBudget(msg);
+        const route = v2Routes.get(op);
+        if (!route) {
+          return { v: 2, id: reqId, ...fail(ERR.NOT_FOUND, `Noma'lum operatsiya: ${op}`), meta: { ms: Date.now() - t0 } };
+        }
+        const payload = msg.payload && typeof msg.payload === "object" ? msg.payload : {};
+        const targetUrl = typeof payload.url === "string" ? payload.url : "";
+        const senderInfo = await policy.assertAuthorized({
+          sender,
+          capability: route.capability,
+          targetUrl,
+        });
+        if (route.rateLimit) {
+          const bKey = `v2:${op}:${senderInfo.tabId != null ? senderInfo.tabId : senderInfo.trust}`;
+          const rl = policy.checkRateLimit(bKey, route.rateLimit);
+          if (!rl.allowed) {
+            throw new KernelError(ERR.RATE_LIMITED, "So'rovlar juda tez yuborilmoqda. Biroz kuting.", {
+              retryAfterMs: rl.retryAfterMs,
+            }, true);
+          }
+        }
+        const data = await route.handler(payload, { sender, senderInfo, op, reqId });
+        return { v: 2, id: reqId, ...ok(data, { ms: Date.now() - t0 }) };
+      } catch (e) {
+        totalErrors++;
+        const ke =
+          e instanceof KernelError
+            ? e
+            : new KernelError(ERR.INTERNAL, friendlyError(e), { rawName: e && e.name });
+        if (ke.code === ERR.INTERNAL) kernel.logger.error("router", `v2 op failed: ${op}`, e);
+        else kernel.logger.warn("router", `v2 op rejected: ${op} (${ke.code})`, ke.details || ke.message);
+        return { v: 2, id: reqId, ...fail(ke), meta: { ms: Date.now() - t0 } };
+      }
+    }
+
+    // ---- Dispatch Legacy v1 Messages (100% backward-compatible with content.js & options.js) ----
+    async function dispatchLegacy(msg, sender) {
+      const type = String(msg && msg.type || "");
+      totalRequests++;
+      try {
+        await kernel.boot();
+        checkPayloadBudget(msg);
+        const route = v1Routes.get(type);
+        if (!route) return undefined;
+        const senderInfo = await policy.assertAuthorized({
+          sender,
+          capability: route.capability,
+        });
+        if (route.rateLimit) {
+          const bKey = `v1:${type}:${senderInfo.tabId != null ? senderInfo.tabId : senderInfo.trust}`;
+          const rl = policy.checkRateLimit(bKey, route.rateLimit);
+          if (!rl.allowed) {
+            return { error: "Juda ko'p so'rov yuborildi. Biroz kuting." };
+          }
+        }
+        return await route.handler(msg, { sender, senderInfo, type });
+      } catch (e) {
+        totalErrors++;
+        kernel.logger.warn("router", `v1 msg failed: ${type}`, e);
+        return { error: friendlyError(e) };
+      }
+    }
+
+    // Unified entry point for chrome.runtime.onMessage
+    function handleRuntimeMessage(msg, sender, sendResponse) {
+      if (!msg || typeof msg !== "object") return false;
+      if (msg.v === 2 && typeof msg.op === "string") {
+        dispatchV2(msg, sender)
+          .then(sendResponse)
+          .catch((e) => sendResponse({ v: 2, id: msg.id || null, ...fail(ERR.INTERNAL, friendlyError(e)) }));
+        return true;
+      }
+      if (typeof msg.type === "string" && v1Routes.has(msg.type)) {
+        // Fire-and-forget synchronous open-options preserves browser user-gesture context
+        if (msg.type === "open-options") {
+          const s = policy.classifySender(sender);
+          if (s.trust !== "external") {
+            try {
+              const r = v1Routes.get("open-options");
+              r && r.handler(msg, { sender, senderInfo: s, type: "open-options" });
+            } catch (_) {}
+          }
+          return false;
+        }
+        dispatchLegacy(msg, sender)
+          .then(sendResponse)
+          .catch((e) => sendResponse({ error: friendlyError(e) }));
+        return true;
+      }
+      return false;
+    }
+
+    // ---- Port Multiplexer: legacy `ask-stream` + browser-wide `supervisor-stream` ----
+    function handleAskStreamPort(port) {
+      const ac = new AbortController();
+      let closed = false;
+      const post = (m) => {
+        if (!closed) {
+          try {
+            port.postMessage(m);
+          } catch (_) {}
+        }
+      };
+      const hb = setInterval(() => post({ type: "ping" }), CONSTANTS.HEARTBEAT_MS);
+      port.onDisconnect.addListener(() => {
+        closed = true;
+        clearInterval(hb);
+        ac.abort();
+      });
+      port.onMessage.addListener(async (msg) => {
+        if (!msg || msg.type !== "ask") return;
+        try {
+          await kernel.boot();
+          const senderInfo = await policy.assertAuthorized({ sender: port.sender, capability: "ai:invoke" });
+          const rl = policy.checkRateLimit(`stream:ask:${senderInfo.tabId != null ? senderInfo.tabId : senderInfo.trust}`, {
+            capacity: 20,
+            refillPerSec: 0.5,
+          });
+          if (!rl.allowed) {
+            clearInterval(hb);
+            post({ type: "done", result: { error: "Juda ko'p so'rov yuborildi. Biroz kuting." } });
+            return;
+          }
+          const r = await ai.ask(msg, senderInfo.tabId, {
+            signal: ac.signal,
+            onDelta: (text) => post({ type: "delta", text }),
+            onReset: () => post({ type: "reset" }),
+          });
+          clearInterval(hb);
+          post({ type: "done", result: r });
+        } catch (e) {
+          clearInterval(hb);
+          post({ type: "done", result: { error: friendlyError(e) } });
+        }
+      });
+    }
+
+    function handleSupervisorPort(port) {
+      const senderInfo = policy.classifySender(port.sender);
+      if (senderInfo.trust === "external") {
+        try {
+          port.disconnect();
+        } catch (_) {}
+        return;
+      }
+      let closed = false;
+      const subscriptions = new Set(); // event prefixes or exact names
+      const activeTasks = new Map(); // id -> AbortController
+
+      const post = (m) => {
+        if (!closed) {
+          try {
+            port.postMessage(m);
+          } catch (_) {}
+        }
+      };
+
+      const onBusEvent = (payload, evtName) => {
+        if (!subscriptions.size) return;
+        for (const sub of subscriptions) {
+          if (sub === "*" || sub === evtName || (sub.endsWith(".*") && evtName.startsWith(sub.slice(0, -1)))) {
+            post({ v: 2, kind: "event", event: evtName, payload });
+            break;
+          }
+        }
+      };
+      const unsubBus = kernel.bus.on("*", onBusEvent);
+      const hb = setInterval(() => post({ v: 2, kind: "ping", ts: Date.now() }), CONSTANTS.HEARTBEAT_MS);
+      supervisorPorts.add(port);
+
+      port.onDisconnect.addListener(() => {
+        closed = true;
+        clearInterval(hb);
+        unsubBus();
+        supervisorPorts.delete(port);
+        for (const ac of activeTasks.values()) ac.abort();
+        activeTasks.clear();
+      });
+
+      port.onMessage.addListener(async (msg) => {
+        if (!msg || typeof msg !== "object") return;
+        const id = msg.id || null;
+        if (msg.kind === "subscribe" && Array.isArray(msg.events)) {
+          msg.events.forEach((e) => {
+            if (typeof e === "string" && e.length <= 64) subscriptions.add(e);
+          });
+          post({ v: 2, kind: "ack", id, subscribed: [...subscriptions] });
+          return;
+        }
+        if (msg.kind === "unsubscribe" && Array.isArray(msg.events)) {
+          msg.events.forEach((e) => subscriptions.delete(e));
+          post({ v: 2, kind: "ack", id, subscribed: [...subscriptions] });
+          return;
+        }
+        if (msg.kind === "cancel" && msg.targetId && activeTasks.has(msg.targetId)) {
+          activeTasks.get(msg.targetId).abort();
+          activeTasks.delete(msg.targetId);
+          post({ v: 2, kind: "ack", id, cancelled: msg.targetId });
+          return;
+        }
+        // Streaming AI over v2 supervisor port
+        if (msg.op === "ai.askStream") {
+          const taskId = id || BG.uid("task");
+          const ac = new AbortController();
+          activeTasks.set(taskId, ac);
+          try {
+            await kernel.boot();
+            const sInfo = await policy.assertAuthorized({ sender: port.sender, capability: "ai:invoke" });
+            const r = await ai.ask(msg.payload || {}, sInfo.tabId, {
+              signal: ac.signal,
+              onDelta: (text) => post({ v: 2, kind: "delta", id: taskId, text }),
+              onReset: () => post({ v: 2, kind: "reset", id: taskId }),
+            });
+            post({ v: 2, kind: "done", id: taskId, ...ok(r) });
+          } catch (e) {
+            post({ v: 2, kind: "done", id: taskId, ...fail(e instanceof KernelError ? e : ERR.INTERNAL, friendlyError(e)) });
+          } finally {
+            activeTasks.delete(taskId);
+          }
+          return;
+        }
+        // Standard v2 RPC over port
+        if (typeof msg.op === "string") {
+          const resp = await dispatchV2({ v: 2, id, op: msg.op, payload: msg.payload }, port.sender);
+          post({ ...resp, kind: "response" });
+        }
+      });
+    }
+
+    function handleRuntimeConnect(port) {
+      if (!port) return;
+      if (port.name === "ask-stream") handleAskStreamPort(port);
+      else if (port.name === "supervisor-stream") handleSupervisorPort(port);
+    }
+
+    return {
+      registerOp,
+      registerLegacy,
+      listRoutes,
+      dispatchV2,
+      dispatchLegacy,
+      handleRuntimeMessage,
+      handleRuntimeConnect,
+      async health() {
+        return {
+          ok: true,
+          v2Ops: v2Routes.size,
+          v1LegacyRoutes: v1Routes.size,
+          supervisorPorts: supervisorPorts.size,
+          totalRequests,
+          totalErrors,
+        };
+      },
+    };
+  }
+
+  const router = createRouter();
+  kernel.registerService("router", router);
+  BG.router = router;
+  BG.createRouter = createRouter;
+})();
+
+
+// YT Assistant Backend Kernel — 08-module-youtube.js
+// Decoupled YouTube Domain Module (Adapter #1): SponsorBlock + LRCLIB with session cache & request deduplication.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { friendlyError, kernel, storage, http } = BG;
+
+  const SB_TTL_MS = 60 * 60 * 1000; // 1 hour
+  const LRC_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+  function parseLrcLines(lrcText) {
+    const out = [];
+    String(lrcText || "")
+      .split(/\r?\n/)
+      .forEach((line) => {
+        const tags = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+        if (!tags.length) return;
+        const text = line.replace(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g, "").trim();
+        if (!text) return;
+        tags.forEach((m) => {
+          const mins = parseInt(m[1], 10) || 0;
+          const secs = parseInt(m[2], 10) || 0;
+          const frac = m[3] ? parseInt(m[3].padEnd(3, "0").slice(0, 3), 10) / 1000 : 0;
+          out.push({ t: Math.round((mins * 60 + secs + frac) * 10) / 10, text });
+        });
+      });
+    return out.sort((a, b) => a.t - b.t);
+  }
+
+  async function fetchSponsorBlock(vid, categories) {
+    if (!vid || !/^[A-Za-z0-9_-]{11}$/.test(vid)) return { segments: [] };
+    const cats =
+      Array.isArray(categories) && categories.length
+        ? categories
+        : ["sponsor", "selfpromo", "intro", "outro", "interaction"];
+    const key = vid + ":" + cats.slice().sort().join(",");
+    const cached = await storage.cacheGet("sb", key);
+    if (cached.hit) return { segments: cached.value };
+
+    return http.dedupe("sb:" + key, async () => {
+      let handle = null;
+      try {
+        const u = `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(
+          vid
+        )}&categories=${encodeURIComponent(JSON.stringify(cats))}`;
+        handle = await http.request(u, { cache: "no-store" }, { timeoutMs: 12000, circuitBreaker: true });
+        if (!handle.res.ok) {
+          if (handle.res.status === 404) await storage.cacheSet("sb", key, [], SB_TTL_MS);
+          return { segments: [] };
+        }
+        const raw = await handle.res.json().catch(() => []);
+        const segs = (Array.isArray(raw) ? raw : [])
+          .filter((x) => Array.isArray(x.segment) && x.segment.length === 2 && x.segment[1] > x.segment[0])
+          .map((x) => ({
+            uuid: String(x.UUID || `${x.category}-${x.segment[0]}`),
+            category: String(x.category || "sponsor"),
+            start: Number(x.segment[0]),
+            end: Number(x.segment[1]),
+          }))
+          .sort((a, b) => a.start - b.start);
+        await storage.cacheSet("sb", key, segs, SB_TTL_MS);
+        return { segments: segs };
+      } catch (_) {
+        return { segments: [] };
+      } finally {
+        if (handle) handle.cleanup();
+      }
+    });
+  }
+
+  async function fetchLrclibLyrics({ track, artist, query, duration } = {}) {
+    const tr = String(track || "").trim();
+    const ar = String(artist || "").trim();
+    const q = String(query || `${ar} ${tr}`).trim();
+    if (!q) return { ok: false, error: "empty" };
+    const dur = Number(duration) || 0;
+    const ck = `${ar.toLowerCase()}|${tr.toLowerCase()}|${q.toLowerCase()}|${Math.round(dur)}`;
+    const cached = await storage.cacheGet("lrc", ck);
+    if (cached.hit) return cached.value;
+
+    return http.dedupe("lrc:" + ck, async () => {
+      const pickBest = (list) => {
+        if (!Array.isArray(list) || !list.length) return null;
+        const scored = list
+          .map((it) => {
+            let score = 0;
+            if (it.syncedLyrics) score += 100;
+            else if (it.plainLyrics) score += 20;
+            if (dur && it.duration) {
+              const diff = Math.abs(Number(it.duration) - dur);
+              if (diff <= 5) score += 40;
+              else if (diff <= 14) score += 20;
+              else if (diff > 45) score -= 35;
+            }
+            if (ar && String(it.artistName || "").toLowerCase().includes(ar.toLowerCase())) score += 15;
+            if (tr && String(it.trackName || "").toLowerCase().includes(tr.toLowerCase())) score += 15;
+            return { it, score };
+          })
+          .sort((a, b) => b.score - a.score);
+        return scored[0] && scored[0].score > 0 ? scored[0].it : null;
+      };
+
+      const fetchJson = async (url) => {
+        const handle = await http.request(
+          url,
+          { headers: { Accept: "application/json" } },
+          { timeoutMs: 12000, circuitBreaker: true }
+        );
+        try {
+          if (!handle.res.ok) return null;
+          return await handle.res.json().catch(() => null);
+        } finally {
+          handle.cleanup();
+        }
+      };
+
+      let hit = null;
+      try {
+        if (ar && tr) {
+          const p = new URLSearchParams({ artist_name: ar, track_name: tr });
+          if (dur > 10) p.set("duration", String(Math.round(dur)));
+          const d = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`);
+          if (d && (d.syncedLyrics || d.plainLyrics)) hit = d;
+        }
+        if (!hit) {
+          const p = new URLSearchParams({ q });
+          const list = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+          hit = pickBest(list);
+        }
+        if (!hit && tr && tr !== q) {
+          const p = new URLSearchParams({ q: tr });
+          const list = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+          hit = pickBest(list);
+        }
+      } catch (e) {
+        return { ok: false, error: friendlyError(e) };
+      }
+
+      let res = { ok: false, error: "not_found" };
+      if (hit) {
+        const synced = hit.syncedLyrics ? parseLrcLines(hit.syncedLyrics) : [];
+        res = {
+          ok: true,
+          synced: synced.length > 0,
+          lines: synced,
+          plainLyrics: String(hit.plainLyrics || "").trim(),
+          trackName: String(hit.trackName || tr),
+          artistName: String(hit.artistName || ar),
+          duration: Number(hit.duration) || dur,
+        };
+      }
+      await storage.cacheSet("lrc", ck, res, LRC_TTL_MS);
+      return res;
+    });
+  }
+
+  const youtubeModule = {
+    parseLrcLines,
+    fetchSponsorBlock,
+    fetchLrclibLyrics,
+    async health() {
+      return { ok: true, adapter: "youtube", features: ["sponsorblock", "lrclib"] };
+    },
+  };
+
+  kernel.registerService("module.youtube", youtubeModule);
+  BG.youtubeModule = youtubeModule;
+})();
+
+
+// YT Assistant Backend Kernel — 09-module-updater.js
+// Self-Updater (GitHub version.json + releases fallback) & Scrubbed Kernel Diagnostics Module.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const { CONSTANTS, getCurVersion, scrubSecrets, kernel, storage, policy, tabs, ai, router, http } = BG;
+
+  function compareVersions(a, b) {
+    const pa = String(a || "0")
+      .replace(/^v/i, "")
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "0")
+      .replace(/^v/i, "")
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const da = pa[i] || 0;
+      const db = pb[i] || 0;
+      if (da > db) return 1;
+      if (da < db) return -1;
+    }
+    return 0;
+  }
+
+  async function checkUpdate(force = false) {
+    const current = getCurVersion();
+    const cached = await storage.get(["updateInfo", "updateCheckedAt"], "local");
+    if (
+      !force &&
+      cached.updateInfo &&
+      cached.updateInfo.ok &&
+      cached.updateInfo.current === current &&
+      Date.now() - (cached.updateCheckedAt || 0) < CONSTANTS.UPDATE_CHECK_TTL
+    ) {
+      return cached.updateInfo;
+    }
+
+    return http.dedupe("updater:check", async () => {
+      let saw404 = false;
+      let remote = null;
+      const bust = `?_t=${Date.now()}`;
+      try {
+        const h = await http.request(
+          CONSTANTS.UPDATE_RAW + "version.json" + bust,
+          { cache: "no-store" },
+          { timeoutMs: 12000, circuitBreaker: false }
+        );
+        try {
+          if (h.res.ok) {
+            const d = await h.res.json();
+            if (d && d.version) {
+              remote = {
+                version: String(d.version).replace(/^v/i, ""),
+                notes: String(d.notes || "").trim(),
+                userscriptUrl: String(d.userscriptUrl || CONSTANTS.UPDATE_USERSCRIPT_URL),
+                zipUrl: String(d.zipUrl || CONSTANTS.UPDATE_ZIP_URL),
+                pageUrl: String(d.releaseUrl || CONSTANTS.UPDATE_PAGE_URL),
+              };
+            }
+          } else if (h.res.status === 404) {
+            saw404 = true;
+          }
+        } finally {
+          h.cleanup();
+        }
+      } catch (_) {}
+
+      if (!remote) {
+        try {
+          const h = await http.request(
+            `https://api.github.com/repos/${CONSTANTS.UPDATE_REPO}/releases/latest`,
+            { cache: "no-store", headers: { Accept: "application/vnd.github+json" } },
+            { timeoutMs: 12000, circuitBreaker: false }
+          );
+          try {
+            if (h.res.ok) {
+              const d = await h.res.json();
+              if (d && d.tag_name) {
+                const assets = Array.isArray(d.assets) ? d.assets : [];
+                const usAsset = assets.find((a) => /\.user\.js$/i.test(a.name || ""));
+                const zipAsset = assets.find((a) => /\.zip$/i.test(a.name || ""));
+                remote = {
+                  version: String(d.tag_name).replace(/^v/i, ""),
+                  notes: String(d.body || "").trim(),
+                  userscriptUrl: (usAsset && usAsset.browser_download_url) || CONSTANTS.UPDATE_USERSCRIPT_URL,
+                  zipUrl: (zipAsset && zipAsset.browser_download_url) || CONSTANTS.UPDATE_ZIP_URL,
+                  pageUrl: String(d.html_url || CONSTANTS.UPDATE_PAGE_URL),
+                };
+              }
+            } else if (h.res.status === 404) {
+              saw404 = true;
+            }
+          } finally {
+            h.cleanup();
+          }
+        } catch (_) {}
+      }
+
+      if (!remote) {
+        return { ok: false, current, error: saw404 ? "repo_private" : "network", pageUrl: CONSTANTS.UPDATE_PAGE_URL };
+      }
+      const info = {
+        ok: true,
+        current,
+        latest: remote.version,
+        hasUpdate: compareVersions(remote.version, current) > 0,
+        notes: remote.notes,
+        userscriptUrl: remote.userscriptUrl,
+        zipUrl: remote.zipUrl,
+        pageUrl: remote.pageUrl,
+        checkedAt: Date.now(),
+      };
+      await storage.set({ updateInfo: info, updateCheckedAt: info.checkedAt }, "local");
+      return info;
+    });
+  }
+
+  async function buildDiagnostics() {
+    const [health, perms, stStats, tabList] = await Promise.all([
+      kernel.getHealth(),
+      policy.getPermissions(),
+      storage.getStats(),
+      tabs.listTabs({ includeRestricted: false }),
+    ]);
+    return scrubSecrets({
+      generatedAt: new Date().toISOString(),
+      health,
+      permissions: perms,
+      policy: policy.getPolicy(),
+      storage: stStats,
+      providers: ai.listProviders(),
+      adapters: tabs.listAdapters(),
+      routes: router.listRoutes(),
+      tabsSummary: { total: tabList.length, bySite: tabList.reduce((m, t) => ((m[t.siteType] = (m[t.siteType] || 0) + 1), m), {}) },
+      recentLogs: kernel.logger.getEntries({ limit: 50 }),
+    });
+  }
+
+  const updater = {
+    compareVersions,
+    checkUpdate,
+    buildDiagnostics,
+    async health() {
+      const cached = await storage.get(["updateInfo", "updateCheckedAt"], "local");
+      return {
+        ok: true,
+        current: getCurVersion(),
+        lastCheckedAt: cached.updateCheckedAt || 0,
+        hasUpdate: !!(cached.updateInfo && cached.updateInfo.hasUpdate),
+      };
+    },
+  };
+
+  kernel.registerService("updater", updater);
+  BG.updater = updater;
+})();
+
+
+// YT Assistant Backend Kernel — 10-bootstrap.js
+// Wires all v2 RPC ops + v1 legacy routes, attaches MV3 listeners synchronously, and boots the kernel.
+(() => {
+  "use strict";
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
+
+  const {
+    ERR,
+    KernelError,
+    friendlyError,
+    getCurVersion,
+    kernel,
+    storage,
+    policy,
+    scheduler,
+    tabs,
+    ai,
+    router,
+    youtubeModule,
+    updater,
+  } = BG;
+
+  let bootstrapped = false;
+
+  function registerAllRoutes() {
+    // =========================================================================
+    // 1. v2 STRUCTURED RPC OPS (Browser-Wide Supervisor & Future Upgrades)
+    // =========================================================================
+
+    // Core & Diagnostics
+    router.registerOp("core.health", {
+      capability: "core:read",
+      description: "Backend kernel and service health report",
+      handler: () => kernel.getHealth(),
+    });
+    router.registerOp("core.diagnostics", {
+      capability: "core:write",
+      description: "Full secret-scrubbed diagnostics snapshot",
+      handler: () => updater.buildDiagnostics(),
+    });
+    router.registerOp("core.logs", {
+      capability: "core:write",
+      description: "Read recent secret-scrubbed kernel logs",
+      handler: (p) => ({ entries: kernel.logger.getEntries(p || {}), stats: kernel.logger.stats() }),
+    });
+    router.registerOp("core.routes", {
+      capability: "core:read",
+      description: "List registered v2 ops and v1 legacy routes",
+      handler: () => router.listRoutes(),
+    });
+    router.registerOp("core.capabilities", {
+      capability: "core:read",
+      description: "Inspect granted browser permissions and supervisor capabilities",
+      handler: () => policy.getPermissions(),
+    });
+
+    // Security & Policy Engine
+    router.registerOp("policy.get", {
+      capability: "core:read",
+      description: "Get active domain policy and mode",
+      handler: () => policy.getPolicy(),
+    });
+    router.registerOp("policy.checkUrl", {
+      capability: "core:read",
+      description: "Evaluate whether a capability is permitted on a target URL",
+      handler: (p) => policy.evaluateUrl(p.url || "", p.capability || "site:read"),
+    });
+    router.registerOp("policy.setGlobalMode", {
+      capability: "core:write",
+      description: "Set global policy mode (standard | strict | permissive)",
+      handler: (p) => policy.setGlobalMode(p.mode),
+    });
+    router.registerOp("policy.setProtectSensitive", {
+      capability: "core:write",
+      description: "Toggle default protection on auth/banking/vault origins",
+      handler: (p) => policy.setProtectSensitiveSites(p.enabled),
+    });
+    router.registerOp("policy.setRule", {
+      capability: "core:write",
+      description: "Set or delete a per-host domain rule (allow | readonly | deny | null)",
+      handler: (p) => policy.setDomainRule(p.host, p.access, p.note),
+    });
+
+    // Storage & Backup
+    router.registerOp("storage.stats", {
+      capability: "core:read",
+      description: "Inspect local/session storage footprint by bucket",
+      handler: () => storage.getStats(),
+    });
+    router.registerOp("storage.clearCache", {
+      capability: "core:write",
+      description: "Clear content AI/subtitle/LRCLIB/SponsorBlock caches",
+      handler: () => storage.clearContentCache(),
+    });
+    router.registerOp("storage.export", {
+      capability: "core:write",
+      description: "Export non-secret settings as JSON",
+      handler: () => storage.exportConfig(),
+    });
+    router.registerOp("storage.import", {
+      capability: "core:write",
+      description: "Import validated non-secret settings JSON",
+      handler: (p) => storage.importConfig(p.data !== undefined ? p.data : p),
+    });
+
+    // Browser-Wide Tab & Site Supervisor
+    router.registerOp("tabs.register", {
+      capability: "site:read",
+      description: "Register or heartbeat a content-script tab snapshot",
+      handler: (p, ctx) => {
+        const rec = tabs.registerContentTab(ctx.sender, p);
+        return rec ? tabs.getTab(rec.tabId) : null;
+      },
+    });
+    router.registerOp("tabs.updateState", {
+      capability: "site:read",
+      description: "Update active tab context metadata",
+      handler: (p, ctx) => {
+        const rec = tabs.registerContentTab(ctx.sender, p);
+        return rec ? tabs.getTab(rec.tabId) : null;
+      },
+    });
+    router.registerOp("tabs.list", {
+      capability: "tab:observe",
+      description: "List tracked tabs across the browser",
+      handler: (p) => tabs.listTabs(p || {}),
+    });
+    router.registerOp("tabs.adapters", {
+      capability: "core:read",
+      description: "List registered site adapters",
+      handler: () => ({ adapters: tabs.listAdapters() }),
+    });
+    router.registerOp("tabs.context", {
+      capability: "tab:observe",
+      description: "Get aggregated cross-tab context snapshot",
+      handler: (p) => ({ tabs: tabs.getCrossTabContext(p || {}) }),
+    });
+    router.registerOp("tabs.broadcast", {
+      capability: "tab:control",
+      description: "Broadcast a message to matching tabs (policy-filtered)",
+      handler: (p, ctx) =>
+        tabs.broadcast(p.message, {
+          siteType: p.siteType,
+          excludeTabId: p.excludeSelf ? ctx.senderInfo.tabId : p.excludeTabId ?? null,
+          onlyWithContentScript: !!p.onlyWithContentScript,
+        }),
+    });
+    router.registerOp("tabs.control", {
+      capability: "tab:control",
+      description: "Policy-guarded browser tab control (focus/mute/pin/reload/close/open)",
+      handler: (p) => tabs.controlTab(p.action, p),
+    });
+    router.registerOp("tabs.executeAdapter", {
+      capability: "page:script",
+      description: "Inject an extension adapter script into a policy-allowed tab",
+      handler: (p) => tabs.executeAdapterFiles(p.tabId, p.files),
+    });
+
+    // Multi-Provider AI Gateway
+    router.registerOp("ai.ask", {
+      capability: "ai:invoke",
+      rateLimit: { capacity: 25, refillPerSec: 0.6 },
+      description: "Invoke configured AI provider with fallback chain",
+      handler: (p, ctx) => ai.ask(p, ctx.senderInfo.tabId),
+    });
+    router.registerOp("ai.providers", {
+      capability: "core:read",
+      description: "List registered AI providers and capabilities",
+      handler: () => ({ providers: ai.listProviders() }),
+    });
+    router.registerOp("ai.keyStatus", {
+      capability: "core:read",
+      description: "Check whether Gemini or Alt AI provider is configured",
+      handler: async () => {
+        const s = await ai.getConnState();
+        return { ok: !!(s.conn || s.alt), mode: s.conn ? "key" : s.alt ? "alt" : null };
+      },
+    });
+    router.registerOp("ai.validateKey", {
+      capability: "ai:invoke",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      description: "Validate and persist a Gemini API key",
+      handler: (p) => ai.validateKey(p.key),
+    });
+    router.registerOp("ai.listModels", {
+      capability: "ai:invoke",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      description: "List available Gemini chat models for the configured API key",
+      handler: () => ai.listModels(),
+    });
+    router.registerOp("ai.quickModels", {
+      capability: "core:read",
+      description: "Get quick-switcher models, blocked models, and daily usage stats",
+      handler: () => ai.getQuickModelInfo(),
+    });
+    router.registerOp("ai.setQuickModel", {
+      capability: "ai:invoke",
+      description: "Switch preferred quick model",
+      handler: async (p) => {
+        await storage.set({ quickModel: String(p.value || "") }, "local");
+        return ai.getQuickModelInfo();
+      },
+    });
+    router.registerOp("ai.resetCooldowns", {
+      capability: "ai:invoke",
+      description: "Clear temporary model quota cooldowns",
+      handler: () => ai.resetCooldowns(),
+    });
+
+    // YouTube Domain Module
+    router.registerOp("yt.sponsorblock", {
+      capability: "site:read",
+      rateLimit: { capacity: 40, refillPerSec: 2 },
+      description: "Fetch SponsorBlock segments for a YouTube video",
+      handler: (p) => youtubeModule.fetchSponsorBlock(p.vid, p.categories),
+    });
+    router.registerOp("yt.lrclib", {
+      capability: "site:read",
+      rateLimit: { capacity: 30, refillPerSec: 1 },
+      description: "Search synced lyrics via LRCLIB",
+      handler: (p) => youtubeModule.fetchLrclibLyrics(p),
+    });
+
+    // Updater
+    router.registerOp("updater.check", {
+      capability: "system:update",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      description: "Check GitHub for latest YT Assistant release",
+      handler: (p) => updater.checkUpdate(!!(p && p.force)),
+    });
+
+    // =========================================================================
+    // 2. LEGACY v1 COMPATIBILITY ROUTES (100% identical contract for content.js & options.js)
+    // =========================================================================
+    router.registerLegacy("ask", {
+      capability: "ai:invoke",
+      rateLimit: { capacity: 25, refillPerSec: 0.6 },
+      handler: (msg, ctx) => ai.ask(msg, ctx.senderInfo.tabId),
+    });
+    router.registerLegacy("key-status", {
+      capability: "core:read",
+      handler: async () => {
+        try {
+          const s = await ai.getConnState();
+          return { ok: !!(s.conn || s.alt), mode: s.conn ? "key" : s.alt ? "alt" : null };
+        } catch (_) {
+          return { ok: false, mode: null };
+        }
+      },
+    });
+    router.registerLegacy("validate-key", {
+      capability: "ai:invoke",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      handler: async (msg) => {
+        try {
+          return await ai.validateKey(msg.key);
+        } catch (_) {
+          return { ok: false, kind: "network" };
+        }
+      },
+    });
+    router.registerLegacy("list-models", {
+      capability: "ai:invoke",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      handler: (msg) => ai.listModels(msg),
+    });
+    router.registerLegacy("check-update", {
+      capability: "system:update",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      handler: async (msg) => {
+        try {
+          return await updater.checkUpdate(!!msg.force);
+        } catch (e) {
+          return { ok: false, current: getCurVersion(), error: friendlyError(e) };
+        }
+      },
+    });
+    router.registerLegacy("model-quick-list", {
+      capability: "core:read",
+      handler: () => ai.getQuickModelInfo(),
+    });
+    router.registerLegacy("set-quick-model", {
+      capability: "ai:invoke",
+      handler: async (msg) => {
+        await storage.set({ quickModel: String(msg.value || "") }, "local");
+        return ai.getQuickModelInfo();
+      },
+    });
+    router.registerLegacy("sponsorblock", {
+      capability: "site:read",
+      rateLimit: { capacity: 40, refillPerSec: 2 },
+      handler: async (msg) => {
+        try {
+          return await youtubeModule.fetchSponsorBlock(msg.vid, msg.categories);
+        } catch (_) {
+          return { segments: [] };
+        }
+      },
+    });
+    router.registerLegacy("lrclib", {
+      capability: "site:read",
+      rateLimit: { capacity: 30, refillPerSec: 1 },
+      handler: async (msg) => {
+        try {
+          return await youtubeModule.fetchLrclibLyrics(msg);
+        } catch (e) {
+          return { ok: false, error: friendlyError(e) };
+        }
+      },
+    });
+    router.registerLegacy("open-options", {
+      capability: "core:read",
+      handler: () => {
+        try {
+          chrome && chrome.runtime && chrome.runtime.openOptionsPage && chrome.runtime.openOptionsPage();
+        } catch (_) {}
+        return { ok: true };
+      },
+    });
+  }
+
+  function attachChromeListeners() {
+    if (typeof chrome === "undefined" || !chrome) return;
+
+    // 1. Toolbar action button opens Options / Supervisor Control Page
+    if (chrome.action && chrome.action.onClicked && typeof chrome.action.onClicked.addListener === "function") {
+      chrome.action.onClicked.addListener(() => {
+        try {
+          chrome.runtime.openOptionsPage();
+        } catch (_) {}
+      });
+    }
+
+    // 2. Runtime message & port handlers (MUST be registered synchronously in MV3 SW!)
+    if (chrome.runtime && chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
+      chrome.runtime.onMessage.addListener((msg, sender, sendResponse) =>
+        router.handleRuntimeMessage(msg, sender, sendResponse)
+      );
+    }
+    if (chrome.runtime && chrome.runtime.onConnect && typeof chrome.runtime.onConnect.addListener === "function") {
+      chrome.runtime.onConnect.addListener((port) => router.handleRuntimeConnect(port));
+    }
+
+    // 3. Synchronously hook MV3 alarms & tabs listeners if APIs are present
+    scheduler.hookAlarmListener();
+    tabs.hookChromeTabListeners();
+
+    // 4. Dynamically react when user grants/revokes optional browser-wide permissions
+    if (chrome.permissions) {
+      if (chrome.permissions.onAdded && typeof chrome.permissions.onAdded.addListener === "function") {
+        chrome.permissions.onAdded.addListener((perms) => {
+          kernel.logger.info("policy", "Optional permissions granted", perms);
+          tabs.refreshActiveMode().catch(() => {});
+          kernel.bus.emit("policy.permissionsChanged", { added: perms });
+        });
+      }
+      if (chrome.permissions.onRemoved && typeof chrome.permissions.onRemoved.addListener === "function") {
+        chrome.permissions.onRemoved.addListener((perms) => {
+          kernel.logger.info("policy", "Optional permissions removed", perms);
+          kernel.bus.emit("policy.permissionsChanged", { removed: perms });
+        });
+      }
+    }
+
+    // 5. Keep in-memory policy synchronized across storage edits
+    if (chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === "local" && changes && changes.corePolicy) {
+          policy.loadPolicy().catch(() => {});
+        }
+      });
+    }
+
+    // 6. Lifecycle hooks (install / update)
+    if (chrome.runtime && chrome.runtime.onInstalled && typeof chrome.runtime.onInstalled.addListener === "function") {
+      chrome.runtime.onInstalled.addListener((details) => {
+        kernel.logger.info("kernel", "Extension installed/updated", details);
+        kernel.boot().catch(() => {});
+      });
+    }
+  }
+
+  function bootstrap() {
+    if (bootstrapped) return kernel.boot();
+    bootstrapped = true;
+    registerAllRoutes();
+    attachChromeListeners();
+    return kernel.boot();
+  }
+
+  BG.bootstrap = bootstrap;
+  BG.registerAllRoutes = registerAllRoutes;
+})();
+
+
+// YT Assistant — Modular MV3 Background Service Worker Entry Point
+// Loads the Browser-Wide Supervisor Backend Kernel in strict dependency order.
+// Works natively in Chromium MV3 Service Worker (`importScripts`) AND Tampermonkey bundle (`build.py`).
+(() => {
+  "use strict";
+
+  const BG_MODULES = [
+    "src/bg/00-kernel.js",
+    "src/bg/01-storage.js",
+    "src/bg/02-policy.js",
+    "src/bg/03-scheduler.js",
+    "src/bg/04-tabs.js",
+    "src/bg/05-http.js",
+    "src/bg/06-providers.js",
+    "src/bg/07-router.js",
+    "src/bg/08-module-youtube.js",
+    "src/bg/09-module-updater.js",
+    "src/bg/10-bootstrap.js",
+  ];
+
+  if (typeof importScripts === "function" && typeof __YTA_BG_BUNDLED === "undefined") {
+    importScripts(...BG_MODULES);
+  }
+
+  const BG =
+    typeof __YTA_BG_SCOPE !== "undefined"
+      ? __YTA_BG_SCOPE
+      : globalThis.__YTA_BG;
+
+  if (BG && typeof BG.bootstrap === "function") {
+    BG.bootstrap();
+  }
+})();
 
   })(bgChrome, gmFetch);
 
-  // ---- Load 15-style Preset Catalog ----
+  // ---- Load 16-style Preset Catalog ----
 // YT Assistant v5.0 — 15 ta noyob arxitekturaviy UI/UX uslubi katalogi (DiagnoComp D01–D15).
 // Har bir uslub o'ziga xos kompozitsiya, material, navigatsiya shakli, tipografiya va noyob SVG miniatyurasiga ega.
 (() => {
@@ -2045,19 +5845,19 @@ async function checkUpdate(force = false) {
 
   const VERSION = chrome.runtime.getManifest().version;
   const PERF = {
-    eco: { maxChars: 100000, ctxChars: 35000, hist: 6, maxOut: 1600, eco: true },
-    balanced: { maxChars: 250000, ctxChars: 120000, hist: 12, maxOut: 2600, eco: false },
-    best: { maxChars: 400000, ctxChars: 400000, hist: 16, maxOut: 4096, eco: false },
+    eco: { maxChars: 34000, ctxChars: 26000, hist: 6, maxOut: 2200, eco: true },
+    balanced: { maxChars: 75000, ctxChars: 58000, hist: 10, maxOut: 4096, eco: false },
+    best: { maxChars: 145000, ctxChars: 120000, hist: 14, maxOut: 6144, eco: false },
   };
   const MODES = {
-    // fb: asosiy model birinchi bo'lakni shuncha ms ichida bermasa, zaxira modelga o'tiladi (yetarlicha o'ylash vaqti beriladi).
-    // map: bilim xaritasi faqat juda uzun videoda (transkript FULL_CHARS dan oshsa) "Keng/Batafsil" da tuziladi.
-    precise: { maxOut: 2200, full: false, budget: 250000, deep: true, think: "medium", fb: 28000, map: false },
-    fast: { maxOut: 700, full: false, budget: 120000, deep: false, think: "low", fb: 18000, map: false },
-    broad: { maxOut: 4000, full: true, deep: true, think: "medium", fb: 42000, map: true },
-    detailed: { maxOut: 8192, full: true, deep: true, think: "high", fb: 65000, map: true },
+    // fb: asosiy model birinchi bo'lakni shuncha ms ichida bermasa, zaxira modelga o'tiladi.
+    // maxOut thinking tokenlarini ham o'z ichiga olgani uchun yetarli zaxira bilan beriladi.
+    precise: { maxOut: 3200, full: false, budget: 55000, deep: true, think: "low", fb: 28000, map: false },
+    fast: { maxOut: 1400, full: false, budget: 24000, deep: false, think: "minimal", fb: 16000, map: false },
+    broad: { maxOut: 4800, full: true, budget: 75000, deep: true, think: "low", fb: 38000, map: false },
+    detailed: { maxOut: 8192, full: true, budget: 120000, deep: true, think: "medium", fb: 55000, map: true },
   };
-  const FULL_CHARS = 400000;
+  const FULL_CHARS = 145000;
   const PRESET_API = window.__YTA_PRESETS || {
     PRESET_CATALOG: [{ id: "fluent-2", code: "D09", name: "Fluent Design 2", tone: "light", r: 8, p: 16, h: 40, colors: { bg: "#F0F4F9", surface: "#FFFFFF", text: "#1C222B", muted: "#536173", accent: "#005FB8", onAccent: "#FFFFFF" }, desc: { uz: "Standart uslub", ru: "Стандартный стиль", en: "Default style" } }],
     DEFAULT_PRESET_ID: "fluent-2",
@@ -3741,8 +7541,48 @@ async function checkUpdate(force = false) {
     return joined.length > 2600 ? joined.slice(0, 2600) + "…" : joined;
   }
 
-  // Savolga mos transkript bo'laklarini tanlaydi (juda uzun 4+ soatlik videolarda)
-  function selectContext(question, budget) {
+  // Savol niyatini aniqlash (aqlli kontekst, vizual kadr va tahlil chuqurligi uchun)
+  function classifyIntent(q) {
+    const s = String(q || "");
+    return {
+      visual: /(ekran|rasm|kadr|slayd|kod|grafik|jadval|chizma|ko['`]?rsat|ko['`]?rin|mana\s*bu|yozuv|rang|на\s*экран|кадр|слайд|код|график|таблиц|покаж|видно|screen|slide|chart|table|code|diagram|image|shown|look|frame|visual)/i.test(s),
+      moment: /(hozir|shu\s*(joy|yer|daqiqa|soniya|qism)|bu\s*(yer|joy)|oxirgi|сейчас|тут|здесь|этот\s*момент|right\s*now|this\s*part|here|\b\d{1,2}:\d{2}\b)/i.test(s),
+      extract: /(ro['`]?yxat|qadam|kod|buyruq|formula|link|havola|vosita|asbob|reja|jadval|список|шаг|команд|инструмент|steps|list|commands|tools|checklist|extract)/i.test(s),
+      analytical: /(tahlil|nega|sabab|solishtir|farq|xato|zaif|tanqid|mantiq|strategiya|bahola|chuqur|почему|анализ|сравни|ошибк|критик|логик|why|analy|compar|critiq|flaw|bias|trade.?off|strateg)/i.test(s),
+      overview: /(nima\s*haqida|asosiy|umumiy|xulosa|qisqacha|mazmun|о\s*ч[её]м|главн|итог|суть|summary|overview|takeaway|main\s*point)/i.test(s),
+    };
+  }
+  function intentGuidance(intent) {
+    if (!intent) return "";
+    const hints = [];
+    if (intent.analytical) {
+      hints.push("INTENT (DEEP ANALYSIS): structure cause-and-effect clearly, test assumptions, point out hidden trade-offs/weaknesses, and back every claim with [mm:ss] evidence.");
+    }
+    if (intent.extract) {
+      hints.push("INTENT (STRUCTURED EXTRACTION): output clean, scannable, copy-ready bullets or fenced ``` code/command blocks with exact values and [mm:ss].");
+    }
+    if (intent.moment) {
+      hints.push("INTENT (SPECIFIC MOMENT): anchor your answer directly on the exact timestamp/excerpt requested before adding wider context.");
+    }
+    if (intent.overview) {
+      hints.push("INTENT (OVERVIEW): synthesize the complete arc from thesis to conclusion without missing late turning points.");
+    }
+    return hints.join("\n");
+  }
+  function compactChatHistory(rawHist) {
+    if (!Array.isArray(rawHist) || rawHist.length <= 4) return rawHist;
+    const keepRecent = 4;
+    const splitAt = rawHist.length - keepRecent;
+    return rawHist.map((m, idx) => {
+      if (idx >= splitAt || m.role === "user") return m;
+      const c = String(m.content || "");
+      if (c.length <= 520) return m;
+      return { role: m.role, content: c.slice(0, 380) + "\n[...]\n" + c.slice(-110) };
+    });
+  }
+
+  // Savolga mos transkript bo'laklarini ko'p-signalli qidiruv bilan tanlaydi (BM25 + ibora + raqam + intent)
+  function selectContext(question, budget, intent) {
     const blocks = getBlocks();
     const N = blocks.length;
     if (!N) return { text: "", partial: false };
@@ -3750,11 +7590,17 @@ async function checkUpdate(force = false) {
     const total = blocks.reduce((a, b) => a + b.text.length + 9, 0);
     if (total <= budget) return { text: blocks.map(lineOf).join("\n"), partial: false };
 
-    const q = new Set(tokens(question));
+    const qRaw = String(question || "").toLowerCase();
+    const qTokList = tokens(qRaw);
+    const q = new Set(qTokList);
+    const qBigrams = [];
+    for (let i = 0; i < qTokList.length - 1; i++) qBigrams.push(qTokList[i] + " " + qTokList[i + 1]);
+    const qNums = new Set((qRaw.match(/\b\d{2,}\b/g) || []).slice(0, 10));
+
     const toks = blocks.map((b) => tokens(b.text));
     const df = new Map();
     toks.forEach((ts) => new Set(ts).forEach((w) => df.set(w, (df.get(w) || 0) + 1)));
-    const scores = toks.map((ts) => {
+    const scores = toks.map((ts, bi) => {
       const tf = new Map();
       ts.forEach((w) => tf.set(w, (tf.get(w) || 0) + 1));
       let sc = 0;
@@ -3764,6 +7610,16 @@ async function checkUpdate(force = false) {
         const d = df.get(w) || 0;
         sc += Math.log(1 + (N - d + 0.5) / (d + 0.5)) * ((f * 2.2) / (f + 1.2));
       });
+      if (qBigrams.length && sc > 0) {
+        const joinedTs = ts.join(" ");
+        for (const bg of qBigrams) {
+          if (joinedTs.includes(bg)) sc += 3.2;
+        }
+      }
+      if (qNums.size) {
+        const bt = blocks[bi].text;
+        qNums.forEach((num) => { if (bt.includes(num)) sc += 2.2; });
+      }
       return sc;
     });
 
@@ -3780,13 +7636,14 @@ async function checkUpdate(force = false) {
       for (let d = -radius; d <= radius; d++) add(cur + d);
     };
     add(0); add(1); // kirish
-    addAroundTime(nowTime(), 2); // pleyerdagi joriy joy
+    add(N - 2); add(N - 1); // yakuniy xulosa
+    addAroundTime(nowTime(), intent && intent.moment ? 4 : 2); // pleyerdagi joriy joy
     // Savolda aniq vaqt belgilari (masalan 12:30, 1:05:10) bo'lsa, o'sha joylar atrofini majburiy qo'shamiz
     const mentioned = String(question || "").match(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g) || [];
-    mentioned.slice(0, 6).forEach((ts) => addAroundTime(parseTime(ts), 2));
+    mentioned.slice(0, 6).forEach((ts) => addAroundTime(parseTime(ts), 3));
 
-    const k = Math.min(10, N);
-    for (let j = 1; j <= k; j++) add(Math.floor((j * N) / (k + 1))); // umumiy manzara
+    const anchorCount = intent && intent.overview ? Math.min(18, N) : Math.min(12, N);
+    for (let j = 1; j <= anchorCount; j++) add(Math.floor((j * N) / (anchorCount + 1))); // butun video skeleti
     scores
       .map((sc, i) => [sc, i])
       .filter(([sc]) => sc > 0)
@@ -3795,9 +7652,9 @@ async function checkUpdate(force = false) {
         if (size >= budget) return;
         add(i - 1); add(i); add(i + 1);
       });
-    if (size < budget * 0.65) {
-      const step = Math.max(1, Math.floor(N / Math.max(1, Math.floor((budget * 0.65 - size) / 350))));
-      for (let i = 0; i < N && size < budget * 0.75; i += step) add(i);
+    if (size < budget * 0.7) {
+      const step = Math.max(1, Math.floor(N / Math.max(1, Math.floor((budget * 0.7 - size) / 340))));
+      for (let i = 0; i < N && size < budget * 0.8; i += step) add(i);
     }
     const idx = [...chosen].sort((x, y) => x - y);
     const out = [];
@@ -3897,7 +7754,8 @@ async function checkUpdate(force = false) {
   // Prefiks (qoidalar, meta, xarita, transkript) barqaror; o'zgaruvchan qismlar (uslub, vaqt, joriy parcha) oxirida (opts.tail)
   async function ask(instruction, messages, search, opts = {}) {
     const hasTr = !!(transcript && transcript.length);
-    const ctx = hasTr ? selectContext(opts.question || "", opts.budget || PERF[perf].maxChars) : { text: "", partial: false };
+    const effBudget = Math.min(opts.budget || PERF[perf].maxChars, PERF[perf].maxChars);
+    const ctx = hasTr ? selectContext(opts.question || "", effBudget, opts.intent || null) : { text: "", partial: false };
     const vid = getVideoId();
     // Subtitr bo'lmasa, Gemini ochiq YouTube videosini to'g'ridan-to'g'ri tahlil qiladi (fileData.fileUri)
     const videoUri = !hasTr && vid ? `https://www.youtube.com/watch?v=${vid}` : "";
@@ -3952,17 +7810,17 @@ async function checkUpdate(force = false) {
     }
     return r;
   }
-  // Javob tili tekshiruvi: kod bloklarini chiqarib tashlab, haqiqiy til buzilishini tekshiradi
+  // Javob tili tekshiruvi: kod, URL va texnik atamalarni chiqarib tashlab, faqat jiddiy til buzilishidagina qayta tarjima qiladi (kvotani tejaydi)
   const EN_STOP = new Set(["the", "and", "is", "are", "of", "to", "in", "that", "it", "for", "with", "this", "you", "was", "on", "as", "be", "have", "not", "but", "they", "we", "he", "she"]);
   function langMismatch(text) {
-    const tx = String(text || "").replace(/```[\s\S]*?```/g, " ").replace(/`[^`]+`/g, " ");
+    const tx = String(text || "").replace(/```[\s\S]*?```/g, " ").replace(/`[^`]+`/g, " ").replace(/https?:\/\/\S+/g, " ");
     const letters = tx.replace(/[^\p{L}]/gu, "");
-    if (letters.length < 70) return false;
+    if (letters.length < 110) return false;
     const cyr = (letters.match(/[\u0400-\u04FF]/g) || []).length / letters.length;
-    if (lang === "ru") return (letters.match(/[A-Za-z]/g) || []).length / letters.length > 0.55;
-    if (cyr > 0.16) return true;
+    if (lang === "ru") return (letters.match(/[A-Za-z]/g) || []).length / letters.length > 0.65;
+    if (cyr > 0.28) return true;
     const words = tx.toLowerCase().match(/[a-z']+/g) || [];
-    if (lang === "uz" && words.length > 30) return words.filter((w) => EN_STOP.has(w)).length / words.length > 0.22;
+    if (lang === "uz" && words.length > 50) return words.filter((w) => EN_STOP.has(w)).length / words.length > 0.36;
     return false;
   }
   const FIX_LANG = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English" };
@@ -3986,49 +7844,62 @@ async function checkUpdate(force = false) {
     const chunks = [];
     let cur = [], size = 0;
     blocks.forEach((b, i) => {
-      if (size + b.text.length > 60000 && cur.length) { chunks.push(cur); cur = []; size = 0; }
+      if (size + b.text.length > 35000 && cur.length) { chunks.push(cur); cur = []; size = 0; }
       cur.push(i);
       size += b.text.length + 9;
     });
     if (cur.length) chunks.push(cur);
+    // Juda uzun videoda RPM/TPM limitini urmaslik uchun ko'pi bilan 4 ta tekis bo'lak olinadi va ketma-ket ishlanadi
+    const pickedChunks = chunks.length > 4
+      ? [0, Math.floor(chunks.length / 3), Math.floor((2 * chunks.length) / 3), chunks.length - 1].map((idx) => chunks[idx])
+      : chunks;
     qaStage = "analysis";
-    analysisProg = { i: 0, n: chunks.length };
+    analysisProg = { i: 0, n: pickedChunks.length };
     render();
-    // Bo'laklar parallel (ko'pi bilan 3 ta) qayta ishlanadi: ketma-ket kutishdan ancha tez
-    const results = new Array(chunks.length);
-    let next = 0, failure = null;
-    const worker = async () => {
-      while (!failure) {
-        const ci = next++;
-        if (ci >= chunks.length) return;
-        const lines = chunks[ci].map((i) => `[${fmt(blocks[i].t)}] ${blocks[i].text}`).join("\n");
-        const sys = [
-          ANALYSIS_PROMPT,
-          metaText(),
-          chunks.length > 1 ? `This is part ${ci + 1} of ${chunks.length} of the transcript.` : "",
-          "Transcript:\n" + lines,
-        ].filter(Boolean).join("\n\n");
-        const r = await callBg(sys, [{ role: "user", content: "Build the knowledge map." }], { maxOut: 7000, eco: false, think: "low" });
-        if (vid !== getVideoId()) { failure = { error: "nav" }; return; }
-        if (r.error) { failure = r; return; }
-        results[ci] = r.text;
-        if (analysisProg) analysisProg.i++;
-        render();
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
+    const results = new Array(pickedChunks.length);
+    let failure = null;
+    for (let ci = 0; ci < pickedChunks.length; ci++) {
+      const lines = pickedChunks[ci].map((i) => `[${fmt(blocks[i].t)}] ${blocks[i].text}`).join("\n");
+      const sys = [
+        ANALYSIS_PROMPT,
+        metaText(),
+        pickedChunks.length > 1 ? `This is part ${ci + 1} of ${pickedChunks.length} of the transcript.` : "",
+        "Transcript:\n" + lines,
+      ].filter(Boolean).join("\n\n");
+      const r = await callBg(sys, [{ role: "user", content: "Build the knowledge map." }], { maxOut: 4096, eco: true, think: "low" });
+      if (vid !== getVideoId()) { failure = { error: "nav" }; break; }
+      if (r.error) { failure = r; break; }
+      results[ci] = r.text;
+      if (analysisProg) analysisProg.i++;
+      render();
+    }
     qaStage = "";
     analysisProg = null;
     if (failure) return failure;
-    analysisText = results.map((x, i) => (chunks.length > 1 ? `--- Part ${i + 1}/${chunks.length} ---\n${x}` : x)).join("\n\n");
+    analysisText = results.map((x, i) => (pickedChunks.length > 1 ? `--- Part ${i + 1}/${pickedChunks.length} ---\n${x}` : x)).join("\n\n");
     saveCache(k, analysisText);
     return { text: analysisText };
   }
   function errText(r) {
-    if (r.quotaKind === "day") return t("errQuotaDay");
-    if (r.quotaKind === "zero") return t("errQuotaZero");
-    if (r.quotaKind === "minute") return t("errQuotaMin").replace("{n}", String(r.retryAfter || 60));
-    return r.error;
+    const n = Array.isArray(r.triedModels) ? r.triedModels.length : 0;
+    const tried = n > 1 ? (lang === "ru" ? ` (проверено моделей: ${n})` : lang === "en" ? ` (${n} models tried)` : ` (${n} ta model sinaldi)`) : "";
+    const altTip =
+      lang === "ru"
+        ? " Подключите бесплатный резервный провайдер (Groq/OpenRouter) в Настройках, чтобы не упираться в лимит."
+        : lang === "en"
+        ? " Add a free backup provider (Groq/OpenRouter) in Settings to avoid daily quota stops."
+        : " Sozlamalarda bepul Groq/OpenRouter zaxira provayderini ulasangiz kunlik limitda to'xtab qolmaysiz.";
+    if (r.quotaKind === "day") return t("errQuotaDay") + tried + altTip;
+    if (r.quotaKind === "zero") return t("errQuotaZero") + tried + altTip;
+    if (r.quotaKind === "tpm") {
+      return lang === "ru"
+        ? `Слишком большой контекст (минутный лимит токенов)${tried}. Повторите запрос или выберите экономный режим.`
+        : lang === "en"
+        ? `Context too large for per-minute token limit${tried}. Retry or switch to Economy mode.`
+        : `Kontekst juda katta (daqiqalik token limiti)${tried}. Qayta urining yoki Tejamkor rejimni tanlang.`;
+    }
+    if (r.quotaKind === "minute") return t("errQuotaMin").replace("{n}", String(r.retryAfter || 45)) + tried;
+    return r.error + tried;
   }
 
   // ---------- Ulanish (API kalit) yo'riqnomasi ----------
@@ -4652,12 +8523,13 @@ async function checkUpdate(force = false) {
     ensureTick();
     render();
     const cfg = {
-      music: { prompt: PROMPTS[lang].anMusic, ask: t("genAnMusic"), search: true, maxOut: 4096, think: "medium" },
-      deep: { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: useSearch, maxOut: 4096, think: "medium" },
-      score: { prompt: PROMPTS[lang].anScore, ask: t("genAnScore"), search: false, maxOut: 2600, think: "low" },
-    }[am] || { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: false, maxOut: 4096, think: "medium" };
+      music: { prompt: PROMPTS[lang].anMusic, ask: t("genAnMusic"), search: useSearch, maxOut: 5120, think: "low" },
+      deep: { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: useSearch, maxOut: 5120, think: "medium" },
+      score: { prompt: PROMPTS[lang].anScore, ask: t("genAnScore"), search: false, maxOut: 3200, think: "low" },
+    }[am] || { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: false, maxOut: 5120, think: "low" };
     const r = await ask(cfg.prompt, [{ role: "user", content: cfg.ask }], cfg.search, {
-      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: false, think: cfg.think, fb: 45000, ctrl,
+      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: PERF[perf].eco, think: cfg.think, fb: 45000, ctrl,
+      intent: { overview: true, analytical: am !== "score" },
       onDelta: (d) => { if (vid === getVideoId() && tok === anToken) { anLive += d; paintAnalyze(); } },
       onReset: () => { if (tok === anToken) { anLive = ""; paintAnalyze(); } },
     });
@@ -4829,10 +8701,12 @@ async function checkUpdate(force = false) {
     const vid = getVideoId();
     const ctrl = { aborted: false, cancel: null };
     qaCancel = ctrl;
-    // Biriktirilgan kadrlar bo'lsa shularni yuboramiz; bo'lmasa useVision yoqiq bo'lsa joriy 1 ta kadrni olamiz
+    // Biriktirilgan kadrlar bo'lsa shularni yuboramiz; aks holda faqat vizual/joriy-lahza savolida yoki subtitrsiz videoda avto-kadr olamiz (token va TPM'ni tejaydi!)
+    const intent = classifyIntent(q);
     const pinned = attachedFrames.length ? attachedFrames.map(({ mimeType, data, at }) => ({ mimeType, data, at })) : [];
     attachedFrames = [];
-    const autoFrame = !pinned.length ? captureFrame(false) : null;
+    const wantAutoFrame = !pinned.length && useVision && (intent.visual || intent.moment || !transcript || !transcript.length);
+    const autoFrame = wantAutoFrame ? captureFrame(false) : null;
     const frames = pinned.length ? pinned : autoFrame ? [autoFrame] : [];
     const userMsg = { role: "user", content: q };
     chat.push(userMsg);
@@ -4843,10 +8717,12 @@ async function checkUpdate(force = false) {
     sendFlash = true;
     ensureTick();
     render();
-    let history = chat
-      .filter((m) => !m.failed && (m.role === "user" || m.role === "assistant"))
-      .map(({ role, content }) => ({ role, content }))
-      .slice(-Math.max(PERF[perf].hist, 8));
+    let history = compactChatHistory(
+      chat
+        .filter((m) => !m.failed && (m.role === "user" || m.role === "assistant"))
+        .map(({ role, content }) => ({ role, content }))
+        .slice(-Math.max(PERF[perf].hist, 8))
+    );
     while (history.length && history[0].role !== "user") history.shift();
     const last = history[history.length - 1];
     last.content = last.content + "\n\n" + PROMPTS[lang].suffix;
@@ -4862,7 +8738,7 @@ async function checkUpdate(force = false) {
       if (!commentsTxt) showToast(t("commentsNone"), "back");
       statusNote = "";
     }
-    // Xarita faqat transkript to'liq sig'masa (4-5+ soatlik video) va chuqur rejimda tuziladi.
+    // Xarita faqat transkript to'liq sig'masa (juda uzun video) va Batafsil rejimda tuziladi.
     if (transcript && mode.map && !analysisText && isPartial()) {
       const ar = await ensureAnalysis(vid);
       if (vid !== getVideoId() || tok !== qaToken) return;
@@ -4882,23 +8758,27 @@ async function checkUpdate(force = false) {
         : PROMPTS[lang].noFrame;
     const tail = [
       PROMPTS[lang].modes[answerMode],
+      intentGuidance(intent),
       useSearch ? "" : PROMPTS[lang].noSearch,
       frameNote,
       pc.now ? `Current player time: ${pc.now}` : "",
       moment ? `Exact transcript around current player time (${pc.now}):\n${moment}` : "",
       answerMode !== "fast" ? PROMPTS[lang].followupHint : "",
     ].filter(Boolean).join("\n");
+    const qaThink = intent.analytical && mode.think === "low" ? "medium" : mode.think;
+    const qaBudget = Math.min(mode.full ? FULL_CHARS : mode.budget, PERF[perf].maxChars);
     const r = await ask(PROMPTS[lang].qa, history, useSearch, {
       question: qtext,
-      budget: mode.full ? FULL_CHARS : mode.budget,
+      budget: qaBudget,
+      intent,
       analysis: analysisText || null,
       comments: commentsTxt,
       maxOut: mode.maxOut,
-      think: mode.think,
+      think: qaThink,
       fb: mode.fb,
       frames: frames.length ? frames : null,
       ctrl,
-      eco: false, // savol-javobda doim asosiy (kuchli) model birinchi sinaladi
+      eco: answerMode === "fast" || PERF[perf].eco,
       tail,
       onDelta: (d) => { if (vid === getVideoId() && tok === qaToken) { streamText += d; paintStream(); } },
       onReset: () => { if (tok === qaToken) { streamText = ""; paintStream(); } },
