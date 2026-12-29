@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>YT Assistant — Browser Command Center</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div id="app" class="sp-shell">
+    <header class="sp-head">
+      <div class="sp-brand">
+        <span class="sp-logo" aria-hidden="true">
+          <svg width="22" height="16" viewBox="0 0 28 20"><rect width="28" height="20" rx="6" fill="currentColor"/><polygon points="11.2,5.4 19.2,10 11.2,14.6" fill="#fff"/></svg>
+        </span>
+        <div class="sp-brandtxt">
+          <strong class="sp-title">YT Assistant</strong>
+          <span class="sp-sub" id="spSub">Browser Supervisor v8</span>
+        </div>
+      </div>
+      <div class="sp-headacts">
+        <button type="button" id="btnSpeed" class="sp-ib" title="Ushbu saytda video tezlik pultini yoqish">🎬</button>
+        <button type="button" id="btnOpts" class="sp-ib" title="API va kengaytma sozlamalari">⚙</button>
+      </div>
+    </header>
+
+    <div id="permBanner" class="sp-banner hidden">
+      <div class="sp-btxt">
+        <strong>Butun brauzer nazoratini yoqing</strong>
+        <span>Barcha saytlarni o'qish, tablar boshqaruvi va ko'p-tab AI taqqoslash uchun ruxsat bering.</span>
+      </div>
+      <button type="button" id="btnGrantAll" class="sp-btn pri sm">Ruxsat berish</button>
+    </div>
+
+    <nav class="sp-tabs" role="tablist">
+      <button type="button" class="sp-tab on" data-tab="page" role="tab">Sahifa AI</button>
+      <button type="button" class="sp-tab" data-tab="tabs" role="tab">Tablar <span id="tabCountBadge" class="sp-pill">0</span></button>
+      <button type="button" class="sp-tab" data-tab="control" role="tab">Nazorat</button>
+    </nav>
+
+    <!-- VIEW 1: SAHIFA AI -->
+    <section id="viewPage" class="sp-view on">
+      <div class="sp-pagecard">
+        <div class="sp-pagetop">
+          <span id="pageSiteBadge" class="sp-badge">WEB</span>
+          <span id="pageMeta" class="sp-muted">Sahifa tekshirilmoqda…</span>
+          <button type="button" id="btnReloadPage" class="sp-ib xs" title="Sahifani qayta o'qish">↻</button>
+        </div>
+        <div id="pageTitle" class="sp-pagetitle">Faol tab</div>
+        <div id="pageSelHint" class="sp-selhint hidden"></div>
+        <div class="sp-quickrow">
+          <button type="button" class="sp-chip" data-act="summarize">Xulosa</button>
+          <button type="button" class="sp-chip" data-act="translate">Tarjima (UZ)</button>
+          <button type="button" class="sp-chip" data-act="factcheck">Fakt-chek</button>
+          <button type="button" class="sp-chip" data-act="extract">Fakt / Kod</button>
+          <button type="button" class="sp-chip" data-act="deep">Chuqur tahlil</button>
+        </div>
+      </div>
+
+      <div id="chatFeed" class="sp-feed"></div>
+
+      <div class="sp-composer">
+        <textarea id="chatInput" rows="1" placeholder="Sahifa yoki tanlangan tablar haqida so'rang…"></textarea>
+        <div class="sp-compfoot">
+          <button type="button" id="btnClearChat" class="sp-ib xs" title="Suhbatni tozalash">🗑</button>
+          <span id="streamStatus" class="sp-muted sp-status"></span>
+          <button type="button" id="btnStop" class="sp-btn danger sm hidden">To'xtatish</button>
+          <button type="button" id="btnSend" class="sp-btn pri sm">Yuborish</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: TABLAR NAZORATCHISI -->
+    <section id="viewTabs" class="sp-view">
+      <div class="sp-toolbar">
+        <input id="tabSearch" type="search" placeholder="Tab qidirish (sarlavha, domen)…">
+        <button type="button" id="btnRefreshTabs" class="sp-ib xs" title="Tablar ro'yxatini yangilash">↻</button>
+      </div>
+      <div class="sp-filterrow">
+        <button type="button" class="sp-fbtn on" data-f="all">Hammasi</button>
+        <button type="button" class="sp-fbtn" data-f="audible">Ovozli</button>
+        <button type="button" class="sp-fbtn" data-f="youtube">YouTube</button>
+        <button type="button" class="sp-fbtn" data-f="dupes">Dublikat</button>
+        <button type="button" id="btnCloseDupes" class="sp-btn danger xs hidden">Dublikatlarni yopish</button>
+      </div>
+      <div id="multiBar" class="sp-multibar hidden">
+        <span id="multiCount">0 tab tanlandi</span>
+        <div class="sp-multiacts">
+          <button type="button" id="btnCompareTabs" class="sp-btn pri xs">Taqqosla (AI)</button>
+          <button type="button" id="btnSynthTabs" class="sp-btn ghost xs">Umumlashtir</button>
+          <button type="button" id="btnClearSel" class="sp-btn ghost xs">Bekor</button>
+        </div>
+      </div>
+      <div id="tabList" class="sp-tablist"></div>
+    </section>
+
+    <!-- VIEW 3: NAZORAT VA SIYOSAT -->
+    <section id="viewControl" class="sp-view">
+      <div class="sp-ctrlscroll">
+        <div class="sp-grid2">
+          <div class="sp-stat"><div class="sp-sk">Kernel</div><div id="stKernel" class="sp-sv">…</div></div>
+          <div class="sp-stat"><div class="sp-sk">Tablar</div><div id="stTabs" class="sp-sv">…</div></div>
+          <div class="sp-stat"><div class="sp-sk">AI Provayder</div><div id="stAi" class="sp-sv">…</div></div>
+          <div class="sp-stat"><div class="sp-sk">Xotira</div><div id="stMem" class="sp-sv">…</div></div>
+        </div>
+
+        <div class="sp-card">
+          <div class="sp-cardh">Joriy domen qoidasi</div>
+          <div id="curHostLabel" class="sp-muted">—</div>
+          <div class="sp-segrow" id="hostRuleRow">
+            <button type="button" class="sp-btn ghost xs" data-acc="allow">Ruxsat</button>
+            <button type="button" class="sp-btn ghost xs" data-acc="readonly">Faqat o'qish</button>
+            <button type="button" class="sp-btn danger xs" data-acc="deny">Bloklash</button>
+            <button type="button" class="sp-btn ghost xs" data-acc="clear">Standart</button>
+          </div>
+        </div>
+
+        <div class="sp-card">
+          <div class="sp-cardh">Tezkor amallar</div>
+          <div class="sp-actstack">
+            <button type="button" id="btnCtrlSpeed" class="sp-btn ghost sm">Ushbu saytda video tezlik pultini yoqish</button>
+            <button type="button" id="btnCtrlResetCd" class="sp-btn ghost sm">AI limit bloklarini tozalash</button>
+            <button type="button" id="btnCtrlHealth" class="sp-btn ghost sm">Holatni yangilash</button>
+            <button type="button" id="btnCtrlOptions" class="sp-btn pri sm">To'liq API va sozlamalar oynasi</button>
+          </div>
+        </div>
+        <div id="ctrlToast" class="sp-muted"></div>
+      </div>
+    </section>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

@@ -23,7 +23,8 @@ The backend runs from a single source of truth across two runtimes without requi
 | 07 | `src/bg/07-router.js` | Versioned v2 RPC Router + 100% backward-compatible v1 legacy bridge + streaming port multiplexer (`ask-stream` + `supervisor-stream`) |
 | 08 | `src/bg/08-module-youtube.js` | Decoupled YouTube Domain Module (`yt.sponsorblock`, `yt.lrclib`) backed by session cache and HTTP dedup |
 | 09 | `src/bg/09-module-updater.js` | GitHub self-updater (`version.json` + Releases fallback) and secret-scrubbed diagnostics builder |
-| 10 | `src/bg/10-bootstrap.js` | Registers all v2 + v1 routes, hooks MV3 listeners synchronously (`onMessage`, `onConnect`, `onAlarm`, `tabs`, `permissions`, `storage`, `action`), boots kernel |
+| 11 | `src/bg/11-module-supervisor.js` | Browser-Wide Supervisor Module: Context Menus, Side Panel bridge, cross-site readable page extractor, multi-tab parallel extraction, duplicate tab cleaner, Universal HTML5 Video Speed HUD injector (`src/adapters/universal-speed.js`) |
+| 10 | `src/bg/10-bootstrap.js` | Registers all v2 + v1 routes, hooks MV3 listeners synchronously (`onMessage`, `onConnect`, `onAlarm`, `tabs`, `contextMenus`, `permissions`, `storage`, `sidePanel`/`action`), boots kernel |
 
 ## 3. Protocol Contract (`v2` RPC & `v1` Compatibility)
 

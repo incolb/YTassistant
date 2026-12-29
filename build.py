@@ -23,6 +23,7 @@ BG_MODULES = [
     "src/bg/07-router.js",
     "src/bg/08-module-youtube.js",
     "src/bg/09-module-updater.js",
+    "src/bg/11-module-supervisor.js",
     "src/bg/10-bootstrap.js",
 ]
 
@@ -31,13 +32,15 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- Aqlli Chatbot + Limitlarga chidamli AI Gateway v2.1:\n"
-    "  * Ko'p-modellli bepul kvota zanjiri (gemini-3.8-flash -> 3.6-flash -> 3.5-flash-lite -> 3.1-flash-lite -> 2.5-flash -> 2.5-flash-lite) + hisobdagi boshqa mavjud modellarga avtomatik o'tish (Auto-Discovery Spillover)\n"
-    "  * Free-Tier Google Search 429 xatosini avtomatik chetlab o'tish (modelni bloklamasdan qayta urinish)\n"
-    "  * TPM/kontekst katta bo'lganda avtomatik siqib qayta yuborish + thinking MAX_TOKENS bo'sh javobni tiklash\n"
-    "  * Savol niyatini aniqlash (Intent Router: tahlil/kod-ro'yxat/vizual/joriy lahza/umumiy), ko'p-signalli BM25+ibora kontekst qidiruvi, aqlli kadr biriktirish va suhbat tarixini siqish (3-6x kamroq token)\n"
-    "  * Sozlamalarda 1-bosishda bepul zaxira provayder andozalari (Groq / OpenRouter / Ollama) va 'Limit blokini tozalash'\n"
-    "- Modulli Backend Kernel v2.1 (brauzer-keng nazoratchi poydevori, 11 ta modul) + 16 ta UI/UX arxitekturasi"
+    "- KATTA SAKRASH — Butun Brauzer Bo'ylab AI Nazoratchi (Browser-Wide Supervisor):\n"
+    "  * Chrome Yon Panel (Side Panel Command Center): istalgan veb-sahifani 1 bosishda o'qish, xulosa, tarjima, fakt-chek va streaming AI chat\n"
+    "  * Tablar nazoratchisi + Ko'p-tab AI taqqoslash: barcha ochiq tablar, ovozli tab mute/focus/close, dublikatlarni 1 bosishda yopish va 2–5 ta tabni parallel AI bilan taqqoslash\n"
+    "  * Istalgan saytda O'ng Tugma (Context Menu) AI menyusi: belgilangan matnni Tushuntir / O'zbekchaga tarjima / Xulosa / Fakt-chek\n"
+    "  * Universal HTML5 Video Tezlik Pulti (Shadow-DOM): YouTube'dan tashqari istalgan saytda (kurslar, Vimeo, Telegram Web va b.) tezlik, sakrash va A–B loop\n"
+    "- YouTube Plaginini Mukammallashtirish:\n"
+    "  * Mustahkamlangan tezlik HUD va klaviatura komandalari (slayder fokus tuzog'i, yashirin ghost video, Shorts/Fullscreen va reklama tiklash tuzatildi)\n"
+    "  * Mini-Timeline boblar (chapters) ko'rinishi va hover nomlari tuzatildi + 4x/s DOM optimizatsiyasi\n"
+    "  * Yengil Innertube orqali 2–3x tezroq subtitr yuklash + javob ostida 'Chuqurroq / Qisqaroq / Jadval / Boshqa modelda' tugmalari + 145 ta o'lik CSS tozalandi (-22 KB)"
 )
 
 # 1. Remove old versioned zip files if present

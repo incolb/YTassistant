@@ -15,6 +15,7 @@
     "src/bg/07-router.js",
     "src/bg/08-module-youtube.js",
     "src/bg/09-module-updater.js",
+    "src/bg/11-module-supervisor.js",
     "src/bg/10-bootstrap.js",
   ];
 

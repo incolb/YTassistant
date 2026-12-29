@@ -9,7 +9,7 @@
       : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
 
   const CONSTANTS = Object.freeze({
-    KERNEL_VERSION: "2.1.0",
+    KERNEL_VERSION: "2.2.0",
     SCHEMA_VERSION: 2,
     GOOGLE_API_BASE: "https://generativelanguage.googleapis.com",
     DEFAULT_MODEL: "gemini-3.8-flash",

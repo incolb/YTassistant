@@ -39,16 +39,18 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 def check_manifest_and_zip():
     manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["manifest_version"] == 3, "manifest_version must be 3"
-    assert "storage" in manifest["permissions"] and "alarms" in manifest["permissions"], "core perms missing"
-    assert set(manifest.get("optional_permissions", [])) >= {"tabs", "scripting", "webNavigation", "contextMenus"}, "optional_permissions missing"
+    assert set(manifest["permissions"]) >= {"storage", "alarms", "sidePanel", "contextMenus", "activeTab", "scripting"}, "core perms missing"
+    assert manifest.get("side_panel", {}).get("default_path") == "sidepanel.html", "side_panel default_path missing"
+    assert set(manifest.get("optional_permissions", [])) >= {"tabs", "webNavigation"}, "optional_permissions missing"
 
     with zipfile.ZipFile(ROOT / "YT-Assistant.zip") as zf:
         names = set(zf.namelist())
-        assert "manifest.json" in names and "background.js" in names, "zip missing root files"
-        for i in range(11):
+        for req in ["manifest.json", "background.js", "sidepanel.html", "sidepanel.css", "sidepanel.js", "src/adapters/universal-speed.js"]:
+            assert req in names, f"zip missing {req}"
+        for i in range(12):
             matches = [n for n in names if n.startswith(f"src/bg/{i:02d}-") and n.endswith(".js")]
             assert len(matches) == 1, f"zip missing src/bg/{i:02d}-*.js"
-    print("[PASS] manifest.json schema + YT-Assistant.zip structure verified")
+    print("[PASS] manifest.json v8 schema + YT-Assistant.zip structure verified")
 
 
 def run_v8_suite(browser):
@@ -91,9 +93,11 @@ def run_v8_suite(browser):
             js_files = [
                 "YT-Assistant/background.js",
                 "YT-Assistant/options.js",
+                "YT-Assistant/sidepanel.js",
                 "YT-Assistant/content.js",
                 "YT-Assistant/styles_catalog.js",
                 "YT-Assistant/src/utils/themePointerTracker.js",
+                "YT-Assistant/src/adapters/universal-speed.js",
                 "YT-Assistant.user.js",
             ] + sorted(p.relative_to(ROOT).as_posix() for p in (EXT / "src" / "bg").glob("*.js"))
 
@@ -179,7 +183,7 @@ window.GM_xmlhttpRequest = (opts) => {
       diagBtn.click();
       await new Promise((r) => setTimeout(r, 100));
       const outTxt = (document.getElementById("ytau-out") || {}).textContent || "";
-      diagKernelOk = outTxt.includes('"kernelVersion": "2.1.0"') && outTxt.includes('"runtime": "userscript"');
+      diagKernelOk = outTxt.includes('"kernelVersion": "2.2.0"') && outTxt.includes('"runtime": "userscript"');
     }
   }
   const ok = panelExists && menuRegistered && modalExists && diagKernelOk && __errors.length === 0;
@@ -211,6 +215,83 @@ window.GM_xmlhttpRequest = (opts) => {
             finally:
                 if us_html.exists():
                     us_html.unlink()
+            # 4. DOM Controls, Speed HUD, Multi-Video & Shortcuts Regression Suite
+            with tempfile.TemporaryDirectory() as profile4:
+                cmd4 = [
+                    browser,
+                    "--headless=new",
+                    "--disable-gpu",
+                    "--no-first-run",
+                    f"--user-data-dir={profile4}",
+                    "--virtual-time-budget=8000",
+                    "--dump-dom",
+                    f"http://127.0.0.1:{port}/tests/controls.test.html",
+                ]
+                proc4 = subprocess.run(cmd4, capture_output=True, text=True, timeout=30)
+                m4 = re.search(r'<pre id="ctlres">([\s\S]*?)</pre>', proc4.stdout)
+                assert m4, "Controls regression test output missing"
+                cdata = json.loads(m4.group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+                for item in cdata["results"]:
+                    tag = "PASS" if item["ok"] else "FAIL"
+                    print(f"[{tag}] {item['name']} ({item['ms']} ms)")
+                    if not item["ok"]:
+                        print("      ", item.get("error", ""))
+                if not cdata["ok"]:
+                    raise SystemExit(1)
+                print(f"Controls V8 suite: {cdata['passed']}/{cdata['passed'] + cdata['failed']} passed")
+
+            # 5. Universal HTML5 Video Speed Controller E2E Smoke (non-YouTube site)
+            uni_html = ROOT / "tests" / "_unispeed_smoke.html"
+            try:
+                uni_html.write_text(
+                    """<!doctype html>
+<html><body style="margin:0"><video id="v" style="width:480px;height:270px;display:block"></video><input id="rng" type="range"><pre id="unires">RUNNING</pre>
+<script>
+const v = document.getElementById("v");
+let r = 1, dr = 1;
+Object.defineProperty(v, "readyState", { value: 4 });
+Object.defineProperty(v, "paused", { value: false });
+Object.defineProperty(v, "duration", { value: 120 });
+Object.defineProperty(v, "playbackRate", { get: () => r, set: (x) => { r = Number(x); } });
+Object.defineProperty(v, "defaultPlaybackRate", { get: () => dr, set: (x) => { dr = Number(x); } });
+</script>
+<script src="/YT-Assistant/src/adapters/universal-speed.js"></script>
+<script>
+const host = document.getElementById("yta-uni-speed-host");
+document.getElementById("rng").focus();
+window.dispatchEvent(new KeyboardEvent("keydown", { code: "BracketRight", key: "]", bubbles: true, cancelable: true }));
+const afterUp = v.playbackRate;
+const afterDef = v.defaultPlaybackRate;
+const vis1 = window.__ytaUniversalSpeed.isVisible();
+window.__ytaUniversalSpeed.toggle();
+const vis2 = window.__ytaUniversalSpeed.isVisible();
+const ok = !!host && !!host.shadowRoot && Math.abs(afterUp - 1.1) < 0.001 && Math.abs(afterDef - 1.1) < 0.001 && vis1 === true && vis2 === false;
+document.getElementById("unires").textContent = JSON.stringify({ ok, afterUp, afterDef, vis1, vis2 });
+</script></body></html>""",
+                    encoding="utf-8",
+                )
+                with tempfile.TemporaryDirectory() as profile5:
+                    cmd5 = [
+                        browser,
+                        "--headless=new",
+                        "--disable-gpu",
+                        "--no-first-run",
+                        f"--user-data-dir={profile5}",
+                        "--virtual-time-budget=5000",
+                        "--dump-dom",
+                        f"http://127.0.0.1:{port}/tests/_unispeed_smoke.html",
+                    ]
+                    proc5 = subprocess.run(cmd5, capture_output=True, text=True, timeout=30)
+                    m5 = re.search(r'<pre id="unires">([\s\S]*?)</pre>', proc5.stdout)
+                    assert m5, "Universal speed smoke output missing"
+                    undata = json.loads(m5.group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+                    tag = "PASS" if undata["ok"] else "FAIL"
+                    print(f"[{tag}] Universal Video Speed E2E smoke: rate={undata['afterUp']} defRate={undata['afterDef']} toggle={undata['vis1']}->{undata['vis2']}")
+                    if not undata["ok"]:
+                        raise SystemExit(1)
+            finally:
+                if uni_html.exists():
+                    uni_html.unlink()
         finally:
             httpd.shutdown()
 

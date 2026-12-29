@@ -1,18 +1,23 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "7.2.0",
-  "description": "YouTube va brauzer uchun modulli AI nazoratchi: 16 ta UI/UX tizimi, Backend Kernel v2 (ko'p-tab, xavfsizlik siyosati, ko'p-provayder), LRCLIB+Gemini va SponsorBlock (UZ/RU/EN).",
+  "version": "8.0.0",
+  "description": "YouTube va butun brauzer uchun AI nazoratchi: Yon Panel Command Center, istalgan saytda AI va video tezlik pulti, ko'p-tab taqqoslash, 16 ta UI/UX tizimi va Backend Kernel v2.2 (UZ/RU/EN).",
   "permissions": [
     "storage",
-    "alarms"
+    "alarms",
+    "sidePanel",
+    "contextMenus",
+    "activeTab",
+    "scripting"
   ],
   "optional_permissions": [
     "tabs",
-    "scripting",
-    "webNavigation",
-    "contextMenus"
+    "webNavigation"
   ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://m.youtube.com/*",
@@ -68,7 +73,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "YT Assistant",
+    "default_title": "YT Assistant — Browser Command Center",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

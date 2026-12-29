@@ -137,11 +137,9 @@ $("models").addEventListener("click", async () => {
 
 // ---- Backend Kernel v2: Health, Optional Browser-Wide Permissions, Policy Rules ----
 const OPTIONAL_CAP_SPECS = [
-  { key: "tabs", label: "Tablar nazorati (tabs)", desc: "Barcha ochiq tablar, URL va faol tab holatini kuzatish/boshqarish", req: { permissions: ["tabs"] } },
-  { key: "scripting", label: "Saytlarga adapter kiritish (scripting)", desc: "YouTube'dan tashqari saytlarga kerak paytda skript ulash", req: { permissions: ["scripting"] } },
+  { key: "tabs", label: "Barcha tablar nazorati (tabs)", desc: "Barcha ochiq tablar ro'yxati, dublikat tozalash va ko'p-tab AI taqqoslash", req: { permissions: ["tabs"] } },
   { key: "webNavigation", label: "Navigatsiya kuzatuvi (webNavigation)", desc: "SPA va sahifa o'tishlarini tez aniqlash", req: { permissions: ["webNavigation"] } },
-  { key: "contextMenus", label: "Kontekst menyu (contextMenus)", desc: "O'ng tugma menyusida tezkor AI amallari", req: { permissions: ["contextMenus"] } },
-  { key: "allHttps", label: "Barcha HTTPS saytlar (https://*/*)", desc: "Brauzer bo'ylab istalgan HTTPS sahifa bilan ishlash", req: { origins: ["https://*/*"] } },
+  { key: "allHttps", label: "Barcha HTTPS saytlar (https://*/*)", desc: "Brauzer bo'ylab istalgan HTTPS sahifani Yon Panelda o'qish va video tezlik pultini yoqish", req: { origins: ["https://*/*"] } },
 ];
 
 async function refreshSupervisor() {
@@ -350,7 +348,7 @@ $("importFile").addEventListener("change", async (e) => {
 
 // ---- Versiyani GitHub'dan tekshirish ----
 let latestUpdInfo = null;
-const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "7.2.0";
+const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.0.0";
 $("updInfo").textContent = `Joriy versiya: v${curVer}`;
 $("doUpd").addEventListener("click", () => {
   if (latestUpdInfo && latestUpdInfo.zipUrl) window.open(latestUpdInfo.zipUrl, "_blank", "noopener");

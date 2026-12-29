@@ -22,6 +22,7 @@
     router,
     youtubeModule,
     updater,
+    supervisor,
   } = BG;
 
   let bootstrapped = false;
@@ -233,6 +234,50 @@
       handler: (p) => updater.checkUpdate(!!(p && p.force)),
     });
 
+    // Browser-Wide Supervisor (Side Panel, Context Menus, Cross-Site Extraction, Duplicate Cleaner, Universal Video Speed)
+    if (supervisor) {
+      router.registerOp("supervisor.extractPage", {
+        capability: "core:write",
+        description: "Extract readable DOM snapshot from the active or specified tab",
+        handler: (p) => supervisor.extractPage(p || {}),
+      });
+      router.registerOp("supervisor.extractMultiTab", {
+        capability: "core:write",
+        description: "Extract readable snapshots from 2-6 tabs in parallel for multi-tab AI comparison",
+        handler: (p) => supervisor.extractMultiTab(p || {}),
+      });
+      router.registerOp("supervisor.findDuplicates", {
+        capability: "tab:observe",
+        description: "Find duplicate open tabs by normalized URL",
+        handler: () => supervisor.findDuplicates(),
+      });
+      router.registerOp("supervisor.closeDuplicates", {
+        capability: "tab:control",
+        description: "Close duplicate tabs while keeping active/pinned instances",
+        handler: () => supervisor.closeDuplicates(),
+      });
+      router.registerOp("supervisor.toggleUniversalSpeed", {
+        capability: "core:write",
+        description: "Inject or toggle the universal HTML5 video speed controller on any non-YouTube tab",
+        handler: (p) => supervisor.toggleUniversalSpeed(p || {}),
+      });
+      router.registerOp("supervisor.consumePendingAction", {
+        capability: "core:write",
+        description: "Read and clear any pending Context Menu action for the Side Panel",
+        handler: () => supervisor.consumePendingAction(),
+      });
+      router.registerOp("supervisor.openOptions", {
+        capability: "core:write",
+        description: "Open the full Options & Policy configuration page",
+        handler: () => {
+          try {
+            chrome && chrome.runtime && chrome.runtime.openOptionsPage && chrome.runtime.openOptionsPage();
+          } catch (_) {}
+          return { ok: true };
+        },
+      });
+    }
+
     // =========================================================================
     // 2. LEGACY v1 COMPATIBILITY ROUTES (100% identical contract for content.js & options.js)
     // =========================================================================
@@ -326,8 +371,10 @@
   function attachChromeListeners() {
     if (typeof chrome === "undefined" || !chrome) return;
 
-    // 1. Toolbar action button opens Options / Supervisor Control Page
-    if (chrome.action && chrome.action.onClicked && typeof chrome.action.onClicked.addListener === "function") {
+    // 1. Toolbar action opens Side Panel when supported (with Options fallback)
+    if (supervisor && supervisor.configureSidePanelBehavior()) {
+      // Chrome opens sidepanel.html directly on toolbar icon click
+    } else if (chrome.action && chrome.action.onClicked && typeof chrome.action.onClicked.addListener === "function") {
       chrome.action.onClicked.addListener(() => {
         try {
           chrome.runtime.openOptionsPage();
@@ -345,9 +392,10 @@
       chrome.runtime.onConnect.addListener((port) => router.handleRuntimeConnect(port));
     }
 
-    // 3. Synchronously hook MV3 alarms & tabs listeners if APIs are present
+    // 3. Synchronously hook MV3 alarms, tabs & contextMenus listeners if APIs are present
     scheduler.hookAlarmListener();
     tabs.hookChromeTabListeners();
+    if (supervisor) supervisor.hookContextMenuListener();
 
     // 4. Dynamically react when user grants/revokes optional browser-wide permissions
     if (chrome.permissions) {

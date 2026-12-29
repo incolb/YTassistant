@@ -180,7 +180,11 @@
       heroVideo: "Video yordamchi", heroSong: "Qo'shiq studiyasi", heroQuickSum: "Tezkor xulosa", heroQuickLyrics: "Qo'shiq matni",
       heroSubOk: "Subtitr tayyor", heroSubNone: "Subtitr yo'q · AI audio", moreTools: "Qo'shimcha vositalar",
       lrcSearchPh: "Ijrochi — Qo'shiq nomi (tahrirlash mumkin)…", lrcSearchGo: "Topish",
-      aiSubBi: "2-til (Original + Tarjima) ko'rinishida yaratish", styleStudio: "Jonli uslublar studiyasi (15 ta dizayn)",
+      aiSubBi: "2-til (Original + Tarjima) ko'rinishida yaratish", styleStudio: "Jonli uslublar studiyasi (16 ta dizayn)",
+      refDeep: "Chuqurroq", refShort: "Qisqaroq", refTable: "Jadval qil", refOther: "Boshqa modelda", resetCdBtn: "Limit blokini tozalash",
+      refDeepP: "Oldingi javobni yanada chuqurroq, aniq misollar, sabab-oqibatlar va [mm:ss] dalillar bilan kengaytirib ber.",
+      refShortP: "Oldingi javobni eng muhim 3-5 qisqa tezisga siqib ber, ortiqcha so'zlarsiz.",
+      refTableP: "Oldingi javobdagi asosiy faktlar va nuqtalarni o'qishli Markdown jadvali ko'rinishida tartibla.",
       studioTitle: "Jonli uslublar studiyasi", studioGallery: "Galereya", studioLive: "Jonli ko'rish", studioPrev: "Oldingi uslub", studioNext: "Keyingi uslub",
       exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "Sozlamalar zaxirasi",
       cfgExported: "Sozlamalar eksport qilindi", cfgImported: "Sozlamalar yuklandi", cfgBad: "Noto'g'ri JSON fayl",
@@ -312,7 +316,11 @@
       heroVideo: "Ассистент видео", heroSong: "Студия песни", heroQuickSum: "Быстрое саммари", heroQuickLyrics: "Текст песни",
       heroSubOk: "Субтитры готовы", heroSubNone: "Без субтитров · AI аудио", moreTools: "Ещё инструменты",
       lrcSearchPh: "Исполнитель — Название песни (можно править)…", lrcSearchGo: "Найти",
-      aiSubBi: "Создать в 2 строках (Оригинал + Перевод)", styleStudio: "Живая студия стилей (15 дизайнов)",
+      aiSubBi: "Создать в 2 строках (Оригинал + Перевод)", styleStudio: "Живая студия стилей (16 дизайнов)",
+      refDeep: "Глубже", refShort: "Короче", refTable: "В таблицу", refOther: "Другой моделью", resetCdBtn: "Сбросить блок лимита",
+      refDeepP: "Раскрой предыдущий ответ глубже: добавь конкретные примеры, причинно-следственные связи и таймкоды [mm:ss].",
+      refShortP: "Сожми предыдущий ответ до 3-5 самых важных коротких тезисов без воды.",
+      refTableP: "Оформи ключевые факты из предыдущего ответа в виде аккуратной Markdown-таблицы.",
       studioTitle: "Живая студия стилей", studioGallery: "Галерея", studioLive: "Живой просмотр", studioPrev: "Предыдущий стиль", studioNext: "Следующий стиль",
       exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Резервная копия настроек",
       cfgExported: "Настройки экспортированы", cfgImported: "Настройки загружены", cfgBad: "Неверный JSON-файл",
@@ -444,7 +452,11 @@
       heroVideo: "Video Assistant", heroSong: "Song Studio", heroQuickSum: "Quick Summary", heroQuickLyrics: "Get Lyrics",
       heroSubOk: "Captions ready", heroSubNone: "No captions · AI audio", moreTools: "More tools",
       lrcSearchPh: "Artist — Song title (editable)…", lrcSearchGo: "Search",
-      aiSubBi: "Generate bilingual (Original + Translation)", styleStudio: "Live Style Studio (15 Designs)",
+      aiSubBi: "Generate bilingual (Original + Translation)", styleStudio: "Live Style Studio (16 Designs)",
+      refDeep: "Deeper", refShort: "Shorter", refTable: "As Table", refOther: "Another Model", resetCdBtn: "Clear Cooldown",
+      refDeepP: "Expand your previous answer with deeper reasoning, concrete examples, trade-offs, and [mm:ss] evidence.",
+      refShortP: "Compress your previous answer into 3-5 crisp, high-signal bullet takeaways.",
+      refTableP: "Organize the key facts and points from your previous answer into a clean Markdown table.",
       studioTitle: "Live Style Studio", studioGallery: "Gallery", studioLive: "Live Preview", studioPrev: "Previous style", studioNext: "Next style",
       exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Settings backup",
       cfgExported: "Settings exported", cfgImported: "Settings imported", cfgBad: "Invalid JSON file",
@@ -803,12 +815,73 @@
     const m = location.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/);
     return m ? m[1] : null;
   };
+  const isVisibleEl = (elNode) => {
+    if (!elNode || !elNode.isConnected) return false;
+    if (elNode.closest && elNode.closest("[hidden], [aria-hidden='true']")) return false;
+    const r = elNode.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) return false;
+    try {
+      const cs = getComputedStyle(elNode);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") return false;
+    } catch (_) {}
+    return true;
+  };
   const getVideoEl = () => {
-    if (/^\/shorts\//.test(location.pathname)) {
-      const sh = document.querySelector("ytd-reel-video-renderer[is-active] video, #shorts-player video");
-      if (sh) return sh;
+    const all = [...document.querySelectorAll("video")];
+    if (!all.length) return null;
+    const isShorts = /^\/shorts\//.test(location.pathname);
+    const fsEl = document.fullscreenElement || null;
+    let best = null;
+    let bestScore = -1e9;
+    for (const v of all) {
+      let sc = 0;
+      const vis = isVisibleEl(v);
+      const r = v.getBoundingClientRect();
+      sc += vis ? 1000 : -1000;
+      if (fsEl && fsEl.contains(v)) sc += 500;
+      if (isShorts) {
+        if (v.closest("ytd-reel-video-renderer[is-active], #shorts-player")) sc += 420;
+      } else {
+        if (v.closest("#movie_player")) sc += 360;
+        else if (v.closest("ytd-miniplayer")) sc += 120;
+      }
+      if (!v.paused && !v.ended && v.readyState >= 2) sc += 260;
+      else if (v.readyState >= 1 || v.currentSrc || v.src) sc += 120;
+      if (v.classList.contains("html5-main-video")) sc += 60;
+      if (vis) sc += Math.min(100, (r.width * r.height) / 12000);
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = v;
+      }
     }
-    return document.querySelector("video.html5-main-video") || document.querySelector("#movie_player video") || document.querySelector("video");
+    return best;
+  };
+  const getActivePlayerHost = () => {
+    const fsEl = document.fullscreenElement || null;
+    const v = getVideoEl();
+    if (v) {
+      const p = v.closest("#movie_player, #shorts-player, .html5-video-player, ytd-player");
+      if (p && isVisibleEl(p) && (!fsEl || fsEl === p || fsEl.contains(p))) return p;
+    }
+    const isShorts = /^\/shorts\//.test(location.pathname);
+    const cands = isShorts
+      ? [
+          document.querySelector("ytd-reel-video-renderer[is-active] #shorts-player"),
+          document.querySelector("#shorts-player"),
+          document.querySelector("#movie_player"),
+        ]
+      : [
+          document.querySelector("#movie_player"),
+          document.querySelector("#shorts-player"),
+        ];
+    for (const c of cands) {
+      if (c && isVisibleEl(c) && (!fsEl || fsEl === c || fsEl.contains(c))) return c;
+    }
+    return null;
+  };
+  const isAdPlaying = () => {
+    const host = getActivePlayerHost();
+    return !!(host && host.classList && (host.classList.contains("ad-showing") || host.classList.contains("ad-interrupting")));
   };
   const fmt = (s) => {
     s = Math.floor(s);
@@ -1221,6 +1294,53 @@
     }
     return out.length >= 2 ? out.slice(0, 60) : [];
   }
+  function parseChapterItems(list) {
+    if (!Array.isArray(list) || !list.length) return [];
+    const items = [];
+    for (const raw of list) {
+      if (raw && typeof raw === "object" && typeof raw.t === "number") {
+        items.push({ t: raw.t, title: String(raw.title || "") });
+        continue;
+      }
+      const m = String(raw || "").match(/^\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s*(.*)$/);
+      if (m) items.push({ t: parseTime(m[1]), title: m[2].trim() });
+    }
+    return items.sort((a, b) => a.t - b.t);
+  }
+  function findInnertubeFromDom() {
+    if (pageInnertube && pageInnertube.key) return pageInnertube;
+    try {
+      for (const sc of document.scripts) {
+        const tx = sc.textContent;
+        if (!tx || tx.length < 40 || !tx.includes("INNERTUBE_API_KEY")) continue;
+        const km = tx.match(/"INNERTUBE_API_KEY":"([^"]+)"/);
+        if (km) {
+          const vm = tx.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/);
+          return { key: km[1], ver: (vm && vm[1]) || "2.20260101.00.00", commentToken: "" };
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+  async function fetchPlayerFast(vid) {
+    const it = findInnertubeFromDom();
+    if (!it || !it.key || !vid) return null;
+    try {
+      const r = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(it.key)}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          videoId: vid,
+          context: { client: { clientName: "WEB", clientVersion: it.ver || "2.20260101.00.00" } },
+        }),
+      });
+      if (!r.ok) return null;
+      const pr = await r.json();
+      if (pr && pr.videoDetails && pr.videoDetails.videoId === vid) return pr;
+    } catch (_) {}
+    return null;
+  }
   // Subtitr trekini aqlli tanlash: video asl tilidagi qo'lda yozilgan > foydalanuvchi tili > asl til ASR > birinchi trek
   function pickCaptionTrack(tracks, capRenderer) {
     if (!tracks || !tracks.length) return null;
@@ -1309,31 +1429,44 @@
       else error = { k, extra, dom: true };
     };
     try {
-      const html = await (await fetch(location.href, { credentials: "include" })).text();
-      // Izohlar tahlili uchun Innertube kaliti va continuation tokenini ajratib olamiz
-      const keyM = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/);
-      const verM = html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/);
-      const initData = extractJson(html, "ytInitialData");
-      pageInnertube = {
-        key: keyM ? keyM[1] : "",
-        ver: verM ? verM[1] : "2.20250101.00.00",
-        commentToken: findCommentToken(initData),
-      };
-      const pr = extractJson(html, "ytInitialPlayerResponse");
+      const curVid = getVideoId();
+      // 1-bosqich: yengil Innertube /youtubei/v1/player (~20 KB JSON) — 1 MB HTML yuklashdan 2-3x tezroq!
+      let pr = await fetchPlayerFast(curVid);
+      let capRenderer = pr?.captions?.playerCaptionsTracklistRenderer;
+      tracks = capRenderer?.captionTracks || [];
+
+      // 2-bosqich (zaxira): Innertube topolmasa yoki subtitr bermasa, to'liq sahifa HTML dan o'qiymiz
+      if (!pr || !tracks.length) {
+        const html = await (await fetch(location.href, { credentials: "include" })).text();
+        const keyM = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/);
+        const verM = html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/);
+        const initData = extractJson(html, "ytInitialData");
+        pageInnertube = {
+          key: keyM ? keyM[1] : (pageInnertube && pageInnertube.key) || "",
+          ver: verM ? verM[1] : "2.20260101.00.00",
+          commentToken: findCommentToken(initData),
+        };
+        const htmlPr = extractJson(html, "ytInitialPlayerResponse");
+        if (htmlPr && (!pr || htmlPr?.captions?.playerCaptionsTracklistRenderer?.captionTracks?.length)) {
+          pr = htmlPr;
+          capRenderer = pr?.captions?.playerCaptionsTracklistRenderer;
+          tracks = capRenderer?.captionTracks || [];
+        }
+      }
       const vd = pr && pr.videoDetails;
       if (vd) {
         const desc = vd.shortDescription || "";
+        const chStrs = extractChapters(desc);
         meta = {
           title: vd.title || "",
           author: vd.author || "",
           description: desc,
-          chapters: extractChapters(desc),
+          chapters: chStrs,
+          chapterItems: parseChapterItems(chStrs),
           length: Number(vd.lengthSeconds) || 0,
           keywords: Array.isArray(vd.keywords) ? vd.keywords : [],
         };
       }
-      const capRenderer = pr?.captions?.playerCaptionsTracklistRenderer;
-      tracks = capRenderer?.captionTracks || [];
       if (!tracks.length) {
         await viaDom("errNoCaps");
       } else {
@@ -1851,7 +1984,7 @@
       );
       const r = await Promise.race([
         chrome.runtime.sendMessage({
-          type: "ask", system, messages, search: !!opts.search, maxOut: opts.maxOut, eco: !!opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri: opts.videoUri || "", requireVideoUri: !!opts.requireVideoUri,
+          type: "ask", system, messages, search: !!opts.search, maxOut: opts.maxOut, eco: !!opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri: opts.videoUri || "", requireVideoUri: !!opts.requireVideoUri, excludeModels: opts.excludeModels || null,
         }),
         timeout,
       ]);
@@ -1908,7 +2041,7 @@
         finish({ error: "Fon jarayoni uzildi" + (why ? ` (${why})` : "") + ".", infra: true });
       });
       arm();
-      port.postMessage({ type: "ask", system, messages, search: !!o.search, maxOut: o.maxOut, eco: !!o.eco, think: o.think, fb: o.fb, frames: o.frames || null, videoUri: o.videoUri || "" });
+      port.postMessage({ type: "ask", system, messages, search: !!o.search, maxOut: o.maxOut, eco: !!o.eco, think: o.think, fb: o.fb, frames: o.frames || null, videoUri: o.videoUri || "", excludeModels: o.excludeModels || null });
     });
   }
   // Prefiks (qoidalar, meta, xarita, transkript) barqaror; o'zgaruvchan qismlar (uslub, vaqt, joriy parcha) oxirida (opts.tail)
@@ -1954,7 +2087,7 @@
     }
     if (opts.tail) parts.push(opts.tail);
     const system = parts.join("\n\n");
-    const o = { search, maxOut: opts.maxOut, eco: opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri };
+    const o = { search, maxOut: opts.maxOut, eco: opts.eco, think: opts.think, fb: opts.fb, frames: opts.frames || null, videoUri, excludeModels: opts.excludeModels || null };
     if (!opts.onDelta) return callBg(system, messages, o);
     return runChat(system, messages, o, opts.onDelta, opts.onReset, opts.ctrl);
   }
@@ -2855,7 +2988,7 @@
     render();
   }
   const asksAboutComments = (q) => /(izoh|komment|коммент|comment|odamlar nima|люди пиш|people say)/i.test(String(q || ""));
-  async function runQuestion(q) {
+  async function runQuestion(q, qOpts = {}) {
     if (pending.qa || !getVideoId()) return;
     const tok = ++qaToken;
     const vid = getVideoId();
@@ -2937,6 +3070,7 @@
       think: qaThink,
       fb: mode.fb,
       frames: frames.length ? frames : null,
+      excludeModels: qOpts.excludeModels || null,
       ctrl,
       eco: answerMode === "fast" || PERF[perf].eco,
       tail,
@@ -2977,7 +3111,7 @@
     waitShown = false;
     if (r.error) {
       userMsg.failed = true;
-      chat.push({ role: "error", content: errText(r), retry: q, retryOf: userMsg });
+      chat.push({ role: "error", content: errText(r), retry: q, retryOf: userMsg, isQuota: !!(r.quota || r.tpm || r.quotaKind) });
     } else {
       const tokCount = r.usage ? (r.usage.totalTok || ((r.usage.inTok || 0) + (r.usage.outTok || 0))) : 0;
       if (r.usageStats) { quickModelInfo.usageStats = r.usageStats; updateModelBarLive(); }
@@ -3224,8 +3358,9 @@
     const r = mtlTrack.getBoundingClientRect();
     const ratio = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1);
     const sec = Math.floor(ratio * dur);
-    const ch = videoMeta && Array.isArray(videoMeta.chapters) ? videoMeta.chapters.slice().reverse().find((c) => c.t <= sec) : null;
-    mtlTip.textContent = ch && ch.title ? `${fmt(sec)} · ${ch.title.slice(0, 22)}` : fmt(sec);
+    const chItems = videoMeta && (videoMeta.chapterItems || parseChapterItems(videoMeta.chapters));
+    const ch = chItems && chItems.length ? chItems.slice().reverse().find((c) => c.t <= sec) : null;
+    mtlTip.textContent = ch && ch.title ? `${fmt(sec)} · ${ch.title.slice(0, 26)}` : fmt(sec);
     mtlTip.style.left = clamp(ratio * 100, 12, 88) + "%";
     mtlTip.classList.add("has");
   };
@@ -3552,8 +3687,8 @@
   }
   function placeCap() {
     if (!capOverlay) return;
-    const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player");
-    const host = player || document.documentElement;
+    const player = getActivePlayerHost();
+    const host = player || document.fullscreenElement || document.documentElement;
     capOverlay.dataset.where = player ? "player" : "page";
     if (capOverlay.parentElement !== host) host.append(capOverlay);
   }
@@ -3884,7 +4019,7 @@
     const ico = iconHex(iconColor);
     [btn, panel, hud, toast, capOverlay].filter(Boolean).forEach((n) => {
       n.dataset.theme = th;
-      n.dataset.mode = th;
+      if (n !== hud) n.dataset.mode = th;
       n.dataset.style = stId;
       n.dataset.themeCode = (preset.code || "D09").toLowerCase();
       n.dataset.effects = effectsMode;
@@ -3972,9 +4107,9 @@
     btn.style.setProperty("--yta-op", String(iconOpacity / 100));
   }
   function placeButton() {
-    const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player");
+    const player = getActivePlayerHost();
     btn.dataset.pos = placement;
-    let host = document.documentElement;
+    let host = document.fullscreenElement || document.documentElement;
     let where = "page";
     if (placement !== "classic" && player) { host = player; where = "player"; }
     btn.dataset.where = where;
@@ -4178,6 +4313,30 @@
         }
         act.append(copyBtn(() => m.content));
         b.append(act);
+        if (i === lastBotIdx && !pending.qa) {
+          const refRow = el("div", "yta-refrow");
+          const mkRef = (lbl, fn) => {
+            const rb = el("button", "yta-refchip", lbl);
+            rb.type = "button";
+            rb.onclick = (e) => { e.stopPropagation(); fn(); };
+            return rb;
+          };
+          refRow.append(
+            mkRef(t("refDeep"), () => runQuestion(t("refDeepP"))),
+            mkRef(t("refShort"), () => runQuestion(t("refShortP"))),
+            mkRef(t("refTable"), () => runQuestion(t("refTableP"))),
+            mkRef(t("refOther"), () => {
+              const prevUser = chat.slice(0, i).reverse().find((x) => x.role === "user");
+              if (!prevUser) return;
+              const prevIdx = chat.lastIndexOf(prevUser);
+              chat = chat.slice(0, prevIdx);
+              renderedLen = chat.length;
+              saveChat(getVideoId());
+              runQuestion(prevUser.content, { excludeModels: m.model ? [m.model] : [] });
+            })
+          );
+          b.append(refRow);
+        }
         wrap.append(b);
         if (i === lastBotIdx && !pending.qa && m.followups && m.followups.length) {
           const fw = el("div", "yta-followups");
@@ -4198,6 +4357,18 @@
             runQuestion(m.retry);
           };
           eb.append(rb);
+          if (m.isQuota) {
+            const cdBtn = el("button", "yta-retry", t("resetCdBtn"));
+            cdBtn.onclick = async () => {
+              await chrome.runtime.sendMessage({ v: 2, op: "ai.resetCooldowns" }).catch(() => {});
+              chat = chat.filter((x) => x !== m && x !== m.retryOf);
+              renderedLen = chat.length;
+              runQuestion(m.retry);
+            };
+            const optBtn = el("button", "yta-retry", t("sKey"));
+            optBtn.onclick = () => chrome.runtime.sendMessage({ type: "open-options" });
+            eb.append(cdBtn, optBtn);
+          }
         }
         if (anim && i >= renderedLen) eb.classList.add("yta-enter");
         wrap.append(eb);
@@ -5111,16 +5282,22 @@
     return ctl;
   }
 
+  let mtlMarkerSig = "";
   function updateMiniTimeline() {
     const vid = getVideoId();
     const v = getVideoEl();
     const dur = (v && v.duration && isFinite(v.duration) ? v.duration : 0) || (videoMeta && videoMeta.length) || 0;
     const show = !!vid && dur > 5;
     miniTl.classList.toggle("show", show);
-    if (!show) return;
+    if (!show) { mtlMarkerSig = ""; return; }
     const cur = v ? clamp(v.currentTime, 0, dur) : 0;
     mtlProg.style.width = ((cur / dur) * 100).toFixed(2) + "%";
     mtlTime.textContent = `${fmt(cur)} / ${fmt(dur)}`;
+    const chItems = videoMeta ? (videoMeta.chapterItems || (videoMeta.chapterItems = parseChapterItems(videoMeta.chapters))) : [];
+    const bms = bookmarks[vid] || [];
+    const sig = `${vid}|${Math.round(dur)}|${sbOn ? sbSegments.length : 0}|${chItems.length}|${bms.length}`;
+    if (sig === mtlMarkerSig) return;
+    mtlMarkerSig = sig;
     mtlTrack.querySelectorAll(".yta-mtlsb, .yta-mtlchap, .yta-mtlbm").forEach((n) => n.remove());
     if (sbOn && sbSegments.length) {
       sbSegments.forEach((seg) => {
@@ -5131,17 +5308,14 @@
         mtlTrack.append(m);
       });
     }
-    if (videoMeta && Array.isArray(videoMeta.chapters)) {
-      videoMeta.chapters.forEach((ch) => {
-        if (ch.t > 0 && ch.t < dur) {
-          const c = el("div", "yta-mtlchap");
-          c.style.left = ((ch.t / dur) * 100).toFixed(2) + "%";
-          c.title = `${fmt(ch.t)} ${ch.title || ""}`;
-          mtlTrack.append(c);
-        }
-      });
-    }
-    const bms = bookmarks[vid] || [];
+    chItems.forEach((ch) => {
+      if (ch.t > 0 && ch.t < dur) {
+        const c = el("div", "yta-mtlchap");
+        c.style.left = ((ch.t / dur) * 100).toFixed(2) + "%";
+        c.title = `${fmt(ch.t)} ${ch.title || ""}`;
+        mtlTrack.append(c);
+      }
+    });
     bms.forEach((bm) => {
       const b = el("div", "yta-mtlbm");
       b.style.left = clamp((bm.t / dur) * 100, 0, 100).toFixed(2) + "%";
@@ -5849,6 +6023,7 @@
     clearTimeout(closeT);
     btn.classList.toggle("active", open);
     if (!open) {
+      if (capturing) endCapture();
       setStudio(false, false);
       setDrawer(false);
       setLibrary(false);
@@ -5905,6 +6080,7 @@
   }
   function setDrawer(open, keepPreview = false) {
     if (open === showSettings) return;
+    if (!open && capturing) endCapture();
     if (!open && !keepPreview && previewStyleId) cancelStylePreview(true);
     if (open && studioOpen) setStudio(false, true);
     if (open && showLibrary) setLibrary(false);
@@ -6200,14 +6376,21 @@
   }
   // Buyruq (tugma) ham, tablo (qo'lda) ham BIR xil yo'ldan o'tadi: setRate. "Asosiy tezlik" (baseRate) har qo'lda/buyruq o'zgarishida yangilanadi,
   // "doimiy tezlik" esa vaqtinchalik (bosilganda yoqiladi, qayta bosilsa asosiy tezlikka qaytadi).
-  let baseRate = 1, lastSet = { r: 0, t: 0 }, enforceN = 0;
+  let baseRate = 1, desiredRate = null, desiredVid = "", wasAd = false;
+  let lastSet = { r: 0, t: 0 }, enforceN = 0;
+  function applyRateToVideo(v, nr) {
+    try { v.defaultPlaybackRate = nr; } catch (_) {}
+    try { v.playbackRate = nr; } catch (_) {}
+  }
   function setRate(r, quiet, isPreset, skipChSave) {
     const v = getVideoEl();
     if (!v) return;
     const nr = clamp(round2(r), 0.1, 16);
     lastSet = { r: nr, t: Date.now() };
     enforceN = 0;
-    try { v.playbackRate = nr; } catch (_) { /* qo'llab-quvvatlanmaydigan qiymat */ }
+    desiredRate = nr;
+    desiredVid = getVideoId() || "";
+    applyRateToVideo(v, nr);
     if (!isPreset) {
       baseRate = nr;
       if (!skipChSave) rememberChannelSpeed(nr);
@@ -6217,6 +6400,7 @@
   }
   // Yengil yangilash (raqam, slayder, belgilar): har tugma bosilganda; og'ir updateHud faqat sozlama o'zgarganda/davriy
   let rateRaf = 0;
+  let hudRangeActive = false;
   function refreshRate() {
     if (rateRaf) return;
     rateRaf = requestAnimationFrame(() => { rateRaf = 0; paintRate(); });
@@ -6226,7 +6410,7 @@
     const r = curRate();
     if (hudVal.isConnected) setRateNode(hudVal, r);
     const rr = clamp(r, 0.25, 4);
-    if (hudRange.value !== String(rr)) hudRange.value = String(rr);
+    if (!hudRangeActive && hudRange.value !== String(rr)) hudRange.value = String(rr);
     hudRange.style.setProperty("--p", ((rr - 0.25) / 3.75) * 100 + "%");
     hNorm.b.classList.toggle("cur", Math.abs(r - 1) < 0.005);
     hPre.b.classList.toggle("cur", Math.abs(r - spdPreset) < 0.005);
@@ -6259,8 +6443,12 @@
   function skipBy(sec) {
     const v = getVideoEl();
     if (!v) return;
-    const d = isFinite(v.duration) ? v.duration : Infinity;
-    v.currentTime = clamp(v.currentTime + sec, 0, d);
+    const cur = isFinite(v.currentTime) ? v.currentTime : 0;
+    let maxT = isFinite(v.duration) ? v.duration : Infinity;
+    if (!isFinite(maxT) && v.seekable && v.seekable.length) {
+      try { maxT = v.seekable.end(v.seekable.length - 1); } catch (_) {}
+    }
+    try { v.currentTime = clamp(cur + sec, 0, maxT); } catch (_) { return; }
     showToast((sec > 0 ? "+" : "−") + fmtRate(Math.abs(sec)) + " s", sec > 0 ? "fwd" : "back");
   }
   // A-B takrorlash (Loop): 1-bosish A, 2-bosish B va yoqish, 3-bosish o'chirish
@@ -6308,9 +6496,18 @@
   const modMask = (e) => (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0);
   const keyLabel = (e) => ({ " ": "Space", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" }[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key));
   const fmtKey = (b) => (b ? (b.m & 1 ? "Ctrl+" : "") + (b.m & 2 ? "Alt+" : "") + (b.m & 4 ? "Shift+" : "") + (b.m & 8 ? "⌘+" : "") + b.k : "");
+  const NON_TEXT_INPUTS = new Set(["range", "checkbox", "radio", "button", "submit", "reset", "color", "file", "image", "hidden"]);
   const isTypingTarget = (e) => {
     const t0 = (e.composedPath && e.composedPath()[0]) || e.target;
-    return !!t0 && (t0.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t0.tagName || ""));
+    if (!t0 || t0.nodeType !== 1) return false;
+    if (t0.isContentEditable) return true;
+    const tag = (t0.tagName || "").toUpperCase();
+    if (tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tag === "INPUT") {
+      const itype = String(t0.type || "text").toLowerCase();
+      return !NON_TEXT_INPUTS.has(itype);
+    }
+    return false;
   };
   function startCapture(name) { capturing = name; settingsUI && settingsUI.sync(); }
   function endCapture() { capturing = null; settingsUI && settingsUI.sync(); updateHud(); }
@@ -6330,10 +6527,28 @@
     save({ keys });
     endCapture();
   }
-  // Capture fazasida: YouTube'ning o'z tugmalaridan oldin ishlaydi (biriktirilgan tugma YouTube'dagidan ustun)
+  // Capture fazasida: YouTube va panel inputlari to'xtatib qo'ymasidan OLDIN ishlaydi
   window.addEventListener("keydown", (e) => {
+    // Global panel & command palette shortcuts (Alt+Y, Alt+K) — har qanday fokus holatida ishlaydi
+    if (!capturing && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      if (e.code === "KeyY") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openPanel(!isOpen());
+        return;
+      }
+      if (e.code === "KeyK") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!isOpen()) openPanel(true).then(() => setCmdPalette(true));
+        else setCmdPalette(!cmdOpen);
+        return;
+      }
+    }
     if (capturing) return handleCapture(e);
-    if (e.isComposing || isTypingTarget(e) || !getVideoId() || !getVideoEl()) return;
+    if (e.isComposing || isTypingTarget(e)) return;
+    const v = getVideoEl();
+    if (!v) return;
     const m = modMask(e);
     for (const name of Object.keys(ACTIONS)) {
       const b = keys[name];
@@ -6366,21 +6581,34 @@
     if (o.unit) w.append(el("span", null, o.unit));
     return { node: w, sync };
   }
-  // Bosib turilsa takrorlanadi (tez sozlash); klaviatura (Enter/Space) bilan ham ishlaydi
+  // Bosib turilsa takrorlanadi (tez sozlash); window pointerup/cancel bilan 100% sizishsiz to'xtaydi
   function holdable(b, fn) {
-    let t1 = 0, t2 = 0;
-    const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = 0; };
+    let t1 = 0, t2 = 0, active = false;
+    const stop = () => {
+      if (!active && !t1 && !t2) return;
+      active = false;
+      clearTimeout(t1); clearInterval(t2); t1 = t2 = 0;
+      window.removeEventListener("pointerup", stop, true);
+      window.removeEventListener("pointercancel", stop, true);
+      window.removeEventListener("blur", stop);
+    };
     b.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
+      e.preventDefault();
       fn();
       stop();
-      t1 = setTimeout(() => { t2 = setInterval(fn, 85); }, 380);
+      active = true;
+      window.addEventListener("pointerup", stop, true);
+      window.addEventListener("pointercancel", stop, true);
+      window.addEventListener("blur", stop);
+      t1 = setTimeout(() => { if (active) t2 = setInterval(fn, 85); }, 380);
     });
     ["pointerup", "pointerleave", "pointercancel", "blur"].forEach((ev) => b.addEventListener(ev, stop));
     b.onclick = (e) => { if (e.detail === 0) fn(); };
   }
   function hb(ico, onClick, label, hold) {
     const b = el("button", "yta-hb");
+    b.type = "button";
     if (ico) b.append(icon(ico, 16));
     const lab = el("span", "yta-hbl", label || "");
     const kb = el("kbd");
@@ -6395,8 +6623,10 @@
   const hudDrag = el("div", "yta-hud-drag");
   hudDrag.append(icon("dots", 14));
   const hudVal = el("button", "yta-hud-val");
+  hudVal.type = "button";
   const hib = (ico, onClick, cls, hold) => {
     const b = el("button", "yta-hib" + (cls ? " " + cls : ""));
+    b.type = "button";
     b.append(icon(ico, 14));
     if (hold) holdable(b, onClick);
     else b.onclick = onClick;
@@ -6417,6 +6647,11 @@
   hudHead.append(hudDrag, hudVal, el("span", "yta-grow"), hudStDown, hudStUp, hudLoopBtn, hudEditBtn, hudModeBtn, hudCloseBtn);
   const hudRange = el("input", "yta-hud-range");
   hudRange.type = "range"; hudRange.min = "0.25"; hudRange.max = "4"; hudRange.step = "0.05";
+  hudRange.addEventListener("pointerdown", () => { hudRangeActive = true; });
+  const endRange = () => { hudRangeActive = false; try { hudRange.blur(); } catch (_) {} };
+  hudRange.addEventListener("pointerup", endRange);
+  hudRange.addEventListener("pointercancel", endRange);
+  hudRange.addEventListener("change", endRange);
   hudRange.oninput = () => setRate(parseFloat(hudRange.value), true);
   const hDown = hb("minus", ACTIONS.down, "", true), hUp = hb("plus", ACTIONS.up, "", true);
   const hudRow1 = el("div", "yta-hud-row");
@@ -6451,8 +6686,8 @@
   const defaultHudPos = () => hudPresetPos(placement === "tl" ? "tr" : "tl");
   const hudPosOrDef = () => hudPos || defaultHudPos();
   function placeHud() {
-    const player = document.querySelector("#movie_player") || document.querySelector("#shorts-player");
-    const host = player || document.documentElement;
+    const player = getActivePlayerHost();
+    const host = player || document.fullscreenElement || document.documentElement;
     const where = player ? "player" : "page";
     hud.dataset.where = where;
     toast.dataset.where = where;
@@ -6508,12 +6743,14 @@
     else { hud.style.removeProperty("--hf"); toast.style.removeProperty("--hf"); }
   }
   function updateHud() {
+    if (hud.classList.contains("dragging") || hud.classList.contains("resizing")) return;
     hud.dataset.theme = effTheme();
     applyHudLook();
     placeHud();
     // Zaxira: tahrir maydoni yo'qolib qolsa, raqam tugmasini qaytaramiz
     if (!hudVal.isConnected && !hud.querySelector(".yta-hud-in")) hudHead.insertBefore(hudVal, hudDrag.nextSibling);
-    const show = hudOn && !!getVideoId() && !!getVideoEl();
+    const v = getVideoEl();
+    const show = hudOn && !!v && (!!getVideoId() || isVisibleEl(v));
     hud.classList.toggle("show", show);
     hud.classList.toggle("editing", hudEditOpen);
     hudEdit.classList.toggle("shut", !hudEditOpen || hudMode !== "full");
@@ -6529,7 +6766,7 @@
     const r = curRate();
     if (hudVal.isConnected) setRateNode(hudVal, r);
     const rr = clamp(r, 0.25, 4);
-    hudRange.value = String(rr);
+    if (!hudRangeActive) hudRange.value = String(rr);
     hudRange.style.setProperty("--p", ((rr - 0.25) / 3.75) * 100 + "%");
     hDown.b.title = t("spDown") + (keys.down ? ` (${fmtKey(keys.down)})` : "");
     hUp.b.title = t("spUp") + (keys.up ? ` (${fmtKey(keys.up)})` : "");
@@ -6547,6 +6784,34 @@
     hudFields.forEach(([key, f]) => { f.sync(); hudEditIn.querySelector(`[data-k="${key}"] > span`).textContent = t(key); });
     applyHudPos();
     clampHud();
+  }
+  // Yengil 1-soniyalik nazorat: sudrash/slayder/tugma bosishiga xalaqit bermaydi, faqat uzilgan DOM va reklamadan keyingi tezlikni tiklaydi
+  function syncHudTick() {
+    if (hud.classList.contains("dragging") || hud.classList.contains("resizing")) return;
+    if (!btn.isConnected || (placement !== "classic" && btn.dataset.where !== "player")) placeButton();
+    const v = getVideoEl();
+    const show = hudOn && !!v && (!!getVideoId() || isVisibleEl(v));
+    const wasShown = hud.classList.contains("show");
+    if (!hud.isConnected || (show && !wasShown) || (!show && wasShown)) {
+      updateHud();
+    } else if (show) {
+      const player = getActivePlayerHost();
+      const targetHost = player || document.fullscreenElement || document.documentElement;
+      if (hud.parentElement !== targetHost) placeHud();
+      if (hud.dataset.mode !== hudMode) hud.dataset.mode = hudMode;
+      paintRate();
+    }
+    // Reklama tugagandan so'ng foydalanuvchi tanlagan tezlikni avtomatik tiklash
+    const adNow = isAdPlaying();
+    if (wasAd && !adNow && v && desiredRate != null && (!desiredVid || desiredVid === (getVideoId() || ""))) {
+      if (Math.abs(v.playbackRate - desiredRate) > 0.005) {
+        lastSet = { r: desiredRate, t: Date.now() };
+        enforceN = 0;
+        applyRateToVideo(v, desiredRate);
+        refreshRate();
+      }
+    }
+    wasAd = adNow;
   }
   // Tezlik qiymatiga bosib, aniq son kiritish
   let hudDragged = false;
@@ -6665,18 +6930,40 @@
   // Faqat yozish maydonlaridagi tugmalar YouTube'ga o'tmaydi; tugmalarga fokus berilmaydi, shuning uchun YouTube'ning o'z tugmalari (Space, strelkalar) ishlayveradi
   ["keydown", "keyup"].forEach((ev) => hud.addEventListener(ev, (e) => { if (e.target && e.target.tagName === "INPUT") e.stopPropagation(); }));
   hud.addEventListener("mousedown", (e) => { if (e.target.closest && e.target.closest("button")) e.preventDefault(); });
-  // YouTube tezlikni o'zi qaytarib qo'ysa (video almashishi, reklama), tanlangan tezlik qayta qo'llanadi; tashqaridan (YouTube menyusi) o'zgargan bo'lsa, qabul qilinadi
+  // YouTube tezlikni o'zi qaytarib qo'ysa (video almashishi, reklama, sifat almashishi), tanlangan tezlik qayta qo'llanadi;
+  // tashqaridan (YouTube tezlik menyusi) ongli o'zgargan bo'lsa, qabul qilinadi.
   document.addEventListener("ratechange", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
-    if (lastSet.t && Date.now() - lastSet.t < 800 && Math.abs(v.playbackRate - lastSet.r) > 0.001 && enforceN < 3) {
+    if (isAdPlaying()) return;
+    if (lastSet.t && Date.now() - lastSet.t < 1500 && Math.abs(v.playbackRate - lastSet.r) > 0.001 && enforceN < 5) {
       enforceN++;
-      try { v.playbackRate = lastSet.r; } catch (_) { /* e'tibor bermaymiz */ }
+      applyRateToVideo(v, lastSet.r);
       return;
     }
-    if (Date.now() - lastSet.t >= 800 && Math.abs(v.playbackRate - spdPreset) > 0.005) baseRate = v.playbackRate;
+    if (Date.now() - lastSet.t >= 1500) {
+      desiredRate = v.playbackRate;
+      desiredVid = getVideoId() || "";
+      try { v.defaultPlaybackRate = v.playbackRate; } catch (_) {}
+      if (Math.abs(v.playbackRate - spdPreset) > 0.005) baseRate = v.playbackRate;
+    }
     refreshRate();
   }, true);
+  // Video qayta boshlanganda / sifat almashganda / reklamadan qaytganda tezlik va HUD ni darhol sinxronlash
+  ["playing", "loadeddata"].forEach((evName) => {
+    document.addEventListener(evName, (e) => {
+      const v = e.target;
+      if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+      const adNow = isAdPlaying();
+      if (!adNow && desiredRate != null && (!desiredVid || desiredVid === (getVideoId() || "")) && Math.abs(v.playbackRate - desiredRate) > 0.005) {
+        lastSet = { r: desiredRate, t: Date.now() };
+        enforceN = 0;
+        applyRateToVideo(v, desiredRate);
+      }
+      wasAd = adNow;
+      refreshRate();
+    }, true);
+  });
   // Video ijro hodisasi: A-B loop, video ustidagi jonli subtitr va Matn tabini sinxronlash
   let lastSyncT = 0;
   document.addEventListener("timeupdate", (e) => {
@@ -6694,23 +6981,23 @@
     syncTranscriptLine();
     if (isOpen()) updateMiniTimeline();
   }, true);
-  addEventListener("resize", applyHudPos);
-  // Shorts va SPA o'tishlarida yt-navigate-finish chiqmay qolsa ham URL o'zgarishini ushlaymiz
+  addEventListener("resize", () => { if (!hud.classList.contains("dragging")) applyHudPos(); });
+  // Shorts va SPA o'tishlarida yt-navigate-finish chiqmay qolsa ham URL o'zgarishini va DOM uzilishini ushlaymiz
   setInterval(() => {
     if (document.hidden) return;
     if (location.href !== lastHref) {
       lastHref = location.href;
       onNavigate();
     }
-    updateHud();
+    syncHudTick();
     applyChannelSpeed();
     if (capMode !== "off") updateCapOverlay();
-    if (placement !== "classic" && btn.dataset.where !== "player") placeButton();
   }, 1000);
 
   // YouTube SPA: video almashganda holatni tozalash
   function onNavigate() {
     lastHref = location.href;
+    if (capturing) endCapture();
     const id = getVideoId();
     updateHud();
     setTimeout(updateHud, 900);
@@ -6719,6 +7006,9 @@
     if (id === videoId) return;
     videoId = id;
     appliedChVid = "";
+    desiredRate = null;
+    desiredVid = "";
+    wasAd = false;
     loadToken++;
     transcript = null; transcriptError = null; captionTracks = []; activeTrackIdx = -1; userScrolledUp = false; chat = [];
     isAiSub = false; subSource = ""; isMusicVid = false; aiSubBusy = false; aiSubErrMsg = ""; aiSubProgTxt = ""; lrcBusy = false; customLrcQuery = ""; presetsMenuOpen = false; moreMenuOpen = false;
@@ -6922,18 +7212,6 @@
     if (m && m.type === "status") {
       statusNote = t("waitQuota").replace("{n}", String(m.n));
       tick();
-    }
-  });
-
-  // Alt+Y: panelni ochish/yopish; Alt+K: buyruqlar palitrasi
-  document.addEventListener("keydown", (e) => {
-    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyY") {
-      e.preventDefault();
-      openPanel(!isOpen());
-    } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyK") {
-      e.preventDefault();
-      if (!isOpen()) openPanel(true).then(() => setCmdPalette(true));
-      else setCmdPalette(!cmdOpen);
     }
   });
 })();

@@ -69,11 +69,13 @@
   };
 
   const storageChanged = makeEvent();
-  const grantedPermissions = new Set(["storage", "alarms"]);
+  const grantedPermissions = new Set(["storage", "alarms", "sidePanel", "contextMenus", "activeTab", "scripting"]);
   const grantedOrigins = new Set(["https://www.youtube.com/*", "https://m.youtube.com/*"]);
   const mockTabs = new Map();
   const sentTabMessages = [];
   const createdAlarms = new Map();
+  const createdMenus = new Map();
+  const sidePanelOpened = [];
   let optionsOpened = 0;
 
   const permAdded = makeEvent();
@@ -85,6 +87,8 @@
     mockTabs,
     sentTabMessages,
     createdAlarms,
+    createdMenus,
+    sidePanelOpened,
     get optionsOpened() { return optionsOpened; },
     fetchHandler: null,
     resetFetch(fn) { this.fetchHandler = fn; },
@@ -139,9 +143,19 @@
   const tabsOnActivated = makeEvent();
   const tabsOnReplaced = makeEvent();
   const alarmsOnAlarm = makeEvent();
+  const menusOnClicked = makeEvent();
 
   window.chrome = {
     action: { onClicked: makeEvent() },
+    sidePanel: {
+      async setPanelBehavior() {},
+      async open(opts) { sidePanelOpened.push(opts); },
+    },
+    contextMenus: {
+      onClicked: menusOnClicked,
+      removeAll(cb) { createdMenus.clear(); cb && cb(); },
+      create(opts, cb) { createdMenus.set(opts.id, opts); cb && cb(); },
+    },
     runtime: {
       id: "testext123456",
       lastError: null,
@@ -196,7 +210,12 @@
       onRemoved: tabsOnRemoved,
       onActivated: tabsOnActivated,
       onReplaced: tabsOnReplaced,
-      async query() { return [...mockTabs.values()]; },
+      async query(q = {}) {
+        let arr = [...mockTabs.values()];
+        if (q && q.active) arr = arr.filter((t) => t.active);
+        return arr;
+      },
+      async get(tabId) { return mockTabs.get(tabId) || null; },
       async sendMessage(tabId, msg) { sentTabMessages.push({ tabId, msg }); return { ack: true }; },
       async update(tabId, patch) {
         const t = mockTabs.get(tabId) || { id: tabId, windowId: 1 };
@@ -205,7 +224,10 @@
         return t;
       },
       async reload(tabId) { return tabId; },
-      async remove(tabId) { mockTabs.delete(tabId); tabsOnRemoved._emit(tabId); },
+      async remove(ids) {
+        const list = Array.isArray(ids) ? ids : [ids];
+        list.forEach((tabId) => { mockTabs.delete(tabId); tabsOnRemoved._emit(tabId); });
+      },
       async create(info) {
         const id = 900 + mockTabs.size;
         const t = { id, windowId: 1, active: true, ...info };
@@ -216,7 +238,27 @@
     },
     windows: { async update() {} },
     scripting: {
-      async executeScript({ target, files }) {
+      async executeScript({ target, files, func, args }) {
+        if (typeof func === "function") {
+          const t = mockTabs.get(target.tabId);
+          return [{
+            frameId: 0,
+            result: {
+              url: (t && t.url) || "https://example.com/",
+              host: (t && t.url ? new URL(t.url).hostname : "example.com"),
+              title: (t && t.title) || "Mock Page",
+              lang: "en",
+              description: "Demo desc",
+              selection: "",
+              headings: ["Main Heading"],
+              text: `Readable content for tab ${target.tabId}`,
+              textTruncated: false,
+              totalChars: 34,
+              videoCount: 1,
+              isYouTube: !!(t && t.url && t.url.includes("youtube.com")),
+            },
+          }];
+        }
         return [{ frameId: 0, result: { tabId: target.tabId, files } }];
       },
     },
@@ -242,6 +284,7 @@
 <script src="/YT-Assistant/src/bg/07-router.js"></script>
 <script src="/YT-Assistant/src/bg/08-module-youtube.js"></script>
 <script src="/YT-Assistant/src/bg/09-module-updater.js"></script>
+<script src="/YT-Assistant/src/bg/11-module-supervisor.js"></script>
 <script src="/YT-Assistant/src/bg/10-bootstrap.js"></script>
 <script src="/YT-Assistant/background.js"></script>
 
@@ -299,8 +342,8 @@
     const r = await chrome.runtime._send({ v: 2, id: "t1", op: "core.health" }, EXT_SENDER);
     assert(r && r.v === 2 && r.ok === true && r.id === "t1", "v2 envelope ok");
     assert(r.data.ok === true, "overall health ok");
-    assert(r.data.kernelVersion === "2.1.0", "kernel v2.1.0");
-    assert(Object.keys(r.data.services).length >= 8, "all core services registered");
+    assert(r.data.kernelVersion === "2.2.0", "kernel v2.2.0");
+    assert(Object.keys(r.data.services).length >= 9, "all core + supervisor services registered");
   });
 
   // ---- TEST 2: Secret Scrubber ----
@@ -697,6 +740,66 @@
     assert(clr.ok && clr.data.cleared === true, "ai.resetCooldowns ok");
     const blk = await BG.storage.getOne("blocked", {}, "local");
     assert(Object.keys(blk).length === 0, "cooldowns cleared");
+  });
+
+  // ---- TEST 15: excludeModels Routing ("Boshqa modelda" chat refinement) ----
+  await test("15. excludeModels skips previous model and routes cleanly to next model", async () => {
+    await BG.ai.resetCooldowns();
+    await chrome.storage.local.set({
+      quickModel: "",
+      model: "gemini-3.8-flash",
+      fallbacks: "gemini-3.6-flash, gemini-3.5-flash-lite",
+    });
+    let calledUrl = "";
+    ENV.resetFetch(async (url) => {
+      calledUrl = url;
+      return makeJsonResp({ candidates: [{ content: { parts: [{ text: "alt-model-reply" }] } }] });
+    });
+    const r = await BG.ai.ask(
+      { system: "s", messages: [{ role: "user", content: "q" }], excludeModels: ["gemini-3.8-flash"] },
+      42
+    );
+    assert(r.text === "alt-model-reply" && r.model === "gemini-3.6-flash" && calledUrl.includes("gemini-3.6-flash"), `expected gemini-3.6-flash, got ${r.model}`);
+  });
+
+  // ---- TEST 16: Browser-Wide Supervisor (Page Extract, Multi-Tab, Duplicates, Speed HUD, Context Menus) ----
+  await test("16. Supervisor handles page extraction, multi-tab compare, duplicate closing, speed HUD & context menus", async () => {
+    ENV.mockTabs.clear();
+    ENV.mockTabs.set(101, { id: 101, windowId: 1, url: "https://github.com/incolb/YTassistant", title: "Repo", active: true, pinned: false });
+    ENV.mockTabs.set(102, { id: 102, windowId: 1, url: "https://github.com/incolb/YTassistant#readme", title: "Repo dup", active: false, pinned: false });
+    ENV.mockTabs.set(103, { id: 103, windowId: 1, url: "https://developer.mozilla.org/en-US/docs/Web", title: "MDN", active: false, pinned: false });
+    ENV.mockTabs.set(104, { id: 104, windowId: 1, url: "chrome://settings", title: "Settings", active: false, pinned: false });
+    ENV.mockTabs.set(105, { id: 105, windowId: 1, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "YT", active: false, pinned: false });
+    await BG.tabs.syncFromChromeTabs();
+
+    // Duplicates detection + closing preserves active tab #101 and closes #102
+    const dups = await chrome.runtime._send({ v: 2, op: "supervisor.findDuplicates" }, EXT_SENDER);
+    assert(dups.ok && dups.data.extraCount === 1 && dups.data.groups[0].keepTabId === 101, "detected 1 duplicate preserving active");
+    const closed = await chrome.runtime._send({ v: 2, op: "supervisor.closeDuplicates" }, EXT_SENDER);
+    assert(closed.ok && closed.data.closed === 1 && !ENV.mockTabs.has(102) && ENV.mockTabs.has(101), "closed duplicate #102 only");
+
+    // Multi-tab extraction succeeds on GitHub + MDN and denies chrome://settings via PolicyEngine
+    const mt = await chrome.runtime._send({ v: 2, op: "supervisor.extractMultiTab", payload: { tabIds: [101, 103, 104] } }, EXT_SENDER);
+    assert(mt.ok && mt.data.succeeded === 2 && mt.data.items.find((x) => x.tabId === 104).ok === false, "multi-tab extracted 2 web tabs and blocked chrome://");
+
+    // Universal Video Speed: YouTube returns alreadyNative, MDN injects universal-speed.js
+    const spYt = await chrome.runtime._send({ v: 2, op: "supervisor.toggleUniversalSpeed", payload: { tabId: 105 } }, EXT_SENDER);
+    assert(spYt.ok && spYt.data.alreadyNative === true, "YouTube uses native speed HUD");
+    const spWeb = await chrome.runtime._send({ v: 2, op: "supervisor.toggleUniversalSpeed", payload: { tabId: 103 } }, EXT_SENDER);
+    assert(spWeb.ok && spWeb.data.injected === true, "Non-YouTube site injects universal-speed.js");
+
+    // Context Menu click opens Side Panel + stores pending action -> consumed cleanly
+    assert(ENV.createdMenus.size >= 6, "context menus registered");
+    chrome.contextMenus.onClicked._emit(
+      { menuItemId: "yta_translate", selectionText: "Hello architecture", pageUrl: "https://developer.mozilla.org/en-US/docs/Web" },
+      ENV.mockTabs.get(103)
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    assert(ENV.sidePanelOpened.some((x) => x && x.tabId === 103), "Side Panel opened synchronously on context menu click");
+    const pend = await chrome.runtime._send({ v: 2, op: "supervisor.consumePendingAction" }, EXT_SENDER);
+    assert(pend.ok && pend.data && pend.data.action === "translate" && pend.data.selectionText === "Hello architecture", "pending action consumed");
+    const pend2 = await chrome.runtime._send({ v: 2, op: "supervisor.consumePendingAction" }, EXT_SENDER);
+    assert(pend2.ok && pend2.data === null, "pending action cleared after consumption");
   });
 
   const passed = results.filter((r) => r.ok).length;

@@ -719,6 +719,7 @@
         videoUri,
         requireVideoUri,
         preferModel,
+        excludeModels,
         provider: explicitProvider,
       } = req || {};
 
@@ -758,6 +759,11 @@
       let chain = eco ? [...extra, main, ...safetyPool] : [main, ...extra, ...safetyPool];
       if (chosen && chosen !== "alt") chain = [chosen, ...chain];
       chain = chain.filter((m, i, a) => a.indexOf(m) === i);
+      const excl = Array.isArray(excludeModels) ? new Set(excludeModels.filter(Boolean)) : null;
+      if (excl && excl.size) {
+        const preferred = chain.filter((m) => !excl.has(m));
+        if (preferred.length) chain = preferred;
+      }
       if (!conn) chain = [];
 
       const now = Date.now();

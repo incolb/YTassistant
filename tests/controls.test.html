@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YT Assistant — Controls, Speed HUD & Shortcuts V8 Regression Tests</title>
+  <link rel="stylesheet" href="/YT-Assistant/content.css">
+  <link rel="stylesheet" href="/YT-Assistant/styles_15.css">
+  <style>
+    body { margin: 0; background: #111; color: #fff; }
+    #ghost-wrap { display: none; }
+    #movie_player { position: relative; width: 640px; height: 360px; background: #000; }
+    #movie_player video { width: 640px; height: 360px; display: block; }
+    #shorts-wrap { display: none; }
+    #shorts-player { position: relative; width: 360px; height: 640px; background: #000; }
+    #shorts-player video { width: 360px; height: 640px; display: block; }
+  </style>
+</head>
+<body>
+  <!-- Ghost hidden html5-main-video appearing BEFORE the real player (exact YouTube SPA scenario!) -->
+  <div id="ghost-wrap">
+    <video id="ghost-video" class="html5-main-video"></video>
+  </div>
+
+  <!-- Real Watch Player -->
+  <div id="watch-wrap">
+    <div id="movie_player" class="html5-video-player">
+      <video id="real-video" class="html5-main-video"></video>
+    </div>
+  </div>
+
+  <!-- Shorts Player (initially hidden, activated during test) -->
+  <div id="shorts-wrap">
+    <ytd-reel-video-renderer is-active>
+      <div id="shorts-player" class="html5-video-player">
+        <video id="shorts-video" class="html5-main-video"></video>
+      </div>
+    </ytd-reel-video-renderer>
+  </div>
+
+  <textarea id="trap-ta" style="width:120px;height:30px"></textarea>
+  <pre id="ctlres">RUNNING</pre>
+
+<script>
+(() => {
+  "use strict";
+  // Set Watch URL before content.js loads
+  history.replaceState(null, "", "/watch?v=dQw4w9WgXcQ");
+
+  // Patch media properties on mock videos so Chromium headless treats them as loaded, seekable, playing videos
+  function hydrateVideo(v, dur = 300) {
+    let curT = 20;
+    let rate = 1;
+    let defRate = 1;
+    Object.defineProperty(v, "readyState", { value: 4, configurable: true });
+    Object.defineProperty(v, "paused", { value: false, configurable: true });
+    Object.defineProperty(v, "ended", { value: false, configurable: true });
+    Object.defineProperty(v, "duration", { value: dur, configurable: true });
+    Object.defineProperty(v, "currentSrc", { value: "blob:https://www.youtube.com/mock", configurable: true });
+    Object.defineProperty(v, "currentTime", {
+      get: () => curT,
+      set: (val) => { curT = Number(val); },
+      configurable: true,
+    });
+    Object.defineProperty(v, "playbackRate", {
+      get: () => rate,
+      set: (val) => {
+        rate = Number(val);
+        v.dispatchEvent(new Event("ratechange", { bubbles: false }));
+      },
+      configurable: true,
+    });
+    Object.defineProperty(v, "defaultPlaybackRate", {
+      get: () => defRate,
+      set: (val) => { defRate = Number(val); },
+      configurable: true,
+    });
+  }
+
+  hydrateVideo(document.getElementById("ghost-video"), 100);
+  hydrateVideo(document.getElementById("real-video"), 300);
+  hydrateVideo(document.getElementById("shorts-video"), 45);
+
+  // Textarea that aggressively calls stopPropagation() like YouTube/panel editors
+  document.getElementById("trap-ta").addEventListener("keydown", (e) => e.stopPropagation());
+
+  // Minimal Chrome API mock for content.js
+  const store = new Map();
+  const storageChanged = { addListener() {} };
+  window.chrome = {
+    runtime: {
+      id: "testext",
+      lastError: null,
+      getManifest: () => ({ version: "7.2.1" }),
+      onMessage: { addListener() {} },
+      sendMessage: async (msg) => {
+        if (msg && msg.type === "key-status") return { ok: true, mode: "key" };
+        if (msg && msg.type === "model-quick-list") return { quickModel: "", mainModel: "gemini-3.8-flash", options: [], usageStats: { reqs: 0, inTok: 0, outTok: 0 }, blockedModels: [] };
+        if (msg && msg.type === "sponsorblock") return { segments: [] };
+        if (msg && msg.type === "check-update") return { ok: true, hasUpdate: false, current: "7.2.1", latest: "7.2.1" };
+        return { ok: true };
+      },
+    },
+    storage: {
+      local: {
+        async get(keys) {
+          const out = {};
+          const list = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys || {});
+          list.forEach((k) => { if (store.has(k)) out[k] = store.get(k); });
+          return out;
+        },
+        async set(obj) { Object.entries(obj || {}).forEach(([k, v]) => store.set(k, v)); },
+        async remove(keys) { (Array.isArray(keys) ? keys : [keys]).forEach((k) => store.delete(k)); },
+      },
+      onChanged: storageChanged,
+    },
+  };
+})();
+</script>
+<script src="/YT-Assistant/styles_catalog.js"></script>
+<script src="/YT-Assistant/src/utils/themePointerTracker.js"></script>
+<script src="/YT-Assistant/content.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await sleep(150);
+
+  const results = [];
+  const assert = (cond, msg) => { if (!cond) throw new Error("ASSERT FAILED: " + msg); };
+  const test = async (name, fn) => {
+    const t0 = Date.now();
+    try {
+      await fn();
+      results.push({ name, ok: true, ms: Date.now() - t0 });
+    } catch (e) {
+      results.push({ name, ok: false, ms: Date.now() - t0, error: String(e && e.stack ? e.stack : e) });
+    }
+  };
+
+  const ghost = document.getElementById("ghost-video");
+  const real = document.getElementById("real-video");
+  const shortsVid = document.getElementById("shorts-video");
+  const hud = document.getElementById("yta-hud");
+  const panel = document.getElementById("yta-panel");
+
+  const press = (target, init) => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+  };
+
+  // 1. Ghost video ignored; visible active video controlled by shortcuts & buttons
+  await test("C1. Speed shortcuts & buttons target visible #movie_player video, ignoring hidden ghost html5-main-video", async () => {
+    assert(hud && hud.classList.contains("show"), "HUD is visible");
+    assert(hud.parentElement === document.getElementById("movie_player"), "HUD mounted inside visible #movie_player");
+
+    press(window, { code: "BracketRight", key: "]" });
+    assert(Math.abs(real.playbackRate - 1.1) < 0.001, `real rate expected 1.1, got ${real.playbackRate}`);
+    assert(Math.abs(real.defaultPlaybackRate - 1.1) < 0.001, `defaultPlaybackRate synced to 1.1`);
+    assert(Math.abs(ghost.playbackRate - 1.0) < 0.001, `ghost video must remain untouched (1.0), got ${ghost.playbackRate}`);
+
+    // Click preset (2x) button in HUD
+    const actBtns = hud.querySelectorAll(".yta-hud-row.act .yta-hb");
+    assert(actBtns.length === 4, "4 HUD action buttons exist");
+    actBtns[2].click(); // preset 2x
+    assert(Math.abs(real.playbackRate - 2.0) < 0.001, `preset button set 2.0x, got ${real.playbackRate}`);
+    actBtns[1].click(); // normal 1x
+    assert(Math.abs(real.playbackRate - 1.0) < 0.001, `normal button set 1.0x, got ${real.playbackRate}`);
+  });
+
+  // 2. Speed slider focus trap fixed (range input does NOT kill shortcuts!)
+  await test("C2. Keyboard shortcuts still work when speed slider (<input type='range'>) has focus", async () => {
+    const range = hud.querySelector(".yta-hud-range");
+    range.focus();
+    press(range, { code: "BracketRight", key: "]" });
+    assert(Math.abs(real.playbackRate - 1.1) < 0.001, `] worked while slider focused: ${real.playbackRate}`);
+    const t0 = real.currentTime;
+    press(range, { code: "Quote", key: "'" });
+    assert(Math.abs(real.currentTime - (t0 + 2)) < 0.01, `skip forward worked while slider focused: ${real.currentTime}`);
+    press(range, { code: "Equal", key: "=" });
+    assert(Math.abs(real.playbackRate - 1.0) < 0.001, `reset 1x worked while slider focused`);
+  });
+
+  // 3. Textarea typing safety + Alt+Y / Alt+K capture phase
+  await test("C3. Textarea blocks speed keys during typing, while Alt+Y and Alt+K still work in capture phase", async () => {
+    const ta = document.getElementById("trap-ta");
+    ta.focus();
+    press(ta, { code: "BracketRight", key: "]" });
+    assert(Math.abs(real.playbackRate - 1.0) < 0.001, "] must NOT fire while typing in textarea");
+
+    press(ta, { code: "KeyY", key: "y", altKey: true });
+    await sleep(30);
+    assert(panel.classList.contains("open"), "Alt+Y opened panel despite textarea stopPropagation");
+
+    press(ta, { code: "KeyK", key: "k", altKey: true });
+    await sleep(30);
+    assert(panel.querySelector(".yta-cmd").classList.contains("open"), "Alt+K opened command palette despite textarea stopPropagation");
+
+    // Close palette & panel
+    press(ta, { code: "KeyK", key: "k", altKey: true });
+    press(ta, { code: "KeyY", key: "y", altKey: true });
+    await sleep(50);
+  });
+
+  // 4. applyTheme() must NOT overwrite hud.dataset.mode (full/mini/pill)
+  await test("C4. applyTheme() preserves hud.dataset.mode (mini/pill) on YouTube dark-mode mutations", async () => {
+    const headBtns = hud.querySelectorAll(".yta-hud-head .yta-hib");
+    const modeBtn = headBtns[headBtns.length - 2]; // hudModeBtn
+    modeBtn.click(); // full -> mini
+    assert(hud.dataset.mode === "mini", `HUD switched to mini, got ${hud.dataset.mode}`);
+    document.documentElement.setAttribute("dark", "");
+    await sleep(40);
+    assert(hud.dataset.mode === "mini", `HUD stayed mini after dark MutationObserver, got ${hud.dataset.mode}`);
+    modeBtn.click(); // mini -> pill
+    modeBtn.click(); // pill -> full
+    assert(hud.dataset.mode === "full", `HUD returned to full, got ${hud.dataset.mode}`);
+  });
+
+  // 5. YouTube speed reset enforcement + Ad-end recovery
+  await test("C5. Speed persists across YouTube rate reset and restores automatically after ad ends", async () => {
+    press(window, { code: "Backslash", key: "\\" }); // preset 2x
+    assert(Math.abs(real.playbackRate - 2.0) < 0.001, "set to 2x");
+    // Simulate YouTube resetting speed to 1.0 immediately
+    real.playbackRate = 1.0;
+    assert(Math.abs(real.playbackRate - 2.0) < 0.001, `enforced back to 2x immediately, got ${real.playbackRate}`);
+
+    // Simulate ad starting -> YouTube sets 1.0 -> ad ends -> main video fires 'playing'
+    const mp = document.getElementById("movie_player");
+    mp.classList.add("ad-showing");
+    real.playbackRate = 1.0;
+    assert(Math.abs(real.playbackRate - 1.0) < 0.001, "does not fight ad speed");
+    mp.classList.remove("ad-showing");
+    real.dispatchEvent(new Event("playing"));
+    assert(Math.abs(real.playbackRate - 2.0) < 0.001, `restored 2x after ad ended, got ${real.playbackRate}`);
+    press(window, { code: "Equal", key: "=" }); // back to 1x
+  });
+
+  // 6. Leak-proof holdable() stops cleanly on window pointerup outside button
+  await test("C6. Holdable speed button stops cleanly when pointerup happens outside button", async () => {
+    const plusBtn = hud.querySelectorAll(".yta-hud-row:not(.act) .yta-hb")[1];
+    assert(plusBtn, "plus button found");
+    plusBtn.dispatchEvent(new PointerEvent("pointerdown", { button: 0, bubbles: true, cancelable: true }));
+    window.dispatchEvent(new PointerEvent("pointerup", { button: 0, bubbles: true }));
+    const afterClick = real.playbackRate;
+    await sleep(520);
+    assert(Math.abs(real.playbackRate - afterClick) < 0.001, `no runaway hold interval: ${afterClick} vs ${real.playbackRate}`);
+    press(window, { code: "Equal", key: "=" });
+  });
+
+  // 7. Navigation from Watch -> Shorts with hidden #movie_player still in DOM
+  await test("C7. Navigating to Shorts with hidden #movie_player re-mounts HUD in #shorts-player and controls Shorts video", async () => {
+    document.getElementById("watch-wrap").setAttribute("hidden", "");
+    document.getElementById("shorts-wrap").style.display = "block";
+    history.pushState(null, "", "/shorts/AbCdEfGhIjK");
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+    await sleep(60);
+
+    assert(hud.parentElement === document.getElementById("shorts-player"), `HUD mounted in #shorts-player, got ${hud.parentElement && hud.parentElement.id}`);
+    press(window, { code: "BracketRight", key: "]" });
+    assert(Math.abs(shortsVid.playbackRate - 1.1) < 0.001, `Shorts video speed updated to 1.1, got ${shortsVid.playbackRate}`);
+    assert(Math.abs(real.playbackRate - 1.0) < 0.001, `Hidden watch video stayed 1.0, got ${real.playbackRate}`);
+  });
+
+  // 8. Mini-Timeline chapters render from string descriptions & markers do not churn on timeupdate
+  await test("C8. Mini-Timeline parses chapters, shows chapter title on hover, and caches marker DOM across timeupdate", async () => {
+    // Switch back to watch with mock description chapters in DOM
+    document.getElementById("shorts-wrap").style.display = "none";
+    document.getElementById("watch-wrap").removeAttribute("hidden");
+    const chHost = document.createElement("div");
+    [["0:00", "Intro"], ["1:30", "Deep Dive"], ["3:00", "Summary"]].forEach(([tm, ti]) => {
+      const item = document.createElement("ytd-macro-markers-list-item-renderer");
+      const ts = document.createElement("span"); ts.id = "time"; ts.textContent = tm;
+      const h4 = document.createElement("h4"); h4.textContent = ti;
+      item.append(ts, h4);
+      chHost.append(item);
+    });
+    document.body.append(chHost);
+    // Mock fetch for watch HTML containing ytInitialPlayerResponse with chapters
+    window.fetch = async () => ({
+      ok: true,
+      async text() {
+        const pr = { videoDetails: { videoId: "ChApTeR1234", title: "Chapter Video", author: "Arch", lengthSeconds: "300", shortDescription: "0:00 Intro\n1:30 Deep Dive\n3:00 Summary" } };
+        return `<script>var ytInitialPlayerResponse = ${JSON.stringify(pr)};<\/script>`;
+      },
+    });
+    history.pushState(null, "", "/watch?v=ChApTeR1234");
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+    press(window, { code: "KeyY", key: "y", altKey: true }); // open panel to trigger loadTranscript & Mini-Timeline
+    await sleep(250);
+
+    const chMarks = [...panel.querySelectorAll(".yta-mtlchap")];
+    assert(chMarks.length === 2, `expected 2 non-zero chapter markers (1:30 & 3:00), got ${chMarks.length}`);
+    const firstMark = chMarks[0];
+    assert(firstMark.title.includes("Deep Dive"), `chapter marker tooltip has title: ${firstMark.title}`);
+
+    // Dispatch multiple timeupdate ticks -> marker DOM node identity MUST stay identical (no 4x/sec teardown!)
+    real.currentTime = 100;
+    real.dispatchEvent(new Event("timeupdate"));
+    await sleep(260);
+    real.currentTime = 105;
+    real.dispatchEvent(new Event("timeupdate"));
+    assert(panel.querySelector(".yta-mtlchap") === firstMark, "chapter DOM marker node preserved without teardown");
+
+    // Hover over track at ~50% (150s -> inside 'Deep Dive' 1:30..3:00)
+    const track = panel.querySelector(".yta-mtltrack");
+    const trRect = track.getBoundingClientRect();
+    track.dispatchEvent(new MouseEvent("mousemove", { clientX: trRect.left + trRect.width * 0.5, bubbles: true }));
+    const tipTxt = panel.querySelector(".yta-mtltip").textContent;
+    assert(tipTxt.includes("Deep Dive"), `hover tooltip shows chapter name, got: ${tipTxt}`);
+  });
+
+  const passed = results.filter((r) => r.ok).length;
+  const failed = results.length - passed;
+  document.getElementById("ctlres").textContent = JSON.stringify({ ok: failed === 0, passed, failed, results }, null, 2);
+})();
+</script>
+</body>
+</html>
