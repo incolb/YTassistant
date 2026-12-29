@@ -12,10 +12,10 @@
   const MODES = {
     // fb: asosiy model birinchi bo'lakni shuncha ms ichida bermasa, zaxira modelga o'tiladi.
     // maxOut thinking tokenlarini ham o'z ichiga olgani uchun yetarli zaxira bilan beriladi.
-    precise: { maxOut: 3200, full: false, budget: 55000, deep: true, think: "low", fb: 28000, map: false },
+    precise: { maxOut: 3200, full: false, budget: 55000, deep: true, think: "low", fb: 24000, map: false },
     fast: { maxOut: 1400, full: false, budget: 24000, deep: false, think: "minimal", fb: 16000, map: false },
-    broad: { maxOut: 4800, full: true, budget: 75000, deep: true, think: "low", fb: 38000, map: false },
-    detailed: { maxOut: 8192, full: true, budget: 120000, deep: true, think: "medium", fb: 55000, map: true },
+    broad: { maxOut: 4800, full: true, budget: 75000, deep: true, think: "low", fb: 26000, map: false },
+    detailed: { maxOut: 8192, full: true, budget: 120000, deep: true, think: "medium", fb: 35000, map: true },
   };
   const FULL_CHARS = 145000;
   const PRESET_API = window.__YTA_PRESETS || {
@@ -199,7 +199,16 @@
       pinFrame: "Joriy kadrni savolga biriktirish (4 tagacha)", pinMax: "Ko'pi bilan 4 ta kadr biriktirish mumkin", pinFail: "Kadrni olib bo'lmadi",
       exportMd: "Markdown (.md) yuklab olish",
       trSearchPh: "Matndan qidirish…", trFollow: "Video bilan birga borish",
-      capMode: "Video ustida subtitr", capOff: "O'chiq", capTr: "Tarjima", capBi: "Ikki til", capHint: "Tarjima qilingan matnni to'g'ridan-to'g'ri video pleyer ustida ko'rsatadi.",
+      capMode: "Video ustida subtitr", capOff: "O'chiq", capOrig: "Asl", capTr: "Tarjima", capBi: "Ikki til", capHint: "Subtitrni to'g'ridan-to'g'ri video pleyer ustida ko'rsatadi.",
+      gSub: "Subtitrlar", subKey: "Subtitrni yoqish / o'chirish", subLangLbl: "Subtitr tili", subLangAuto: "Avto",
+      capPillOn: "Videoda yarimshaffof til kapsulasi", capPillHint: "Subtitr yoqilganda video tepasida til almashtiruvchi shaffof kapsula chiqadi.",
+      capStyleLbl: "Subtitr dizayni", csGlass: "Shisha", csDark: "Qorong'i", csOutline: "Fonsiz", csCinema: "Kino", csLight: "Yorug'",
+      capFsLbl: "Shrift o'lchami", capFontLbl: "Subtitr shrifti", capBoldLbl: "Qalin matn (Bold)", capColorLbl: "Matn rangi",
+      capBgOpLbl: "Fon shaffofligi", capBottomLbl: "Pastdan balandlik", capMaxWLbl: "Maksimal kenglik",
+      capLinesLbl: "Maksimal qatorlar", capLinesAll: "Hammasi", capDesignReset: "Subtitr dizaynini asl holga qaytarish",
+      subOnToast: "Subtitr yoqildi", subOffToast: "Subtitr o'chirildi",
+      szCompact: "Ixcham", szMedium: "O'rta", szWide: "Keng", szLarge: "Katta",
+      stThinking: "fikrlamoqda…", stFallback: "ga o'tildi…", stFastRetry: "tezkor rejim…",
       selExplain: "Tushuntir", selPrompt: "Shu parchani tushuntir",
       chSpeed: "Kanal tezligini eslab qolish", chSpeedHint: "Har bir kanal uchun oxirgi tanlangan tezlikni avtomatik eslab qoladi.",
       spLoop: "A–B takrorlash (Loop)", loopSetA: "A nuqta belgilandi", loopSetB: "A–B takrorlash yoqildi", loopOff: "Takrorlash o'chirildi", loopTip: "A–B takrorlash (1: A nuqta, 2: B nuqta, 3: o'chirish)",
@@ -335,7 +344,16 @@
       pinFrame: "Прикрепить текущий кадр к вопросу (до 4)", pinMax: "Можно прикрепить не более 4 кадров", pinFail: "Не удалось захватить кадр",
       exportMd: "Скачать Markdown (.md)",
       trSearchPh: "Поиск по тексту…", trFollow: "Следить за видео",
-      capMode: "Субтитры поверх видео", capOff: "Выкл", capTr: "Перевод", capBi: "Два языка", capHint: "Показывает переведённый текст прямо поверх видеоплеера.",
+      capMode: "Субтитры поверх видео", capOff: "Выкл", capOrig: "Оригинал", capTr: "Перевод", capBi: "Два языка", capHint: "Показывает субтитры прямо поверх видеоплеера.",
+      gSub: "Субтитры", subKey: "Включить / выключить субтитры", subLangLbl: "Язык субтитров", subLangAuto: "Авто",
+      capPillOn: "Полупрозрачная капсула языка на видео", capPillHint: "При включении субтитров поверх видео появляется капсула быстрого выбора языка.",
+      capStyleLbl: "Дизайн субтитров", csGlass: "Стекло", csDark: "Тёмный", csOutline: "Без фона", csCinema: "Кино", csLight: "Светлый",
+      capFsLbl: "Размер шрифта", capFontLbl: "Шрифт субтитров", capBoldLbl: "Жирный текст", capColorLbl: "Цвет текста",
+      capBgOpLbl: "Непрозрачность фона", capBottomLbl: "Высота от низа", capMaxWLbl: "Макс. ширина",
+      capLinesLbl: "Макс. строк", capLinesAll: "Все", capDesignReset: "Сбросить дизайн субтитров",
+      subOnToast: "Субтитры включены", subOffToast: "Субтитры выключены",
+      szCompact: "Компакт", szMedium: "Средний", szWide: "Широкий", szLarge: "Большой",
+      stThinking: "думает…", stFallback: "переход…", stFastRetry: "быстрый режим…",
       selExplain: "Объяснить", selPrompt: "Объясни этот фрагмент",
       chSpeed: "Запоминать скорость для канала", chSpeedHint: "Автоматически запоминает выбранную скорость для каждого YouTube-канала.",
       spLoop: "Повтор A–B (Loop)", loopSetA: "Точка A задана", loopSetB: "Повтор A–B включён", loopOff: "Повтор выключен", loopTip: "Повтор A–B (1: точка A, 2: точка B, 3: сброс)",
@@ -471,7 +489,16 @@
       pinFrame: "Attach current frame to question (up to 4)", pinMax: "You can attach up to 4 frames", pinFail: "Could not capture frame",
       exportMd: "Export Markdown (.md)",
       trSearchPh: "Search transcript…", trFollow: "Follow playback",
-      capMode: "Video captions overlay", capOff: "Off", capTr: "Translated", capBi: "Bilingual", capHint: "Shows translated captions directly over the YouTube video player.",
+      capMode: "Video captions overlay", capOff: "Off", capOrig: "Original", capTr: "Translated", capBi: "Bilingual", capHint: "Shows subtitles directly over the YouTube video player.",
+      gSub: "Subtitles", subKey: "Toggle subtitles on / off", subLangLbl: "Subtitle language", subLangAuto: "Auto",
+      capPillOn: "Translucent language capsule on video", capPillHint: "Shows a floating translucent capsule over the video to switch subtitle languages quickly.",
+      capStyleLbl: "Subtitle style", csGlass: "Glass", csDark: "Dark", csOutline: "Outline", csCinema: "Cinema", csLight: "Light",
+      capFsLbl: "Font size", capFontLbl: "Subtitle font", capBoldLbl: "Bold text", capColorLbl: "Text color",
+      capBgOpLbl: "Background opacity", capBottomLbl: "Bottom offset", capMaxWLbl: "Max width",
+      capLinesLbl: "Max lines", capLinesAll: "All", capDesignReset: "Reset subtitle design",
+      subOnToast: "Subtitles ON", subOffToast: "Subtitles OFF",
+      szCompact: "Compact", szMedium: "Medium", szWide: "Wide", szLarge: "Large",
+      stThinking: "thinking…", stFallback: "switched…", stFastRetry: "fast retry…",
       selExplain: "Explain", selPrompt: "Explain this excerpt",
       chSpeed: "Remember speed per channel", chSpeedHint: "Automatically remembers your preferred playback speed for each YouTube channel.",
       spLoop: "A–B Loop", loopSetA: "Point A set", loopSetB: "A–B loop active", loopOff: "Loop cleared", loopTip: "A–B Loop (1st click: A, 2nd: B, 3rd: clear)",
@@ -731,8 +758,23 @@
   let presetsMenuOpen = false;
   let trQuery = ""; // Matn tabidagi jonli qidiruv matni
   let trAutoFollow = true; // Matn tabida video bilan birga aylanish
-  let capMode = "off"; // off | tr | bi (video ustidagi tarjima subtitri)
+  let capMode = "off"; // off | orig | tr | bi | karaoke (video ustidagi subtitr)
+  let capLastMode = "tr"; // hotkey bilan o'chirib-yoqqanda oxirgi faol rejimni eslab qoladi
+  let capLang = "auto"; // auto | orig | uz | ru | en
+  let capPillOn = true; // subtitr yoqilganda videodagi yarimshaffof til kapsulasi
+  let capStyle = "glass"; // glass | dark | outline | cinema | light
+  let capFs = 18; // 13..36 px
+  let capFont = ""; // "" | FONTS kaliti
+  let capBold = true;
+  let capColor = "#ffffff";
+  let capBgOp = 72; // 0..95 (%)
+  let capBottom = 11; // 4..45 (%)
+  let capMaxW = 78; // 45..94 (%)
+  let capMaxLines = 2; // 2 | 3 | 4 | 0 (cheksiz)
+  const CAP_STYLES = [["glass", "csGlass"], ["dark", "csDark"], ["outline", "csOutline"], ["cinema", "csCinema"], ["light", "csLight"]];
+  const CAP_COLORS = { white: "#ffffff", yellow: "#fde047", sky: "#7dd3fc", mint: "#86efac", peach: "#fed7aa" };
   let capOverlay = null; // video ustidagi jonli subtitr elementi
+  let capBar = null; // video ustidagi yarimshaffof subtitr til kapsulasi
   let chSpeedOn = true; // kanal tezligini eslab qolish
   let chSpeeds = {}; // { channelKey: rate }
   let loopA = null, loopB = null; // A-B takrorlash nuqtalari (soniya)
@@ -1980,7 +2022,7 @@
   async function callBg(system, messages, opts = {}) {
     try {
       const timeout = new Promise((res) =>
-        setTimeout(() => res({ error: "Javob 180 soniyada kelmadi. Internetni tekshiring." }), 180000)
+        setTimeout(() => res({ error: "Javob 120 soniyada kelmadi. Internetni tekshiring." }), 120000)
       );
       const r = await Promise.race([
         chrome.runtime.sendMessage({
@@ -2032,8 +2074,14 @@
       activePorts.add(port);
       port.onMessage.addListener((m) => {
         arm();
-        if (m.type === "delta") onDelta(m.text);
+        if (m.type === "delta") { statusNote = ""; onDelta(m.text); }
         else if (m.type === "reset") onReset();
+        else if (m.type === "status") {
+          if (m.stage === "thinking") statusNote = `${m.model || "AI"} ${t("stThinking")}`;
+          else if (m.stage === "fallback") statusNote = `${m.model || "AI"} ${t("stFallback")}`;
+          else if (m.stage === "fast-retry") statusNote = `${m.model || "AI"} ${t("stFastRetry")}`;
+          tick();
+        }
         else if (m.type === "done") finish(m.result || { error: "Bo'sh javob", infra: true });
       });
       port.onDisconnect.addListener(() => {
@@ -2091,15 +2139,16 @@
     if (!opts.onDelta) return callBg(system, messages, o);
     return runChat(system, messages, o, opts.onDelta, opts.onReset, opts.ctrl);
   }
-  // Oqim uzilsa (fon jarayoni o'chgan bo'lishi mumkin): 1 marta qayta ulanamiz, keyin oqimsiz yo'lga o'tamiz
+  // Oqim uzilsa (fon jarayoni o'chgan bo'lishi mumkin): faqat qisqa vaqt ichida uzilsa 1 marta qayta ulanamiz
   async function runChat(system, messages, o, onDelta, onReset, ctrl) {
     const reset = onReset || (() => {});
+    const t0 = Date.now();
     let r = await askStream(system, messages, o, onDelta, reset, ctrl);
-    if (r.infra && !(ctrl && ctrl.aborted)) {
+    if (r.infra && !(ctrl && ctrl.aborted) && Date.now() - t0 < 35000) {
       statusNote = t("reconn");
       reset();
       r = await askStream(system, messages, o, onDelta, reset, ctrl);
-      if (r.infra && !(ctrl && ctrl.aborted)) { reset(); r = await callBg(system, messages, o); }
+      if (r.infra && !(ctrl && ctrl.aborted) && Date.now() - t0 < 60000) { reset(); r = await callBg(system, messages, o); }
     }
     return r;
   }
@@ -2816,12 +2865,12 @@
     ensureTick();
     render();
     const cfg = {
-      music: { prompt: PROMPTS[lang].anMusic, ask: t("genAnMusic"), search: useSearch, maxOut: 5120, think: "low" },
-      deep: { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: useSearch, maxOut: 5120, think: "medium" },
+      music: { prompt: PROMPTS[lang].anMusic, ask: t("genAnMusic"), search: useSearch, maxOut: 4096, think: "low" },
+      deep: { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: useSearch, maxOut: 4600, think: "low" },
       score: { prompt: PROMPTS[lang].anScore, ask: t("genAnScore"), search: false, maxOut: 3200, think: "low" },
-    }[am] || { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: false, maxOut: 5120, think: "low" };
+    }[am] || { prompt: PROMPTS[lang].anDeep, ask: t("genAnDeep"), search: false, maxOut: 4600, think: "low" };
     const r = await ask(cfg.prompt, [{ role: "user", content: cfg.ask }], cfg.search, {
-      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: PERF[perf].eco, think: cfg.think, fb: 45000, ctrl,
+      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: PERF[perf].eco, think: cfg.think, fb: 26000, ctrl,
       intent: { overview: true, analytical: am !== "score" },
       onDelta: (d) => { if (vid === getVideoId() && tok === anToken) { anLive += d; paintAnalyze(); } },
       onReset: () => { if (tok === anToken) { anLive = ""; paintAnalyze(); } },
@@ -2879,11 +2928,11 @@
     const cfg = {
       summary: { prompt: PROMPTS[lang].summary, ask: PROMPTS[lang].summaryAsk, search: false, maxOut: PERF[perf].maxOut, think: "low", eco: PERF[perf].eco },
       chapters: { prompt: PROMPTS[lang].chapters, ask: PROMPTS[lang].chaptersAsk, search: false, maxOut: 2200, think: "low", eco: false },
-      factcheck: { prompt: PROMPTS[lang].factcheck, ask: PROMPTS[lang].factcheckAsk, search: true, maxOut: 3200, think: "medium", eco: false },
-      study: { prompt: PROMPTS[lang].study, ask: PROMPTS[lang].studyAsk, search: false, maxOut: 4096, think: "medium", eco: false },
+      factcheck: { prompt: PROMPTS[lang].factcheck, ask: PROMPTS[lang].factcheckAsk, search: true, maxOut: 3200, think: "low", eco: false },
+      study: { prompt: PROMPTS[lang].study, ask: PROMPTS[lang].studyAsk, search: false, maxOut: 4096, think: "low", eco: false },
     }[sm] || { prompt: PROMPTS[lang].summary, ask: PROMPTS[lang].summaryAsk, search: false, maxOut: PERF[perf].maxOut, think: "low", eco: PERF[perf].eco };
     const r = await ask(cfg.prompt, [{ role: "user", content: cfg.ask }], cfg.search, {
-      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: cfg.eco, think: cfg.think, fb: 35000, ctrl,
+      question: "", budget: PERF[perf].maxChars, maxOut: cfg.maxOut, eco: cfg.eco, think: cfg.think, fb: 26000, ctrl,
       onDelta: (d) => { if (vid === getVideoId() && tok === sumToken) { summaryLive += d; paintSummary(); } },
       onReset: () => { if (tok === sumToken) { summaryLive = ""; paintSummary(); } },
     });
@@ -3192,7 +3241,7 @@
         if (blocks[i] && m[2]) st.lines[i] = m[2].trim();
       });
       trProg.i = ci + 1;
-      if (capMode !== "off") updateCapOverlay();
+      if (capMode !== "off") { updateCapOverlay(); syncCapBar(); }
       if (trLang === l) render();
     }
     if (tok !== trToken) return;
@@ -3203,7 +3252,7 @@
       st.done = true;
       saveCache(`tr:${vid}:${l}`, st.lines);
     }
-    if (capMode !== "off") updateCapOverlay();
+    if (capMode !== "off") { updateCapOverlay(); syncCapBar(); }
     render();
   }
 
@@ -3545,8 +3594,10 @@
   }
   const grip = el("div", "yta-grip");
   grip.append(icon("grip", 16));
+  const edgeX = el("div", "yta-edge-x");
+  const edgeY = el("div", "yta-edge-y");
   const sizeBadge = el("div", "yta-sizebadge");
-  panel.append(clip, grip, sizeBadge);
+  panel.append(clip, grip, edgeX, edgeY, sizeBadge);
   document.documentElement.append(btn, panel);
 
   // Matndan parcha belgilanganda "Tushuntir" tugmasini chiqarish
@@ -3589,7 +3640,7 @@
   body.addEventListener("scroll", hideSelPop, { passive: true });
   document.addEventListener("mousedown", (e) => { if (!selPop.contains(e.target)) hideSelPop(); });
 
-  // Video ustidagi jonli ikki tilli / Karaoke tarjima subtitri (#yta-cap) + Interaktiv so'z tarjimasi (#yta-wpop)
+  // Video ustidagi jonli ikki tilli / Karaoke subtitr (#yta-cap) + Yarimshaffof til kapsulasi (#yta-capbar) + So'z tarjimasi (#yta-wpop)
   capOverlay = el("div");
   capOverlay.id = "yta-cap";
   const capTrEl = el("div", "yta-cap-tr");
@@ -3597,6 +3648,107 @@
   const capNextEl = el("div", "yta-cap-next");
   capOverlay.append(capTrEl, capOrigEl, capNextEl);
   document.documentElement.append(capOverlay);
+
+  capBar = el("div");
+  capBar.id = "yta-capbar";
+  const cbTag = el("span", "yta-cb-tag");
+  cbTag.append(icon("cc", 14));
+  const cbLangBtns = [
+    { id: "orig", label: "Asl" },
+    { id: "uz", label: "UZ" },
+    { id: "ru", label: "RU" },
+    { id: "en", label: "EN" },
+  ].map((it) => {
+    const b = el("button", "yta-cb-btn", it.label);
+    b.type = "button";
+    b.dataset.lang = it.id;
+    b.onclick = (e) => {
+      e.stopPropagation();
+      capLang = it.id;
+      if (it.id === "orig") {
+        if (capMode === "tr" || capMode === "bi") capMode = "orig";
+      } else {
+        trLang = it.id;
+        if (capMode === "orig" || capMode === "off") capMode = "tr";
+      }
+      capLastMode = capMode !== "off" ? capMode : capLastMode;
+      save({ capLang, capMode, capLastMode });
+      ensureOverlayTranslation();
+      lastCapSig = "";
+      updateCapOverlay();
+      syncCapBar();
+      settingsUI && settingsUI.sync();
+      if (isOpen() && tab === "text") render();
+    };
+    return b;
+  });
+  const cbBiBtn = el("button", "yta-cb-btn", "2×");
+  cbBiBtn.type = "button";
+  cbBiBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (capMode === "bi") capMode = capLang === "orig" ? "orig" : "tr";
+    else {
+      if (capLang === "orig") capLang = lang;
+      capMode = "bi";
+    }
+    capLastMode = capMode;
+    save({ capMode, capLang, capLastMode });
+    ensureOverlayTranslation();
+    lastCapSig = "";
+    updateCapOverlay();
+    syncCapBar();
+    settingsUI && settingsUI.sync();
+  };
+  const cbFsDown = el("button", "yta-cb-btn ic", "A−");
+  cbFsDown.type = "button";
+  cbFsDown.onclick = (e) => {
+    e.stopPropagation();
+    capFs = clamp(capFs - 2, 13, 36);
+    applyCapLook();
+    save({ capFs });
+    settingsUI && settingsUI.sync();
+  };
+  const cbFsUp = el("button", "yta-cb-btn ic", "A+");
+  cbFsUp.type = "button";
+  cbFsUp.onclick = (e) => {
+    e.stopPropagation();
+    capFs = clamp(capFs + 2, 13, 36);
+    applyCapLook();
+    save({ capFs });
+    settingsUI && settingsUI.sync();
+  };
+  const cbProgEl = el("span", "yta-cb-prog");
+  const cbGear = el("button", "yta-cb-btn ic");
+  cbGear.type = "button";
+  cbGear.append(icon("gear", 13));
+  cbGear.onclick = (e) => {
+    e.stopPropagation();
+    openPanel(true).then(() => {
+      settingsOpen = "sub";
+      setDrawer(true);
+      settingsUI && settingsUI.openGroup && settingsUI.openGroup("sub", true);
+    });
+  };
+  const cbClose = el("button", "yta-cb-btn ic", "×");
+  cbClose.type = "button";
+  cbClose.onclick = (e) => { e.stopPropagation(); toggleSubtitles(false); };
+  capBar.append(
+    cbTag,
+    ...cbLangBtns,
+    el("span", "yta-cb-sep"),
+    cbBiBtn,
+    cbFsDown,
+    cbFsUp,
+    cbProgEl,
+    el("span", "yta-cb-sep"),
+    cbGear,
+    cbClose
+  );
+  ["click", "dblclick", "mousedown", "pointerdown", "mouseup", "pointerup", "wheel", "contextmenu"].forEach((ev) =>
+    capBar.addEventListener(ev, (e) => e.stopPropagation())
+  );
+  capBar.addEventListener("mousedown", (e) => { if (e.target.closest && e.target.closest("button")) e.preventDefault(); });
+  document.documentElement.append(capBar);
 
   const wordPop = el("div");
   wordPop.id = "yta-wpop";
@@ -3685,16 +3837,105 @@
       }
     });
   }
+  function effectiveCapLang() {
+    if (capMode === "orig" || capLang === "orig") return "orig";
+    if (capLang === "uz" || capLang === "ru" || capLang === "en") return capLang;
+    return trLang !== "orig" ? trLang : lang;
+  }
+  function applyCapLook() {
+    if (!capOverlay) return;
+    capOverlay.dataset.cstyle = capStyle || "glass";
+    capOverlay.dataset.lines = String(capMaxLines || 0);
+    capOverlay.style.setProperty("--cap-fs", capFs + "px");
+    capOverlay.style.setProperty("--cap-fw", capBold ? "700" : "500");
+    capOverlay.style.setProperty("--cap-fg", capColor || (capStyle === "light" ? "#0f172a" : "#ffffff"));
+    capOverlay.style.setProperty("--cap-bgop", String(clamp(capBgOp, 0, 95) / 100));
+    capOverlay.style.setProperty("--cap-bottom", clamp(capBottom, 4, 45) + "%");
+    capOverlay.style.setProperty("--cap-maxw", clamp(capMaxW, 45, 94) + "%");
+    const cf = capFont && FONTS[capFont];
+    if (cf) {
+      capOverlay.style.setProperty("--cap-ff", cf.stack);
+      if (cf.web) ensureWebFont(capFont);
+    } else {
+      capOverlay.style.removeProperty("--cap-ff");
+    }
+    syncCapBar();
+  }
+  function syncCapBar() {
+    if (!capBar) return;
+    const active = capMode !== "off" && capPillOn && !!getVideoId() && !!getVideoEl();
+    capBar.classList.toggle("show", active);
+    if (!active) return;
+    placeCap();
+    const curL = effectiveCapLang();
+    cbLangBtns.forEach((b) => {
+      if (b.dataset.lang === "orig") b.textContent = t("capOrig");
+      b.classList.toggle("on", b.dataset.lang === curL);
+    });
+    cbBiBtn.title = t("capBi");
+    cbBiBtn.classList.toggle("on", capMode === "bi");
+    cbGear.title = t("gSub");
+    cbClose.title = t("capOff");
+    const busy = !!(trPending && trPending === curL && trProg.n > 0);
+    capBar.classList.toggle("busy", busy);
+    cbProgEl.textContent = busy ? `${Math.round((trProg.i / trProg.n) * 100)}%` : "";
+  }
+  function toggleSubtitles(forceOn) {
+    const turnOn = typeof forceOn === "boolean" ? forceOn : capMode === "off";
+    if (turnOn) {
+      capMode = capLastMode && capLastMode !== "off" ? capLastMode : "tr";
+      save({ capMode, capLastMode });
+      const startShow = () => {
+        ensureOverlayTranslation();
+        lastCapSig = "";
+        applyCapLook();
+        updateCapOverlay();
+        syncCapBar();
+      };
+      if (!transcript && getVideoId()) loadTranscript().then(startShow);
+      else startShow();
+      showToast(`${t("subOnToast")} (${effectiveCapLang().toUpperCase()})`, "fwd");
+    } else {
+      if (capMode !== "off") capLastMode = capMode;
+      capMode = "off";
+      save({ capMode, capLastMode });
+      updateCapOverlay();
+      syncCapBar();
+      showToast(t("subOffToast"), "back");
+    }
+    settingsUI && settingsUI.sync();
+    if (isOpen() && tab === "text") render();
+  }
+  // Uzun blok matnini videoning joriy soniyasiga mos qisqa 1-2 qatorli subtitr bo'lagiga ajratadi
+  function sliceSubtitleForTime(fullText, tStart, tEnd, curTime, maxLines) {
+    const clean = String(fullText || "").replace(/\s+/g, " ").trim();
+    if (!clean || !maxLines || maxLines <= 0) return clean;
+    const maxChars = maxLines * 56;
+    if (clean.length <= maxChars) return clean;
+    const words = clean.split(" ");
+    const segCount = Math.max(2, Math.ceil(clean.length / maxChars));
+    const dur = Math.max(1.5, (tEnd > tStart ? tEnd - tStart : 8));
+    const frac = clamp((curTime - tStart) / dur, 0, 0.999);
+    const segIdx = Math.min(segCount - 1, Math.floor(frac * segCount));
+    const perSeg = Math.ceil(words.length / segCount);
+    return words.slice(segIdx * perSeg, (segIdx + 1) * perSeg).join(" ");
+  }
   function placeCap() {
     if (!capOverlay) return;
     const player = getActivePlayerHost();
     const host = player || document.fullscreenElement || document.documentElement;
-    capOverlay.dataset.where = player ? "player" : "page";
+    const where = player ? "player" : "page";
+    capOverlay.dataset.where = where;
     if (capOverlay.parentElement !== host) host.append(capOverlay);
+    if (capBar) {
+      capBar.dataset.where = where;
+      if (capBar.parentElement !== host) host.append(capBar);
+    }
   }
   function ensureOverlayTranslation() {
-    if (capMode === "off" || !transcript || (isAiSub && subSource === "gemini")) return;
-    const target = trLang !== "orig" ? trLang : lang;
+    if (capMode === "off" || capMode === "orig" || !transcript || (isAiSub && subSource === "gemini")) return;
+    const target = effectiveCapLang();
+    if (target === "orig") return;
     const go = async () => {
       if (!trStore[target]) await loadTrCache(target);
       const st = trStore[target];
@@ -3706,7 +3947,14 @@
   function updateCapOverlay() {
     if (!capOverlay) return;
     const v = getVideoEl();
-    if (capMode === "off" || !getVideoId() || !v || !transcript || !transcript.length) {
+    if (capMode === "off" || !getVideoId() || !v) {
+      capOverlay.classList.remove("show");
+      if (capBar) capBar.classList.remove("show");
+      lastCapSig = "";
+      return;
+    }
+    syncCapBar();
+    if (!transcript || !transcript.length) {
       capOverlay.classList.remove("show");
       lastCapSig = "";
       return;
@@ -3724,16 +3972,21 @@
       if (transcript[i].t <= cur + 0.25) oi = i;
       else break;
     }
-    const target = trLang !== "orig" ? trLang : lang;
-    const trLine = bi >= 0 && trStore[target]?.lines?.[bi] ? trStore[target].lines[bi] : "";
-    const origLine = oi >= 0 ? transcript[oi].text : bi >= 0 ? blocks[bi].text : "";
+    const target = effectiveCapLang();
+    const rawTr = target !== "orig" && bi >= 0 && trStore[target]?.lines?.[bi] ? trStore[target].lines[bi] : "";
+    const blkStart = bi >= 0 ? blocks[bi].t : cur;
+    const blkEnd = bi >= 0 && blocks[bi + 1] ? blocks[bi + 1].t : blkStart + 8;
+    const trLine = rawTr ? sliceSubtitleForTime(rawTr, blkStart, blkEnd, cur, capMaxLines) : "";
+    const rawOrig = oi >= 0 ? transcript[oi].text : bi >= 0 ? blocks[bi].text : "";
+    const origLine = sliceSubtitleForTime(rawOrig, oi >= 0 ? transcript[oi].t : blkStart, oi >= 0 && transcript[oi + 1] ? transcript[oi + 1].t : blkEnd, cur, capMaxLines);
     const isKar = capMode === "karaoke";
-    const mainText = isKar ? (origLine || trLine) : (trLine || origLine);
+    const isOrigOnly = capMode === "orig" || target === "orig";
+    const mainText = isOrigOnly ? origLine : isKar ? (origLine || trLine) : (trLine || origLine);
     if (!mainText) { capOverlay.classList.remove("show"); lastCapSig = ""; return; }
-    const showOrig = (capMode === "bi" || isKar) && !!trLine && !!origLine && origLine !== trLine;
+    const showOrig = !isOrigOnly && (capMode === "bi" || isKar) && !!trLine && !!origLine && origLine !== trLine;
     const secondText = isKar ? trLine : origLine;
     const nextLine = isKar && oi >= 0 && transcript[oi + 1] ? transcript[oi + 1].text : "";
-    const sig = `${capMode}|${capLookup ? 1 : 0}|${mainText}|${showOrig ? secondText : ""}|${nextLine}`;
+    const sig = `${capMode}|${target}|${capMaxLines}|${capLookup ? 1 : 0}|${mainText}|${showOrig ? secondText : ""}|${nextLine}`;
     capOverlay.classList.toggle("lookup", capLookup);
     capOverlay.classList.toggle("karaoke", isKar);
     if (sig !== lastCapSig) {
@@ -4017,7 +4270,7 @@
     const hex = usePresetAccent ? (preset.colors?.accent || "#005FB8") : accentHex(accent);
     const onAcc = usePresetAccent ? (preset.colors?.onAccent || contrastFg(hex)) : contrastFg(hex);
     const ico = iconHex(iconColor);
-    [btn, panel, hud, toast, capOverlay].filter(Boolean).forEach((n) => {
+    [btn, panel, hud, toast, capOverlay, capBar].filter(Boolean).forEach((n) => {
       n.dataset.theme = th;
       if (n !== hud) n.dataset.mode = th;
       n.dataset.style = stId;
@@ -4064,12 +4317,24 @@
     clearTimeout(themePulseT);
     themePulseT = setTimeout(() => panel.classList.remove("yta-tswap"), 520);
   }
+  function syncSplitLayout() {
+    const w = panelW || PANEL_DEF.w;
+    // Chap tomondagi matn ro'yxati FAQAT "Tahlil" bo'limida va keng oynada chiqadi (Xulosa/Savol/Matn to'liq enini egallaydi)
+    const wantSplit = tab === "analyze" && w >= 680 && !!(transcript && transcript.length);
+    panel.classList.toggle("wide-split", wantSplit);
+    if (!wantSplit) {
+      splitCol.replaceChildren();
+      return;
+    }
+    if (panel.classList.contains("open") && typeof renderSplitTranscript === "function") {
+      renderSplitTranscript();
+    }
+  }
   function applyPanelSize() {
     const w = panelW || PANEL_DEF.w;
     panel.style.setProperty("--yta-pw", w + "px");
     panel.style.setProperty("--yta-ph", (panelH || PANEL_DEF.h) + "px");
-    panel.classList.toggle("wide-split", w >= 680);
-    if (panel.classList.contains("open") && typeof renderSplitTranscript === "function") renderSplitTranscript();
+    syncSplitLayout();
   }
   // Yuklama darajasi 0..1: kutish uzaygan sari, limit kutilsa, chuqur tahlil bo'lsa va bir nechta ish parallel bo'lsa oshadi
   function loadLevel() {
@@ -4551,6 +4816,11 @@
       btn: grp("btn", "gBtn", "pointer", () => `${placement === "classic" ? t("placeClassic") : cornerLabel(placement)} · ${iconSize}px`),
       bot: grp("bot", "gBot", "chat", () => `${t("m_" + answerMode)} · ${useSearch ? t("sumSearchOn") : t("sumSearchOff")}`),
       vid: grp("vid", "gVid", "gauge", () => (hudOn ? { full: t("hmFull"), mini: t("hmMini"), pill: t("hmPill") }[hudMode] : t("sumOff"))),
+      sub: grp("sub", "gSub", "cc", () => {
+        if (capMode === "off") return t("sumOff") + (keys.sub ? ` · ${fmtKey(keys.sub)}` : "");
+        const ml = { orig: t("capOrig"), tr: t("capTr"), bi: t("capBi"), karaoke: t("capKaraoke") }[capMode] || capMode;
+        return `${effectiveCapLang().toUpperCase()} · ${ml} · ${capFs}px`;
+      }),
       glow: grp("glow", "sGlow", "sparkles", () => (!glowOn ? t("sumOff") : glowMode === "static" ? t("gStatic") : `${t("gDynamic")} · ${t(GLOW_STYLES.find(([k]) => k === glowStyle)[1])}`)),
       anim: grp("anim", "sAnim", "zap", () => ({ off: t("animOff"), soft: t("animSoft"), full: t("animFull") }[anim ? animLevel : "off"])),
       upd: grp("upd", "sUpdate", "download", () => (
@@ -4700,19 +4970,43 @@
       () => fontSize,
       (v) => { fontSize = v; save({ fontSize }); applyTheme(); syncAll(); }
     )));
-    // Interfeys o'lchami (kenglik / balandlik)
+    // Interfeys o'lchami (tezkor andozalar + kenglik / balandlik slayderlari — istalgan o'lchamga moslashadi)
+    const pPresets = el("div", "yta-sizepresets");
+    const szItems = [
+      { key: "szCompact", w: 420, h: 620 },
+      { key: "szMedium", w: 560, h: 700 },
+      { key: "szWide", w: 840, h: 780 },
+      { key: "szLarge", w: 1160, h: 860 },
+    ];
+    const szBtns = szItems.map((it) => {
+      const b2 = el("button", null, t(it.key));
+      b2.type = "button";
+      b2.onclick = () => {
+        panelW = Math.min(it.w, Math.max(PANEL_MIN.w, innerWidth - 28));
+        panelH = Math.min(it.h, Math.max(PANEL_MIN.h, innerHeight - 36));
+        applyPanelSize();
+        save({ panelW, panelH });
+        syncAll();
+      };
+      pPresets.append(b2);
+      return [it, b2];
+    });
+    add({ node: pPresets, sync: () => szBtns.forEach(([it, b2]) => b2.classList.toggle("on", Math.abs((panelW || PANEL_DEF.w) - it.w) <= 20)) });
+    const maxW = Math.max(1280, Math.min(1800, innerWidth - 28));
+    const maxH = Math.max(960, Math.min(1400, innerHeight - 36));
     const pResetBtn = el("button", "yta-wide", t("pReset"));
     pResetBtn.onclick = () => { panelW = 0; panelH = 0; applyPanelSize(); save({ panelW: 0, panelH: 0 }); syncAll(); };
     sec(
       t("sPanel"),
+      pPresets,
       subLabel(t("pW")),
       add(rangeCtl({
-        min: PANEL_MIN.w, max: 960, step: 10, get: () => panelW || PANEL_DEF.w,
+        min: PANEL_MIN.w, max: maxW, step: 10, get: () => panelW || PANEL_DEF.w,
         set: (v) => { panelW = v; applyPanelSize(); }, commit: () => save({ panelW }), show: (v) => v + "px",
       })),
       subLabel(t("pH")),
       add(rangeCtl({
-        min: PANEL_MIN.h, max: 1100, step: 10, get: () => panelH || PANEL_DEF.h,
+        min: PANEL_MIN.h, max: maxH, step: 10, get: () => panelH || PANEL_DEF.h,
         set: (v) => { panelH = v; applyPanelSize(); }, commit: () => save({ panelH }), show: (v) => v + "px",
       })),
       pResetBtn
@@ -4850,15 +5144,6 @@
       el("div", "yta-hint yta-pad", t("spHudHint")),
       subLabel(t("chSpeed")),
       hintRow(t("chSpeedHint"), switchCtl(() => chSpeedOn, () => { chSpeedOn = !chSpeedOn; save({ chSpeedOn }); syncAll(); })),
-      subLabel(t("capMode")),
-      add(segCtl(
-        [{ value: "off", label: t("capOff") }, { value: "tr", label: t("capTr") }, { value: "bi", label: t("capBi") }, { value: "karaoke", label: t("capKaraoke") }],
-        () => capMode,
-        (v) => { capMode = v; save({ capMode }); ensureOverlayTranslation(); updateCapOverlay(); syncAll(); if (isOpen() && tab === "text") render(); }
-      )),
-      el("div", "yta-hint yta-pad", t("capHint")),
-      subLabel(t("capLookup")),
-      hintRow(t("capLookupHint"), switchCtl(() => capLookup, () => { capLookup = !capLookup; save({ capLookup }); lastCapSig = ""; updateCapOverlay(); syncAll(); })),
       subLabel(t("sSponsor")),
       hintRow(t("sbHint"), switchCtl(() => sbOn, () => { sbOn = !sbOn; save({ sbOn }); if (sbOn) loadSponsorBlock(getVideoId()); else clearSbMarkers(); syncAll(); })),
       hintRow(t("sbAuto"), switchCtl(() => sbAuto, () => { sbAuto = !sbAuto; save({ sbAuto }); syncAll(); })),
@@ -4950,6 +5235,133 @@
     add({ node: colWrap, sync: () => colAuto.classList.toggle("on", !hudColor) });
     sec(t("spColor"), colWrap);
     sec(t("spKeys"), kbox, el("div", "yta-hint yta-pad", t("keyHint")));
+
+    // Alohida Subtitrlar bo'limi (rejim, hotkey, videodagi yarimshaffof til kapsulasi va kengaytirilgan dizayn)
+    cur = G.sub;
+    const subKeyBox = el("div", "yta-keys");
+    subKeyBox.append(krow("subKey", "sub"));
+    const csGrid = el("div", "yta-chipgrid");
+    const csBtns = CAP_STYLES.map(([k, key]) => {
+      const b2 = el("button", "yta-fontb", t(key));
+      b2.type = "button";
+      b2.onclick = () => { capStyle = k; applyCapLook(); save({ capStyle }); syncAll(); };
+      csGrid.append(b2);
+      return [k, b2];
+    });
+    add({ node: csGrid, sync: () => csBtns.forEach(([k, b2]) => b2.classList.toggle("on", capStyle === k)) });
+
+    const cfGrid = el("div", "yta-fontgrid");
+    const cfBtns = [["", { label: t("spFontDef") }], ...Object.entries(FONTS).slice(0, 8)].map(([k, f]) => {
+      const b2 = el("button", "yta-fontb", f.label);
+      b2.type = "button";
+      if (f.stack) b2.style.fontFamily = f.stack;
+      b2.onclick = () => { capFont = k; applyCapLook(); save({ capFont }); syncAll(); };
+      cfGrid.append(b2);
+      return [k, b2];
+    });
+    add({ node: cfGrid, sync: () => cfBtns.forEach(([k, b2]) => b2.classList.toggle("on", capFont === k)) });
+
+    const capResetBtn = el("button", "yta-wide", t("capDesignReset"));
+    capResetBtn.type = "button";
+    capResetBtn.onclick = () => {
+      capStyle = "glass"; capFs = 18; capFont = ""; capBold = true; capColor = "#ffffff";
+      capBgOp = 72; capBottom = 11; capMaxW = 78; capMaxLines = 2; capPillOn = true;
+      applyCapLook();
+      lastCapSig = "";
+      updateCapOverlay();
+      save({ capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capPillOn });
+      syncAll();
+    };
+    sec(
+      t("capMode"),
+      add(segCtl(
+        [
+          { value: "off", label: t("capOff") },
+          { value: "orig", label: t("capOrig") },
+          { value: "tr", label: t("capTr") },
+          { value: "bi", label: t("capBi") },
+          { value: "karaoke", label: t("capKaraoke") },
+        ],
+        () => capMode,
+        (v) => {
+          capMode = v;
+          if (v !== "off") capLastMode = v;
+          save({ capMode, capLastMode });
+          const apply = () => { ensureOverlayTranslation(); lastCapSig = ""; applyCapLook(); updateCapOverlay(); syncAll(); if (isOpen() && tab === "text") render(); };
+          if (v !== "off" && !transcript && getVideoId()) loadTranscript().then(apply);
+          else apply();
+        }
+      )),
+      el("div", "yta-hint yta-pad", t("capHint")),
+      subLabel(t("subLangLbl")),
+      add(segCtl(
+        [
+          { value: "auto", label: t("subLangAuto") },
+          { value: "orig", label: t("capOrig") },
+          { value: "uz", label: "UZ" },
+          { value: "ru", label: "RU" },
+          { value: "en", label: "EN" },
+        ],
+        () => capLang,
+        (v) => {
+          capLang = v;
+          if (v === "uz" || v === "ru" || v === "en") trLang = v;
+          save({ capLang });
+          ensureOverlayTranslation();
+          lastCapSig = "";
+          updateCapOverlay();
+          syncCapBar();
+          syncAll();
+        }
+      )),
+      subLabel(t("spKeys")),
+      subKeyBox,
+      el("div", "yta-hint yta-pad", t("keyHint")),
+      subLabel(t("capPillOn")),
+      hintRow(t("capPillHint"), switchCtl(() => capPillOn, () => { capPillOn = !capPillOn; save({ capPillOn }); syncCapBar(); syncAll(); })),
+      subLabel(t("capLookup")),
+      hintRow(t("capLookupHint"), switchCtl(() => capLookup, () => { capLookup = !capLookup; save({ capLookup }); lastCapSig = ""; updateCapOverlay(); syncAll(); }))
+    );
+    sec(
+      t("capStyleLbl"),
+      csGrid,
+      subLabel(t("capFsLbl")),
+      add(rangeCtl({
+        min: 13, max: 36, step: 1, get: () => capFs,
+        set: (v) => { capFs = Math.round(v); applyCapLook(); }, commit: () => save({ capFs }), show: (v) => Math.round(v) + "px",
+      })),
+      hintRow(t("capBoldLbl"), switchCtl(() => capBold, () => { capBold = !capBold; applyCapLook(); save({ capBold }); syncAll(); })),
+      subLabel(t("capColorLbl")),
+      add(paletteCtl(CAP_COLORS, () => capColor, (v, live) => {
+        capColor = CAP_COLORS[v] || v;
+        applyCapLook();
+        if (!live) { save({ capColor }); syncAll(); }
+      })),
+      subLabel(t("capBgOpLbl")),
+      add(rangeCtl({
+        min: 0, max: 95, step: 5, get: () => capBgOp,
+        set: (v) => { capBgOp = Math.round(v); applyCapLook(); }, commit: () => save({ capBgOp }), show: (v) => Math.round(v) + "%",
+      })),
+      subLabel(t("capBottomLbl")),
+      add(rangeCtl({
+        min: 4, max: 45, step: 1, get: () => capBottom,
+        set: (v) => { capBottom = Math.round(v); applyCapLook(); }, commit: () => save({ capBottom }), show: (v) => Math.round(v) + "%",
+      })),
+      subLabel(t("capMaxWLbl")),
+      add(rangeCtl({
+        min: 45, max: 94, step: 2, get: () => capMaxW,
+        set: (v) => { capMaxW = Math.round(v); applyCapLook(); }, commit: () => save({ capMaxW }), show: (v) => Math.round(v) + "%",
+      })),
+      subLabel(t("capLinesLbl")),
+      add(segCtl(
+        [{ value: 2, label: "2" }, { value: 3, label: "3" }, { value: 4, label: "4" }, { value: 0, label: t("capLinesAll") }],
+        () => capMaxLines,
+        (v) => { capMaxLines = Number(v); applyCapLook(); lastCapSig = ""; updateCapOverlay(); save({ capMaxLines }); syncAll(); }
+      )),
+      subLabel(t("capFontLbl")),
+      cfGrid,
+      capResetBtn
+    );
 
     // Ulanish (kalit) holati
     cur = G.bot;
@@ -5325,7 +5737,7 @@
     });
   }
   function renderSplitTranscript() {
-    if (!panel.classList.contains("wide-split") || tab === "text" || !transcript || !transcript.length) {
+    if (!panel.classList.contains("wide-split") || tab !== "analyze" || !transcript || !transcript.length) {
       splitCol.replaceChildren();
       return;
     }
@@ -5424,6 +5836,7 @@
     placeTabThumb(tabThumbInstant);
     tabThumbInstant = false;
     updateMiniTimeline();
+    syncSplitLayout();
 
     if (!getVideoId()) { body.append(el("div", "yta-empty", t("noVideo"))); splitCol.replaceChildren(); return; }
     if (transcript === null && !transcriptError) { body.append(el("div", "yta-empty", t("loadingSub"))); splitCol.replaceChildren(); return; }
@@ -5696,11 +6109,13 @@
       ccBtn.append(icon("cc", 16));
       if (capMode === "bi") ccBtn.append(el("span", "yta-ccbadge", "2"));
       else if (capMode === "karaoke") ccBtn.append(el("span", "yta-ccbadge", "♪"));
-      ccBtn.title = `${t("capMode")}: ${{ off: t("capOff"), tr: t("capTr"), bi: t("capBi"), karaoke: t("capKaraoke") }[capMode]}`;
+      ccBtn.title = `${t("capMode")}: ${{ off: t("capOff"), orig: t("capOrig"), tr: t("capTr"), bi: t("capBi"), karaoke: t("capKaraoke") }[capMode]}`;
       ccBtn.onclick = () => {
-        capMode = { off: "tr", tr: "bi", bi: "karaoke", karaoke: "off" }[capMode] || "off";
-        save({ capMode });
+        capMode = { off: "tr", tr: "bi", bi: "orig", orig: "karaoke", karaoke: "off" }[capMode] || "off";
+        if (capMode !== "off") capLastMode = capMode;
+        save({ capMode, capLastMode });
         ensureOverlayTranslation();
+        applyCapLook();
         updateCapOverlay();
         settingsUI && settingsUI.sync();
         render();
@@ -6232,43 +6647,53 @@
     render();
   }));
 
-  // Interfeys o'lchamini qo'lda o'zgartirish: panelning burchagidagi tutqichni tortish
-  grip.addEventListener("dblclick", () => {
-    panelW = 0; panelH = 0;
-    applyPanelSize();
-    save({ panelW: 0, panelH: 0 });
-  });
-  grip.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const r = panel.getBoundingClientRect();
-    const st = { x: e.clientX, y: e.clientY, w: r.width, h: r.height };
-    const fromRight = placement === "classic" || placement === "br" || placement === "tr"; // o'ngga mahkamlangan
-    const fromBottom = placement === "classic" || placement === "br" || placement === "bl"; // pastga mahkamlangan
-    grip.setPointerCapture(e.pointerId);
-    panel.classList.add("resizing");
-    sizeBadge.classList.add("show");
-    const move = (ev) => {
-      const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
-      panelW = Math.round(clamp(st.w + (fromRight ? -dx : dx), PANEL_MIN.w, Math.max(PANEL_MIN.w, innerWidth - 32)));
-      panelH = Math.round(clamp(st.h + (fromBottom ? -dy : dy), PANEL_MIN.h, Math.max(PANEL_MIN.h, innerHeight - 92)));
+  // Interfeys o'lchamini qo'lda o'zgartirish: burchak (grip) va yon/yuqori chetlardan (edgeX, edgeY) erkin tortish
+  const bindPanelResize = (handleEl, axis) => {
+    handleEl.addEventListener("dblclick", () => {
+      panelW = 0; panelH = 0;
       applyPanelSize();
-      sizeBadge.textContent = `${panelW || PANEL_DEF.w} × ${panelH || PANEL_DEF.h}`;
-    };
-    const up = () => {
-      sizeBadge.classList.remove("show");
-      grip.removeEventListener("pointermove", move);
-      grip.removeEventListener("pointerup", up);
-      grip.removeEventListener("pointercancel", up);
-      panel.classList.remove("resizing");
-      save({ panelW, panelH });
+      save({ panelW: 0, panelH: 0 });
       settingsUI && settingsUI.sync();
-    };
-    grip.addEventListener("pointermove", move);
-    grip.addEventListener("pointerup", up);
-    grip.addEventListener("pointercancel", up);
-  });
+    });
+    handleEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = panel.getBoundingClientRect();
+      const st = { x: e.clientX, y: e.clientY, w: r.width, h: r.height };
+      const fromRight = placement === "classic" || placement === "br" || placement === "tr";
+      const fromBottom = placement === "classic" || placement === "br" || placement === "bl";
+      try { handleEl.setPointerCapture(e.pointerId); } catch (_) {}
+      panel.classList.add("resizing");
+      sizeBadge.classList.add("show");
+      const move = (ev) => {
+        const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
+        if (axis === "both" || axis === "x") {
+          panelW = Math.round(clamp(st.w + (fromRight ? -dx : dx), PANEL_MIN.w, Math.max(PANEL_MIN.w, innerWidth - 24)));
+        }
+        if (axis === "both" || axis === "y") {
+          panelH = Math.round(clamp(st.h + (fromBottom ? -dy : dy), PANEL_MIN.h, Math.max(PANEL_MIN.h, innerHeight - 28)));
+        }
+        applyPanelSize();
+        sizeBadge.textContent = `${panelW || PANEL_DEF.w} × ${panelH || PANEL_DEF.h}`;
+      };
+      const up = () => {
+        sizeBadge.classList.remove("show");
+        handleEl.removeEventListener("pointermove", move);
+        handleEl.removeEventListener("pointerup", up);
+        handleEl.removeEventListener("pointercancel", up);
+        panel.classList.remove("resizing");
+        save({ panelW, panelH });
+        settingsUI && settingsUI.sync();
+      };
+      handleEl.addEventListener("pointermove", move);
+      handleEl.addEventListener("pointerup", up);
+      handleEl.addEventListener("pointercancel", up);
+    });
+  };
+  bindPanelResize(grip, "both");
+  bindPanelResize(edgeX, "x");
+  bindPanelResize(edgeY, "y");
   // O'lcham yoki ko'rinish o'zgarganda sirpanuvchi thumb'lar joyini qayta hisoblaydi
   new ResizeObserver(() => {
     if (!panel.classList.contains("open")) return;
@@ -6287,6 +6712,7 @@
     fwd: { c: "Quote", k: "'", m: 0 },
     back: { c: "Semicolon", k: ";", m: 0 },
     loop: null,
+    sub: { c: "KeyC", k: "C", m: 2 },
   };
   let spdStep = 0.1, spdPreset = 2, skipFwd = 2, skipBack = 2;
   let hudOn = true, hudMode = "full", hudPos = null, hudEditOpen = false; // hudMode: full | mini | pill
@@ -6489,6 +6915,7 @@
     fwd: () => skipBy(skipFwd),
     back: () => skipBy(-skipBack),
     loop: () => toggleLoop(),
+    sub: () => toggleSubtitles(),
   };
 
   // Tugma birikmalari: e.code bo'yicha (klaviatura tilidan mustaqil) + modifikatorlar
@@ -7024,6 +7451,7 @@
     loopA = null; loopB = null;
     hideSelPop();
     if (capOverlay) capOverlay.classList.remove("show");
+    if (capBar) capBar.classList.remove("show");
     Object.keys(trStore).forEach((k) => delete trStore[k]);
     Object.keys(sumStore).forEach((k) => delete sumStore[k]);
     summaryText = null; summaryError = null; draft = "";
@@ -7048,8 +7476,8 @@
   videoId = getVideoId();
 
   // ---------- Sozlamalarni yuklash ----------
-  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
-  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
+  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
+  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLastMode, capLang, capPillOn, capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
   function applySettings(s) {
     if (LANGS.includes(s.uiLang)) lang = s.uiLang;
     if (["auto", "light", "dark"].includes(s.theme)) theme = s.theme;
@@ -7058,7 +7486,19 @@
     if (typeof s.useSearch === "boolean") useSearch = s.useSearch;
     if (typeof s.useVision === "boolean") useVision = s.useVision;
     if (typeof s.useComments === "boolean") useComments = s.useComments;
-    if (["off", "tr", "bi", "karaoke"].includes(s.capMode)) capMode = s.capMode;
+    if (["off", "orig", "tr", "bi", "karaoke"].includes(s.capMode)) capMode = s.capMode;
+    if (["orig", "tr", "bi", "karaoke"].includes(s.capLastMode)) capLastMode = s.capLastMode;
+    if (["auto", "orig", "uz", "ru", "en"].includes(s.capLang)) capLang = s.capLang;
+    if (typeof s.capPillOn === "boolean") capPillOn = s.capPillOn;
+    if (CAP_STYLES.some(([k]) => k === s.capStyle)) capStyle = s.capStyle;
+    if (typeof s.capFs === "number" && isFinite(s.capFs)) capFs = Math.round(clamp(s.capFs, 13, 36));
+    if (s.capFont === "" || FONTS[s.capFont]) capFont = s.capFont;
+    if (typeof s.capBold === "boolean") capBold = s.capBold;
+    if (typeof s.capColor === "string" && (CAP_COLORS[s.capColor] || isHex(s.capColor))) capColor = CAP_COLORS[s.capColor] || s.capColor;
+    if (typeof s.capBgOp === "number" && isFinite(s.capBgOp)) capBgOp = Math.round(clamp(s.capBgOp, 0, 95));
+    if (typeof s.capBottom === "number" && isFinite(s.capBottom)) capBottom = Math.round(clamp(s.capBottom, 4, 45));
+    if (typeof s.capMaxW === "number" && isFinite(s.capMaxW)) capMaxW = Math.round(clamp(s.capMaxW, 45, 94));
+    if ([0, 2, 3, 4].includes(Number(s.capMaxLines))) capMaxLines = Number(s.capMaxLines);
     if (typeof s.capLookup === "boolean") capLookup = s.capLookup;
     if (typeof s.sbOn === "boolean") sbOn = s.sbOn;
     if (typeof s.sbAuto === "boolean") sbAuto = s.sbAuto;
@@ -7078,7 +7518,7 @@
     if (GLOW_COLORS[s.glowColor] || isHex(s.glowColor)) glowColor = s.glowColor;
     if (GLOW_STYLES.some(([k]) => k === s.glowStyle)) glowStyle = s.glowStyle;
     if (typeof s.glowLevel === "number") glowLevel = clamp(s.glowLevel, 10, 100);
-    if (typeof s.panelW === "number") panelW = s.panelW ? clamp(s.panelW, PANEL_MIN.w, 1600) : 0;
+    if (typeof s.panelW === "number") panelW = s.panelW ? clamp(s.panelW, PANEL_MIN.w, 1800) : 0;
     if (typeof s.panelH === "number") panelH = s.panelH ? clamp(s.panelH, PANEL_MIN.h, 1600) : 0;
     const num = (v, lo, hi) => (typeof v === "number" && isFinite(v) ? clamp(v, lo, hi) : null);
     if (num(s.spdStep, 0.01, 2) !== null) spdStep = num(s.spdStep, 0.01, 2);
@@ -7126,9 +7566,10 @@
     applyIconSize();
     applyPlacement();
     applyPanelSize();
+    applyCapLook();
     updateHud();
   }
-  applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize();
+  applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize(); applyCapLook();
   chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos"]).then((s) => {
     if (s.bookmarks && typeof s.bookmarks === "object") bookmarks = s.bookmarks;
     if (s.videoIndex && typeof s.videoIndex === "object") videoIndex = s.videoIndex;

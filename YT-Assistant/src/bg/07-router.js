@@ -202,6 +202,7 @@
             signal: ac.signal,
             onDelta: (text) => post({ type: "delta", text }),
             onReset: () => post({ type: "reset" }),
+            onStatus: (st) => post({ type: "status", ...(st || {}) }),
           });
           clearInterval(hb);
           post({ type: "done", result: r });

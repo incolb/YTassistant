@@ -261,9 +261,10 @@
   function rankGeminiModel(name) {
     const n = String(name || "").toLowerCase();
     if (/^gemini-4-hydrogen$/.test(n)) return 5;
-    if (/^gemini-4-neon$/.test(n)) return 6;
-    if (/^gemini-4-argon$/.test(n)) return 7;
-    if (/^gemini-4-carbon$/.test(n)) return 8;
+    if (/^gemini-4-helium$/.test(n)) return 6;
+    if (/^gemini-4-neon$/.test(n)) return 7;
+    if (/^gemini-4-argon$/.test(n)) return 8;
+    if (/^gemini-4-carbon$/.test(n)) return 9;
     if (/^gemini-4/.test(n)) return 9;
     if (/^gemini-3\.8-flash$/.test(n)) return 10;
     if (/^gemini-3\.6-flash$/.test(n)) return 15;
@@ -409,6 +410,9 @@
         let blocked = "";
         let finishReason = "";
         let usage = null;
+        let thinkStartedAt = 0;
+        let thoughtNotified = false;
+        const maxThinkMs = Number(ctx.maxThinkMs) || CONSTANTS.MAX_THINK_SILENCE_MS || 32000;
 
         const handleChunk = (lines) => {
           let data;
@@ -437,11 +441,26 @@
           }
           if (c.finishReason) finishReason = c.finishReason;
           if (c.groundingMetadata) grounding = c.groundingMetadata;
+          const parts = (c.content && c.content.parts) || [];
+          const hasThought = parts.some((p) => p && p.thought);
           const piece = partTexts(c).join("");
           if (piece) {
+            thinkStartedAt = 0;
             text += piece;
             emitted = true;
             ctx.onDelta(piece);
+          } else if (hasThought && !emitted) {
+            if (!thinkStartedAt) thinkStartedAt = Date.now();
+            if (!thoughtNotified) {
+              thoughtNotified = true;
+              if (typeof ctx.onStatus === "function") ctx.onStatus({ stage: "thinking", model });
+            }
+            if (Date.now() - thinkStartedAt > maxThinkMs) {
+              const e = new Error(`${model}: fikrlash juda cho'zildi.`);
+              e.thinkTimeout = true;
+              try { handle && handle.abort && handle.abort(); } catch (_) {}
+              throw e;
+            }
           }
         };
 
@@ -463,12 +482,15 @@
         if (!text.trim()) {
           return {
             error: "Model bo'sh javob qaytardi" + (blocked ? ` (${blocked})` : " (kontent bloklangan yoki o'ylash limiti tugagan)."),
-            emptyMaxTokens: finishReason === "MAX_TOKENS",
+            emptyMaxTokens: finishReason === "MAX_TOKENS" || thoughtNotified,
             finishReason,
           };
         }
         return { text: text.trim(), sources: sourcesOf({ groundingMetadata: grounding }), model, provider: "gemini", usage };
       } catch (e) {
+        if (e && e.thinkTimeout) {
+          return { error: e.message || `${model}: fikrlash juda cho'zildi.`, timeout: true, thinkTimeout: true, emitted };
+        }
         if (e && e.apiErr) {
           return { ...httpError({ status: e.apiErr.error && e.apiErr.error.code }, e.apiErr, model), emitted };
         }
@@ -1035,8 +1057,15 @@
       let last = { error: "Noma'lum xato" };
       let emitted = false;
       const triedModels = [];
+      const deadline = Date.now() + (ytUri ? 115000 : CONSTANTS.TOTAL_ASK_DEADLINE_MS || 85000);
+      const emitStatus = (st) => {
+        if (typeof ctx.onStatus === "function") {
+          try { ctx.onStatus(st); } catch (_) {}
+        }
+      };
       const cx = {
         signal: ctx.signal,
+        onStatus: emitStatus,
         onDelta: ctx.onDelta
           ? (d) => {
               emitted = true;
@@ -1114,16 +1143,26 @@
 
       const gemProv = registry.get("gemini");
       let spilloverLoaded = false;
+      let fallbackFastThink = think;
 
       for (let idx = 0; idx < models.length; idx++) {
+        if (idx > 0 && Date.now() >= deadline - 6000) break;
         const m = models[idx];
         triedModels.push(m);
-        cx.firstByteMs = idx === 0 && fb ? (ytUri ? Math.max(fb, 75000) : fb) : undefined;
+        const remMs = Math.max(10000, deadline - Date.now());
+        const baseFb = idx === 0
+          ? Math.min(fb || CONSTANTS.FIRST_BYTE_MS, ytUri ? 52000 : 32000)
+          : ytUri
+          ? 35000
+          : 22000;
+        cx.firstByteMs = Math.min(baseFb, remMs);
+        cx.maxThinkMs = Math.min(Number(ctx.maxThinkMs) || (ytUri ? 45000 : CONSTANTS.MAX_THINK_SILENCE_MS || 32000), remMs);
+        emitStatus({ stage: idx > 0 ? "fallback" : "model", model: m });
 
         let curSystem = system;
         let curMessages = messages;
         let curMaxOut = maxOut;
-        let curThink = think;
+        let curThink = fallbackFastThink;
         let curFrames = imgInput;
         let curVideoUri = ytUri;
         let useSearch = !!search && !(Date.now() < searchBlockedUntil);
@@ -1150,6 +1189,20 @@
 
           last = await call();
           if (last.cancelled) return last;
+
+          // 0. Think-silence stall -> immediately downgrade thinking to "low" and retry once if time remains
+          if (!last.text && last.thinkTimeout) {
+            fallbackFastThink = "low";
+            if (curThink !== "low" && Date.now() < deadline - 14000) {
+              curThink = "low";
+              emitStatus({ stage: "fast-retry", model: m });
+              last = await call();
+              if (last.cancelled) return last;
+            }
+          }
+          if (!last.text && last.timeout && (curThink === "medium" || curThink === "high")) {
+            fallbackFastThink = "low";
+          }
 
           // 1. Free-Tier Google Search 429 / 400 auto-strip: NEVER let search grounding block the whole model!
           if (

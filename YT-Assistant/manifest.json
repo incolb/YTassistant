@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "8.1.0",
+  "version": "8.2.0",
   "description": "YouTube va butun brauzer uchun AI nazoratchi: Gemini 4 + Bepul Multi-Provider AI havzasi (NVIDIA NIM/Groq/OpenRouter/Ollama), Yon Panel, ko'p-tab taqqoslash, universal video tezlik va 16 ta UI/UX tizimi (UZ/RU/EN).",
   "permissions": [
     "storage",

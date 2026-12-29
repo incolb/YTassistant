@@ -136,6 +136,7 @@
           res,
           resetTimer,
           cleanup,
+          abort: () => ctrl.abort(),
           wasTimedOut: () => timedOut,
           isExtAborted: () => !!(opts.signal && opts.signal.aborted),
         };

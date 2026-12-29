@@ -85,18 +85,19 @@
 
   // Minimal Chrome API mock for content.js
   const store = new Map();
-  const storageChanged = { addListener() {} };
+  const storageListeners = [];
+  const storageChanged = { addListener(fn) { storageListeners.push(fn); } };
   window.chrome = {
     runtime: {
       id: "testext",
       lastError: null,
-      getManifest: () => ({ version: "7.2.1" }),
+      getManifest: () => ({ version: "8.2.0" }),
       onMessage: { addListener() {} },
       sendMessage: async (msg) => {
         if (msg && msg.type === "key-status") return { ok: true, mode: "key" };
-        if (msg && msg.type === "model-quick-list") return { quickModel: "", mainModel: "gemini-3.8-flash", options: [], usageStats: { reqs: 0, inTok: 0, outTok: 0 }, blockedModels: [] };
+        if (msg && msg.type === "model-quick-list") return { quickModel: "", mainModel: "gemini-4-hydrogen", options: [], usageStats: { reqs: 0, inTok: 0, outTok: 0 }, blockedModels: [] };
         if (msg && msg.type === "sponsorblock") return { segments: [] };
-        if (msg && msg.type === "check-update") return { ok: true, hasUpdate: false, current: "7.2.1", latest: "7.2.1" };
+        if (msg && msg.type === "check-update") return { ok: true, hasUpdate: false, current: "8.2.0", latest: "8.2.0" };
         return { ok: true };
       },
     },
@@ -108,7 +109,14 @@
           list.forEach((k) => { if (store.has(k)) out[k] = store.get(k); });
           return out;
         },
-        async set(obj) { Object.entries(obj || {}).forEach(([k, v]) => store.set(k, v)); },
+        async set(obj) {
+          const ch = {};
+          Object.entries(obj || {}).forEach(([k, v]) => {
+            ch[k] = { oldValue: store.get(k), newValue: v };
+            store.set(k, v);
+          });
+          storageListeners.forEach((fn) => { try { fn(ch, "local"); } catch (_) {} });
+        },
         async remove(keys) { (Array.isArray(keys) ? keys : [keys]).forEach((k) => store.delete(k)); },
       },
       onChanged: storageChanged,
@@ -305,6 +313,103 @@
     track.dispatchEvent(new MouseEvent("mousemove", { clientX: trRect.left + trRect.width * 0.5, bubbles: true }));
     const tipTxt = panel.querySelector(".yta-mtltip").textContent;
     assert(tipTxt.includes("Deep Dive"), `hover tooltip shows chapter name, got: ${tipTxt}`);
+  });
+
+  // 9. Wide panel split transcript ONLY in Tahlil (analyze); Xulosa/Savol/Matn use 100% width with empty splitCol
+  await test("C9. Wide panel shows split transcript ONLY on Tahlil tab; Xulosa/Savol/Matn stay full width", async () => {
+    // Load mock transcript via watch HTML captionTracks
+    window.fetch = async (u) => {
+      const s = String(u);
+      if (s.includes("timedtext")) {
+        const payload = {
+          events: [
+            { tStartMs: 0, segs: [{ utf8: "Birinchi qator matn bu yerda juda uzun subtitr sinovi uchun yozilgan." }] },
+            { tStartMs: 5000, segs: [{ utf8: "Ikkinchi qator davomi ham shu yerda ko'rinadi." }] },
+          ],
+        };
+        return {
+          ok: true,
+          async json() { return payload; },
+          async text() { return JSON.stringify(payload); },
+        };
+      }
+      return {
+        ok: true,
+        async text() {
+          const pr = {
+            videoDetails: { videoId: "SpLiT123456", title: "Split Test", author: "Arch", lengthSeconds: "120" },
+            captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: "https://www.youtube.com/api/timedtext?v=SpLiT123456&lang=uz", languageCode: "uz", name: { simpleText: "Uzbek" } }] } },
+          };
+          return `<script>var ytInitialPlayerResponse = ${JSON.stringify(pr)};<\/script>`;
+        },
+      };
+    };
+    await chrome.storage.local.set({ panelW: 900, panelH: 720 });
+    history.pushState(null, "", "/watch?v=SpLiT123456");
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+    await sleep(220);
+
+    const tabBtn = (t) => panel.querySelector(`.yta-tabs button[data-tab="${t}"]`);
+    const splitCol = panel.querySelector(".yta-splitcol");
+
+    // Xulosa -> no wide-split, splitCol empty
+    tabBtn("summary").click();
+    await sleep(30);
+    assert(!panel.classList.contains("wide-split") && splitCol.childElementCount === 0, "Xulosa must NOT show split transcript");
+
+    // Savol -> no wide-split, splitCol empty
+    tabBtn("qa").click();
+    await sleep(30);
+    assert(!panel.classList.contains("wide-split") && splitCol.childElementCount === 0, "Savol must NOT show split transcript");
+
+    // Matn -> no wide-split, splitCol empty
+    tabBtn("text").click();
+    await sleep(30);
+    assert(!panel.classList.contains("wide-split") && splitCol.childElementCount === 0, "Matn must NOT show empty left void");
+
+    // Tahlil -> wide-split active AND splitCol populated!
+    tabBtn("analyze").click();
+    await sleep(30);
+    assert(panel.classList.contains("wide-split") && splitCol.childElementCount > 0, "Tahlil MUST show split transcript when wide");
+  });
+
+  // 10. Edge resize handles (.yta-edge-x, .yta-edge-y) exist and resize freely
+  await test("C10. Free edge & corner resize handles exist and resize panel width cleanly", async () => {
+    const ex = panel.querySelector(".yta-edge-x");
+    const ey = panel.querySelector(".yta-edge-y");
+    const gr = panel.querySelector(".yta-grip");
+    assert(!!ex && !!ey && !!gr, "edgeX, edgeY and corner grip handles all mounted");
+    const before = parseInt(panel.style.getPropertyValue("--yta-pw"), 10) || 440;
+    ex.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: 500, clientY: 300, pointerId: 2, bubbles: true }));
+    ex.dispatchEvent(new PointerEvent("pointermove", { button: 0, clientX: 420, clientY: 300, pointerId: 2, bubbles: true }));
+    ex.dispatchEvent(new PointerEvent("pointerup", { button: 0, clientX: 420, clientY: 300, pointerId: 2, bubbles: true }));
+    const after = parseInt(panel.style.getPropertyValue("--yta-pw"), 10) || 0;
+    assert(after !== before && after >= 340, `edgeX drag should resize panel width (before=${before}, after=${after})`);
+  });
+
+  // 11. Dedicated Subtitle Hotkey (Alt+C) toggles overlay + translucent language capsule + language switch
+  await test("C11. Alt+C toggles subtitle overlay + translucent capsule (#yta-capbar) and switches language", async () => {
+    const cap = document.getElementById("yta-cap");
+    const capBar = document.getElementById("yta-capbar");
+    assert(!!cap && !!capBar, "#yta-cap and #yta-capbar mounted");
+    real.currentTime = 1;
+    // Toggle ON with Alt+C
+    press(window, { code: "KeyC", key: "c", altKey: true });
+    await sleep(60);
+    assert(cap.classList.contains("show") && capBar.classList.contains("show"), "Alt+C turned subtitle overlay & translucent capsule ON");
+    assert(cap.dataset.lines === "2", `default max lines should be 2, got ${cap.dataset.lines}`);
+
+    // Click 'EN' inside translucent capsule -> switches active language button cleanly
+    const enBtn = capBar.querySelector('button[data-lang="en"]');
+    assert(!!enBtn, "EN language button present in translucent capsule");
+    enBtn.click();
+    await sleep(30);
+    assert(enBtn.classList.contains("on"), "EN pill active after click in translucent capsule");
+
+    // Toggle OFF with Alt+C
+    press(window, { code: "KeyC", key: "c", altKey: true });
+    await sleep(40);
+    assert(!cap.classList.contains("show") && !capBar.classList.contains("show"), "Second Alt+C turned subtitle overlay & capsule OFF");
   });
 
   const passed = results.filter((r) => r.ok).length;

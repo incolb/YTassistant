@@ -1,8 +1,8 @@
 {
-  "version": "8.1.0",
-  "notes": "v8.1.0:\n- 100% BEPUL AI MIYA UPGRADE (Free Smart Brain Engine):\n  * Gemini 4 Hydrogen (bepul, 1M kontekst) asosiy model qilindi — minimal thinking 400 xatosi va maxOutputTokens qisqarishi to'liq tuzatildi\n  * Ko'p-provayderli Bepul AI Havzasi (Multi-Provider Free Pool): NVIDIA NIM (DeepSeek V4 / Qwen 3.5 397B, 40 RPM, kartasiz), Groq (GPT-OSS 120B / Qwen 3.8 27B, kartasiz), OpenRouter (openrouter/free) va Lokal Ollama'ni bir vaqtda ulab avtomatik zaxira zanjiri yaratish\n  * Asosiy AI ustuvorligi (Primary Engine): xohlasangiz Gemini 4 avval, xohlasangiz NVIDIA/Groq/OpenRouter avval ishlashini 1 bosishda tanlash\n  * DeepSeek/Qwen/GPT-OSS uchun real vaqtda <think>...</think> tozalagich + Provayder modellarini jonli ko'rish (/models & Ollama /api/tags)\n  * Yon Panel (Side Panel) ichida ham tezkor model/provayder almashtirgich",
+  "version": "8.2.0",
+  "notes": "v8.2.0:\n- Tezkor AI va 160s kutishni bartaraf etish:\n  * Fikrlash (thinking) sokinligi nazorati (32s) + umumiy vaqt chegarasi + tezkor fallback va jonli holat matni ('fikrlamoqda…', 'ga o'tildi…')\n- Keng oyna va moslashuvchan tartib (Responsive Layout):\n  * Chap tomondagi matn ro'yxati FAQAT 'Tahlil' bo'limida chiqadi — Xulosa, Savol va Matn to'liq kenglikda ishlaydi (bo'sh chap ustun yo'qoldi)\n  * Yon va yuqori/pastki chetlardan erkin tortib o'lcham berish + 1800px gacha slayderlar va 4 ta tezkor o'lcham andozasi (Ixcham / O'rta / Keng / Katta)\n- Alohida 'Subtitrlar' bo'limi + Hotkey (Alt+C) + Videoda Yarimshaffof Til Kapsulasi:\n  * Sozlamalarda alohida 'Subtitrlar' bo'limi: 5 ta dizayn uslubi (Shisha / Qorong'i / Fonsiz / Kino / Yorug'), shrift hajmi/turi/rangi, fon shaffofligi, balandlik, eni va maksimal qatorlar (2/3/4/Hammasi)\n  * Hotkey (sukut: Alt+C) bilan subtitrni bir zumda yoqish/o'chirish\n  * Subtitr yoqilganda video ustida yarimshaffof til kapsulasi chiqadi: 1 bosishda Asl / UZ / RU / EN, 2-til, A−/A+ va sozlamalar",
   "userscriptUrl": "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js",
   "zipUrl": "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.zip",
   "releaseUrl": "https://github.com/incolb/YTassistant/releases/latest",
-  "updatedAt": "2026-12-29T07:34:12+00:00"
+  "updatedAt": "2026-12-29T09:40:47+00:00"
 }

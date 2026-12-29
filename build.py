@@ -32,12 +32,15 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- 100% BEPUL AI MIYA UPGRADE (Free Smart Brain Engine):\n"
-    "  * Gemini 4 Hydrogen (bepul, 1M kontekst) asosiy model qilindi — minimal thinking 400 xatosi va maxOutputTokens qisqarishi to'liq tuzatildi\n"
-    "  * Ko'p-provayderli Bepul AI Havzasi (Multi-Provider Free Pool): NVIDIA NIM (DeepSeek V4 / Qwen 3.5 397B, 40 RPM, kartasiz), Groq (GPT-OSS 120B / Qwen 3.8 27B, kartasiz), OpenRouter (openrouter/free) va Lokal Ollama'ni bir vaqtda ulab avtomatik zaxira zanjiri yaratish\n"
-    "  * Asosiy AI ustuvorligi (Primary Engine): xohlasangiz Gemini 4 avval, xohlasangiz NVIDIA/Groq/OpenRouter avval ishlashini 1 bosishda tanlash\n"
-    "  * DeepSeek/Qwen/GPT-OSS uchun real vaqtda <think>...</think> tozalagich + Provayder modellarini jonli ko'rish (/models & Ollama /api/tags)\n"
-    "  * Yon Panel (Side Panel) ichida ham tezkor model/provayder almashtirgich"
+    "- Tezkor AI va 160s kutishni bartaraf etish:\n"
+    "  * Fikrlash (thinking) sokinligi nazorati (32s) + umumiy vaqt chegarasi + tezkor fallback va jonli holat matni ('fikrlamoqda…', 'ga o'tildi…')\n"
+    "- Keng oyna va moslashuvchan tartib (Responsive Layout):\n"
+    "  * Chap tomondagi matn ro'yxati FAQAT 'Tahlil' bo'limida chiqadi — Xulosa, Savol va Matn to'liq kenglikda ishlaydi (bo'sh chap ustun yo'qoldi)\n"
+    "  * Yon va yuqori/pastki chetlardan erkin tortib o'lcham berish + 1800px gacha slayderlar va 4 ta tezkor o'lcham andozasi (Ixcham / O'rta / Keng / Katta)\n"
+    "- Alohida 'Subtitrlar' bo'limi + Hotkey (Alt+C) + Videoda Yarimshaffof Til Kapsulasi:\n"
+    "  * Sozlamalarda alohida 'Subtitrlar' bo'limi: 5 ta dizayn uslubi (Shisha / Qorong'i / Fonsiz / Kino / Yorug'), shrift hajmi/turi/rangi, fon shaffofligi, balandlik, eni va maksimal qatorlar (2/3/4/Hammasi)\n"
+    "  * Hotkey (sukut: Alt+C) bilan subtitrni bir zumda yoqish/o'chirish\n"
+    "  * Subtitr yoqilganda video ustida yarimshaffof til kapsulasi chiqadi: 1 bosishda Asl / UZ / RU / EN, 2-til, A−/A+ va sozlamalar"
 )
 
 # 1. Remove old versioned zip files if present
@@ -412,9 +415,22 @@ userscript = f"""// ==UserScript==
     const inKey = addField("Gemini API kalit", "ytau-key", "password", "AIza...", keyHint);
     const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-4-hydrogen");
     const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite");
+
+    const preRow = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;");
+    const addPre = (lbl, base, mod, note) => {{
+      const b = mk("button", "padding:6px 9px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#23252b;color:#ececf1;font:600 11.5px/1 inherit;cursor:pointer;", lbl);
+      b.onclick = () => {{ inAb.value = base; inAm.value = mod; stEl.textContent = note; setTimeout(() => {{ if (stEl.textContent === note) stEl.textContent = ""; }}, 3800); }};
+      preRow.append(b);
+    }};
+    card.append(preRow);
+
     const inAb = addField("Bepul muqobil Base URL (NVIDIA NIM / Groq / OpenRouter / Ollama)", "ytau-ab", "text", "https://integrate.api.nvidia.com/v1");
     const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "nvapi-... / gsk_... / sk-or-v1-...");
     const inAm = addField("Muqobil model nomi", "ytau-am", "text", "deepseek-ai/deepseek-v4-flash");
+    addPre("NVIDIA (DeepSeek V4)", "https://integrate.api.nvidia.com/v1", "deepseek-ai/deepseek-v4-flash", "NVIDIA NIM tanlandi (build.nvidia.com)");
+    addPre("Groq (GPT-OSS 120B)", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "Groq tanlandi (console.groq.com/keys)");
+    addPre("OpenRouter Free", "https://openrouter.ai/api/v1", "openrouter/free", "OpenRouter Free tanlandi");
+    addPre("Ollama Lokal", "http://localhost:11434/v1", "qwen3:8b", "Lokal Ollama tanlandi (kalit shart emas)");
 
     const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;");
     const btnSave = mk("button", btnCss, "Saqlash"); btnSave.id = "ytau-save";

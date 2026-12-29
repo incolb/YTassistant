@@ -539,7 +539,7 @@ $("importFile").addEventListener("change", async (e) => {
 
 // ---- Versiyani GitHub'dan tekshirish ----
 let latestUpdInfo = null;
-const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.1.0";
+const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.2.0";
 $("updInfo").textContent = `Joriy versiya: v${curVer}`;
 $("doUpd").addEventListener("click", () => {
   if (latestUpdInfo && latestUpdInfo.zipUrl) window.open(latestUpdInfo.zipUrl, "_blank", "noopener");

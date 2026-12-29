@@ -577,11 +577,11 @@
     const fbRes = await BG.ai.ask({ system: "s", messages: [{ role: "user", content: "q" }] }, 42);
     assert(fbRes.text === "from-fallback" && fbRes.model === "gemini-3.5-flash-lite", "fell back cleanly");
 
-    // Abortable minute-quota wait (all models 429 -> abort in 50ms -> finishes fast!)
+    // Abortable minute-quota wait (all models 429 with <= MAX_AUTO_WAIT -> abort in 50ms -> finishes fast!)
     await chrome.storage.local.set({ blocked: {}, cachedModels: [] });
     ENV.resetFetch(async (url) => {
       if (url.includes("/v1beta/models?pageSize")) return makeJsonResp({ models: [] });
-      return makeJsonResp({ error: { message: "RPM limit", details: [{ "@type": "RetryInfo", retryDelay: "40s" }] } }, 429);
+      return makeJsonResp({ error: { message: "RPM limit", details: [{ "@type": "RetryInfo", retryDelay: "12s" }] } }, 429);
     });
     const ac = new AbortController();
     setTimeout(() => ac.abort(), 50);
@@ -971,6 +971,64 @@
     assert(diag.ok && !JSON.stringify(diag.data).includes("nvapi-UltraSecret9876543210abcdef"), "nvapi key scrubbed from diagnostics");
     const exp = await chrome.runtime._send({ v: 2, op: "storage.export" }, EXT_SENDER);
     assert(exp.ok && !("altProviders" in exp.data.settings) && !("altKey" in exp.data.settings), "altProviders and altKey excluded from export");
+  });
+
+  // ---- TEST 21: Gemini 4 Think-Silence Timeout Guard + Live Status Callbacks ----
+  await test("21. Think-silence timeout aborts stalled thought stream and recovers with fast low-thinking retry", async () => {
+    await BG.ai.resetCooldowns();
+    await chrome.storage.local.set({
+      apiKey: "AIzaSyTestKey12345678901234567890",
+      model: "gemini-4-helium",
+      fallbacks: "gemini-3.8-flash",
+      primaryEngine: "gemini",
+      altBase: "",
+      altKey: "",
+      altModel: "",
+      altProviders: [],
+      quickModel: "",
+      blocked: {},
+    });
+
+    const statuses = [];
+    const lvls = [];
+    let callIdx = 0;
+    const enc = new TextEncoder();
+    ENV.resetFetch(async (url, init) => {
+      callIdx++;
+      const body = JSON.parse(init.body || "{}");
+      lvls.push(body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel);
+      if (callIdx === 1) {
+        // First call emits only thought chunks across >70ms (exceeds test maxThinkMs=40)
+        const streamBody = new ReadableStream({
+          async start(ctrl) {
+            ctrl.enqueue(enc.encode('data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"t1"}]}}]}\n\n'));
+            await new Promise((r) => setTimeout(r, 55));
+            ctrl.enqueue(enc.encode('data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"t2"}]}}]}\n\n'));
+            ctrl.close();
+          },
+        });
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => "text/event-stream" },
+          body: streamBody,
+        };
+      }
+      return makeSseStreamResp([
+        'data: {"candidates":[{"content":{"parts":[{"text":"fast-recovered!"}]}}]}\n\n',
+      ]);
+    });
+
+    const prov = BG.ai.listProviders().find((p) => p.id === "gemini");
+    assert(!!prov, "gemini provider registered");
+    const r = await BG.ai.ask(
+      { system: "s", messages: [{ role: "user", content: "q" }], think: "medium", maxOut: 2048 },
+      42,
+      { maxThinkMs: 35, onDelta: () => {}, onStatus: (st) => statuses.push(st.stage) }
+    );
+    assert(r && r.text === "fast-recovered!", `expected fast recovery, got ${JSON.stringify(r)}`);
+    assert(lvls[0] === "medium" && lvls[1] === "low", `expected medium->low downgrade, got ${JSON.stringify(lvls)}`);
+    assert(statuses.includes("thinking") && statuses.includes("fast-retry"), `expected thinking+fast-retry status callbacks, got ${JSON.stringify(statuses)}`);
   });
 
   const passed = results.filter((r) => r.ok).length;
