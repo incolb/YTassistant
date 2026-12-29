@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YT Assistant
 // @namespace    https://github.com/incolb/YTassistant
-// @version      8.0.0
+// @version      8.1.0
 // @description  YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi, izohlar tahlili va tezlik boshqaruvi (UZ/RU/EN).
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -297,7 +297,7 @@
     const hdr = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;");
     const closeBtn = mk("button", "background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;", "×");
     closeBtn.id = "ytau-close";
-    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v8.0.0)"), closeBtn);
+    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v8.1.0)"), closeBtn);
 
     const addField = (label, id, type, ph, hintNode) => {
       card.append(mk("label", lblCss, label));
@@ -315,11 +315,11 @@
     keyHint.append(keyLink);
 
     const inKey = addField("Gemini API kalit", "ytau-key", "password", "AIza...", keyHint);
-    const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-3.8-flash");
-    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite");
-    const inAb = addField("Muqobil provayder Base URL (ixtiyoriy: Groq/OpenRouter/Ollama)", "ytau-ab", "text", "https://api.groq.com/openai/v1");
-    const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "...");
-    const inAm = addField("Muqobil model nomi", "ytau-am", "text", "llama-3.3-70b-versatile");
+    const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-4-hydrogen");
+    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite");
+    const inAb = addField("Bepul muqobil Base URL (NVIDIA NIM / Groq / OpenRouter / Ollama)", "ytau-ab", "text", "https://integrate.api.nvidia.com/v1");
+    const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "nvapi-... / gsk_... / sk-or-v1-...");
+    const inAm = addField("Muqobil model nomi", "ytau-am", "text", "deepseek-ai/deepseek-v4-flash");
 
     const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;");
     const btnSave = mk("button", btnCss, "Saqlash"); btnSave.id = "ytau-save";
@@ -350,15 +350,15 @@
     closeBtn.onclick = () => ov.remove();
     storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {
       inKey.value = s.apiKey || "";
-      inModel.value = s.model || "gemini-3.8-flash";
-      inFb.value = s.fallbacks == null ? "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite" : s.fallbacks;
+      inModel.value = s.model || "gemini-4-hydrogen";
+      inFb.value = s.fallbacks == null ? "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite" : s.fallbacks;
       inAb.value = s.altBase || "";
       inAk.value = s.altKey || "";
       inAm.value = s.altModel || "";
     });
     const doSave = () => storage.set({
       apiKey: inKey.value.trim(),
-      model: inModel.value.trim() || "gemini-3.8-flash",
+      model: inModel.value.trim() || "gemini-4-hydrogen",
       fallbacks: inFb.value.trim(),
       altBase: inAb.value.trim(),
       altKey: inAk.value.trim(),
@@ -469,7 +469,7 @@
     },
     runtime: {
       lastError: null,
-      getManifest: () => ({ version: "8.0.0" }),
+      getManifest: () => ({ version: "8.1.0" }),
       getPlatformInfo: (cb) => { if (cb) cb({ os: "win" }); },
       openOptionsPage: openSettingsModal,
       onMessage: {
@@ -515,12 +515,14 @@
       : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
 
   const CONSTANTS = Object.freeze({
-    KERNEL_VERSION: "2.2.0",
-    SCHEMA_VERSION: 2,
+    KERNEL_VERSION: "2.3.0",
+    SCHEMA_VERSION: 3,
     GOOGLE_API_BASE: "https://generativelanguage.googleapis.com",
-    DEFAULT_MODEL: "gemini-3.8-flash",
-    DEFAULT_FALLBACKS: "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite",
+    DEFAULT_MODEL: "gemini-4-hydrogen",
+    DEFAULT_FALLBACKS: "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite",
+    LEGACY_DEFAULT_MODEL: "gemini-3.8-flash",
     LEGACY_SINGLE_FALLBACK: "gemini-3.5-flash-lite",
+    LEGACY_V2_FALLBACKS: "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite",
     UPDATE_REPO: "incolb/YTassistant",
     UPDATE_RAW: "https://raw.githubusercontent.com/incolb/YTassistant/main/",
     UPDATE_USERSCRIPT_URL: "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js",
@@ -657,11 +659,12 @@
   }
 
   // ---- Secret Scrubber (keeps API keys, tokens, cookies out of logs & diagnostics) ----
-  const SECRET_KEY_RE = /^(api[_-]?key|alt[_-]?key|x-goog-api-key|authorization|auth|token|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|set-cookie|private[_-]?key)$/i;
+  const SECRET_KEY_RE = /^(api[_-]?key|alt[_-]?key|provider[_-]?key|x-goog-api-key|authorization|auth|token|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|set-cookie|private[_-]?key)$/i;
   const SECRET_VALUE_PATTERNS = [
     /\bAIza[0-9A-Za-z_-]{20,}\b/g,
-    /\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{16,}\b/g,
+    /\bsk-(?:proj-|ant-|or-v1-)?[0-9A-Za-z_-]{16,}\b/g,
     /\bgsk_[0-9A-Za-z_-]{16,}\b/g,
+    /\bnvapi-[0-9A-Za-z_-]{16,}\b/g,
     /\bgh[pousr]_[0-9A-Za-z]{20,}\b/g,
     /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
     /([?&](?:key|api_key|token|auth)=)[^&\s]+/gi,
@@ -672,9 +675,10 @@
     out = out.replace(SECRET_VALUE_PATTERNS[0], "[REDACTED_GOOGLE_KEY]");
     out = out.replace(SECRET_VALUE_PATTERNS[1], "[REDACTED_API_KEY]");
     out = out.replace(SECRET_VALUE_PATTERNS[2], "[REDACTED_API_KEY]");
-    out = out.replace(SECRET_VALUE_PATTERNS[3], "[REDACTED_GH_TOKEN]");
-    out = out.replace(SECRET_VALUE_PATTERNS[4], "Bearer [REDACTED]");
-    out = out.replace(SECRET_VALUE_PATTERNS[5], "$1[REDACTED]");
+    out = out.replace(SECRET_VALUE_PATTERNS[3], "[REDACTED_NVIDIA_KEY]");
+    out = out.replace(SECRET_VALUE_PATTERNS[4], "[REDACTED_GH_TOKEN]");
+    out = out.replace(SECRET_VALUE_PATTERNS[5], "Bearer [REDACTED]");
+    out = out.replace(SECRET_VALUE_PATTERNS[6], "$1[REDACTED]");
     return out;
   }
 
@@ -921,6 +925,7 @@
   const SECRET_KEYS = new Set([
     "apiKey",
     "altKey",
+    "altProviders",
     "blocked",
     "_cacheIdx",
     "cachedModels",
@@ -1201,6 +1206,24 @@
           // Only upgrade untouched legacy default fallbacks; preserve user custom fallbacks
           const fb = typeof all.fallbacks === "string" ? all.fallbacks.trim() : null;
           if (fb === null || fb === "" || fb === CONSTANTS.LEGACY_SINGLE_FALLBACK) {
+            patch.fallbacks = CONSTANTS.DEFAULT_FALLBACKS;
+          }
+          await set(patch, "local");
+        },
+      },
+      {
+        to: 3,
+        name: "upgrade-v3-gemini4-hydrogen-and-free-pool",
+        async up() {
+          const all = await get(["model", "fallbacks", "blocked"], "local");
+          const patch = { _bgSchemaVersion: 3, blocked: {} };
+          const curModel = typeof all.model === "string" ? all.model.trim() : "";
+          // Upgrade untouched legacy default model to Gemini 4 Hydrogen (free tier + 1M context)
+          if (!curModel || curModel === CONSTANTS.LEGACY_DEFAULT_MODEL) {
+            patch.model = CONSTANTS.DEFAULT_MODEL;
+          }
+          const fb = typeof all.fallbacks === "string" ? all.fallbacks.trim() : "";
+          if (!fb || fb === CONSTANTS.LEGACY_SINGLE_FALLBACK || fb === CONSTANTS.LEGACY_V2_FALLBACKS) {
             patch.fallbacks = CONSTANTS.DEFAULT_FALLBACKS;
           }
           await set(patch, "local");
@@ -2950,13 +2973,29 @@
     return /(flash-lite|^gemma\b|[-_]mini\b|[-_]8b\b|[-_]nano\b)/i.test(String(model || ""));
   }
 
-  function buildThinkingConfig(model, think) {
-    if (think === null || think === undefined || think === "off") return null;
+  function isGemini4Model(model) {
+    return /^gemini-4/i.test(String(model || ""));
+  }
+
+  function buildThinkingConfig(model, think, maxOut) {
+    if (think === "off") return null;
     // Gemma models do not support Gemini thinkingConfig
     if (/^gemma/i.test(model)) return null;
+    if (isGemini4Model(model)) {
+      // Gemini 4 rejects "minimal" with HTTP 400 and defaults to "high" when omitted.
+      // For small utility calls (maxOut <= 2048) with unspecified think, force "low" so thinking never starves output.
+      if (think === null || think === undefined) {
+        return maxOut && Number(maxOut) <= 2048 ? { thinkingLevel: "low" } : null;
+      }
+      let lvl = think === "minimal" ? "low" : String(think);
+      if (lvl === "xhigh" && /carbon|argon/i.test(model)) lvl = "high";
+      if (!["low", "medium", "high", "xhigh"].includes(lvl)) lvl = "low";
+      return { thinkingLevel: lvl };
+    }
+    if (think === null || think === undefined) return null;
     // Cap thinking on flash-lite models so they stay fast and don't starve output budget
     const effThink = isLiteOrSmallModel(model) && (think === "high" || think === "medium") ? "low" : think;
-    if (/^gemini-(3|4)/i.test(model)) {
+    if (/^gemini-3/i.test(model)) {
       return { thinkingLevel: effThink || "low" };
     }
     if (/^gemini-2\.5/i.test(model)) {
@@ -2966,6 +3005,94 @@
       return { thinkingBudget: budget };
     }
     return null;
+  }
+
+  // Strip <think>...</think> reasoning traces cleanly for OpenAI-compatible reasoning models (DeepSeek/Qwen/GPT-OSS)
+  function stripThinkTags(text, fallbackInner = false) {
+    const raw = String(text || "");
+    const cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "").trim();
+    if (cleaned || !fallbackInner) return cleaned;
+    return raw.replace(/<\/?think>/gi, "").trim();
+  }
+
+  function createThinkStripper(onEmit) {
+    let inThink = false;
+    let buf = "";
+    let rawAll = "";
+    let visibleAll = "";
+
+    const emit = (s) => {
+      if (!s) return;
+      const piece = !visibleAll ? s.replace(/^\s+/, "") : s;
+      if (!piece) return;
+      visibleAll += piece;
+      if (onEmit) onEmit(piece);
+    };
+
+    const push = (chunk) => {
+      if (!chunk) return;
+      rawAll += chunk;
+      buf += chunk;
+      while (buf.length) {
+        if (!inThink) {
+          const openM = /<think>/i.exec(buf);
+          if (openM) {
+            emit(buf.slice(0, openM.index));
+            buf = buf.slice(openM.index + openM[0].length);
+            inThink = true;
+            continue;
+          }
+          // Hold back a potential split "<think>" prefix at the tail of the chunk
+          const lt = buf.lastIndexOf("<");
+          if (lt >= 0 && buf.length - lt < 7 && "<think>".startsWith(buf.slice(lt).toLowerCase())) {
+            emit(buf.slice(0, lt));
+            buf = buf.slice(lt);
+          } else {
+            emit(buf);
+            buf = "";
+          }
+          break;
+        } else {
+          const closeM = /<\/think>/i.exec(buf);
+          if (closeM) {
+            buf = buf.slice(closeM.index + closeM[0].length);
+            inThink = false;
+            continue;
+          }
+          // Discard inner thought bytes except last 8 chars in case "</think>" is split across chunks
+          if (buf.length > 8) buf = buf.slice(-8);
+          break;
+        }
+      }
+    };
+
+    const flush = () => {
+      if (!inThink && buf) {
+        emit(buf);
+        buf = "";
+      }
+      if (visibleAll.trim()) return visibleAll.trim();
+      const fallback = stripThinkTags(rawAll, true);
+      if (fallback && onEmit) onEmit(fallback);
+      return fallback;
+    };
+
+    return { push, flush };
+  }
+
+  function hostLabel(url) {
+    try {
+      const h = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+      if (h.includes("nvidia")) return "NVIDIA";
+      if (h.includes("groq")) return "Groq";
+      if (h.includes("openrouter")) return "OpenRouter";
+      if (h.includes("deepseek")) return "DeepSeek";
+      if (h.includes("mistral")) return "Mistral";
+      if (h === "localhost" || h === "127.0.0.1") return "Ollama";
+      return h.split(".")[0] || "Alt";
+    } catch (_) {
+      return "Alt";
+    }
   }
 
   // ---- Adaptive Prompt Compaction for TPM / Context-Size Recovery ----
@@ -3008,13 +3135,17 @@
 
   function rankGeminiModel(name) {
     const n = String(name || "").toLowerCase();
+    if (/^gemini-4-hydrogen$/.test(n)) return 5;
+    if (/^gemini-4-neon$/.test(n)) return 6;
+    if (/^gemini-4-argon$/.test(n)) return 7;
+    if (/^gemini-4-carbon$/.test(n)) return 8;
+    if (/^gemini-4/.test(n)) return 9;
     if (/^gemini-3\.8-flash$/.test(n)) return 10;
     if (/^gemini-3\.6-flash$/.test(n)) return 15;
     if (/^gemini-3\.5-flash-lite$/.test(n)) return 20;
     if (/^gemini-3\.1-flash-lite$/.test(n)) return 25;
     if (/^gemini-2\.5-flash$/.test(n)) return 30;
     if (/^gemini-2\.5-flash-lite$/.test(n)) return 35;
-    if (/^gemini-4/.test(n)) return 12;
     if (/^gemini-3.*flash/.test(n)) return 22;
     if (/^gemini-3/.test(n)) return 28;
     if (/^gemini-2\.5/.test(n)) return 38;
@@ -3022,6 +3153,21 @@
     if (/^gemma-3/.test(n)) return 60;
     if (/^gemma/.test(n)) return 70;
     return 90;
+  }
+
+  function rankAltModel(name) {
+    const n = String(name || "").toLowerCase();
+    if (/deepseek-v4-pro|deepseek-r1/.test(n)) return 5;
+    if (/deepseek-v4|deepseek-v3/.test(n)) return 8;
+    if (/openai\/gpt-oss-120b/.test(n)) return 9;
+    if (/openrouter\/free/.test(n)) return 10;
+    if (/qwen.*397b|qwen4|qwen3\.8|qwen3\.5/.test(n)) return 12;
+    if (/llama-3\.3-70b|nemotron.*49b/.test(n)) return 16;
+    if (/gpt-oss-20b|qwen3|qwen2\.5-72b|qwen2\.5-coder-32b/.test(n)) return 20;
+    if (/mistral-large|deepseek|qwen/.test(n)) return 25;
+    if (/llama-3\.[1-3]-70b|claude|gpt-5|gpt-4/.test(n)) return 30;
+    if (/gemma|llama|mistral/.test(n)) return 50;
+    return 80;
   }
 
   // ---- Built-in Provider #1: Google Gemini ----
@@ -3038,7 +3184,7 @@
       let emitted = false;
       let handle = null;
       try {
-        const thinkingConfig = buildThinkingConfig(model, think);
+        const thinkingConfig = buildThinkingConfig(model, think, maxOut);
         const imgList = Array.isArray(frames)
           ? frames.filter((f) => f && f.data)
           : frames && frames.data
@@ -3054,7 +3200,14 @@
         }
         // Gemma models do not support systemInstruction on all endpoints; inline system prefix cleanly
         const isGemma = /^gemma/i.test(model);
-        const effMaxOut = Math.max(1024, Number(maxOut) || 2048);
+        const isGem4 = isGemini4Model(model);
+        const rawMax = Number(maxOut) || (isGem4 ? 4096 : 2048);
+        // Gemini 4 shares output budget with thinking tokens, so enforce a safe floor
+        const effMaxOut = isGem4
+          ? rawMax <= 256
+            ? 1024
+            : Math.max(4096, rawMax)
+          : Math.max(1024, rawMax);
         const contents = messages.map((x, idx) => {
           const parts = [];
           if (idx === lastUserIdx && safeVideoUri && !isGemma) {
@@ -3259,6 +3412,14 @@
         ];
         const headers = { "content-type": "application/json" };
         if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
+        if (/openrouter\.ai/i.test(cfg.base)) {
+          headers["HTTP-Referer"] = "https://github.com/incolb/YTassistant";
+          headers["X-Title"] = "YT Assistant";
+        }
+        const isReasoningModel = /(deepseek|qwen3|qwen4|qwen-?3|gpt-oss|\br1\b|thinking|reasoner)/i.test(String(cfg.model || ""));
+        const effMaxTokens = isReasoningModel
+          ? Math.max(Number(maxOut) || 2048, Number(maxOut) <= 256 ? 1024 : 4096)
+          : Number(maxOut) || 2048;
 
         handle = await http.request(
           cfg.base.replace(/\/+$/, "") + "/chat/completions",
@@ -3267,7 +3428,7 @@
             headers,
             body: JSON.stringify({
               model: cfg.model,
-              max_tokens: maxOut || 2048,
+              max_tokens: effMaxTokens,
               stream,
               messages: payloadMsgs,
             }),
@@ -3279,14 +3440,29 @@
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           const msg = (data && data.error && data.error.message) || `Zaxira provayder xatosi (${res.status})`;
-          const tooLarge = res.status === 413 || /context|token|too large|length/i.test(msg);
-          return { error: msg, model: cfg.model, provider: "openai-compat", tpm: tooLarge || res.status === 429 };
+          const tooLarge = res.status === 413 || /context|token.*exceed|too large|length|payload/i.test(msg);
+          const quota = res.status === 429;
+          const retryHdr = res.headers && res.headers.get ? parseInt(res.headers.get("retry-after"), 10) || 0 : 0;
+          const daily = /per\s*day|daily|tpd|rpd/i.test(msg);
+          return {
+            error: msg,
+            model: cfg.model,
+            provider: "openai-compat",
+            providerLabel: cfg.label || hostLabel(cfg.base),
+            quota,
+            quotaKind: quota ? (tooLarge ? "tpm" : daily ? "day" : "minute") : undefined,
+            retryAfter: retryHdr,
+            tpm: tooLarge || (quota && /tpm|tokens?\s*per\s*min/i.test(msg)),
+            busy: res.status === 502 || res.status === 503 || res.status === 504,
+          };
         }
 
         const ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
         if (!stream || !ct.includes("event-stream") || !res.body) {
           const data = await res.json().catch(() => ({}));
-          const text = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "").trim();
+          const msgObj = data.choices && data.choices[0] && data.choices[0].message;
+          const rawContent = (msgObj && msgObj.content) || "";
+          const text = stripThinkTags(rawContent, true);
           if (!text) return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat" };
           if (stream) ctx.onDelta(text);
           const u = data.usage || null;
@@ -3297,11 +3473,11 @@
                 totalTok: u.total_tokens || (u.prompt_tokens || 0) + (u.completion_tokens || 0),
               }
             : null;
-          return { text, sources: [], model: cfg.model, provider: "openai-compat", usage };
+          return { text, sources: [], model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base), usage };
         }
 
-        let text = "";
         let usage = null;
+        const stripper = createThinkStripper((piece) => ctx.onDelta(piece));
         await http.readSse(res, {
           mode: "line",
           idleMs: CONSTANTS.IDLE_MS,
@@ -3323,19 +3499,18 @@
                 totalTok: u.total_tokens || (u.prompt_tokens || 0) + (u.completion_tokens || 0),
               };
             }
-            const piece =
-              (data.choices && data.choices[0] && data.choices[0].delta && data.choices[0].delta.content) || "";
-            if (piece) {
-              text += piece;
-              ctx.onDelta(piece);
-            }
+            const delta = data.choices && data.choices[0] && data.choices[0].delta;
+            // Ignore separate reasoning_content / reasoning deltas; stream clean content through <think> stripper
+            const piece = (delta && delta.content) || "";
+            if (piece) stripper.push(piece);
           },
         });
 
-        if (!text.trim()) {
+        const text = stripper.flush();
+        if (!text) {
           return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat" };
         }
-        return { text: text.trim(), sources: [], model: cfg.model, provider: "openai-compat", usage };
+        return { text, sources: [], model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base), usage };
       } catch (e) {
         if (e && e.name === "AbortError" && (e.externalAbort || (ctx.signal && ctx.signal.aborted))) {
           return { error: "Bekor qilindi", cancelled: true };
@@ -3439,20 +3614,40 @@
     registerProvider("gemini", geminiProvider);
     registerProvider("openai-compat", openaiCompatProvider);
 
+    function buildAltPool(c) {
+      const pool = [];
+      const seen = new Set();
+      const push = (entry, fallbackId) => {
+        if (!entry || entry.enabled === false) return;
+        const base = String(entry.base || "").trim().replace(/\/+$/, "");
+        const key = String(entry.key || "").trim();
+        const model = String(entry.model || "").trim();
+        if (!base || !model || (!key && !isLocalUrl(base))) return;
+        const sig = `${base.toLowerCase()}|${model.toLowerCase()}`;
+        if (seen.has(sig)) return;
+        seen.add(sig);
+        const id = String(entry.id || fallbackId || `p${pool.length}`);
+        const label = String(entry.label || "").trim() || hostLabel(base);
+        pool.push({ id, label, base, key, model });
+      };
+      // Legacy single altBase/altKey/altModel always supported as Slot 0
+      push({ id: "0", base: c.altBase, key: c.altKey, model: c.altModel }, "0");
+      if (Array.isArray(c.altProviders)) {
+        c.altProviders.forEach((p, idx) => push(p, String(idx + 1)));
+      }
+      return pool.slice(0, 6);
+    }
+
     async function getConnState(cfg) {
       const c =
         cfg && "apiKey" in cfg
           ? cfg
-          : await storage.get(["apiKey", "altBase", "altKey", "altModel"], "local");
+          : await storage.get(["apiKey", "altBase", "altKey", "altModel", "altProviders", "primaryEngine"], "local");
       const conn = c.apiKey ? { kind: "key", apiKey: c.apiKey, base: CONSTANTS.GOOGLE_API_BASE } : null;
-      const altBase = String(c.altBase || "").trim();
-      const altKey = String(c.altKey || "").trim();
-      const altModel = String(c.altModel || "").trim();
-      const alt =
-        altBase && altModel && (altKey || isLocalUrl(altBase))
-          ? { base: altBase, key: altKey, model: altModel }
-          : null;
-      return { conn, alt };
+      const altPool = buildAltPool(c);
+      const alt = altPool[0] || null;
+      const primaryEngine = c.primaryEngine === "alt" ? "alt" : "gemini";
+      return { conn, alt, altPool, primaryEngine };
     }
 
     async function recordUsage(usage, text, messages, system, providerId = "gemini") {
@@ -3543,6 +3738,66 @@
       }
     }
 
+    async function listAltModels({ base, key } = {}) {
+      const cleanBase = String(base || "").trim().replace(/\/+$/, "");
+      const cleanKey = String(key || "").trim();
+      if (!cleanBase) return { error: "Base URL kiritilmagan." };
+      let u;
+      try {
+        u = new URL(cleanBase);
+      } catch (_) {
+        return { error: "Noto'g'ri Base URL formati." };
+      }
+      if (u.protocol !== "https:" && !isLocalUrl(cleanBase)) {
+        return { error: "Faqat HTTPS yoki lokal Ollama/LM Studio manzili ruxsat etiladi." };
+      }
+      const headers = { Accept: "application/json" };
+      if (cleanKey) headers.authorization = `Bearer ${cleanKey}`;
+      const filterAndSort = (ids) =>
+        ids
+          .filter(Boolean)
+          .filter((n) => !/(embed|whisper|tts|rerank|moderation|guard|flux|sdxl|stable-diffusion|bge-|nv-embed|audio|speech|vision-parse|ocr)/i.test(n))
+          .filter((v, i, a) => a.indexOf(v) === i)
+          .sort((a, b) => rankAltModel(a) - rankAltModel(b) || a.localeCompare(b))
+          .slice(0, 80);
+
+      let handle = null;
+      try {
+        handle = await http.request(`${cleanBase}/models`, { headers }, { timeoutMs: 20000, circuitBreaker: false });
+        if (handle.res.ok) {
+          const data = await handle.res.json().catch(() => ({}));
+          const arr = Array.isArray(data && data.data) ? data.data : Array.isArray(data) ? data : [];
+          const models = filterAndSort(arr.map((m) => String((m && (m.id || m.name)) || "")));
+          if (models.length) return { models };
+        } else if (!isLocalUrl(cleanBase)) {
+          const data = await handle.res.json().catch(() => ({}));
+          return { error: (data && data.error && data.error.message) || `API xatosi (${handle.res.status})` };
+        }
+      } catch (e) {
+        if (!isLocalUrl(cleanBase)) return { error: friendlyError(e) };
+      } finally {
+        if (handle) handle.cleanup();
+      }
+
+      // Local Ollama fallback: /api/tags
+      if (isLocalUrl(cleanBase)) {
+        let h2 = null;
+        try {
+          h2 = await http.request(`${u.origin}/api/tags`, { headers: { Accept: "application/json" } }, { timeoutMs: 10000, circuitBreaker: false });
+          if (h2.res.ok) {
+            const d2 = await h2.res.json().catch(() => ({}));
+            const models = filterAndSort((d2.models || []).map((m) => String((m && (m.name || m.model)) || "")));
+            return { models };
+          }
+        } catch (e) {
+          return { error: "Lokal Ollama serveriga ulanib bo'lmadi: " + friendlyError(e) };
+        } finally {
+          if (h2) h2.cleanup();
+        }
+      }
+      return { models: [] };
+    }
+
     async function getSpilloverModels(existingSet, blockMap, now) {
       let pool = await storage.getOne("cachedModels", [], "local");
       if ((!Array.isArray(pool) || !pool.length) && Date.now() - lastDiscoveryAt > 30 * 60 * 1000) {
@@ -3588,17 +3843,21 @@
       }
 
       const cfgAll = await storage.get(
-        ["apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel", "quickModel", "cachedModels"],
+        ["apiKey", "model", "fallbacks", "blocked", "altBase", "altKey", "altModel", "altProviders", "primaryEngine", "quickModel", "cachedModels"],
         "local"
       );
       const { model, fallbacks, blocked, quickModel } = cfgAll;
-      const { conn, alt } = await getConnState(cfgAll);
-      if (!conn && !alt) return { error: "NO_KEY" };
+      const { conn, alt, altPool, primaryEngine } = await getConnState(cfgAll);
+      if (!conn && !altPool.length) return { error: "NO_KEY" };
 
       const imgInput = Array.isArray(frames) && frames.length ? frames : frame ? [frame] : null;
       const ytUri = isValidYtUrl(videoUri) ? videoUri : "";
       const chosen = String(preferModel != null ? preferModel : quickModel || "").trim();
-      const preferAlt = (chosen === "alt" || explicitProvider === "openai-compat") && !!alt && !requireVideoUri;
+      const chosenAltId = chosen === "alt" ? "0" : chosen.startsWith("alt:") ? chosen.slice(4) : null;
+      const preferAlt =
+        !requireVideoUri &&
+        altPool.length > 0 &&
+        (chosenAltId !== null || explicitProvider === "openai-compat" || (!chosen && primaryEngine === "alt") || !conn);
 
       const main = model && !model.startsWith("claude") ? model : CONSTANTS.DEFAULT_MODEL;
       const rawFb = fallbacks == null ? CONSTANTS.DEFAULT_FALLBACKS : fallbacks;
@@ -3609,7 +3868,7 @@
       // Merge built-in free-tier safety net models after configured fallbacks so separate quota buckets are always available
       const safetyPool = CONSTANTS.DEFAULT_FALLBACKS.split(",").map((s) => s.trim()).filter(Boolean);
       let chain = eco ? [...extra, main, ...safetyPool] : [main, ...extra, ...safetyPool];
-      if (chosen && chosen !== "alt") chain = [chosen, ...chain];
+      if (chosen && chosenAltId === null) chain = [chosen, ...chain];
       chain = chain.filter((m, i, a) => a.indexOf(m) === i);
       const excl = Array.isArray(excludeModels) ? new Set(excludeModels.filter(Boolean)) : null;
       if (excl && excl.size) {
@@ -3632,7 +3891,7 @@
         } else {
           const soonest = Math.min(...chain.map((m) => (block[m] || 0) - now));
           if (soonest <= CONSTANTS.MAX_AUTO_WAIT * 1000 && soonest > 0) {
-            if (!alt || requireVideoUri) {
+            if (!altPool.length || requireVideoUri) {
               return {
                 error: "Limit",
                 quota: true,
@@ -3665,29 +3924,65 @@
         emitted = false;
       };
 
-      const runAlt = async () => {
+      const runAltPool = async () => {
+        if (!altPool.length) return { error: "Zaxira provayder sozlanmagan." };
         const prov = registry.get("openai-compat");
-        reset();
-        let a = await prov.invoke({ cfg: alt, system, messages, maxOut, frames: imgInput }, cx);
-        if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content/i.test(a.error || "")) {
+        let ordered = altPool.slice();
+        if (chosenAltId !== null) {
+          const idx = ordered.findIndex((p) => p.id === chosenAltId);
+          if (idx > 0) ordered = [ordered[idx], ...ordered.slice(0, idx), ...ordered.slice(idx + 1)];
+        }
+        if (excl && excl.size) {
+          const filtered = ordered.filter((p) => !excl.has(p.model) && !excl.has("alt:" + p.id));
+          if (filtered.length) ordered = filtered;
+        }
+        const tNow = Date.now();
+        let activeList = ordered.filter((p) => !(block["alt:" + p.id] > tNow));
+        if (!activeList.length) {
+          // Probe soonest-unblocking provider once instead of deadlocking
+          activeList = ordered.slice().sort((a, b) => (block["alt:" + a.id] || 0) - (block["alt:" + b.id] || 0)).slice(0, 1);
+        }
+
+        let altLast = { error: "Zaxira provayder javob bermadi." };
+        for (const cfgItem of activeList) {
+          triedModels.push(`${cfgItem.label}:${cfgItem.model}`);
           reset();
-          a = await prov.invoke({ cfg: alt, system, messages, maxOut, frames: null }, cx);
+          let a = await prov.invoke({ cfg: cfgItem, system, messages, maxOut, frames: imgInput }, cx);
+          if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content|unsupported/i.test(a.error || "")) {
+            reset();
+            a = await prov.invoke({ cfg: cfgItem, system, messages, maxOut, frames: null }, cx);
+          }
+          if (!a.text && !a.cancelled && a.tpm) {
+            const comp = compactPayloadForTpm(system, messages, 1);
+            reset();
+            a = await prov.invoke({ cfg: cfgItem, system: comp.system, messages: comp.messages, maxOut, frames: null }, cx);
+          }
+          if (a.text) {
+            if (block["alt:" + cfgItem.id]) await setModelBlock("alt:" + cfgItem.id, null);
+            const rec = await recordUsage(a.usage, a.text, messages, system, "openai-compat");
+            a.usage = rec.usage;
+            a.usageStats = rec.usageStats;
+            return a;
+          }
+          if (a.cancelled) return a;
+          altLast = a;
+          // Put ONLY the rate-limited/busy provider slot on short cooldown and fail over to the next free provider
+          if (a.quota || a.busy) {
+            const ms =
+              a.quotaKind === "day"
+                ? 20 * 60 * 1000
+                : Math.min(62, (a.retryAfter || 45) + 1) * 1000;
+            block["alt:" + cfgItem.id] = Date.now() + ms;
+            await setModelBlock("alt:" + cfgItem.id, block["alt:" + cfgItem.id]);
+          }
         }
-        if (!a.text && !a.cancelled && a.tpm) {
-          const comp = compactPayloadForTpm(system, messages, 1);
-          reset();
-          a = await prov.invoke({ cfg: alt, system: comp.system, messages: comp.messages, maxOut, frames: null }, cx);
-        }
-        if (a.text) {
-          const rec = await recordUsage(a.usage, a.text, messages, system, "openai-compat");
-          a.usage = rec.usage;
-          a.usageStats = rec.usageStats;
-        }
-        return a;
+        return altLast;
       };
 
+      let altPoolTried = false;
       if (preferAlt) {
-        const a = await runAlt();
+        altPoolTried = true;
+        const a = await runAltPool();
         if (a.text || a.cancelled) return a;
         last = a;
       }
@@ -3759,8 +4054,9 @@
             !last.quota &&
             (last.emptyMaxTokens || /think/i.test(last.error || ""))
           ) {
-            curThink = last.emptyMaxTokens ? "minimal" : null;
-            if (last.emptyMaxTokens) curMaxOut = Math.max(curMaxOut || 2048, 4096);
+            // Gemini 4 rejects "minimal"; downgrade to "low" + larger output budget instead
+            curThink = last.emptyMaxTokens ? (isGemini4Model(m) ? "low" : "minimal") : null;
+            if (last.emptyMaxTokens) curMaxOut = Math.max(curMaxOut || 4096, isGemini4Model(m) ? 8192 : 4096);
             last = await call();
             if (last.cancelled) return last;
           }
@@ -3773,7 +4069,7 @@
             curMessages = comp.messages;
             curVideoUri = "";
             if (tpmShrinks >= 2) curFrames = null;
-            curThink = "minimal";
+            curThink = isGemini4Model(m) ? "low" : "minimal";
             kernel.logger.info("ai", `TPM/size auto-compact level ${tpmShrinks} on ${m}`, {
               sysLen: curSystem.length,
               turns: curMessages.length,
@@ -3854,6 +4150,13 @@
           last.tooLarge ||
           /not found|no longer available|not supported|VIDEO_URI_UNSUPPORTED/i.test(last.error || "");
 
+        // Before spilling to weak Gemma models, try configured Free External Pool (NVIDIA/Groq/OpenRouter/Ollama) first!
+        if (canSpill && idx === models.length - 1 && altPool.length && !altPoolTried && !requireVideoUri) {
+          altPoolTried = true;
+          const a = await runAltPool();
+          if (a.text || a.cancelled) return a;
+        }
+
         // Dynamically append discovered account models if we reached the end of static pool!
         if (canSpill && idx === models.length - 1 && !spilloverLoaded) {
           spilloverLoaded = true;
@@ -3873,8 +4176,8 @@
         }
       }
 
-      if (alt && !preferAlt && !requireVideoUri) {
-        const a = await runAlt();
+      if (altPool.length && !altPoolTried && !requireVideoUri) {
+        const a = await runAltPool();
         if (a.text || a.cancelled) return a;
         if (!models.length) return a;
       }
@@ -3923,7 +4226,7 @@
 
     async function getQuickModelInfo() {
       const s = await storage.get(
-        ["apiKey", "model", "fallbacks", "altBase", "altModel", "quickModel", "cachedModels", "usageStats", "blocked"],
+        ["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel", "altProviders", "primaryEngine", "quickModel", "cachedModels", "usageStats", "blocked"],
         "local"
       );
       const main = s.model && !s.model.startsWith("claude") ? s.model : CONSTANTS.DEFAULT_MODEL;
@@ -3932,6 +4235,8 @@
         .map((x) => x.trim())
         .filter(Boolean);
       const discovered = Array.isArray(s.cachedModels) ? s.cachedModels : [];
+      const altPool = buildAltPool(s);
+      const primaryEngine = s.primaryEngine === "alt" ? "alt" : "gemini";
       const options = [];
       const seen = new Set();
       const pushOpt = (value, label) => {
@@ -3940,22 +4245,28 @@
           options.push({ value, label });
         }
       };
-      if (String(s.apiKey || "").trim()) {
-        pushOpt("", `Avto (${main})`);
-        [main, ...fbs, ...discovered.slice(0, 10)].forEach((m) => pushOpt(m, m));
+      const hasGem = !!String(s.apiKey || "").trim();
+      if (hasGem || altPool.length) {
+        const autoLbl =
+          primaryEngine === "alt" && altPool.length
+            ? `Avto (${altPool[0].label}: ${altPool[0].model})`
+            : hasGem
+            ? `Avto (${main})`
+            : `Avto (${altPool[0].label}: ${altPool[0].model})`;
+        pushOpt("", autoLbl);
       }
-      if (String(s.altBase || "").trim() && String(s.altModel || "").trim()) {
-        let host = "Alt";
-        try {
-          host = new URL(s.altBase).hostname.replace(/^www\./, "").split(".")[0];
-        } catch (_) {}
-        pushOpt("alt", `${host}: ${s.altModel}`);
+      altPool.forEach((p, idx) => {
+        const val = idx === 0 && p.id === "0" ? "alt" : `alt:${p.id}`;
+        pushOpt(val, `${p.label}: ${p.model}`);
+      });
+      if (hasGem) {
+        [main, ...fbs, ...discovered.slice(0, 10)].forEach((m) => pushOpt(m, m));
       }
       const day = todayKey();
       const st = s.usageStats && s.usageStats.day === day ? s.usageStats : { day, reqs: 0, inTok: 0, outTok: 0 };
       const now = Date.now();
       const blockedModels = Object.keys(s.blocked || {}).filter((k) => s.blocked[k] > now);
-      return { quickModel: s.quickModel || "", mainModel: main, options, usageStats: st, blockedModels };
+      return { quickModel: s.quickModel || "", mainModel: main, primaryEngine, altCount: altPool.length, options, usageStats: st, blockedModels };
     }
 
     async function validateKey(raw) {
@@ -4006,11 +4317,14 @@
       getConnState,
       ask,
       listModels,
+      listAltModels,
       getQuickModelInfo,
       validateKey,
       resetCooldowns,
       setConcurrencyLimit,
       buildThinkingConfig,
+      stripThinkTags,
+      createThinkStripper,
       parseQuota,
       compactPayloadForTpm,
       async health() {
@@ -4021,7 +4335,7 @@
         const activeCooldowns = Object.keys(blocked || {}).filter((k) => blocked[k] > now);
         return {
           ok: true,
-          configured: { gemini: !!s.conn, alt: !!s.alt },
+          configured: { gemini: !!s.conn, alt: !!s.alt, altCount: s.altPool.length, primaryEngine: s.primaryEngine },
           providers: [...registry.keys()],
           concurrency: st,
           activeCooldowns,
@@ -5353,6 +5667,12 @@
       rateLimit: { capacity: 10, refillPerSec: 0.2 },
       description: "List available Gemini chat models for the configured API key",
       handler: () => ai.listModels(),
+    });
+    router.registerOp("ai.listAltModels", {
+      capability: "core:write",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      description: "List available models from an OpenAI-compatible or local Ollama endpoint",
+      handler: (p) => ai.listAltModels(p || {}),
     });
     router.registerOp("ai.quickModels", {
       capability: "core:read",

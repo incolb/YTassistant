@@ -183,7 +183,7 @@ window.GM_xmlhttpRequest = (opts) => {
       diagBtn.click();
       await new Promise((r) => setTimeout(r, 100));
       const outTxt = (document.getElementById("ytau-out") || {}).textContent || "";
-      diagKernelOk = outTxt.includes('"kernelVersion": "2.2.0"') && outTxt.includes('"runtime": "userscript"');
+      diagKernelOk = outTxt.includes('"kernelVersion": "2.3.0"') && outTxt.includes('"runtime": "userscript"');
     }
   }
   const ok = panelExists && menuRegistered && modalExists && diagKernelOk && __errors.length === 0;

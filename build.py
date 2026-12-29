@@ -32,15 +32,12 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- KATTA SAKRASH — Butun Brauzer Bo'ylab AI Nazoratchi (Browser-Wide Supervisor):\n"
-    "  * Chrome Yon Panel (Side Panel Command Center): istalgan veb-sahifani 1 bosishda o'qish, xulosa, tarjima, fakt-chek va streaming AI chat\n"
-    "  * Tablar nazoratchisi + Ko'p-tab AI taqqoslash: barcha ochiq tablar, ovozli tab mute/focus/close, dublikatlarni 1 bosishda yopish va 2–5 ta tabni parallel AI bilan taqqoslash\n"
-    "  * Istalgan saytda O'ng Tugma (Context Menu) AI menyusi: belgilangan matnni Tushuntir / O'zbekchaga tarjima / Xulosa / Fakt-chek\n"
-    "  * Universal HTML5 Video Tezlik Pulti (Shadow-DOM): YouTube'dan tashqari istalgan saytda (kurslar, Vimeo, Telegram Web va b.) tezlik, sakrash va A–B loop\n"
-    "- YouTube Plaginini Mukammallashtirish:\n"
-    "  * Mustahkamlangan tezlik HUD va klaviatura komandalari (slayder fokus tuzog'i, yashirin ghost video, Shorts/Fullscreen va reklama tiklash tuzatildi)\n"
-    "  * Mini-Timeline boblar (chapters) ko'rinishi va hover nomlari tuzatildi + 4x/s DOM optimizatsiyasi\n"
-    "  * Yengil Innertube orqali 2–3x tezroq subtitr yuklash + javob ostida 'Chuqurroq / Qisqaroq / Jadval / Boshqa modelda' tugmalari + 145 ta o'lik CSS tozalandi (-22 KB)"
+    "- 100% BEPUL AI MIYA UPGRADE (Free Smart Brain Engine):\n"
+    "  * Gemini 4 Hydrogen (bepul, 1M kontekst) asosiy model qilindi — minimal thinking 400 xatosi va maxOutputTokens qisqarishi to'liq tuzatildi\n"
+    "  * Ko'p-provayderli Bepul AI Havzasi (Multi-Provider Free Pool): NVIDIA NIM (DeepSeek V4 / Qwen 3.5 397B, 40 RPM, kartasiz), Groq (GPT-OSS 120B / Qwen 3.8 27B, kartasiz), OpenRouter (openrouter/free) va Lokal Ollama'ni bir vaqtda ulab avtomatik zaxira zanjiri yaratish\n"
+    "  * Asosiy AI ustuvorligi (Primary Engine): xohlasangiz Gemini 4 avval, xohlasangiz NVIDIA/Groq/OpenRouter avval ishlashini 1 bosishda tanlash\n"
+    "  * DeepSeek/Qwen/GPT-OSS uchun real vaqtda <think>...</think> tozalagich + Provayder modellarini jonli ko'rish (/models & Ollama /api/tags)\n"
+    "  * Yon Panel (Side Panel) ichida ham tezkor model/provayder almashtirgich"
 )
 
 # 1. Remove old versioned zip files if present
@@ -413,11 +410,11 @@ userscript = f"""// ==UserScript==
     keyHint.append(keyLink);
 
     const inKey = addField("Gemini API kalit", "ytau-key", "password", "AIza...", keyHint);
-    const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-3.8-flash");
-    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite");
-    const inAb = addField("Muqobil provayder Base URL (ixtiyoriy: Groq/OpenRouter/Ollama)", "ytau-ab", "text", "https://api.groq.com/openai/v1");
-    const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "...");
-    const inAm = addField("Muqobil model nomi", "ytau-am", "text", "llama-3.3-70b-versatile");
+    const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-4-hydrogen");
+    const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite");
+    const inAb = addField("Bepul muqobil Base URL (NVIDIA NIM / Groq / OpenRouter / Ollama)", "ytau-ab", "text", "https://integrate.api.nvidia.com/v1");
+    const inAk = addField("Muqobil API kalit", "ytau-ak", "password", "nvapi-... / gsk_... / sk-or-v1-...");
+    const inAm = addField("Muqobil model nomi", "ytau-am", "text", "deepseek-ai/deepseek-v4-flash");
 
     const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;");
     const btnSave = mk("button", btnCss, "Saqlash"); btnSave.id = "ytau-save";
@@ -448,15 +445,15 @@ userscript = f"""// ==UserScript==
     closeBtn.onclick = () => ov.remove();
     storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {{
       inKey.value = s.apiKey || "";
-      inModel.value = s.model || "gemini-3.8-flash";
-      inFb.value = s.fallbacks == null ? "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite" : s.fallbacks;
+      inModel.value = s.model || "gemini-4-hydrogen";
+      inFb.value = s.fallbacks == null ? "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite" : s.fallbacks;
       inAb.value = s.altBase || "";
       inAk.value = s.altKey || "";
       inAm.value = s.altModel || "";
     }});
     const doSave = () => storage.set({{
       apiKey: inKey.value.trim(),
-      model: inModel.value.trim() || "gemini-3.8-flash",
+      model: inModel.value.trim() || "gemini-4-hydrogen",
       fallbacks: inFb.value.trim(),
       altBase: inAb.value.trim(),
       altKey: inAk.value.trim(),

@@ -9,12 +9,14 @@
       : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
 
   const CONSTANTS = Object.freeze({
-    KERNEL_VERSION: "2.2.0",
-    SCHEMA_VERSION: 2,
+    KERNEL_VERSION: "2.3.0",
+    SCHEMA_VERSION: 3,
     GOOGLE_API_BASE: "https://generativelanguage.googleapis.com",
-    DEFAULT_MODEL: "gemini-3.8-flash",
-    DEFAULT_FALLBACKS: "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite",
+    DEFAULT_MODEL: "gemini-4-hydrogen",
+    DEFAULT_FALLBACKS: "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite",
+    LEGACY_DEFAULT_MODEL: "gemini-3.8-flash",
     LEGACY_SINGLE_FALLBACK: "gemini-3.5-flash-lite",
+    LEGACY_V2_FALLBACKS: "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite",
     UPDATE_REPO: "incolb/YTassistant",
     UPDATE_RAW: "https://raw.githubusercontent.com/incolb/YTassistant/main/",
     UPDATE_USERSCRIPT_URL: "https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js",
@@ -151,11 +153,12 @@
   }
 
   // ---- Secret Scrubber (keeps API keys, tokens, cookies out of logs & diagnostics) ----
-  const SECRET_KEY_RE = /^(api[_-]?key|alt[_-]?key|x-goog-api-key|authorization|auth|token|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|set-cookie|private[_-]?key)$/i;
+  const SECRET_KEY_RE = /^(api[_-]?key|alt[_-]?key|provider[_-]?key|x-goog-api-key|authorization|auth|token|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|set-cookie|private[_-]?key)$/i;
   const SECRET_VALUE_PATTERNS = [
     /\bAIza[0-9A-Za-z_-]{20,}\b/g,
-    /\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{16,}\b/g,
+    /\bsk-(?:proj-|ant-|or-v1-)?[0-9A-Za-z_-]{16,}\b/g,
     /\bgsk_[0-9A-Za-z_-]{16,}\b/g,
+    /\bnvapi-[0-9A-Za-z_-]{16,}\b/g,
     /\bgh[pousr]_[0-9A-Za-z]{20,}\b/g,
     /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
     /([?&](?:key|api_key|token|auth)=)[^&\s]+/gi,
@@ -166,9 +169,10 @@
     out = out.replace(SECRET_VALUE_PATTERNS[0], "[REDACTED_GOOGLE_KEY]");
     out = out.replace(SECRET_VALUE_PATTERNS[1], "[REDACTED_API_KEY]");
     out = out.replace(SECRET_VALUE_PATTERNS[2], "[REDACTED_API_KEY]");
-    out = out.replace(SECRET_VALUE_PATTERNS[3], "[REDACTED_GH_TOKEN]");
-    out = out.replace(SECRET_VALUE_PATTERNS[4], "Bearer [REDACTED]");
-    out = out.replace(SECRET_VALUE_PATTERNS[5], "$1[REDACTED]");
+    out = out.replace(SECRET_VALUE_PATTERNS[3], "[REDACTED_NVIDIA_KEY]");
+    out = out.replace(SECRET_VALUE_PATTERNS[4], "[REDACTED_GH_TOKEN]");
+    out = out.replace(SECRET_VALUE_PATTERNS[5], "Bearer [REDACTED]");
+    out = out.replace(SECRET_VALUE_PATTERNS[6], "$1[REDACTED]");
     return out;
   }
 

@@ -193,6 +193,12 @@
       description: "List available Gemini chat models for the configured API key",
       handler: () => ai.listModels(),
     });
+    router.registerOp("ai.listAltModels", {
+      capability: "core:write",
+      rateLimit: { capacity: 10, refillPerSec: 0.2 },
+      description: "List available models from an OpenAI-compatible or local Ollama endpoint",
+      handler: (p) => ai.listAltModels(p || {}),
+    });
     router.registerOp("ai.quickModels", {
       capability: "core:read",
       description: "Get quick-switcher models, blocked models, and daily usage stats",

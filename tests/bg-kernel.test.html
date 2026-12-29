@@ -342,7 +342,7 @@
     const r = await chrome.runtime._send({ v: 2, id: "t1", op: "core.health" }, EXT_SENDER);
     assert(r && r.v === 2 && r.ok === true && r.id === "t1", "v2 envelope ok");
     assert(r.data.ok === true, "overall health ok");
-    assert(r.data.kernelVersion === "2.2.0", "kernel v2.2.0");
+    assert(r.data.kernelVersion === "2.3.0", "kernel v2.3.0");
     assert(Object.keys(r.data.services).length >= 9, "all core + supervisor services registered");
   });
 
@@ -376,24 +376,26 @@
     assert(finalVal === 25, `Expected 25, got ${finalVal}`);
   });
 
-  // ---- TEST 4: Schema Migration Preserves Legacy v7 Data ----
-  await test("04. Schema migration v0->v2 preserves legacy v7 keys and upgrades single-model fallback pool", async () => {
+  // ---- TEST 4: Schema Migration Preserves Legacy v7 Data & Upgrades to Gemini 4 ----
+  await test("04. Schema migration v0->v3 preserves legacy v7 keys and upgrades defaults to Gemini 4 Hydrogen", async () => {
     await chrome.storage.local.set({
       _bgSchemaVersion: 0,
       apiKey: "AIzaSyTestLegacyKey000000000000000",
       uiStyle: "ios",
+      model: "gemini-3.8-flash",
       fallbacks: "gemini-3.5-flash-lite",
       bookmarks: { vid1: [{ t: 12, note: "important" }] },
       "sum:vid1:uz": "Cached summary text",
       blocked: { "old-model": Date.now() - 5000, "active-model": Date.now() + 60000 },
     });
     const m = await BG.storage.migrate();
-    assert(m.from === 0 && m.to === 2 && m.ran.length === 2, "migrations v1+v2 ran");
-    const after = await chrome.storage.local.get(["apiKey", "uiStyle", "fallbacks", "bookmarks", "sum:vid1:uz", "blocked", "corePolicy"]);
+    assert(m.from === 0 && m.to === 3 && m.ran.length === 3, "migrations v1+v2+v3 ran");
+    const after = await chrome.storage.local.get(["apiKey", "uiStyle", "model", "fallbacks", "bookmarks", "sum:vid1:uz", "blocked", "corePolicy"]);
     assert(after.apiKey === "AIzaSyTestLegacyKey000000000000000", "apiKey preserved");
     assert(after.uiStyle === "ios", "uiStyle preserved");
+    assert(after.model === "gemini-4-hydrogen", "legacy default model upgraded to gemini-4-hydrogen");
     assert(after["sum:vid1:uz"] === "Cached summary text", "summary cache preserved");
-    assert(after.fallbacks.includes("gemini-3.6-flash") && after.fallbacks.includes("gemini-2.5-flash"), "fallback pool upgraded");
+    assert(after.fallbacks.includes("gemini-3.8-flash") && after.fallbacks.includes("gemini-3.6-flash"), "fallback pool upgraded");
     assert(after.corePolicy && after.corePolicy.globalMode === "standard", "corePolicy initialized");
   });
 
@@ -800,6 +802,175 @@
     assert(pend.ok && pend.data && pend.data.action === "translate" && pend.data.selectionText === "Hello architecture", "pending action consumed");
     const pend2 = await chrome.runtime._send({ v: 2, op: "supervisor.consumePendingAction" }, EXT_SENDER);
     assert(pend2.ok && pend2.data === null, "pending action cleared after consumption");
+  });
+
+  // ---- TEST 17: Gemini 4 Native Compatibility (Never Sends "minimal" + Safe maxOutputTokens + MAX_TOKENS Recovery) ----
+  await test("17. Gemini 4 clamps minimal->low, applies safe output floor, and recovers MAX_TOKENS with low thinking", async () => {
+    await BG.ai.resetCooldowns();
+    await chrome.storage.local.set({
+      apiKey: "AIzaSyTestKey12345678901234567890",
+      model: "gemini-4-hydrogen",
+      fallbacks: "gemini-3.8-flash",
+      altBase: "",
+      altKey: "",
+      altModel: "",
+      altProviders: [],
+      primaryEngine: "gemini",
+      quickModel: "",
+      blocked: {},
+    });
+
+    // Direct unit checks on buildThinkingConfig
+    const tcMin = BG.ai.buildThinkingConfig("gemini-4-hydrogen", "minimal", 1400);
+    assert(tcMin && tcMin.thinkingLevel === "low", `Gemini 4 must map minimal->low, got ${JSON.stringify(tcMin)}`);
+    const tcProbe = BG.ai.buildThinkingConfig("gemini-4-hydrogen", undefined, 64);
+    assert(tcProbe && tcProbe.thinkingLevel === "low", "Short Gemini 4 probe must default to low thinking");
+    const tcCarb = BG.ai.buildThinkingConfig("gemini-4-carbon", "xhigh", 8192);
+    assert(tcCarb && tcCarb.thinkingLevel === "high", "Carbon must cap xhigh->high");
+
+    // End-to-end MAX_TOKENS retry on Gemini 4 must retry with thinkingLevel="low" and maxOutputTokens>=8192
+    const seen = [];
+    ENV.resetFetch(async (url, init) => {
+      const body = JSON.parse(init.body || "{}");
+      seen.push({
+        lvl: body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel,
+        maxOut: body.generationConfig && body.generationConfig.maxOutputTokens,
+      });
+      if (seen.length === 1) {
+        return makeJsonResp({
+          candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ thought: true, text: "thinking..." }] } }],
+        });
+      }
+      return makeJsonResp({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "gem4-recovered" }] } }] });
+    });
+    const r = await BG.ai.ask({ system: "s", messages: [{ role: "user", content: "q" }], think: "high", maxOut: 1400 }, 42);
+    assert(r.text === "gem4-recovered" && r.model === "gemini-4-hydrogen", "Gemini 4 recovered cleanly");
+    assert(seen.length === 2 && seen[0].maxOut >= 4096 && seen[1].lvl === "low" && seen[1].maxOut >= 8192, `unexpected Gemini 4 calls: ${JSON.stringify(seen)}`);
+  });
+
+  // ---- TEST 18: Multi-Provider Free Pool Failover + Primary Engine Switch ----
+  await test("18. Multi-Provider Free Pool fails over NVIDIA 429->Groq, supports primaryEngine=alt, preserves requireVideoUri->Gemini", async () => {
+    await BG.ai.resetCooldowns();
+    await chrome.storage.local.set({
+      apiKey: "AIzaSyTestKey12345678901234567890",
+      model: "gemini-4-hydrogen",
+      fallbacks: "gemini-3.8-flash",
+      primaryEngine: "alt",
+      altBase: "https://integrate.api.nvidia.com/v1",
+      altKey: "nvapi-SecretTestKey1234567890123456",
+      altModel: "deepseek-ai/deepseek-v4-flash",
+      altProviders: [
+        { id: "groq1", label: "Groq", base: "https://api.groq.com/openai/v1", key: "gsk_SecretGroqKey1234567890123456", model: "openai/gpt-oss-120b", enabled: true },
+      ],
+      quickModel: "",
+      blocked: {},
+    });
+
+    const hitUrls = [];
+    ENV.resetFetch(async (url) => {
+      hitUrls.push(url);
+      if (url.includes("integrate.api.nvidia.com")) {
+        return makeJsonResp({ error: { message: "Rate limit exceeded" } }, 429);
+      }
+      if (url.includes("api.groq.com")) {
+        return makeJsonResp({ choices: [{ message: { content: "answered-by-groq-120b" } }], usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 } });
+      }
+      return makeJsonResp({ candidates: [{ content: { parts: [{ text: "answered-by-gemini" }] } }] });
+    });
+
+    const r1 = await BG.ai.ask({ system: "s", messages: [{ role: "user", content: "q" }] }, 42);
+    assert(r1.text === "answered-by-groq-120b" && r1.model === "openai/gpt-oss-120b" && r1.providerLabel === "Groq", `expected Groq failover, got ${JSON.stringify(r1)}`);
+    assert(hitUrls[0].includes("nvidia") && hitUrls[1].includes("groq"), "primaryEngine=alt tried NVIDIA then failed over to Groq before Gemini");
+
+    // requireVideoUri MUST still route to Gemini even when primaryEngine === "alt"
+    const r2 = await BG.ai.ask({
+      system: "s",
+      messages: [{ role: "user", content: "watch" }],
+      videoUri: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      requireVideoUri: true,
+    }, 42);
+    assert(r2.text === "answered-by-gemini" && r2.provider === "gemini", "requireVideoUri routed directly to Gemini");
+
+    // Quick model list exposes both NVIDIA & Groq entries
+    const qm = await chrome.runtime._send({ v: 2, op: "ai.quickModels" }, EXT_SENDER);
+    assert(qm.ok && qm.data.altCount === 2 && qm.data.options.some((o) => o.value === "alt:groq1"), "quickModels exposes multi-provider pool");
+  });
+
+  // ---- TEST 19: Streaming <think>...</think> & reasoning_content Stripper ----
+  await test("19. OpenAI-compat provider strips split <think> tags and reasoning_content during streaming", async () => {
+    await BG.ai.resetCooldowns();
+    await chrome.storage.local.set({
+      primaryEngine: "alt",
+      altBase: "https://api.groq.com/openai/v1",
+      altKey: "gsk_SecretGroqKey1234567890123456",
+      altModel: "openai/gpt-oss-120b",
+      altProviders: [],
+      quickModel: "alt",
+      blocked: {},
+    });
+
+    ENV.resetFetch(async () =>
+      makeSseStreamResp([
+        'data: {"choices":[{"delta":{"reasoning_content":"hidden chain of thought"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"<thi"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"nk>secret internal</th"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"ink>\\n\\nSalom, "}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"toza javob!"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ])
+    );
+
+    const streamed = await new Promise((resolve, reject) => {
+      const port = chrome.runtime._connect("ask-stream", YT_SENDER);
+      let acc = "";
+      port.onMessage.addListener((m) => {
+        if (m.type === "delta") acc += m.text;
+        else if (m.type === "done") resolve({ acc, result: m.result });
+      });
+      port.postMessage({ type: "ask", system: "s", messages: [{ role: "user", content: "hi" }] });
+      setTimeout(() => reject(new Error("think stream timeout")), 3000);
+    });
+    assert(streamed.acc === "Salom, toza javob!" && streamed.result.text === "Salom, toza javob!", `think tags leaked: ${JSON.stringify(streamed)}`);
+  });
+
+  // ---- TEST 20: Live Alt Model Discovery (OpenAI /models + Ollama /api/tags) & Multi-Provider Secret Scrubbing ----
+  await test("20. ai.listAltModels discovers NVIDIA/Ollama models and export/diagnostics scrub all provider keys", async () => {
+    ENV.resetFetch(async (url) => {
+      if (url.includes("integrate.api.nvidia.com/v1/models")) {
+        return makeJsonResp({
+          data: [
+            { id: "nvidia/nv-embedqa-e5-v5" },
+            { id: "meta/llama-3.3-70b-instruct" },
+            { id: "deepseek-ai/deepseek-v4-pro" },
+            { id: "qwen/qwen3.5-397b-a17b" },
+          ],
+        });
+      }
+      if (url.includes("localhost:11434/v1/models")) return makeJsonResp({}, 404);
+      if (url.includes("localhost:11434/api/tags")) {
+        return makeJsonResp({ models: [{ name: "qwen3:8b" }, { name: "nomic-embed-text" }] });
+      }
+      return makeJsonResp({});
+    });
+
+    const nv = await chrome.runtime._send(
+      { v: 2, op: "ai.listAltModels", payload: { base: "https://integrate.api.nvidia.com/v1", key: "nvapi-Test12345678901234567" } },
+      EXT_SENDER
+    );
+    assert(nv.ok && nv.data.models[0] === "deepseek-ai/deepseek-v4-pro" && !nv.data.models.some((m) => m.includes("embed")), `NVIDIA models sort/filter failed: ${JSON.stringify(nv)}`);
+
+    const ol = await chrome.runtime._send(
+      { v: 2, op: "ai.listAltModels", payload: { base: "http://localhost:11434/v1", key: "" } },
+      EXT_SENDER
+    );
+    assert(ol.ok && ol.data.models.includes("qwen3:8b") && !ol.data.models.includes("nomic-embed-text"), `Ollama tags fallback failed: ${JSON.stringify(ol)}`);
+
+    // Secret scrubbing for nvapi- + export excludes altProviders
+    BG.kernel.logger.warn("test", "NVIDIA key nvapi-UltraSecret9876543210abcdef failed");
+    const diag = await chrome.runtime._send({ v: 2, op: "core.diagnostics" }, EXT_SENDER);
+    assert(diag.ok && !JSON.stringify(diag.data).includes("nvapi-UltraSecret9876543210abcdef"), "nvapi key scrubbed from diagnostics");
+    const exp = await chrome.runtime._send({ v: 2, op: "storage.export" }, EXT_SENDER);
+    assert(exp.ok && !("altProviders" in exp.data.settings) && !("altKey" in exp.data.settings), "altProviders and altKey excluded from export");
   });
 
   const passed = results.filter((r) => r.ok).length;

@@ -563,12 +563,31 @@
         $("stTabs").textContent = ts ? `${ts.trackedTabs} (${ts.mode === "active-browser-wide" ? "Faol" : "Passiv"})` : "-";
         const aiS = h.services && h.services.ai;
         const cd = aiS && aiS.activeCooldowns ? aiS.activeCooldowns.length : 0;
-        $("stAi").textContent = aiS ? `${aiS.providers.length} prov · ${cd} blok` : "-";
+        const altC = aiS && aiS.configured && aiS.configured.altCount ? ` +${aiS.configured.altCount} alt` : "";
+        $("stAi").textContent = aiS ? `${aiS.providers.length} prov${altC} · ${cd} blok` : "-";
       }
       if (stRes && stRes.ok && stRes.data) {
         $("stMem").textContent = `${(stRes.data.totalBytes / 1024).toFixed(1)} KB (v${stRes.data.schemaVersion})`;
       }
       $("curHostLabel").textContent = currentHost || "Faol domen aniqlanmadi";
+    } catch (_) {}
+  }
+
+  async function refreshModelPicker() {
+    const sel = $("spModelPick");
+    if (!sel) return;
+    try {
+      const r = await rpc("ai.quickModels");
+      if (!r || !r.ok || !r.data) return;
+      const opts = Array.isArray(r.data.options) ? r.data.options : [];
+      sel.replaceChildren();
+      opts.forEach((o) => {
+        const op = document.createElement("option");
+        op.value = o.value;
+        op.textContent = o.label;
+        sel.append(op);
+      });
+      sel.value = r.data.quickModel || "";
     } catch (_) {}
   }
 
@@ -646,6 +665,12 @@
     syncComposer();
   };
   $("btnClearChat").onclick = () => { chat = []; renderChat(); };
+  if ($("spModelPick")) {
+    $("spModelPick").onchange = async (e) => {
+      await rpc("ai.setQuickModel", { value: e.target.value });
+      refreshModelPicker();
+    };
+  }
 
   // ---- Boot ----
   (async () => {
@@ -655,7 +680,7 @@
     } catch (_) {}
     connectPort();
     renderChat();
-    await Promise.all([refreshPermissionsBanner(), refreshActivePage(), refreshTabs(), refreshControl()]);
+    await Promise.all([refreshPermissionsBanner(), refreshActivePage(), refreshTabs(), refreshControl(), refreshModelPicker()]);
     // Consume any pending Context Menu action triggered right before Side Panel opened
     try {
       const p = await rpc("supervisor.consumePendingAction");

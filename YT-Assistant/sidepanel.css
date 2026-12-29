@@ -100,6 +100,12 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); f
 .sp-btn.xs { padding: 5px 8px; font-size: 11.5px; border-radius: 7px; }
 .sp-btn:disabled { opacity: .45; cursor: default; }
 .sp-muted { font-size: 11.5px; color: var(--muted); }
+.sp-msel {
+  max-width: 145px; min-width: 0; height: 26px; padding: 0 6px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--surface2);
+  color: var(--fg); font: 600 11px/1 var(--ff); cursor: pointer;
+}
+.sp-msel:empty { display: none; }
 
 /* Page Card */
 .sp-pagecard {

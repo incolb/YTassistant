@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
-const DEFAULT_MODEL = "gemini-3.8-flash";
-const DEFAULT_FALLBACKS = "gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite";
+const DEFAULT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_FALLBACKS = "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite";
+let altProviders = [];
 
 function rpc(op, payload = {}) {
   return chrome.runtime.sendMessage({ v: 2, op, payload });
@@ -13,8 +14,70 @@ function flashStatus(text, ms = 2800) {
   }, ms);
 }
 
+function hostBadge(url) {
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+    if (h.includes("nvidia")) return "NVIDIA";
+    if (h.includes("groq")) return "Groq";
+    if (h.includes("openrouter")) return "OpenRouter";
+    if (h === "localhost" || h === "127.0.0.1") return "Ollama";
+    return h.split(".")[0] || "Alt";
+  } catch (_) {
+    return "Alt";
+  }
+}
+
+function renderPoolList() {
+  const box = $("poolList");
+  if (!box) return;
+  box.replaceChildren();
+  if (!altProviders.length) {
+    const empty = document.createElement("small");
+    empty.textContent = "Qo'shimcha havza bo'sh (yuqoridagi asosiy tashqi provayder + istasangiz yana 1–5 ta bepul provayder qo'shishingiz mumkin).";
+    box.append(empty);
+    return;
+  }
+  altProviders.forEach((p, idx) => {
+    const row = document.createElement("div");
+    row.className = "rule-row";
+    const lbl = document.createElement("span");
+    lbl.textContent = `#${idx + 1} [${p.label || hostBadge(p.base)}] ${p.model}`;
+    const acts = document.createElement("div");
+    acts.style.cssText = "display:flex;gap:6px;flex:none;";
+    if (idx > 0) {
+      const up = document.createElement("button");
+      up.type = "button";
+      up.className = "ghost sm";
+      up.textContent = "↑";
+      up.title = "Yuqoriga (ustuvorroq)";
+      up.onclick = async () => {
+        const tmp = altProviders[idx - 1];
+        altProviders[idx - 1] = altProviders[idx];
+        altProviders[idx] = tmp;
+        renderPoolList();
+        await save();
+        flashStatus("Tartib saqlandi");
+      };
+      acts.append(up);
+    }
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger sm";
+    del.textContent = "O'chirish";
+    del.onclick = async () => {
+      altProviders.splice(idx, 1);
+      renderPoolList();
+      await save();
+      flashStatus("Havzadan olib tashlandi");
+    };
+    acts.append(del);
+    row.append(lbl, acts);
+    box.append(row);
+  });
+}
+
 chrome.storage.local
-  .get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"])
+  .get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel", "altProviders", "primaryEngine"])
   .then((s) => {
     $("apiKey").value = s.apiKey || "";
     $("model").value = s.model && !s.model.startsWith("claude") ? s.model : DEFAULT_MODEL;
@@ -22,20 +85,38 @@ chrome.storage.local
     $("altBase").value = s.altBase || "";
     $("altKey").value = s.altKey || "";
     $("altModel").value = s.altModel || "";
+    $("primaryEngine").value = s.primaryEngine === "alt" ? "alt" : "gemini";
+    altProviders = Array.isArray(s.altProviders) ? s.altProviders.slice(0, 5) : [];
+    renderPoolList();
   });
 
-function requestAltPermission() {
-  const base = $("altBase").value.trim();
-  if (!base) return Promise.resolve(true);
-  try {
-    const u = new URL(base);
-    if (u.protocol !== "https:" && u.hostname !== "localhost" && u.hostname !== "127.0.0.1") {
-      return Promise.resolve(false);
-    }
-    return chrome.permissions.request({ origins: [u.origin + "/*"] });
-  } catch (_) {
-    return Promise.resolve(false);
+function collectAltOrigins() {
+  const urls = [$("altBase").value.trim(), ...altProviders.map((p) => p && p.base)].filter(Boolean);
+  const origins = [];
+  for (const raw of urls) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1") {
+        const o = u.origin + "/*";
+        if (!origins.includes(o)) origins.push(o);
+      }
+    } catch (_) {}
   }
+  return origins;
+}
+
+function requestAltPermission(singleUrl) {
+  const origins = singleUrl
+    ? (() => {
+        try {
+          const u = new URL(singleUrl);
+          if (u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1") return [u.origin + "/*"];
+        } catch (_) {}
+        return [];
+      })()
+    : collectAltOrigins();
+  if (!origins.length) return Promise.resolve(true);
+  return chrome.permissions.request({ origins });
 }
 
 const save = () =>
@@ -43,9 +124,11 @@ const save = () =>
     apiKey: $("apiKey").value.trim(),
     model: $("model").value.trim() || DEFAULT_MODEL,
     fallbacks: $("fallbacks").value.trim(),
+    primaryEngine: $("primaryEngine").value === "alt" ? "alt" : "gemini",
     altBase: $("altBase").value.trim(),
     altKey: $("altKey").value.trim(),
     altModel: $("altModel").value.trim(),
+    altProviders,
     blocked: {},
   });
 
@@ -78,10 +161,11 @@ $("test").addEventListener("click", async () => {
     r = { error: String(e.message) };
   }
   const sec = ((Date.now() - t0) / 1000).toFixed(1);
+  const provTag = r && r.providerLabel ? `[${r.providerLabel}] ` : "";
   $("out").textContent =
     r && r.text
-      ? `OK (${sec} s)\nModel: ${r.model}\nJavob: ${r.text}`
-      : `XATO (${sec} s)\nModel: ${(r && r.model) || "-"}\n${(r && r.error) || "javob yo'q"}`;
+      ? `OK (${sec} s)\nModel: ${provTag}${r.model}\nJavob: ${r.text}`
+      : `XATO (${sec} s)\nModel: ${provTag}${(r && r.model) || "-"}\n${(r && r.error) || "javob yo'q"}`;
 });
 
 $("models").addEventListener("click", async () => {
@@ -121,14 +205,121 @@ $("models").addEventListener("click", async () => {
   }
 });
 
-  const setPreset = (base, model, hint) => {
+  const setPreset = (base, model, hint, quickModels = []) => {
     $("altBase").value = base;
     $("altModel").value = model;
-    flashStatus(hint, 4000);
+    const qc = $("altQuickChips");
+    if (qc) {
+      qc.replaceChildren();
+      quickModels.forEach((m) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mchip";
+        b.textContent = m;
+        b.onclick = () => {
+          $("altModel").value = m;
+          flashStatus(`Model tanlandi: ${m}`);
+        };
+        qc.append(b);
+      });
+    }
+    flashStatus(hint, 4800);
   };
-  $("presetGroq").addEventListener("click", () => setPreset("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "Groq tanlandi — console.groq.com/keys dan bepul kalit kiriting va Saqlash bosing"));
-  $("presetOr").addEventListener("click", () => setPreset("https://openrouter.ai/api/v1", "google/gemma-3-27b-it:free", "OpenRouter tanlandi — openrouter.ai/keys dan kalit kiriting va Saqlash bosing"));
-  $("presetOllama").addEventListener("click", () => setPreset("http://localhost:11434/v1", "qwen2.5:7b", "Lokal Ollama tanlandi — API kalit shart emas, Saqlash bosing"));
+  $("presetNvidia").addEventListener("click", () =>
+    setPreset(
+      "https://integrate.api.nvidia.com/v1",
+      "deepseek-ai/deepseek-v4-flash",
+      "NVIDIA NIM tanlandi (40 RPM, kartasiz!) — build.nvidia.com dan bepul nvapi-... kalit oling",
+      [
+        "deepseek-ai/deepseek-v4-flash",
+        "deepseek-ai/deepseek-v4-pro",
+        "qwen/qwen3.5-397b-a17b",
+        "qwen/qwen4-35b-a3b",
+        "meta/llama-3.3-70b-instruct",
+      ]
+    )
+  );
+  $("presetGroq").addEventListener("click", () =>
+    setPreset(
+      "https://api.groq.com/openai/v1",
+      "openai/gpt-oss-120b",
+      "Groq tanlandi (kartasiz, yashin tez!) — console.groq.com/keys dan bepul gsk_... kalit kiriting",
+      ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+    )
+  );
+  $("presetOr").addEventListener("click", () =>
+    setPreset(
+      "https://openrouter.ai/api/v1",
+      "openrouter/free",
+      "OpenRouter Free tanlandi (kartasiz!) — openrouter.ai/keys dan kalit kiriting va Saqlash bosing",
+      ["openrouter/free"]
+    )
+  );
+  $("presetOllama").addEventListener("click", () =>
+    setPreset(
+      "http://localhost:11434/v1",
+      "qwen3:8b",
+      "Lokal Ollama tanlandi — API kalit shart emas, Saqlash bosing",
+      ["qwen3:8b", "qwen2.5:14b", "gemma3:12b", "deepseek-r1:8b"]
+    )
+  );
+  $("addPoolBtn").addEventListener("click", async () => {
+    const base = $("altBase").value.trim().replace(/\/+$/, "");
+    const key = $("altKey").value.trim();
+    const model = $("altModel").value.trim();
+    const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(base);
+    if (!base || !model || (!key && !isLocal)) {
+      flashStatus("Avval Base URL, API kalit va Model nomini kiriting", 3800);
+      return;
+    }
+    if (altProviders.length >= 5) {
+      flashStatus("Havzada ko'pi bilan 5 ta qo'shimcha provayder saqlanadi", 3500);
+      return;
+    }
+    const perm = requestAltPermission(base);
+    const id = "p" + Date.now().toString(36);
+    altProviders.push({ id, label: hostBadge(base), base, key, model, enabled: true });
+    renderPoolList();
+    await save();
+    const ok = await perm;
+    $("altKey").value = "";
+    flashStatus(ok ? `Havzaga qo'shildi: ${hostBadge(base)} (${model})` : "Qo'shildi, lekin ruxsat rad etildi", 4000);
+    refreshSupervisor();
+  });
+  $("altModelsBtn").addEventListener("click", async () => {
+    const base = $("altBase").value.trim();
+    const key = $("altKey").value.trim();
+    if (!base) {
+      flashStatus("Avval Base URL tanlang yoki kiriting");
+      return;
+    }
+    const permOk = await requestAltPermission(base);
+    if (!permOk) {
+      $("out").textContent = "Ruxsat berilmadi: " + base;
+      return;
+    }
+    $("modelChips").replaceChildren();
+    $("out").textContent = "Provayder modellari yuklanmoqda…";
+    const r = await rpc("ai.listAltModels", { base, key });
+    const data = r && r.ok ? r.data : null;
+    if (data && Array.isArray(data.models) && data.models.length) {
+      $("out").textContent = `${hostBadge(base)} da ${data.models.length} ta model topildi (bosib tanlang):`;
+      const chips = $("modelChips");
+      data.models.forEach((m) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mchip";
+        b.textContent = m;
+        b.onclick = () => {
+          $("altModel").value = m;
+          flashStatus(`Model tanlandi: ${m}`);
+        };
+        chips.append(b);
+      });
+    } else {
+      $("out").textContent = "XATO: " + ((data && data.error) || (r && r.error && r.error.message) || "modellar topilmadi");
+    }
+  });
   $("resetCooldowns").addEventListener("click", async () => {
     const r = await rpc("ai.resetCooldowns");
     flashStatus(r && r.ok ? "Barcha model limit bloklari tozalandi" : "Xato");
@@ -348,7 +539,7 @@ $("importFile").addEventListener("change", async (e) => {
 
 // ---- Versiyani GitHub'dan tekshirish ----
 let latestUpdInfo = null;
-const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.0.0";
+const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.1.0";
 $("updInfo").textContent = `Joriy versiya: v${curVer}`;
 $("doUpd").addEventListener("click", () => {
   if (latestUpdInfo && latestUpdInfo.zipUrl) window.open(latestUpdInfo.zipUrl, "_blank", "noopener");

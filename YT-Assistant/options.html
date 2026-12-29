@@ -54,35 +54,50 @@
   <input id="apiKey" type="password" autocomplete="off" placeholder="AIza...">
   <small>Kalit: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Faqat shu brauzerda saqlanadi va to'g'ridan-to'g'ri Google serveriga yuboriladi.</small>
 
-  <label for="model">Asosiy model</label>
-  <input id="model" type="text" placeholder="gemini-3.8-flash">
+  <label for="model">Asosiy Gemini modeli</label>
+  <input id="model" type="text" placeholder="gemini-4-hydrogen">
+  <small>Tavsiya (bepul): <code>gemini-4-hydrogen</code> (1M kontekst, kuchli mantiq) yoki <code>gemini-3.8-flash</code>.</small>
 
-  <label for="fallbacks">Zaxira modellar (vergul bilan)</label>
-  <input id="fallbacks" type="text" placeholder="gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite">
-  <small>Asosiy model limiti tugasa, plagin har bir zaxira model va hisobingizdagi boshqa mavjud modellarga avtomatik o'tadi (har bir modelning bepul kvotasi alohida).</small>
+  <label for="fallbacks">Zaxira Gemini modellar (vergul bilan)</label>
+  <input id="fallbacks" type="text" placeholder="gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite">
+  <small>Asosiy model limiti tugasa, plagin har bir zaxira modelga va quyidagi bepul tashqi provayderlarga avtomatik o'tadi.</small>
 
-  <h2>Qo'shimcha / muqobil AI provayder (bepul zaxira — tavsiya etiladi)</h2>
-  <p class="lead">Gemini kunlik limiti tugaganda plagin avtomatik shu provayderga o'tadi. 1-bosishda tayyor andozani tanlang:</p>
+  <label for="primaryEngine">Asosiy AI ustuvorligi</label>
+  <select id="primaryEngine">
+    <option value="gemini">Avval Gemini 4 → limit tugasa Bepul tashqi havza (Tavsiya)</option>
+    <option value="alt">Avval Bepul tashqi havza (NVIDIA / Groq / OpenRouter) → keyin Gemini</option>
+  </select>
+
+  <h2>100% Bepul Tashqi AI Havzasi (Kartasiz — tavsiya etiladi!)</h2>
+  <p class="lead">Gemini limiti tugaganda yoki asosiy dvigatel sifatida ishlaydi. Bir nechta bepul provayder ulab qo'ysangiz, chatbot deyarli hech qachon to'xtamaydi:</p>
   <div class="row" style="margin-top:8px">
-    <button type="button" id="presetGroq" class="ghost sm">Groq (bepul, tez)</button>
-    <button type="button" id="presetOr" class="ghost sm">OpenRouter (bepul)</button>
-    <button type="button" id="presetOllama" class="ghost sm">Ollama (lokal, limitsiz)</button>
+    <button type="button" id="presetNvidia" class="ghost sm">NVIDIA NIM (bepul · DeepSeek V4)</button>
+    <button type="button" id="presetGroq" class="ghost sm">Groq (bepul · GPT-OSS 120B)</button>
+    <button type="button" id="presetOr" class="ghost sm">OpenRouter (bepul avto)</button>
+    <button type="button" id="presetOllama" class="ghost sm">Ollama (lokal · limitsiz)</button>
   </div>
+  <div id="altQuickChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
 
   <label for="altBase">Base URL</label>
-  <input id="altBase" type="text" placeholder="https://api.groq.com/openai/v1">
+  <input id="altBase" type="text" placeholder="https://integrate.api.nvidia.com/v1">
 
   <label for="altKey">API kalit (lokal Ollama/LM Studio uchun bo'sh qoldirish mumkin)</label>
-  <input id="altKey" type="password" autocomplete="off" placeholder="...">
+  <input id="altKey" type="password" autocomplete="off" placeholder="nvapi-... / gsk_... / sk-or-v1-...">
 
   <label for="altModel">Model nomi</label>
-  <input id="altModel" type="text" placeholder="masalan: llama-3.3-70b-versatile">
-  <small>Saqlaganingizda brauzer shu manzilga ruxsat so'raydi.</small>
+  <input id="altModel" type="text" placeholder="masalan: deepseek-ai/deepseek-v4-flash">
+  <small>Saqlaganingizda brauzer shu manzilga ruxsat so'raydi. Bir nechta provayder ulash uchun <strong>+ Havzaga qo'shish</strong> tugmasidan foydalaning.</small>
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="addPoolBtn" class="ghost sm">+ Havzaga qo'shish</button>
+    <button type="button" id="altModelsBtn" class="ghost sm">Provayder modellari</button>
+  </div>
+  <div id="poolList" class="rule-list"></div>
 
   <div class="row">
     <button id="save">Saqlash</button>
     <button id="test" class="ghost">Tekshirish</button>
-    <button id="models" class="ghost">Mavjud modellar</button>
+    <button id="models" class="ghost">Gemini modellari</button>
     <button id="resetCooldowns" class="ghost">Limit blokini tozalash</button>
     <span id="status"></span>
   </div>

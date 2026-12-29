@@ -14,6 +14,7 @@
   const SECRET_KEYS = new Set([
     "apiKey",
     "altKey",
+    "altProviders",
     "blocked",
     "_cacheIdx",
     "cachedModels",
@@ -294,6 +295,24 @@
           // Only upgrade untouched legacy default fallbacks; preserve user custom fallbacks
           const fb = typeof all.fallbacks === "string" ? all.fallbacks.trim() : null;
           if (fb === null || fb === "" || fb === CONSTANTS.LEGACY_SINGLE_FALLBACK) {
+            patch.fallbacks = CONSTANTS.DEFAULT_FALLBACKS;
+          }
+          await set(patch, "local");
+        },
+      },
+      {
+        to: 3,
+        name: "upgrade-v3-gemini4-hydrogen-and-free-pool",
+        async up() {
+          const all = await get(["model", "fallbacks", "blocked"], "local");
+          const patch = { _bgSchemaVersion: 3, blocked: {} };
+          const curModel = typeof all.model === "string" ? all.model.trim() : "";
+          // Upgrade untouched legacy default model to Gemini 4 Hydrogen (free tier + 1M context)
+          if (!curModel || curModel === CONSTANTS.LEGACY_DEFAULT_MODEL) {
+            patch.model = CONSTANTS.DEFAULT_MODEL;
+          }
+          const fb = typeof all.fallbacks === "string" ? all.fallbacks.trim() : "";
+          if (!fb || fb === CONSTANTS.LEGACY_SINGLE_FALLBACK || fb === CONSTANTS.LEGACY_V2_FALLBACKS) {
             patch.fallbacks = CONSTANTS.DEFAULT_FALLBACKS;
           }
           await set(patch, "local");
