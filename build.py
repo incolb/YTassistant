@@ -32,15 +32,12 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- Tezkor AI va 160s kutishni bartaraf etish:\n"
-    "  * Fikrlash (thinking) sokinligi nazorati (32s) + umumiy vaqt chegarasi + tezkor fallback va jonli holat matni ('fikrlamoqda…', 'ga o'tildi…')\n"
-    "- Keng oyna va moslashuvchan tartib (Responsive Layout):\n"
-    "  * Chap tomondagi matn ro'yxati FAQAT 'Tahlil' bo'limida chiqadi — Xulosa, Savol va Matn to'liq kenglikda ishlaydi (bo'sh chap ustun yo'qoldi)\n"
-    "  * Yon va yuqori/pastki chetlardan erkin tortib o'lcham berish + 1800px gacha slayderlar va 4 ta tezkor o'lcham andozasi (Ixcham / O'rta / Keng / Katta)\n"
-    "- Alohida 'Subtitrlar' bo'limi + Hotkey (Alt+C) + Videoda Yarimshaffof Til Kapsulasi:\n"
-    "  * Sozlamalarda alohida 'Subtitrlar' bo'limi: 5 ta dizayn uslubi (Shisha / Qorong'i / Fonsiz / Kino / Yorug'), shrift hajmi/turi/rangi, fon shaffofligi, balandlik, eni va maksimal qatorlar (2/3/4/Hammasi)\n"
-    "  * Hotkey (sukut: Alt+C) bilan subtitrni bir zumda yoqish/o'chirish\n"
-    "  * Subtitr yoqilganda video ustida yarimshaffof til kapsulasi chiqadi: 1 bosishda Asl / UZ / RU / EN, 2-til, A−/A+ va sozlamalar"
+    "- To'liq Loop Studio (Full Video Loop + Qism A–B + Konsert Treki / Boblar Loop):\n"
+    "  * To'liq video Loop (∞): istalgan videoni cheksiz yoki belgilangan sondagi (2×/3×/5×/10×) takrorlash — YouTube autoplay/playlist bo'lsa ham ishonchli qaytadi\n"
+    "  * Qism (A–B) aniq Loop: A va B nuqtalarini 'Hozir' tugmasi, mm:ss vaqt kiritish, −1s/+1s nozik sozlash yoki Alt+L hotkey bilan belgilash\n"
+    "  * Konsert treklari / Boblar 1-bosishda Loop: konsert treklisti va YouTube boblarini avtomatik o'qib, istalgan qo'shiq/bobni 1 bosishda loopga qo'yish ('Joriy trek/bob' + ro'yxat + Mini-Timeline Shift+Click)\n"
+    "  * Saqlangan looplar: har bir video/konsert uchun sevimli qismlarni nomlab saqlab qo'yish\n"
+    "  * Videodagi yarimshaffof Loop Studio oynasi (YouTube pleyer barida ↻ tugmasi, HUD, panel sarlavhasi va Alt+R), YouTube taymlaynida vizual A–B diapazon va Universal Video Speed'da ham To'liq Loop (∞)"
 )
 
 # 1. Remove old versioned zip files if present

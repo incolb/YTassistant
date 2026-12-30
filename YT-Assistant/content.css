@@ -869,17 +869,126 @@
 .yta-cb-prog { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent, #60cdff); padding: 0 4px; }
 .yta-cb-prog:empty { display: none; }
 
-/* ---- HUD ichidagi A-B takrorlash (Loop) qatori ---- */
+/* ---- HUD ichidagi Loop qatori + Pill rejimida ixcham indikator ---- */
 .yta-hud-loop {
-  display: none; align-items: center; gap: 6px; margin-top: 7px; padding: 4px 8px;
+  display: none; align-items: center; gap: 5px; margin-top: 7px; padding: 4px 8px;
   border-radius: 10px; background: color-mix(in srgb, var(--accent, #8b7cff) 26%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, #8b7cff) 55%, transparent);
   font: 600 11.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--hfg);
 }
 .yta-hud-loop.show { display: flex; }
-.yta-hud-looptxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yta-hud-looptxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .yta-hib.lpx { width: 20px; height: 20px; border-radius: 6px; }
 #yta-hud[data-mode="pill"] .yta-hud-loop { display: none; }
+.yta-hud-lpbadge {
+  display: none; align-items: center; gap: 3px; margin-left: 5px; padding: 2px 6px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent); color: var(--hfg);
+  font: 700 10.5px/1 ui-monospace, Menlo, Consolas, monospace; cursor: pointer;
+}
+#yta-hud[data-mode="pill"] .yta-hud-head > .yta-hud-lpbadge.show { display: inline-flex; }
+
+/* ---- YouTube pleyer boshqaruv qatoridagi Loop tugmasi + Taymlaynda vizual Loop diapazoni ---- */
+.yta-ytp-loop {
+  position: relative; display: inline-flex !important; align-items: center; justify-content: center;
+  width: 40px; height: 100%; padding: 0; border: 0; background: none; color: #fff; opacity: .88; cursor: pointer;
+  vertical-align: top; transition: opacity .15s ease, color .15s ease;
+}
+.yta-ytp-loop:hover { opacity: 1; }
+.yta-ytp-loop.on { color: var(--accent, #60cdff); opacity: 1; }
+.yta-ytp-loop .yta-ytp-ltag {
+  position: absolute; right: 4px; bottom: 8px; padding: 1px 3px; border-radius: 4px;
+  background: var(--accent, #60cdff); color: var(--accent-fg, #071926);
+  font: 800 8.5px/1 ui-monospace, Consolas, monospace; pointer-events: none; display: none;
+}
+.yta-ytp-loop.on .yta-ytp-ltag { display: block; }
+
+.yta-ytloop-band {
+  position: absolute; top: -1px; bottom: -1px; z-index: 44; pointer-events: none;
+  background: color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);
+  border-left: 2px solid var(--accent, #60cdff); border-right: 2px solid var(--accent, #60cdff);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #60cdff) 55%, transparent);
+}
+.yta-ytloop-band.full { border-left: 0; border-right: 0; background: color-mix(in srgb, var(--accent, #60cdff) 24%, transparent); }
+.yta-ytloop-pin {
+  position: absolute; top: -16px; transform: translateX(-50%); padding: 1px 4px; border-radius: 4px;
+  background: var(--accent, #60cdff); color: var(--accent-fg, #071926);
+  font: 800 9px/1.1 ui-monospace, Consolas, monospace; white-space: nowrap;
+}
+.yta-ytloop-pin.a { left: 0; }
+.yta-ytloop-pin.b { left: 100%; }
+.yta-mtlloop {
+  position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; border-radius: 2px;
+  background: color-mix(in srgb, var(--accent, #60cdff) 36%, transparent);
+  border-left: 2px solid var(--accent, #60cdff); border-right: 2px solid var(--accent, #60cdff);
+}
+
+/* ---- Videodagi yarimshaffof Loop Studio oynasi (#yta-looppop) ---- */
+#yta-looppop {
+  position: absolute; right: 16px; bottom: 64px; z-index: 2147482999; width: 332px; max-width: calc(100% - 24px);
+  max-height: min(76%, 470px); display: none; flex-direction: column; overflow: hidden;
+  border-radius: 14px; background: rgba(16, 18, 26, .88); color: #f2f4fa;
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 18px 48px rgba(0, 0, 0, .58);
+  font: 12.5px/1.4 var(--ff, Roboto, "Segoe UI", system-ui, sans-serif); user-select: none;
+}
+#yta-looppop * { box-sizing: border-box; }
+#yta-looppop[data-where="page"] { position: fixed; right: 20px; bottom: 72px; }
+#yta-looppop.show { display: flex; }
+.yta-lp-head {
+  display: flex; align-items: center; gap: 7px; padding: 10px 12px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+.yta-lp-title { font-weight: 700; font-size: 13px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.yta-lp-st {
+  font: 600 10.5px/1 ui-monospace, Consolas, monospace; padding: 3px 7px; border-radius: 999px;
+  background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .75); max-width: 150px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.yta-lp-st.on { background: color-mix(in srgb, var(--accent, #60cdff) 28%, transparent); color: var(--accent, #60cdff); }
+.yta-lp-body { padding: 10px 12px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
+.yta-lp-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 9px; background: rgba(255, 255, 255, .07); }
+.yta-lp-modes button {
+  height: 28px; border: 0; border-radius: 7px; background: none; color: rgba(255, 255, 255, .72);
+  font: 600 11.5px/1 inherit; cursor: pointer; transition: background .15s ease, color .15s ease;
+}
+.yta-lp-modes button:hover { color: #fff; }
+.yta-lp-modes button.on { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); }
+.yta-lp-box {
+  display: flex; flex-direction: column; gap: 7px; padding: 9px; border-radius: 10px;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .09);
+}
+.yta-lp-row { display: flex; align-items: center; gap: 5px; }
+.yta-lp-lbl { width: 18px; font: 800 11.5px/1 ui-monospace, Consolas, monospace; color: var(--accent, #60cdff); text-align: center; flex: none; }
+.yta-lp-in {
+  flex: 1; min-width: 0; height: 28px; padding: 0 8px; border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .32); color: #fff;
+  font: 600 12px/1 ui-monospace, Consolas, monospace; outline: none;
+}
+.yta-lp-in:focus { border-color: var(--accent, #60cdff); }
+.yta-lp-btn {
+  height: 28px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 7px;
+  background: rgba(255, 255, 255, .08); color: #eef2ff; font: 600 11px/1 inherit; cursor: pointer; white-space: nowrap;
+}
+.yta-lp-btn:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .28); }
+.yta-lp-btn.pri { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); border-color: transparent; }
+.yta-lp-btn.on { background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent); border-color: var(--accent, #60cdff); color: #fff; }
+.yta-lp-btn.sm { height: 24px; padding: 0 6px; font-size: 10.5px; }
+.yta-lp-btn.danger { background: rgba(239, 68, 68, .18); border-color: transparent; color: #fca5a5; }
+.yta-lp-acts { display: flex; flex-wrap: wrap; gap: 5px; }
+.yta-lp-acts .yta-lp-btn { flex: 1; }
+.yta-lp-lim { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11px; color: rgba(255, 255, 255, .7); }
+.yta-lp-lim .yta-lp-cnt { margin-left: auto; font: 600 10.5px/1 ui-monospace, Consolas, monospace; color: var(--accent, #60cdff); }
+.yta-lp-sec { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: rgba(255, 255, 255, .56); margin-top: 2px; }
+.yta-lp-list { display: flex; flex-direction: column; gap: 4px; max-height: 148px; overflow-y: auto; scrollbar-width: thin; }
+.yta-lp-item {
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); cursor: pointer;
+}
+.yta-lp-item:hover { background: rgba(255, 255, 255, .11); border-color: rgba(255, 255, 255, .2); }
+.yta-lp-item.on { background: color-mix(in srgb, var(--accent, #60cdff) 20%, transparent); border-color: var(--accent, #60cdff); }
+.yta-lp-itxt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }
+.yta-lp-itm { font: 600 10.5px/1 ui-monospace, Consolas, monospace; color: rgba(255, 255, 255, .64); flex: none; }
+.yta-lp-empty { font-size: 11.5px; color: rgba(255, 255, 255, .5); padding: 4px 2px; }
 
 /* ===================== v2.1: Jadval, kod nusxalash, tahrirlash, trek tanlash ===================== */
 .yta-codewrap { margin: 8px 0; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }

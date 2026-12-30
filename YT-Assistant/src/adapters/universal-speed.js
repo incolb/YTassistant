@@ -73,6 +73,7 @@
   let preset = 2;
   let baseRate = 1;
   let desiredRate = null;
+  let loopFull = false;
   let loopA = null;
   let loopB = null;
   let pos = { right: 18, top: 18 };
@@ -144,8 +145,12 @@
     const r = v ? v.playbackRate : 1;
     rateBtn.textContent = fmtRate(r);
     btnPreset.classList.toggle("on", Math.abs(r - preset) < 0.01);
+    btnFullLoop.classList.toggle("on", loopFull);
     btnLoop.classList.toggle("on", loopA !== null);
-    if (loopA !== null) {
+    if (loopFull) {
+      loopBadge.textContent = "∞";
+      loopBadge.classList.add("show");
+    } else if (loopA !== null) {
       loopBadge.textContent = loopB !== null ? `${fmtTime(loopA)}–${fmtTime(loopB)}` : `A:${fmtTime(loopA)}`;
       loopBadge.classList.add("show");
     } else {
@@ -175,9 +180,20 @@
     try { v.currentTime = clamp(cur + sec, 0, maxT); } catch (_) {}
   }
 
+  function toggleFullLoop() {
+    const v = findBestVideo();
+    if (!v) return;
+    loopFull = !loopFull;
+    if (loopFull) { loopA = loopB = null; }
+    try { v.loop = loopFull; } catch (_) {}
+    syncUi();
+  }
+
   function toggleLoop() {
     const v = findBestVideo();
     if (!v) return;
+    loopFull = false;
+    try { v.loop = false; } catch (_) {}
     if (loopA === null) loopA = v.currentTime;
     else if (loopB === null) {
       let a = loopA, b = v.currentTime;
@@ -205,6 +221,7 @@
     },
     back: () => skipBy(-5),
     fwd: () => skipBy(5),
+    fullLoop: () => toggleFullLoop(),
     loop: () => toggleLoop(),
   };
 
@@ -214,10 +231,11 @@
   const btnPreset = mkBtn("2×", "Tez rejim (\\)", actions.preset);
   const btnBack = mkBtn("−5s", "Orqaga (;)", actions.back);
   const btnFwd = mkBtn("+5s", "Oldinga (')", actions.fwd);
-  const btnLoop = mkBtn("A–B", "Takrorlash", actions.loop);
+  const btnFullLoop = mkBtn("∞", "To'liq video takrorlash", actions.fullLoop);
+  const btnLoop = mkBtn("A–B", "Qism takrorlash (A–B)", actions.loop);
   const btnClose = mkBtn("×", "Yopish", () => { visible = false; syncUi(); });
 
-  box.append(drag, btnDown, rateBtn, btnUp, btnPreset, btnBack, btnFwd, btnLoop, loopBadge, btnClose);
+  box.append(drag, btnDown, rateBtn, btnUp, btnPreset, btnBack, btnFwd, btnFullLoop, btnLoop, loopBadge, btnClose);
   shadow.append(style, box);
   (document.fullscreenElement || document.documentElement).append(host);
 
@@ -262,11 +280,18 @@
     actions[act]();
   }, true);
 
-  // Maintain A-B loop & sync rate
+  // Maintain Full Loop & A-B loop & sync rate
   document.addEventListener("timeupdate", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || v !== findBestVideo()) return;
     if (loopA !== null && loopB !== null && v.currentTime >= loopB) v.currentTime = loopA;
+    else if (loopFull && isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.3) v.currentTime = 0;
+  }, true);
+  document.addEventListener("ended", (e) => {
+    const v = e.target;
+    if (!(v instanceof HTMLVideoElement) || v !== findBestVideo()) return;
+    if (loopFull) { try { v.currentTime = 0; v.play().catch(() => {}); } catch (_) {} }
+    else if (loopA !== null && loopB !== null) { try { v.currentTime = loopA; v.play().catch(() => {}); } catch (_) {} }
   }, true);
   document.addEventListener("playing", (e) => {
     const v = e.target;

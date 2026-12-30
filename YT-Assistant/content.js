@@ -211,7 +211,17 @@
       stThinking: "fikrlamoqda…", stFallback: "ga o'tildi…", stFastRetry: "tezkor rejim…",
       selExplain: "Tushuntir", selPrompt: "Shu parchani tushuntir",
       chSpeed: "Kanal tezligini eslab qolish", chSpeedHint: "Har bir kanal uchun oxirgi tanlangan tezlikni avtomatik eslab qoladi.",
-      spLoop: "A–B takrorlash (Loop)", loopSetA: "A nuqta belgilandi", loopSetB: "A–B takrorlash yoqildi", loopOff: "Takrorlash o'chirildi", loopTip: "A–B takrorlash (1: A nuqta, 2: B nuqta, 3: o'chirish)",
+      spLoop: "Qism takrorlash (A–B)", spLoopFull: "To'liq video takrorlash (∞)", spLoopMenu: "Loop Studio oynasi",
+      loopStudio: "Loop Studio", loopModeOff: "O'chiq", loopModeFull: "To'liq (∞)", loopModeAb: "Qism (A–B)",
+      loopSetA: "A nuqta belgilandi", loopSetB: "A–B takrorlash yoqildi", loopOff: "Takrorlash o'chirildi",
+      loopFullOn: "To'liq video takrorlash yoqildi (∞)", loopFullOff: "To'liq takrorlash o'chirildi",
+      loopTip: "Loop Studio (To'liq video / A–B qism / Konsert treki)",
+      loopNow: "Hozir", loopApply: "A–B Yoqish", loopCurChap: "Joriy trek/bob", loopSave: "+ Saqlash",
+      loopSavedOk: "Loop qismi saqlandi", loopLimitLbl: "Takror:", loopCountLbl: "Bajarildi",
+      loopChaptersTitle: "Konsert treklari / Boblar (1-bosishda loop)", loopSavedTitle: "Saqlangan qismlar",
+      loopNoChapters: "Bu videoda boblar/treklist topilmadi — A va B ni qo'lda belgilang.",
+      loopNoSaved: "Hali saqlangan loop yo'q.", loopDoneToast: "Belgilangan takrorlar tugadi",
+      loopBadRange: "B vaqti A dan katta bo'lishi kerak",
       spLook: "Tablo ko'rinishi", hmFull: "To'liq", hmMini: "Ixcham", hmPill: "Faqat tezlik",
       hsGlass: "Shisha", hsLight: "Yorug'", hsSolid: "Rangli", hsText: "Matn", hsNeon: "Neon",
       spSize: "Tablo o'lchami", spFs: "Raqam shrifti o'lchami", spFont: "Tablo shrifti", spFontDef: "Standart", spXs: "Ko'paytirish belgisi", spDec: "Kasr ajratgich",
@@ -356,7 +366,17 @@
       stThinking: "думает…", stFallback: "переход…", stFastRetry: "быстрый режим…",
       selExplain: "Объяснить", selPrompt: "Объясни этот фрагмент",
       chSpeed: "Запоминать скорость для канала", chSpeedHint: "Автоматически запоминает выбранную скорость для каждого YouTube-канала.",
-      spLoop: "Повтор A–B (Loop)", loopSetA: "Точка A задана", loopSetB: "Повтор A–B включён", loopOff: "Повтор выключен", loopTip: "Повтор A–B (1: точка A, 2: точка B, 3: сброс)",
+      spLoop: "Повтор фрагмента (A–B)", spLoopFull: "Повтор всего видео (∞)", spLoopMenu: "Окно Loop Studio",
+      loopStudio: "Loop Studio", loopModeOff: "Выкл", loopModeFull: "Всё видео (∞)", loopModeAb: "Фрагмент (A–B)",
+      loopSetA: "Точка A задана", loopSetB: "Повтор A–B включён", loopOff: "Повтор выключен",
+      loopFullOn: "Полный повтор видео включён (∞)", loopFullOff: "Полный повтор выключен",
+      loopTip: "Loop Studio (Всё видео / Фрагмент A–B / Трек концерта)",
+      loopNow: "Сейчас", loopApply: "Вкл A–B", loopCurChap: "Текущий трек", loopSave: "+ Сохранить",
+      loopSavedOk: "Фрагмент сохранён", loopLimitLbl: "Повторы:", loopCountLbl: "Кругов",
+      loopChaptersTitle: "Треки концерта / Главы (повтор в 1 клик)", loopSavedTitle: "Сохранённые фрагменты",
+      loopNoChapters: "Главы не найдены — задайте точки A и B вручную.",
+      loopNoSaved: "Сохранённых повторов пока нет.", loopDoneToast: "Заданные повторы завершены",
+      loopBadRange: "Время B должно быть больше A",
       spLook: "Вид панели", hmFull: "Полная", hmMini: "Компактная", hmPill: "Только скорость",
       hsGlass: "Стекло", hsLight: "Светлая", hsSolid: "Цветная", hsText: "Текст", hsNeon: "Неон",
       spSize: "Размер панели", spFs: "Размер шрифта цифр", spFont: "Шрифт панели", spFontDef: "Стандартный", spXs: "Знак умножения", spDec: "Десятичный разделитель",
@@ -501,7 +521,17 @@
       stThinking: "thinking…", stFallback: "switched…", stFastRetry: "fast retry…",
       selExplain: "Explain", selPrompt: "Explain this excerpt",
       chSpeed: "Remember speed per channel", chSpeedHint: "Automatically remembers your preferred playback speed for each YouTube channel.",
-      spLoop: "A–B Loop", loopSetA: "Point A set", loopSetB: "A–B loop active", loopOff: "Loop cleared", loopTip: "A–B Loop (1st click: A, 2nd: B, 3rd: clear)",
+      spLoop: "Segment A–B Loop", spLoopFull: "Full video Loop (∞)", spLoopMenu: "Loop Studio popup",
+      loopStudio: "Loop Studio", loopModeOff: "Off", loopModeFull: "Full (∞)", loopModeAb: "Segment (A–B)",
+      loopSetA: "Point A set", loopSetB: "A–B loop active", loopOff: "Loop cleared",
+      loopFullOn: "Full video loop ON (∞)", loopFullOff: "Full video loop OFF",
+      loopTip: "Loop Studio (Full video / A–B segment / Concert track)",
+      loopNow: "Now", loopApply: "Start A–B", loopCurChap: "Current track", loopSave: "+ Save",
+      loopSavedOk: "Loop segment saved", loopLimitLbl: "Repeats:", loopCountLbl: "Count",
+      loopChaptersTitle: "Concert tracks / Chapters (1-click loop)", loopSavedTitle: "Saved loops",
+      loopNoChapters: "No chapters detected — set A and B points manually.",
+      loopNoSaved: "No saved loops yet.", loopDoneToast: "Repeat limit reached",
+      loopBadRange: "End time B must be greater than A",
       spLook: "Panel look", hmFull: "Full", hmMini: "Compact", hmPill: "Speed only",
       hsGlass: "Glass", hsLight: "Light", hsSolid: "Solid", hsText: "Text", hsNeon: "Neon",
       spSize: "Panel size", spFs: "Digit font size", spFont: "Panel font", spFontDef: "Default", spXs: "Multiplication sign", spDec: "Decimal separator",
@@ -777,7 +807,11 @@
   let capBar = null; // video ustidagi yarimshaffof subtitr til kapsulasi
   let chSpeedOn = true; // kanal tezligini eslab qolish
   let chSpeeds = {}; // { channelKey: rate }
+  let loopMode = "off"; // off | full | ab
   let loopA = null, loopB = null; // A-B takrorlash nuqtalari (soniya)
+  let loopLabel = "", loopLimit = 0, loopCount = 0, loopPopOpen = false, loopEndedGuardAt = 0;
+  let savedLoops = {}; // { [vid]: [{ id, label, a, b, createdAt }] }
+  let loopPop = null, ytpLoopBtn = null;
   let fontFamily = "sans";
   let iconSize = 32; // tugma kengligi, px
   let fontFail = false;
@@ -3327,12 +3361,15 @@
   const bmHeadBtn = el("button", "yta-ib");
   bmHeadBtn.append(icon("bookmark", 17));
   bmHeadBtn.onclick = () => addBookmark();
+  const loopHeadBtn = el("button", "yta-ib");
+  loopHeadBtn.append(icon("repeat", 16));
+  loopHeadBtn.onclick = () => setLoopPop(!loopPopOpen);
   const libHeadBtn = el("button", "yta-ib");
   libHeadBtn.append(icon("book", 17));
   libHeadBtn.onclick = () => setLibrary(!showLibrary);
   const xBtn = el("button", "yta-ib yta-x");
   xBtn.append(icon("x", 20));
-  headAct.append(styleHeadBtn, cmdHeadBtn, bmHeadBtn, libHeadBtn, xBtn);
+  headAct.append(styleHeadBtn, cmdHeadBtn, loopHeadBtn, bmHeadBtn, libHeadBtn, xBtn);
   head.append(title, headAct);
 
   // Uslubga xos arxitekturaviy xrom tasmasi (HUD cockpit / Industrial dual-LED / CAD path / Grafana sparkline / Blueprint title block)
@@ -4270,7 +4307,7 @@
     const hex = usePresetAccent ? (preset.colors?.accent || "#005FB8") : accentHex(accent);
     const onAcc = usePresetAccent ? (preset.colors?.onAccent || contrastFg(hex)) : contrastFg(hex);
     const ico = iconHex(iconColor);
-    [btn, panel, hud, toast, capOverlay, capBar].filter(Boolean).forEach((n) => {
+    [btn, panel, hud, toast, capOverlay, capBar, loopPop].filter(Boolean).forEach((n) => {
       n.dataset.theme = th;
       if (n !== hud) n.dataset.mode = th;
       n.dataset.style = stId;
@@ -5136,7 +5173,9 @@
       krow("spNormal", "normal"),
       krow("spFwd", "fwd", numField(() => skipFwd, (v) => { skipFwd = v; save({ skipFwd }); }, { min: 0.1, max: 600, step: 0.1, unit: "s" })),
       krow("spBack", "back", numField(() => skipBack, (v) => { skipBack = v; save({ skipBack }); }, { min: 0.1, max: 600, step: 0.1, unit: "s" })),
-      krow("spLoop", "loop")
+      krow("spLoop", "loop"),
+      krow("spLoopFull", "loopFull"),
+      krow("spLoopMenu", "loopMenu")
     );
     sec(
       t("spPanel"),
@@ -5707,10 +5746,24 @@
     mtlTime.textContent = `${fmt(cur)} / ${fmt(dur)}`;
     const chItems = videoMeta ? (videoMeta.chapterItems || (videoMeta.chapterItems = parseChapterItems(videoMeta.chapters))) : [];
     const bms = bookmarks[vid] || [];
-    const sig = `${vid}|${Math.round(dur)}|${sbOn ? sbSegments.length : 0}|${chItems.length}|${bms.length}`;
+    const lpSig = `${loopMode}:${loopA != null ? Math.round(loopA) : ""}:${loopB != null ? Math.round(loopB) : ""}`;
+    const sig = `${vid}|${Math.round(dur)}|${sbOn ? sbSegments.length : 0}|${chItems.length}|${bms.length}|${lpSig}`;
     if (sig === mtlMarkerSig) return;
     mtlMarkerSig = sig;
-    mtlTrack.querySelectorAll(".yta-mtlsb, .yta-mtlchap, .yta-mtlbm").forEach((n) => n.remove());
+    mtlTrack.querySelectorAll(".yta-mtlsb, .yta-mtlchap, .yta-mtlbm, .yta-mtlloop").forEach((n) => n.remove());
+    if (loopMode === "full") {
+      const lb = el("div", "yta-mtlloop");
+      lb.style.left = "0%";
+      lb.style.width = "100%";
+      mtlTrack.append(lb);
+    } else if (loopMode === "ab" && loopA !== null && loopB !== null && loopB > loopA) {
+      const lb = el("div", "yta-mtlloop");
+      const l = clamp((loopA / dur) * 100, 0, 100);
+      const w = clamp(((loopB - loopA) / dur) * 100, 0.8, 100 - l);
+      lb.style.left = l.toFixed(2) + "%";
+      lb.style.width = w.toFixed(2) + "%";
+      mtlTrack.append(lb);
+    }
     if (sbOn && sbSegments.length) {
       sbSegments.forEach((seg) => {
         const m = el("div", "yta-mtlsb");
@@ -5720,11 +5773,17 @@
         mtlTrack.append(m);
       });
     }
-    chItems.forEach((ch) => {
+    chItems.forEach((ch, idx) => {
       if (ch.t > 0 && ch.t < dur) {
         const c = el("div", "yta-mtlchap");
         c.style.left = ((ch.t / dur) * 100).toFixed(2) + "%";
-        c.title = `${fmt(ch.t)} ${ch.title || ""}`;
+        c.title = `${fmt(ch.t)} ${ch.title || ""} (Shift+Click: Loop)`;
+        c.onclick = (e) => {
+          if (!e.shiftKey) return;
+          e.stopPropagation();
+          const endT = chItems[idx + 1] ? chItems[idx + 1].t : dur;
+          setSegmentLoop(ch.t, endT, ch.title || "");
+        };
         mtlTrack.append(c);
       }
     });
@@ -5760,6 +5819,9 @@
       { cat: "AI", label: t("genAnDeep"), run: () => { tab = "analyze"; tabIdx = 1; anMode = "deep"; render(); runAnalyze(); } },
       { cat: "AI", label: t("genAnScore"), run: () => { tab = "analyze"; tabIdx = 1; anMode = "score"; render(); runAnalyze(); } },
       { cat: "Tool", label: t("cropFrame"), run: () => { tab = "qa"; tabIdx = 2; render(); startRegionCrop(); } },
+      { cat: "Loop", label: "🔁 " + t("loopStudio"), run: () => setLoopPop(true) },
+      { cat: "Loop", label: "∞ " + t("spLoopFull"), run: () => toggleFullLoop() },
+      { cat: "Loop", label: "🎵 " + t("loopCurChap"), run: () => loopCurrentChapter() },
       { cat: "Tool", label: t("bmAdd"), run: () => addBookmark() },
       { cat: "Tool", label: t("libTitle"), run: () => setLibrary(true) },
       { cat: "Tool", label: t("capKaraoke"), run: () => { capMode = capMode === "karaoke" ? "off" : "karaoke"; save({ capMode }); ensureOverlayTranslation(); updateCapOverlay(); render(); } },
@@ -5818,6 +5880,8 @@
     grip.title = t("resizeT");
     styleHeadBtn.title = t("styleStudio");
     cmdHeadBtn.title = `${t("cmdTitle")} (Alt+K)`;
+    loopHeadBtn.title = t("loopTip");
+    loopHeadBtn.classList.toggle("on", loopMode !== "off");
     bmHeadBtn.title = t("bmAdd");
     libHeadBtn.title = t("libTitle");
     updateChromeBar();
@@ -6711,7 +6775,9 @@
     normal: { c: "Equal", k: "=", m: 0 },
     fwd: { c: "Quote", k: "'", m: 0 },
     back: { c: "Semicolon", k: ";", m: 0 },
-    loop: null,
+    loop: { c: "KeyL", k: "L", m: 2 },
+    loopFull: { c: "KeyL", k: "L", m: 6 },
+    loopMenu: { c: "KeyR", k: "R", m: 2 },
     sub: { c: "KeyC", k: "C", m: 2 },
   };
   let spdStep = 0.1, spdPreset = 2, skipFwd = 2, skipBack = 2;
@@ -6877,30 +6943,521 @@
     try { v.currentTime = clamp(cur + sec, 0, maxT); } catch (_) { return; }
     showToast((sec > 0 ? "+" : "−") + fmtRate(Math.abs(sec)) + " s", sec > 0 ? "fwd" : "back");
   }
-  // A-B takrorlash (Loop): 1-bosish A, 2-bosish B va yoqish, 3-bosish o'chirish
-  function clearLoop(quiet) {
-    loopA = null; loopB = null;
-    if (!quiet) showToast(t("loopOff"), "back");
-    updateHud();
+  // ---------- To'liq Loop + Qism (A–B) + Konsert Treki / Boblar + Saqlangan Loop Studio ----------
+  function parseTimeStr(raw) {
+    const s = String(raw || "").trim().replace(",", ".");
+    if (!s) return null;
+    if (/^\d+(?:\.\d+)?$/.test(s)) return Math.max(0, parseFloat(s));
+    const parts = s.split(":").map((x) => parseFloat(x.trim()));
+    if (parts.length < 2 || parts.length > 3 || parts.some((n) => !isFinite(n) || n < 0)) return null;
+    return parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
   }
+  function getVideoDuration() {
+    const v = getVideoEl();
+    return (v && v.duration && isFinite(v.duration) && v.duration > 0 ? v.duration : 0) || (videoMeta && videoMeta.length) || 0;
+  }
+  // Video boblarini (konsert treklisti, YouTube chapters, tavsifdagi taymkodlar) tez yig'adi
+  function getVideoChapters() {
+    const dur = getVideoDuration();
+    let list = [];
+    if (videoMeta && Array.isArray(videoMeta.chapterItems) && videoMeta.chapterItems.length) {
+      list = videoMeta.chapterItems.map((c) => ({ t: Number(c.t) || 0, title: String(c.title || "").trim() }));
+    } else if (videoMeta && Array.isArray(videoMeta.chapters) && videoMeta.chapters.length) {
+      list = parseChapterItems(videoMeta.chapters);
+    }
+    if (!list.length) {
+      // YouTube DOM boblar ro'yxati
+      const domItems = document.querySelectorAll("ytd-macro-markers-list-item-renderer");
+      domItems.forEach((it) => {
+        const tm = it.querySelector("#time, .macro-markers");
+        const ti = it.querySelector("h4, #details h4, .macro-markers");
+        const sec = parseTimeStr(tm ? tm.textContent : "");
+        const title = ti ? ti.textContent.trim() : "";
+        if (sec !== null && title) list.push({ t: sec, title });
+      });
+    }
+    if (!list.length) {
+      // Video tavsifi (konsert treklistlari odatda shu yerda bo'ladi!)
+      const descEl = document.querySelector("#description-inline-expander, ytd-text-inline-expander, #snippet");
+      const rawDesc = (videoMeta && videoMeta.description) || (descEl && descEl.innerText) || "";
+      if (rawDesc) {
+        const rx = /^\s*(?:\d+[\.\)]\s*)?(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—|:.]?\s*(.{2,90})$/gm;
+        let m;
+        while ((m = rx.exec(rawDesc))) {
+          const sec = parseTimeStr(m[1]);
+          const title = m[2].replace(/\s+/g, " ").trim();
+          if (sec !== null && title) list.push({ t: sec, title });
+        }
+      }
+    }
+    // Tartiblash va dublikatlarni olib tashlash
+    list = list
+      .filter((c) => isFinite(c.t) && c.t >= 0 && (!dur || c.t < dur))
+      .sort((a, b) => a.t - b.t)
+      .filter((c, i, arr) => i === 0 || Math.abs(c.t - arr[i - 1].t) >= 1);
+    return list.map((c, idx) => ({
+      t: c.t,
+      end: list[idx + 1] ? list[idx + 1].t : dur || c.t + 60,
+      title: c.title || `${fmt(c.t)}`,
+    }));
+  }
+  function paintLoopMarkers() {
+    document.querySelectorAll(".yta-ytloop-band").forEach((n) => n.remove());
+    if (loopMode === "off") return;
+    const bar = document.querySelector(".ytp-progress-list");
+    const dur = getVideoDuration();
+    if (!bar || !dur) return;
+    if (loopMode === "full") {
+      const band = el("div", "yta-ytloop-band full");
+      band.style.left = "0%";
+      band.style.width = "100%";
+      band.title = t("loopModeFull");
+      bar.append(band);
+      return;
+    }
+    if (loopMode === "ab" && loopA !== null) {
+      const a = clamp(loopA, 0, dur);
+      const b = loopB !== null ? clamp(loopB, a, dur) : a;
+      const left = (a / dur) * 100;
+      const width = loopB !== null ? Math.max(0.4, ((b - a) / dur) * 100) : 0.4;
+      const band = el("div", "yta-ytloop-band");
+      band.style.left = left.toFixed(3) + "%";
+      band.style.width = Math.min(100 - left, width).toFixed(3) + "%";
+      band.append(el("span", "yta-ytloop-pin a", "A"));
+      if (loopB !== null) band.append(el("span", "yta-ytloop-pin b", "B"));
+      bar.append(band);
+    }
+  }
+  function ensureYtpLoopBtn() {
+    const rightBar = document.querySelector(".ytp-right-controls");
+    if (!rightBar) return;
+    if (!ytpLoopBtn || !ytpLoopBtn.isConnected) {
+      ytpLoopBtn = rightBar.querySelector(".yta-ytp-loop");
+      if (!ytpLoopBtn) {
+        ytpLoopBtn = el("button", "ytp-button yta-ytp-loop");
+        ytpLoopBtn.type = "button";
+        ytpLoopBtn.append(icon("repeat", 20), el("span", "yta-ytp-ltag", "∞"));
+        ytpLoopBtn.onclick = (e) => { e.stopPropagation(); setLoopPop(!loopPopOpen); };
+        rightBar.prepend(ytpLoopBtn);
+      }
+    }
+    const on = loopMode !== "off";
+    ytpLoopBtn.classList.toggle("on", on);
+    ytpLoopBtn.title = t("loopTip");
+    const tag = ytpLoopBtn.querySelector(".yta-ytp-ltag");
+    if (tag) tag.textContent = loopMode === "full" ? "∞" : loopB !== null ? "A–B" : "A";
+  }
+  function syncAllLoopUI() {
+    ensureYtpLoopBtn();
+    paintLoopMarkers();
+    if (loopHeadBtn) loopHeadBtn.classList.toggle("on", loopMode !== "off");
+    if (isOpen()) updateMiniTimeline();
+    updateHud();
+    if (loopPopOpen) renderLoopPop();
+  }
+  function clearLoop(quiet) {
+    loopMode = "off";
+    loopA = null;
+    loopB = null;
+    loopLabel = "";
+    loopCount = 0;
+    loopEndedGuardAt = 0;
+    const v = getVideoEl();
+    if (v) { try { v.loop = false; } catch (_) {} }
+    if (!quiet) showToast(t("loopOff"), "back");
+    syncAllLoopUI();
+  }
+  function setFullLoop(on, quiet) {
+    const v = getVideoEl();
+    if (!on) { clearLoop(quiet); return; }
+    loopMode = "full";
+    loopA = null;
+    loopB = null;
+    loopLabel = "";
+    loopCount = 0;
+    loopEndedGuardAt = 0;
+    if (v) { try { v.loop = loopLimit === 0; } catch (_) {} }
+    if (!quiet) showToast(t("loopFullOn"), "fwd");
+    syncAllLoopUI();
+  }
+  function toggleFullLoop() {
+    setFullLoop(loopMode !== "full");
+  }
+  function setSegmentLoop(aSec, bSec, label = "", jump = true) {
+    const v = getVideoEl();
+    const dur = getVideoDuration();
+    let a = Number(aSec), b = Number(bSec);
+    if (!isFinite(a) || !isFinite(b)) return false;
+    if (dur > 0) { a = clamp(a, 0, dur); b = clamp(b, 0, dur); }
+    else { a = Math.max(0, a); b = Math.max(0, b); }
+    if (b < a) [a, b] = [b, a];
+    if (b - a < 0.5) { showToast(t("loopBadRange"), "back"); return false; }
+    loopMode = "ab";
+    loopA = Math.round(a * 10) / 10;
+    loopB = Math.round(b * 10) / 10;
+    loopLabel = String(label || "").trim();
+    loopCount = 0;
+    loopEndedGuardAt = 0;
+    if (v) {
+      try { v.loop = false; } catch (_) {}
+      if (jump) {
+        try { v.currentTime = loopA; } catch (_) {}
+        if (v.paused) v.play().catch(() => {});
+      }
+    }
+    const shortLbl = loopLabel ? `${loopLabel.slice(0, 22)} · ` : "A–B: ";
+    showToast(`${shortLbl}${fmt(loopA)}–${fmt(loopB)}`, "fwd");
+    syncAllLoopUI();
+    return true;
+  }
+  function loopCurrentChapter() {
+    const v = getVideoEl();
+    if (!v) return false;
+    const chs = getVideoChapters();
+    if (!chs.length) {
+      showToast(t("loopNoChapters"), "back");
+      setLoopPop(true);
+      return false;
+    }
+    const cur = v.currentTime;
+    let active = chs[0];
+    for (let i = 0; i < chs.length; i++) {
+      if (chs[i].t <= cur + 0.5) active = chs[i];
+      else break;
+    }
+    return setSegmentLoop(active.t, active.end, active.title, false);
+  }
+  // Tezkor A–B tugmasi (Alt+L): 1-bosish A, 2-bosish B va yoqish, 3-bosish o'chirish
   function toggleLoop() {
     const v = getVideoEl();
     if (!v) return;
+    if (loopMode === "full") { clearLoop(); return; }
     if (loopA === null) {
-      loopA = v.currentTime;
+      loopMode = "ab";
+      loopA = Math.round(v.currentTime * 10) / 10;
+      loopB = null;
+      loopLabel = "";
+      loopCount = 0;
+      try { v.loop = false; } catch (_) {}
       showToast(`A: ${fmt(loopA)}`, "fwd");
+      syncAllLoopUI();
     } else if (loopB === null) {
       let a = loopA, b = v.currentTime;
       if (Math.abs(b - a) < 0.5) { clearLoop(); return; }
-      if (b < a) { [a, b] = [b, a]; }
-      loopA = a; loopB = b;
-      v.currentTime = loopA;
-      showToast(`A–B: ${fmt(loopA)}–${fmt(loopB)}`, "fwd");
+      setSegmentLoop(a, b, "", true);
     } else {
       clearLoop();
-      return;
     }
-    updateHud();
+  }
+  function saveCurrentLoop(customLabel) {
+    const vid = getVideoId();
+    if (!vid || loopA === null || loopB === null || loopB <= loopA) return;
+    const list = Array.isArray(savedLoops[vid]) ? savedLoops[vid].slice() : [];
+    const lbl = String(customLabel || loopLabel || `${fmt(loopA)}–${fmt(loopB)}`).trim().slice(0, 60);
+    const dup = list.findIndex((x) => Math.abs(x.a - loopA) < 0.5 && Math.abs(x.b - loopB) < 0.5);
+    const item = { id: "lp_" + Date.now().toString(36), label: lbl, a: loopA, b: loopB, createdAt: Date.now() };
+    if (dup >= 0) list[dup] = item;
+    else list.unshift(item);
+    savedLoops = { ...savedLoops, [vid]: list.slice(0, 20) };
+    const vids = Object.keys(savedLoops);
+    if (vids.length > 120) {
+      const next = {};
+      vids.slice(-120).forEach((k) => { next[k] = savedLoops[k]; });
+      savedLoops = next;
+    }
+    chrome.storage.local.set({ savedLoops }).catch(() => {});
+    showToast(t("loopSavedOk"), "fwd");
+    if (loopPopOpen) renderLoopPop();
+  }
+  function deleteSavedLoop(vid, id) {
+    if (!vid || !Array.isArray(savedLoops[vid])) return;
+    const nextList = savedLoops[vid].filter((x) => x.id !== id);
+    const next = { ...savedLoops };
+    if (nextList.length) next[vid] = nextList;
+    else delete next[vid];
+    savedLoops = next;
+    chrome.storage.local.set({ savedLoops }).catch(() => {});
+    if (loopPopOpen) renderLoopPop();
+  }
+  function handleLoopTick(v) {
+    if (!v || loopMode === "off") return false;
+    const now = Date.now();
+    if (loopMode === "ab" && loopA !== null && loopB !== null && v.currentTime >= loopB - 0.08) {
+      if (now - loopEndedGuardAt < 250) return true;
+      loopEndedGuardAt = now;
+      loopCount++;
+      if (loopLimit > 0 && loopCount >= loopLimit) {
+        clearLoop(true);
+        showToast(t("loopDoneToast"), "back");
+        return false;
+      }
+      try { v.currentTime = loopA; } catch (_) {}
+      if (v.paused) v.play().catch(() => {});
+      updateHud();
+      if (loopPopOpen) renderLoopPop();
+      return true;
+    }
+    if (loopMode === "full") {
+      const dur = v.duration && isFinite(v.duration) ? v.duration : 0;
+      if (dur > 1 && v.currentTime >= dur - 0.32 && now - loopEndedGuardAt > 800) {
+        loopEndedGuardAt = now;
+        loopCount++;
+        if (loopLimit > 0 && loopCount >= loopLimit) {
+          clearLoop(true);
+          showToast(t("loopDoneToast"), "back");
+          return false;
+        }
+        try { v.currentTime = 0; } catch (_) {}
+        if (v.paused) v.play().catch(() => {});
+        updateHud();
+        if (loopPopOpen) renderLoopPop();
+        return true;
+      }
+    }
+    return false;
+  }
+  // Videodagi yarimshaffof Loop Studio oynasi (#yta-looppop)
+  loopPop = el("div");
+  loopPop.id = "yta-looppop";
+  ["click", "dblclick", "mousedown", "pointerdown", "mouseup", "pointerup", "wheel", "contextmenu"].forEach((ev) =>
+    loopPop.addEventListener(ev, (e) => e.stopPropagation())
+  );
+  ["keydown", "keyup"].forEach((ev) =>
+    loopPop.addEventListener(ev, (e) => {
+      if (e.key === "Escape") { e.preventDefault(); setLoopPop(false); }
+      e.stopPropagation();
+    })
+  );
+  document.documentElement.append(loopPop);
+
+  function placeLoopPop() {
+    if (!loopPop) return;
+    const player = getActivePlayerHost();
+    const host = player || document.fullscreenElement || document.documentElement;
+    loopPop.dataset.where = player ? "player" : "page";
+    if (loopPop.parentElement !== host) host.append(loopPop);
+  }
+  function setLoopPop(open) {
+    loopPopOpen = !!open;
+    if (loopPopOpen) {
+      placeLoopPop();
+      renderLoopPop();
+    }
+    loopPop.classList.toggle("show", loopPopOpen);
+  }
+  document.addEventListener("mousedown", (e) => {
+    if (!loopPopOpen) return;
+    const tg = e.target;
+    if (loopPop.contains(tg)) return;
+    if (ytpLoopBtn && ytpLoopBtn.contains(tg)) return;
+    if (hud && hud.contains(tg)) return;
+    if (loopHeadBtn && loopHeadBtn.contains(tg)) return;
+    setLoopPop(false);
+  });
+
+  function renderLoopPop() {
+    if (!loopPop) return;
+    const v = getVideoEl();
+    const dur = getVideoDuration();
+    const vid = getVideoId();
+    loopPop.replaceChildren();
+
+    const hd = el("div", "yta-lp-head");
+    const ttl = el("div", "yta-lp-title");
+    ttl.append(icon("repeat", 15), el("span", null, t("loopStudio")));
+    const stText =
+      loopMode === "full"
+        ? `${t("loopModeFull")}${loopCount ? ` · ${loopCount}×` : ""}`
+        : loopMode === "ab" && loopA !== null && loopB !== null
+        ? `${fmt(loopA)}–${fmt(loopB)}${loopCount ? ` · ${loopCount}×` : ""}`
+        : loopMode === "ab" && loopA !== null
+        ? `A ${fmt(loopA)}…`
+        : t("loopModeOff");
+    const st = el("span", "yta-lp-st" + (loopMode !== "off" ? " on" : ""), stText);
+    const cls = el("button", "yta-lp-btn sm", "×");
+    cls.type = "button";
+    cls.onclick = () => setLoopPop(false);
+    hd.append(ttl, st, cls);
+
+    const bd = el("div", "yta-lp-body");
+
+    // 1. 3-holatli rejim tanlagichi: O'chiq | To'liq video | Qism (A–B)
+    const modeBar = el("div", "yta-lp-modes");
+    [
+      ["off", t("loopModeOff")],
+      ["full", t("loopModeFull")],
+      ["ab", t("loopModeAb")],
+    ].forEach(([m, lbl]) => {
+      const b = el("button", loopMode === m ? "on" : "", lbl);
+      b.type = "button";
+      b.onclick = () => {
+        if (m === "off") clearLoop();
+        else if (m === "full") setFullLoop(true);
+        else {
+          if (loopA === null || loopB === null) {
+            const cur = v ? v.currentTime : 0;
+            const end = dur > 0 ? Math.min(dur, cur + 30) : cur + 30;
+            setSegmentLoop(cur, end > cur + 1 ? end : Math.max(0, cur - 30), "", false);
+          } else {
+            setSegmentLoop(loopA, loopB, loopLabel, false);
+          }
+        }
+      };
+      modeBar.append(b);
+    });
+    bd.append(modeBar);
+
+    // 2. Qism (A–B) aniq sozlash paneli
+    const abBox = el("div", "yta-lp-box");
+    const inA = el("input", "yta-lp-in");
+    inA.type = "text";
+    inA.placeholder = "0:00";
+    inA.value = loopA !== null ? fmt(loopA) : (v ? fmt(v.currentTime) : "0:00");
+    const inB = el("input", "yta-lp-in");
+    inB.type = "text";
+    inB.placeholder = dur ? fmt(dur) : "1:00";
+    inB.value = loopB !== null ? fmt(loopB) : (dur ? fmt(Math.min(dur, (v ? v.currentTime : 0) + 30)) : "0:30");
+
+    const mkPointRow = (tag, inp, isA) => {
+      const r = el("div", "yta-lp-row");
+      const btnNow = el("button", "yta-lp-btn", t("loopNow"));
+      btnNow.type = "button";
+      btnNow.onclick = () => {
+        if (!v) return;
+        const cur = Math.round(v.currentTime * 10) / 10;
+        inp.value = fmt(cur);
+        if (isA) {
+          loopA = cur;
+          if (loopMode === "ab" && loopB !== null && loopB > loopA) setSegmentLoop(loopA, loopB, loopLabel, false);
+          else syncAllLoopUI();
+        } else {
+          loopB = cur;
+          const aVal = parseTimeStr(inA.value);
+          if (aVal !== null && Math.abs(loopB - aVal) >= 0.5) setSegmentLoop(aVal, loopB, loopLabel, true);
+          else syncAllLoopUI();
+        }
+      };
+      const nudge = (delta) => {
+        const curVal = parseTimeStr(inp.value);
+        if (curVal === null) return;
+        const nv = clamp(Math.round((curVal + delta) * 10) / 10, 0, dur || 99999);
+        inp.value = fmt(nv);
+        const aVal = isA ? nv : parseTimeStr(inA.value);
+        const bVal = isA ? parseTimeStr(inB.value) : nv;
+        if (loopMode === "ab" && aVal !== null && bVal !== null && Math.abs(bVal - aVal) >= 0.5) {
+          setSegmentLoop(aVal, bVal, loopLabel, false);
+        }
+      };
+      const bMin = el("button", "yta-lp-btn", "−1s");
+      bMin.type = "button"; bMin.onclick = () => nudge(-1);
+      const bPls = el("button", "yta-lp-btn", "+1s");
+      bPls.type = "button"; bPls.onclick = () => nudge(1);
+      inp.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
+          if (aVal !== null && bVal !== null) setSegmentLoop(aVal, bVal, loopLabel, true);
+        }
+      };
+      r.append(el("span", "yta-lp-lbl", tag), inp, btnNow, bMin, bPls);
+      return r;
+    };
+    abBox.append(mkPointRow("A", inA, true), mkPointRow("B", inB, false));
+
+    const actRow = el("div", "yta-lp-acts");
+    const btnGo = el("button", "yta-lp-btn pri", t("loopApply"));
+    btnGo.type = "button";
+    btnGo.onclick = () => {
+      const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
+      if (aVal === null || bVal === null) { showToast(t("loopBadRange"), "back"); return; }
+      setSegmentLoop(aVal, bVal, loopLabel, true);
+    };
+    const btnCurCh = el("button", "yta-lp-btn", "🎵 " + t("loopCurChap"));
+    btnCurCh.type = "button";
+    btnCurCh.onclick = () => loopCurrentChapter();
+    const btnSave = el("button", "yta-lp-btn", t("loopSave"));
+    btnSave.type = "button";
+    btnSave.onclick = () => {
+      const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
+      if (aVal !== null && bVal !== null && Math.abs(bVal - aVal) >= 0.5) {
+        if (loopMode !== "ab" || loopA === null || loopB === null) setSegmentLoop(aVal, bVal, loopLabel, false);
+        saveCurrentLoop();
+      } else {
+        showToast(t("loopBadRange"), "back");
+      }
+    };
+    actRow.append(btnGo, btnCurCh, btnSave);
+    abBox.append(actRow);
+
+    // Takrorlash soni (∞ / 2× / 3× / 5× / 10×)
+    const limRow = el("div", "yta-lp-lim");
+    limRow.append(el("span", null, t("loopLimitLbl")));
+    [0, 2, 3, 5, 10].forEach((n) => {
+      const b = el("button", "yta-lp-btn sm" + (loopLimit === n ? " on" : ""), n === 0 ? "∞" : `${n}×`);
+      b.type = "button";
+      b.onclick = () => {
+        loopLimit = n;
+        loopCount = 0;
+        if (loopMode === "full" && v) { try { v.loop = n === 0; } catch (_) {} }
+        renderLoopPop();
+        updateHud();
+      };
+      limRow.append(b);
+    });
+    limRow.append(el("span", "yta-lp-cnt", `${t("loopCountLbl")}: ${loopCount}${loopLimit ? "/" + loopLimit : ""}`));
+    abBox.append(limRow);
+    bd.append(abBox);
+
+    // 3. Konsert treklari / Video boblari (1-bosishda aynan o'sha trekni loop qilish!)
+    const chs = getVideoChapters();
+    bd.append(el("div", "yta-lp-sec", `${t("loopChaptersTitle")}${chs.length ? ` (${chs.length})` : ""}`));
+    if (chs.length) {
+      const chList = el("div", "yta-lp-list");
+      chs.forEach((ch, idx) => {
+        const isOn = loopMode === "ab" && loopA !== null && loopB !== null && Math.abs(loopA - ch.t) < 1 && Math.abs(loopB - ch.end) < 1.5;
+        const row = el("div", "yta-lp-item" + (isOn ? " on" : ""));
+        row.append(
+          el("span", "yta-lp-itxt", `${idx + 1}. ${ch.title}`),
+          el("span", "yta-lp-itm", `${fmt(ch.t)}–${fmt(ch.end)}`),
+          el("span", "yta-lp-btn sm" + (isOn ? " pri" : ""), isOn ? "✓" : "↻")
+        );
+        row.onclick = () => {
+          if (isOn) clearLoop();
+          else setSegmentLoop(ch.t, ch.end, ch.title, true);
+        };
+        chList.append(row);
+      });
+      bd.append(chList);
+    } else {
+      bd.append(el("div", "yta-lp-empty", t("loopNoChapters")));
+    }
+
+    // 4. Ushbu video uchun saqlangan looplar
+    const mySaved = (vid && Array.isArray(savedLoops[vid]) ? savedLoops[vid] : []);
+    if (mySaved.length) {
+      bd.append(el("div", "yta-lp-sec", `${t("loopSavedTitle")} (${mySaved.length})`));
+      const svList = el("div", "yta-lp-list");
+      mySaved.forEach((it) => {
+        const isOn = loopMode === "ab" && loopA !== null && loopB !== null && Math.abs(loopA - it.a) < 0.6 && Math.abs(loopB - it.b) < 0.6;
+        const row = el("div", "yta-lp-item" + (isOn ? " on" : ""));
+        const del = el("button", "yta-lp-btn sm danger", "×");
+        del.type = "button";
+        del.onclick = (e) => { e.stopPropagation(); deleteSavedLoop(vid, it.id); };
+        row.append(
+          el("span", "yta-lp-itxt", it.label),
+          el("span", "yta-lp-itm", `${fmt(it.a)}–${fmt(it.b)}`),
+          del
+        );
+        row.onclick = () => {
+          if (isOn) clearLoop();
+          else setSegmentLoop(it.a, it.b, it.label, true);
+        };
+        svList.append(row);
+      });
+      bd.append(svList);
+    }
+
+    loopPop.append(hd, bd);
   }
   const ACTIONS = {
     up: () => setRate(curRate() + spdStep),
@@ -6915,6 +7472,8 @@
     fwd: () => skipBy(skipFwd),
     back: () => skipBy(-skipBack),
     loop: () => toggleLoop(),
+    loopFull: () => toggleFullLoop(),
+    loopMenu: () => setLoopPop(!loopPopOpen),
     sub: () => toggleSubtitles(),
   };
 
@@ -7061,7 +7620,10 @@
   };
   const hudStDown = hib("minus", () => ACTIONS.down(), "st", true);
   const hudStUp = hib("plus", () => ACTIONS.up(), "st", true);
-  const hudLoopBtn = hib("repeat", () => toggleLoop(), "lp");
+  const hudLoopBtn = hib("repeat", (e) => { if (e && e.shiftKey) toggleLoop(); else setLoopPop(!loopPopOpen); }, "lp");
+  const hudLoopPillBadge = el("button", "yta-hud-lpbadge", "∞");
+  hudLoopPillBadge.type = "button";
+  hudLoopPillBadge.onclick = (e) => { e.stopPropagation(); setLoopPop(!loopPopOpen); };
   const hudEditBtn = hib("pencil", () => { hudEditOpen = !hudEditOpen; updateHud(); }, "ed");
   const hudModeBtn = hib("shrink", () => {
     hudMode = hudMode === "full" ? "mini" : hudMode === "mini" ? "pill" : "full";
@@ -7071,7 +7633,7 @@
   });
   const hudCloseBtn = hib("x", () => { hudOn = false; save({ hudOn }); updateHud(); settingsUI && settingsUI.sync(); });
   const hudHead = el("div", "yta-hud-head");
-  hudHead.append(hudDrag, hudVal, el("span", "yta-grow"), hudStDown, hudStUp, hudLoopBtn, hudEditBtn, hudModeBtn, hudCloseBtn);
+  hudHead.append(hudDrag, hudVal, hudLoopPillBadge, el("span", "yta-grow"), hudStDown, hudStUp, hudLoopBtn, hudEditBtn, hudModeBtn, hudCloseBtn);
   const hudRange = el("input", "yta-hud-range");
   hudRange.type = "range"; hudRange.min = "0.25"; hudRange.max = "4"; hudRange.step = "0.05";
   hudRange.addEventListener("pointerdown", () => { hudRangeActive = true; });
@@ -7088,6 +7650,7 @@
   hudRow2.append(hBack.b, hNorm.b, hPre.b, hFwd.b);
   const hudLoopBar = el("div", "yta-hud-loop");
   const hudLoopTxt = el("span", "yta-hud-looptxt");
+  hudLoopTxt.onclick = () => setLoopPop(!loopPopOpen);
   const hudLoopX = hib("x", () => clearLoop(), "lpx");
   hudLoopBar.append(icon("repeat", 12), hudLoopTxt, hudLoopX);
   const hudFields = [
@@ -7185,10 +7748,20 @@
     hudModeBtn.title = hudMode === "full" ? t("hmMini") : hudMode === "mini" ? t("hmPill") : t("hmFull");
     hudCloseBtn.title = t("hudHide"); hudEditBtn.title = t("hudEdit");
     hudStDown.title = t("spDown"); hudStUp.title = t("spUp");
-    hudLoopBtn.title = t("loopTip") + (keys.loop ? ` (${fmtKey(keys.loop)})` : "");
-    hudLoopBtn.classList.toggle("on", loopA !== null);
-    hudLoopBar.classList.toggle("show", loopA !== null && hudMode !== "pill");
-    if (loopA !== null) hudLoopTxt.textContent = loopB !== null ? `A ${fmt(loopA)} ⇄ B ${fmt(loopB)}` : `A ${fmt(loopA)} → B…`;
+    hudLoopBtn.title = t("loopTip") + (keys.loopMenu ? ` (${fmtKey(keys.loopMenu)})` : "");
+    const loopOn = loopMode !== "off";
+    hudLoopBtn.classList.toggle("on", loopOn);
+    hudLoopBar.classList.toggle("show", loopOn && hudMode !== "pill");
+    hudLoopPillBadge.classList.toggle("show", loopOn);
+    if (loopMode === "full") {
+      hudLoopPillBadge.textContent = loopLimit ? `∞ ${loopCount}/${loopLimit}` : "∞";
+      hudLoopTxt.textContent = `${t("loopModeFull")}${loopCount ? ` · ${loopCount}${loopLimit ? "/" + loopLimit : "×"}` : ""}`;
+    } else if (loopMode === "ab" && loopA !== null) {
+      hudLoopPillBadge.textContent = loopB !== null ? `${fmt(loopA)}–${fmt(loopB)}` : `A ${fmt(loopA)}`;
+      const lbl = loopLabel ? `${loopLabel.slice(0, 16)} · ` : "";
+      hudLoopTxt.textContent = loopB !== null ? `${lbl}${fmt(loopA)} ⇄ ${fmt(loopB)}${loopCount ? ` (${loopCount}×)` : ""}` : `A ${fmt(loopA)} → B…`;
+    }
+    ensureYtpLoopBtn();
     if (!show) return;
     const r = curRate();
     if (hudVal.isConnected) setRateNode(hudVal, r);
@@ -7391,15 +7964,12 @@
       refreshRate();
     }, true);
   });
-  // Video ijro hodisasi: A-B loop, video ustidagi jonli subtitr va Matn tabini sinxronlash
+  // Video ijro hodisasi: To'liq Loop, A–B Loop, video ustidagi jonli subtitr va Matn tabini sinxronlash
   let lastSyncT = 0;
   document.addEventListener("timeupdate", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
-    if (loopA !== null && loopB !== null && v.currentTime >= loopB) {
-      v.currentTime = loopA;
-      return;
-    }
+    if (handleLoopTick(v)) return;
     checkSponsorBlock(v);
     const now = Date.now();
     if (now - lastSyncT < 250) return;
@@ -7407,6 +7977,30 @@
     if (capMode !== "off") updateCapOverlay();
     syncTranscriptLine();
     if (isOpen()) updateMiniTimeline();
+  }, true);
+  // Failsafe: video tugashiga yetib kelsa ham To'liq Loop ishonchli qaytadi (hatto playlist/autoplay bo'lsa ham)
+  document.addEventListener("ended", (e) => {
+    const v = e.target;
+    if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+    if (loopMode === "full") {
+      const now = Date.now();
+      if (now - loopEndedGuardAt > 400) {
+        loopEndedGuardAt = now;
+        loopCount++;
+      }
+      if (loopLimit > 0 && loopCount >= loopLimit) {
+        clearLoop(true);
+        showToast(t("loopDoneToast"), "back");
+        return;
+      }
+      try { v.currentTime = 0; } catch (_) {}
+      v.play().catch(() => {});
+      updateHud();
+      if (loopPopOpen) renderLoopPop();
+    } else if (loopMode === "ab" && loopA !== null && loopB !== null) {
+      try { v.currentTime = loopA; } catch (_) {}
+      v.play().catch(() => {});
+    }
   }, true);
   addEventListener("resize", () => { if (!hud.classList.contains("dragging")) applyHudPos(); });
   // Shorts va SPA o'tishlarida yt-navigate-finish chiqmay qolsa ham URL o'zgarishini va DOM uzilishini ushlaymiz
@@ -7417,6 +8011,8 @@
       onNavigate();
     }
     syncHudTick();
+    ensureYtpLoopBtn();
+    if (loopMode !== "off" && !document.querySelector(".yta-ytloop-band")) paintLoopMarkers();
     applyChannelSpeed();
     if (capMode !== "off") updateCapOverlay();
   }, 1000);
@@ -7448,7 +8044,8 @@
     analysisText = null; analysisProg = null; qaStage = ""; renderedLen = 0; waitShown = false;
     videoMeta = null; trLang = "orig"; trPending = null; trError = null; trQuery = ""; lastCurRow = null;
     attachedFrames = []; commentsCache = null; pageInnertube = null;
-    loopA = null; loopB = null;
+    clearLoop(true);
+    setLoopPop(false);
     hideSelPop();
     if (capOverlay) capOverlay.classList.remove("show");
     if (capBar) capBar.classList.remove("show");
@@ -7570,10 +8167,11 @@
     updateHud();
   }
   applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize(); applyCapLook();
-  chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos"]).then((s) => {
+  chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos", "savedLoops"]).then((s) => {
     if (s.bookmarks && typeof s.bookmarks === "object") bookmarks = s.bookmarks;
     if (s.videoIndex && typeof s.videoIndex === "object") videoIndex = s.videoIndex;
     if (Array.isArray(s.pinnedVideos)) pinnedVideos = s.pinnedVideos.slice(0, 3);
+    if (s.savedLoops && typeof s.savedLoops === "object" && !Array.isArray(s.savedLoops)) savedLoops = s.savedLoops;
     applySettings(s);
     if (panel.classList.contains("open")) render();
     setTimeout(applyChannelSpeed, 800);
