@@ -32,12 +32,13 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- To'liq Loop Studio (Full Video Loop + Qism A–B + Konsert Treki / Boblar Loop):\n"
-    "  * To'liq video Loop (∞): istalgan videoni cheksiz yoki belgilangan sondagi (2×/3×/5×/10×) takrorlash — YouTube autoplay/playlist bo'lsa ham ishonchli qaytadi\n"
-    "  * Qism (A–B) aniq Loop: A va B nuqtalarini 'Hozir' tugmasi, mm:ss vaqt kiritish, −1s/+1s nozik sozlash yoki Alt+L hotkey bilan belgilash\n"
-    "  * Konsert treklari / Boblar 1-bosishda Loop: konsert treklisti va YouTube boblarini avtomatik o'qib, istalgan qo'shiq/bobni 1 bosishda loopga qo'yish ('Joriy trek/bob' + ro'yxat + Mini-Timeline Shift+Click)\n"
-    "  * Saqlangan looplar: har bir video/konsert uchun sevimli qismlarni nomlab saqlab qo'yish\n"
-    "  * Videodagi yarimshaffof Loop Studio oynasi (YouTube pleyer barida ↻ tugmasi, HUD, panel sarlavhasi va Alt+R), YouTube taymlaynida vizual A–B diapazon va Universal Video Speed'da ham To'liq Loop (∞)"
+    "- Istalgan monitor va ekran o'lchamiga avtomatik moslashuvchi panel (kichik oyna, noutbuk, 24\"–34\" monitor, 4K, portret va istalgan DPI):\n"
+    "  * Dastlabki ochilishda joriy ekran o'lchamiga proporsional avtomatik moslashish va barcha burchaklarda (classic/tr/tl/br/bl) ekran chegarasidan chiqmaslik kafolati\n"
+    "  * Boshqa monitor yoki DPI ga o'tganda avtomatik qayta chegaralash (visualViewport + resize + post-layout tekshiruv), sarlavhadan surish va 1-bosishda 'Ekranga moslash' (⊡) tugmasi\n"
+    "- Yangi avlod Loop Studio (o'lchami o'zgaruvchi, suriluvchi va qulay navigatsiyali):\n"
+    "  * Burchak va 4 chetdan erkin resize + sarlavhadan ekran bo'ylab surish + keng oynada (>=540px) avtomatik 2-ustunli rejim\n"
+    "  * 4 ta navigatsiya yorlig'i (Hammasi / A–B / Treklar / Saqlangan), interaktiv A–B diapazon slayderi (sudraluvchi A/B tutqichlar + jonli playhead)\n"
+    "  * Konsert treklari bo'yicha jonli qidiruv, Oldingi/Keyingi trek tugmalari, −5s/−1s/+1s/+5s sozlash, B−3s sinash, nomlab saqlash, mashq tezligi (0.5×–1.5×) va qayta boshlash pauzasi (0s–3s)"
 )
 
 # 1. Remove old versioned zip files if present

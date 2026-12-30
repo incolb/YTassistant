@@ -207,7 +207,14 @@
       capBgOpLbl: "Fon shaffofligi", capBottomLbl: "Pastdan balandlik", capMaxWLbl: "Maksimal kenglik",
       capLinesLbl: "Maksimal qatorlar", capLinesAll: "Hammasi", capDesignReset: "Subtitr dizaynini asl holga qaytarish",
       subOnToast: "Subtitr yoqildi", subOffToast: "Subtitr o'chirildi",
-      szCompact: "Ixcham", szMedium: "O'rta", szWide: "Keng", szLarge: "Katta",
+      szAuto: "Avto", szCompact: "Ixcham", szMedium: "O'rta", szWide: "Keng", szLarge: "Katta",
+      panelFitTip: "Ekranga avtomatik moslash (o'lcham va joyni tiklash)", panelFitOk: "Panel ekranga moslandi",
+      lpTabAll: "Hammasi", lpTabAb: "A–B", lpTabTracks: "Treklar", lpTabSaved: "Saqlangan",
+      lpSearchPh: "Trek yoki bob qidirish…", lpPrevTrack: "Oldingi trek", lpNextTrack: "Keyingi trek",
+      lpNamePh: "Nom (masalan: Solo qismi)…", lpSpeedLbl: "Tezlik:", lpGapLbl: "Pauza:",
+      lpJumpA: "A ga o'tish", lpPreviewB: "B−3s sinash", lpDuration: "Uzunligi", lpResetSize: "O'lcham/joyni tiklash",
+      lpPlayingNow: "Ijroda", lpEdit: "Tahrirlash", lpShiftBack: "Oldingi bo'lak", lpShiftFwd: "Keyingi bo'lak",
+      lpResetCnt: "0 ga", lpGapWait: "Qayta boshlash pauzasi…",
       stThinking: "fikrlamoqda…", stFallback: "ga o'tildi…", stFastRetry: "tezkor rejim…",
       selExplain: "Tushuntir", selPrompt: "Shu parchani tushuntir",
       chSpeed: "Kanal tezligini eslab qolish", chSpeedHint: "Har bir kanal uchun oxirgi tanlangan tezlikni avtomatik eslab qoladi.",
@@ -362,7 +369,14 @@
       capBgOpLbl: "Непрозрачность фона", capBottomLbl: "Высота от низа", capMaxWLbl: "Макс. ширина",
       capLinesLbl: "Макс. строк", capLinesAll: "Все", capDesignReset: "Сбросить дизайн субтитров",
       subOnToast: "Субтитры включены", subOffToast: "Субтитры выключены",
-      szCompact: "Компакт", szMedium: "Средний", szWide: "Широкий", szLarge: "Большой",
+      szAuto: "Авто", szCompact: "Компакт", szMedium: "Средний", szWide: "Широкий", szLarge: "Большой",
+      panelFitTip: "Автоподгонка под экран (сбросить размер и позицию)", panelFitOk: "Панель подогнана под экран",
+      lpTabAll: "Все", lpTabAb: "A–B", lpTabTracks: "Треки", lpTabSaved: "Сохранён.",
+      lpSearchPh: "Поиск трека или главы…", lpPrevTrack: "Предыдущий трек", lpNextTrack: "Следующий трек",
+      lpNamePh: "Название (напр.: Соло)…", lpSpeedLbl: "Скорость:", lpGapLbl: "Пауза:",
+      lpJumpA: "К точке A", lpPreviewB: "Тест B−3s", lpDuration: "Длина", lpResetSize: "Сброс размера/позиции",
+      lpPlayingNow: "Играет", lpEdit: "Изменить", lpShiftBack: "Сдвиг назад", lpShiftFwd: "Сдвиг вперёд",
+      lpResetCnt: "Сброс", lpGapWait: "Пауза перед повтором…",
       stThinking: "думает…", stFallback: "переход…", stFastRetry: "быстрый режим…",
       selExplain: "Объяснить", selPrompt: "Объясни этот фрагмент",
       chSpeed: "Запоминать скорость для канала", chSpeedHint: "Автоматически запоминает выбранную скорость для каждого YouTube-канала.",
@@ -517,7 +531,14 @@
       capBgOpLbl: "Background opacity", capBottomLbl: "Bottom offset", capMaxWLbl: "Max width",
       capLinesLbl: "Max lines", capLinesAll: "All", capDesignReset: "Reset subtitle design",
       subOnToast: "Subtitles ON", subOffToast: "Subtitles OFF",
-      szCompact: "Compact", szMedium: "Medium", szWide: "Wide", szLarge: "Large",
+      szAuto: "Auto", szCompact: "Compact", szMedium: "Medium", szWide: "Wide", szLarge: "Large",
+      panelFitTip: "Auto-fit to screen (reset size & position)", panelFitOk: "Panel fitted to screen",
+      lpTabAll: "All", lpTabAb: "A–B", lpTabTracks: "Tracks", lpTabSaved: "Saved",
+      lpSearchPh: "Filter tracks or chapters…", lpPrevTrack: "Previous track", lpNextTrack: "Next track",
+      lpNamePh: "Label (e.g. Guitar solo)…", lpSpeedLbl: "Speed:", lpGapLbl: "Pause:",
+      lpJumpA: "Jump to A", lpPreviewB: "Test B−3s", lpDuration: "Length", lpResetSize: "Reset size & position",
+      lpPlayingNow: "Playing", lpEdit: "Edit", lpShiftBack: "Shift back", lpShiftFwd: "Shift forward",
+      lpResetCnt: "Reset", lpGapWait: "Loop pause…",
       stThinking: "thinking…", stFallback: "switched…", stFastRetry: "fast retry…",
       selExplain: "Explain", selPrompt: "Explain this excerpt",
       chSpeed: "Remember speed per channel", chSpeedHint: "Automatically remembers your preferred playback speed for each YouTube channel.",
@@ -810,6 +831,8 @@
   let loopMode = "off"; // off | full | ab
   let loopA = null, loopB = null; // A-B takrorlash nuqtalari (soniya)
   let loopLabel = "", loopLimit = 0, loopCount = 0, loopPopOpen = false, loopEndedGuardAt = 0;
+  let loopTab = "all", loopSearch = "", loopGapSec = 0, loopGapTimer = 0, loopDraftName = "";
+  let loopPopW = 0, loopPopH = 0, loopPopPos = null; // Loop Studio foydalanuvchi o'lchami/joyi (0/null = avto)
   let savedLoops = {}; // { [vid]: [{ id, label, a, b, createdAt }] }
   let loopPop = null, ytpLoopBtn = null;
   let fontFamily = "sans";
@@ -845,7 +868,9 @@
   let glowColor = "violet"; // kalit yoki #rrggbb
   let glowStyle = "drift"; // drift | breath | orbit | wave | spectrum (faqat dinamik rejimda)
   let glowLevel = 60; // 10..100 (%)
-  let panelW = 0, panelH = 0; // 0 = standart o'lcham
+  let panelW = 0, panelH = 0; // 0 = qurilma ekraniga avtomatik moslashuv
+  let panelPos = null; // null = burchakka bog'langan; { x, y } = qo'lda surilgan joy
+  let panelScreen = null; // { vw, vh } = manual o'lcham saqlangan paytdagi ekran o'lchami
   let streamText = "";
   let sendFrom = null;
   let sendFlash = false;
@@ -1021,6 +1046,7 @@
     ext: ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
     clip: [{ rect: [8, 2, 8, 4, 1] }, "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"],
     grip: ["M21 15l-6 6", "M21 9 9 21"],
+    fit: ["M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3"],
     stop: [{ rect: [6, 6, 12, 12, 2.5] }],
     minus: ["M5 12h14"],
     chev: ["m6 9 6 6 6-6"],
@@ -3367,9 +3393,12 @@
   const libHeadBtn = el("button", "yta-ib");
   libHeadBtn.append(icon("book", 17));
   libHeadBtn.onclick = () => setLibrary(!showLibrary);
+  const fitHeadBtn = el("button", "yta-ib yta-fitbtn");
+  fitHeadBtn.append(icon("fit", 15));
+  fitHeadBtn.onclick = () => resetPanelAutoFit(false);
   const xBtn = el("button", "yta-ib yta-x");
   xBtn.append(icon("x", 20));
-  headAct.append(styleHeadBtn, cmdHeadBtn, loopHeadBtn, bmHeadBtn, libHeadBtn, xBtn);
+  headAct.append(styleHeadBtn, cmdHeadBtn, loopHeadBtn, bmHeadBtn, libHeadBtn, fitHeadBtn, xBtn);
   head.append(title, headAct);
 
   // Uslubga xos arxitekturaviy xrom tasmasi (HUD cockpit / Industrial dual-LED / CAD path / Grafana sparkline / Blueprint title block)
@@ -3633,8 +3662,10 @@
   grip.append(icon("grip", 16));
   const edgeX = el("div", "yta-edge-x");
   const edgeY = el("div", "yta-edge-y");
+  const edgeX2 = el("div", "yta-edge-x2");
+  const edgeY2 = el("div", "yta-edge-y2");
   const sizeBadge = el("div", "yta-sizebadge");
-  panel.append(clip, grip, edgeX, edgeY, sizeBadge);
+  panel.append(clip, grip, edgeX, edgeY, edgeX2, edgeY2, sizeBadge);
   document.documentElement.append(btn, panel);
 
   // Matndan parcha belgilanganda "Tushuntir" tugmasini chiqarish
@@ -4354,8 +4385,59 @@
     clearTimeout(themePulseT);
     themePulseT = setTimeout(() => panel.classList.remove("yta-tswap"), 520);
   }
-  function syncSplitLayout() {
-    const w = panelW || PANEL_DEF.w;
+  // Qurilma ekranining haqiqiy ko'rinadigan chegarasi (scrollbar va browser zoom/DPI hisobga olingan!)
+  function getViewportBox() {
+    const docEl = document.documentElement;
+    const vv = window.visualViewport;
+    const cw = (docEl && docEl.clientWidth) || innerWidth || 1024;
+    const ch = (docEl && docEl.clientHeight) || innerHeight || 720;
+    const vw = Math.max(240, Math.round(Math.min(cw, vv && vv.width ? vv.width : cw)));
+    const vh = Math.max(240, Math.round(Math.min(ch, vv && vv.height ? vv.height : ch)));
+    return { vw, vh };
+  }
+  function getPanelBounds() {
+    const { vw, vh } = getViewportBox();
+    const custom = !!(panelPos && typeof panelPos.x === "number" && typeof panelPos.y === "number");
+    const topOff = Math.min(64, Math.max(12, Math.round(vh * 0.08)));
+    let maxW = Math.max(240, vw - (custom ? 16 : 28));
+    let maxH;
+    if (custom) maxH = Math.max(240, vh - 16);
+    else if (placement === "tr" || placement === "tl") maxH = Math.max(240, vh - topOff - 12);
+    else if (placement === "br" || placement === "bl") maxH = Math.max(240, vh - 28);
+    else maxH = Math.max(240, vh - 64); // classic (bottom: 52px + top safe 12px)
+    const minW = Math.min(PANEL_MIN.w, maxW);
+    const minH = Math.min(PANEL_MIN.h, maxH);
+    return { vw, vh, custom, topOff, minW, minH, maxW, maxH };
+  }
+  function computeAutoPanelSize(b = getPanelBounds()) {
+    // Barcha ekran o'lchamlari (kichik oyna, 13"-16" noutbuk, 24"-34" monitor, 4K, portret, istalgan DPI) uchun uzluksiz proporsiya
+    let w;
+    if (b.vw <= 640) w = Math.round(b.maxW * 0.92);
+    else if (b.vw <= 960) w = clamp(Math.round(b.vw * 0.5), 340, 460);
+    else if (b.vw <= 1366) w = clamp(Math.round(b.vw * 0.36), 380, 490);
+    else if (b.vw <= 1920) w = clamp(Math.round(b.vw * 0.30), 440, 560);
+    else w = clamp(Math.round(b.vw * 0.26), 520, 680);
+    const h = clamp(Math.round(b.maxH * 0.84), Math.min(340, b.maxH), Math.min(b.maxH, 900));
+    return { w: clamp(w, b.minW, b.maxW), h: clamp(h, b.minH, b.maxH) };
+  }
+  function getEffectivePanelSize() {
+    const b = getPanelBounds();
+    const auto = computeAutoPanelSize(b);
+    let rawW = panelW || auto.w;
+    let rawH = panelH || auto.h;
+    // Boshqa monitor/ekran/DPI ga o'tganda eski manual o'lcham yangi ekranni yopib/chiqib ketmasin — proporsional moslashtiramiz
+    if (panelScreen && panelScreen.vw > 0 && panelScreen.vh > 0) {
+      const dw = Math.abs(b.vw - panelScreen.vw) / Math.max(1, panelScreen.vw);
+      const dh = Math.abs(b.vh - panelScreen.vh) / Math.max(1, panelScreen.vh);
+      if (panelW && dw > 0.25 && rawW > b.maxW * 0.78) rawW = Math.round((panelW / panelScreen.vw) * b.vw);
+      if (panelH && dh > 0.25 && rawH > b.maxH * 0.88) rawH = Math.round((panelH / panelScreen.vh) * b.vh);
+    }
+    const w = clamp(Math.round(rawW), b.minW, b.maxW);
+    const h = clamp(Math.round(rawH), b.minH, b.maxH);
+    return { w, h, b };
+  }
+  function syncSplitLayout(effW) {
+    const w = typeof effW === "number" ? effW : getEffectivePanelSize().w;
     // Chap tomondagi matn ro'yxati FAQAT "Tahlil" bo'limida va keng oynada chiqadi (Xulosa/Savol/Matn to'liq enini egallaydi)
     const wantSplit = tab === "analyze" && w >= 680 && !!(transcript && transcript.length);
     panel.classList.toggle("wide-split", wantSplit);
@@ -4367,11 +4449,61 @@
       renderSplitTranscript();
     }
   }
+  function ensurePanelInViewport() {
+    if (!panel.classList.contains("open") || panel.classList.contains("resizing") || panel.classList.contains("dragging")) return;
+    const { vw, vh } = getViewportBox();
+    const r = panel.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const overflow = r.left < 4 || r.top < 4 || r.right > vw - 4 || r.bottom > vh - 4;
+    if (!overflow) return;
+    const safeW = Math.max(240, Math.min(Math.round(r.width), vw - 16));
+    const safeH = Math.max(240, Math.min(Math.round(r.height), vh - 16));
+    const x = clamp(Math.round(r.left), 8, Math.max(8, vw - safeW - 8));
+    const y = clamp(Math.round(r.top), 8, Math.max(8, vh - safeH - 8));
+    panel.dataset.customPos = "1";
+    panel.style.setProperty("--yta-pw", safeW + "px");
+    panel.style.setProperty("--yta-ph", safeH + "px");
+    panel.style.setProperty("--yta-maxw", Math.max(240, vw - 16) + "px");
+    panel.style.setProperty("--yta-maxh", Math.max(240, vh - 16) + "px");
+    panel.style.left = x + "px";
+    panel.style.top = y + "px";
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+  }
   function applyPanelSize() {
-    const w = panelW || PANEL_DEF.w;
+    const { w, h, b } = getEffectivePanelSize();
     panel.style.setProperty("--yta-pw", w + "px");
-    panel.style.setProperty("--yta-ph", (panelH || PANEL_DEF.h) + "px");
-    syncSplitLayout();
+    panel.style.setProperty("--yta-ph", h + "px");
+    panel.style.setProperty("--yta-maxw", b.maxW + "px");
+    panel.style.setProperty("--yta-maxh", b.maxH + "px");
+    panel.style.setProperty("--yta-top", b.topOff + "px");
+    if (b.custom) {
+      const x = clamp(Math.round(panelPos.x), 8, Math.max(8, b.vw - w - 8));
+      const y = clamp(Math.round(panelPos.y), 8, Math.max(8, b.vh - h - 8));
+      panel.dataset.customPos = "1";
+      panel.style.left = x + "px";
+      panel.style.top = y + "px";
+      panel.style.right = "auto";
+      panel.style.bottom = "auto";
+    } else {
+      delete panel.dataset.customPos;
+      panel.style.left = "";
+      panel.style.top = "";
+      panel.style.right = "";
+      panel.style.bottom = "";
+    }
+    syncSplitLayout(w);
+    if (panel.classList.contains("open")) requestAnimationFrame(ensurePanelInViewport);
+  }
+  function resetPanelAutoFit(quiet = false) {
+    panelW = 0;
+    panelH = 0;
+    panelPos = null;
+    panelScreen = null;
+    applyPanelSize();
+    save({ panelW: 0, panelH: 0, panelPos: null, panelScreen: null });
+    settingsUI && settingsUI.sync();
+    if (!quiet) showToast(t("panelFitOk"), "fwd");
   }
   // Yuklama darajasi 0..1: kutish uzaygan sari, limit kutilsa, chuqur tahlil bo'lsa va bir nechta ish parallel bo'lsa oshadi
   function loadLevel() {
@@ -4420,6 +4552,7 @@
   function applyPlacement() {
     panel.dataset.pos = placement;
     placeButton();
+    applyPanelSize();
   }
   new MutationObserver(applyTheme).observe(document.documentElement, {
     attributes: true, attributeFilter: ["dark"],
@@ -4430,7 +4563,9 @@
     placeButton();
     placeHud();
     placeCap();
-    setTimeout(updateHud, 250);
+    applyPanelSize();
+    if (typeof placeLoopPop === "function") placeLoopPop();
+    setTimeout(() => { updateHud(); applyPanelSize(); if (typeof clampLoopPop === "function") clampLoopPop(); }, 250);
   });
 
   // ---------- Interfeys: ko'rsatish ----------
@@ -5007,9 +5142,10 @@
       () => fontSize,
       (v) => { fontSize = v; save({ fontSize }); applyTheme(); syncAll(); }
     )));
-    // Interfeys o'lchami (tezkor andozalar + kenglik / balandlik slayderlari — istalgan o'lchamga moslashadi)
+    // Interfeys o'lchami (Avto ekranga moslash + tezkor andozalar + joriy ekranga chegaralangan slayderlar)
     const pPresets = el("div", "yta-sizepresets");
     const szItems = [
+      { key: "szAuto", w: 0, h: 0 },
       { key: "szCompact", w: 420, h: 620 },
       { key: "szMedium", w: 560, h: 700 },
       { key: "szWide", w: 840, h: 780 },
@@ -5019,33 +5155,57 @@
       const b2 = el("button", null, t(it.key));
       b2.type = "button";
       b2.onclick = () => {
-        panelW = Math.min(it.w, Math.max(PANEL_MIN.w, innerWidth - 28));
-        panelH = Math.min(it.h, Math.max(PANEL_MIN.h, innerHeight - 36));
+        if (!it.w) { resetPanelAutoFit(true); syncAll(); return; }
+        const b = getPanelBounds();
+        panelW = clamp(it.w, b.minW, b.maxW);
+        panelH = clamp(it.h, b.minH, b.maxH);
+        panelScreen = { vw: b.vw, vh: b.vh };
         applyPanelSize();
-        save({ panelW, panelH });
+        save({ panelW, panelH, panelScreen });
         syncAll();
       };
       pPresets.append(b2);
       return [it, b2];
     });
-    add({ node: pPresets, sync: () => szBtns.forEach(([it, b2]) => b2.classList.toggle("on", Math.abs((panelW || PANEL_DEF.w) - it.w) <= 20)) });
-    const maxW = Math.max(1280, Math.min(1800, innerWidth - 28));
-    const maxH = Math.max(960, Math.min(1400, innerHeight - 36));
+    add({
+      node: pPresets,
+      sync: () => {
+        const eff = getEffectivePanelSize();
+        szBtns.forEach(([it, b2]) =>
+          b2.classList.toggle("on", it.w === 0 ? (!panelW && !panelH && !panelPos) : (!!panelW && Math.abs(eff.w - Math.min(it.w, eff.b.maxW)) <= 20))
+        );
+      },
+    });
+    const curB = getPanelBounds();
+    const wRange = rangeCtl({
+      min: curB.minW, max: curB.maxW, step: 10, get: () => getEffectivePanelSize().w,
+      set: (v) => { const b = getPanelBounds(); panelW = clamp(v, b.minW, b.maxW); panelScreen = { vw: b.vw, vh: b.vh }; applyPanelSize(); },
+      commit: () => save({ panelW, panelScreen }), show: (v) => v + "px",
+    });
+    const hRange = rangeCtl({
+      min: curB.minH, max: curB.maxH, step: 10, get: () => getEffectivePanelSize().h,
+      set: (v) => { const b = getPanelBounds(); panelH = clamp(v, b.minH, b.maxH); panelScreen = { vw: b.vw, vh: b.vh }; applyPanelSize(); },
+      commit: () => save({ panelH, panelScreen }), show: (v) => v + "px",
+    });
+    const syncRangeBounds = (ctl, isW) => {
+      const origSync = ctl.sync;
+      ctl.sync = (inst) => {
+        const b = getPanelBounds();
+        const inp = ctl.node.querySelector('input[type="range"]');
+        if (inp) { inp.min = String(isW ? b.minW : b.minH); inp.max = String(isW ? b.maxW : b.maxH); }
+        origSync(inst);
+      };
+      return ctl;
+    };
     const pResetBtn = el("button", "yta-wide", t("pReset"));
-    pResetBtn.onclick = () => { panelW = 0; panelH = 0; applyPanelSize(); save({ panelW: 0, panelH: 0 }); syncAll(); };
+    pResetBtn.onclick = () => { resetPanelAutoFit(true); syncAll(); };
     sec(
       t("sPanel"),
       pPresets,
       subLabel(t("pW")),
-      add(rangeCtl({
-        min: PANEL_MIN.w, max: maxW, step: 10, get: () => panelW || PANEL_DEF.w,
-        set: (v) => { panelW = v; applyPanelSize(); }, commit: () => save({ panelW }), show: (v) => v + "px",
-      })),
+      add(syncRangeBounds(wRange, true)),
       subLabel(t("pH")),
-      add(rangeCtl({
-        min: PANEL_MIN.h, max: maxH, step: 10, get: () => panelH || PANEL_DEF.h,
-        set: (v) => { panelH = v; applyPanelSize(); }, commit: () => save({ panelH }), show: (v) => v + "px",
-      })),
+      add(syncRangeBounds(hRange, false)),
       pResetBtn
     );
     // Sozlamalar zaxirasi (Eksport / Import JSON)
@@ -5824,6 +5984,7 @@
       { cat: "Loop", label: "🎵 " + t("loopCurChap"), run: () => loopCurrentChapter() },
       { cat: "Tool", label: t("bmAdd"), run: () => addBookmark() },
       { cat: "Tool", label: t("libTitle"), run: () => setLibrary(true) },
+      { cat: "Layout", label: "⊡ " + t("panelFitTip"), run: () => resetPanelAutoFit(false) },
       { cat: "Tool", label: t("capKaraoke"), run: () => { capMode = capMode === "karaoke" ? "off" : "karaoke"; save({ capMode }); ensureOverlayTranslation(); updateCapOverlay(); render(); } },
       { cat: "Export", label: `${t("expLrc")} (Lyrics)`, run: () => exportSubtitleFile("lrc") },
       { cat: "Export", label: `${t("expSrt")} (Subtitles)`, run: () => exportSubtitleFile("srt") },
@@ -5884,6 +6045,7 @@
     loopHeadBtn.classList.toggle("on", loopMode !== "off");
     bmHeadBtn.title = t("bmAdd");
     libHeadBtn.title = t("libTitle");
+    fitHeadBtn.title = t("panelFitTip");
     updateChromeBar();
     const prevTop = body.scrollTop;
     body.replaceChildren();
@@ -6524,8 +6686,9 @@
     }
     panelTok++;
     panel.classList.remove("closing");
+    applyPanelSize(); // Ochilishdan oldin joriy ekran/monitor o'lchamiga aniq moslashib oladi!
     panel.classList.add("open");
-    runPanelAnim(true);
+    runPanelAnim(true).then(() => ensurePanelInViewport());
     refreshKeyStatus();
     refreshQuickModels();
     swapAnim = false; // tarkib darhol ko'rinadi: ochilishda kutish yo'q
@@ -6711,35 +6874,89 @@
     render();
   }));
 
-  // Interfeys o'lchamini qo'lda o'zgartirish: burchak (grip) va yon/yuqori chetlardan (edgeX, edgeY) erkin tortish
-  const bindPanelResize = (handleEl, axis) => {
+  // Interfeys sarlavhasidan ushlab surish (ekran chegarasidan chiqib ketmaydi; 2x bosish -> Avto moslash)
+  head.addEventListener("dblclick", (e) => {
+    if (e.target && e.target.closest("button")) return;
+    resetPanelAutoFit(false);
+  });
+  head.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || (e.target && e.target.closest("button"))) return;
+    e.preventDefault();
+    const r = panel.getBoundingClientRect();
+    const st = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, w: r.width, h: r.height, moved: false };
+    try { head.setPointerCapture(e.pointerId); } catch (_) {}
+    const move = (ev) => {
+      const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
+      if (!st.moved && Math.hypot(dx, dy) < 4) return;
+      if (!st.moved) {
+        st.moved = true;
+        panel.classList.add("dragging");
+      }
+      const { vw, vh } = getViewportBox();
+      const nx = clamp(Math.round(st.left + dx), 8, Math.max(8, vw - st.w - 8));
+      const ny = clamp(Math.round(st.top + dy), 8, Math.max(8, vh - st.h - 8));
+      panelPos = { x: nx, y: ny };
+      panel.dataset.customPos = "1";
+      panel.style.left = nx + "px";
+      panel.style.top = ny + "px";
+      panel.style.right = "auto";
+      panel.style.bottom = "auto";
+    };
+    const up = () => {
+      head.removeEventListener("pointermove", move);
+      head.removeEventListener("pointerup", up);
+      head.removeEventListener("pointercancel", up);
+      panel.classList.remove("dragging");
+      if (st.moved && panelPos) {
+        applyPanelSize();
+        save({ panelPos });
+        settingsUI && settingsUI.sync();
+      }
+    };
+    head.addEventListener("pointermove", move);
+    head.addEventListener("pointerup", up);
+    head.addEventListener("pointercancel", up);
+  });
+
+  // Interfeys o'lchamini qo'lda o'zgartirish: burchak (grip) va barcha chetlardan (edgeX/Y/X2/Y2) ekran ichida erkin tortish
+  const bindPanelResize = (handleEl, axis, opposite = false) => {
     handleEl.addEventListener("dblclick", () => {
-      panelW = 0; panelH = 0;
-      applyPanelSize();
-      save({ panelW: 0, panelH: 0 });
-      settingsUI && settingsUI.sync();
+      resetPanelAutoFit(false);
     });
     handleEl.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
       const r = panel.getBoundingClientRect();
-      const st = { x: e.clientX, y: e.clientY, w: r.width, h: r.height };
-      const fromRight = placement === "classic" || placement === "br" || placement === "tr";
-      const fromBottom = placement === "classic" || placement === "br" || placement === "bl";
+      const b = getPanelBounds();
+      const st = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      const isCustom = b.custom;
+      const fromRight = isCustom ? opposite : (placement === "classic" || placement === "br" || placement === "tr");
+      const fromBottom = isCustom ? opposite : (placement === "classic" || placement === "br" || placement === "bl");
       try { handleEl.setPointerCapture(e.pointerId); } catch (_) {}
       panel.classList.add("resizing");
       sizeBadge.classList.add("show");
       const move = (ev) => {
         const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
+        const cur = getPanelBounds();
         if (axis === "both" || axis === "x") {
-          panelW = Math.round(clamp(st.w + (fromRight ? -dx : dx), PANEL_MIN.w, Math.max(PANEL_MIN.w, innerWidth - 24)));
+          const rawW = st.w + (fromRight ? -dx : dx);
+          const maxHereW = isCustom ? (fromRight ? st.right - 8 : cur.vw - st.left - 8) : cur.maxW;
+          const nw = Math.round(clamp(rawW, cur.minW, Math.max(cur.minW, Math.min(cur.maxW, maxHereW))));
+          panelW = nw;
+          if (isCustom && fromRight) panelPos = { x: Math.max(8, Math.round(st.right - nw)), y: panelPos ? panelPos.y : Math.round(st.top) };
         }
         if (axis === "both" || axis === "y") {
-          panelH = Math.round(clamp(st.h + (fromBottom ? -dy : dy), PANEL_MIN.h, Math.max(PANEL_MIN.h, innerHeight - 28)));
+          const rawH = st.h + (fromBottom ? -dy : dy);
+          const maxHereH = isCustom ? (fromBottom ? st.bottom - 8 : cur.vh - st.top - 8) : cur.maxH;
+          const nh = Math.round(clamp(rawH, cur.minH, Math.max(cur.minH, Math.min(cur.maxH, maxHereH))));
+          panelH = nh;
+          if (isCustom && fromBottom) panelPos = { x: panelPos ? panelPos.x : Math.round(st.left), y: Math.max(8, Math.round(st.bottom - nh)) };
         }
+        panelScreen = { vw: cur.vw, vh: cur.vh };
         applyPanelSize();
-        sizeBadge.textContent = `${panelW || PANEL_DEF.w} × ${panelH || PANEL_DEF.h}`;
+        const eff = getEffectivePanelSize();
+        sizeBadge.textContent = `${eff.w} × ${eff.h}`;
       };
       const up = () => {
         sizeBadge.classList.remove("show");
@@ -6747,7 +6964,7 @@
         handleEl.removeEventListener("pointerup", up);
         handleEl.removeEventListener("pointercancel", up);
         panel.classList.remove("resizing");
-        save({ panelW, panelH });
+        save({ panelW, panelH, panelPos, panelScreen });
         settingsUI && settingsUI.sync();
       };
       handleEl.addEventListener("pointermove", move);
@@ -6755,9 +6972,11 @@
       handleEl.addEventListener("pointercancel", up);
     });
   };
-  bindPanelResize(grip, "both");
-  bindPanelResize(edgeX, "x");
-  bindPanelResize(edgeY, "y");
+  bindPanelResize(grip, "both", false);
+  bindPanelResize(edgeX, "x", false);
+  bindPanelResize(edgeY, "y", false);
+  bindPanelResize(edgeX2, "x", true);
+  bindPanelResize(edgeY2, "y", true);
   // O'lcham yoki ko'rinish o'zgarganda sirpanuvchi thumb'lar joyini qayta hisoblaydi
   new ResizeObserver(() => {
     if (!panel.classList.contains("open")) return;
@@ -7047,6 +7266,27 @@
     const tag = ytpLoopBtn.querySelector(".yta-ytp-ltag");
     if (tag) tag.textContent = loopMode === "full" ? "∞" : loopB !== null ? "A–B" : "A";
   }
+  function cancelLoopGap() {
+    if (loopGapTimer) { clearTimeout(loopGapTimer); loopGapTimer = 0; }
+  }
+  function restartLoopAt(v, targetSec) {
+    if (!v) return;
+    cancelLoopGap();
+    try { v.currentTime = targetSec; } catch (_) {}
+    if (loopGapSec > 0) {
+      try { v.pause(); } catch (_) {}
+      const expectedMode = loopMode;
+      loopGapTimer = setTimeout(() => {
+        loopGapTimer = 0;
+        if (loopMode !== "off" && loopMode === expectedMode && getVideoEl() === v) {
+          v.play().catch(() => {});
+          if (loopPopOpen) updateLoopPopLive();
+        }
+      }, loopGapSec * 1000);
+    } else if (v.paused) {
+      v.play().catch(() => {});
+    }
+  }
   function syncAllLoopUI() {
     ensureYtpLoopBtn();
     paintLoopMarkers();
@@ -7056,6 +7296,7 @@
     if (loopPopOpen) renderLoopPop();
   }
   function clearLoop(quiet) {
+    cancelLoopGap();
     loopMode = "off";
     loopA = null;
     loopB = null;
@@ -7068,6 +7309,7 @@
     syncAllLoopUI();
   }
   function setFullLoop(on, quiet) {
+    cancelLoopGap();
     const v = getVideoEl();
     if (!on) { clearLoop(quiet); return; }
     loopMode = "full";
@@ -7076,7 +7318,7 @@
     loopLabel = "";
     loopCount = 0;
     loopEndedGuardAt = 0;
-    if (v) { try { v.loop = loopLimit === 0; } catch (_) {} }
+    if (v) { try { v.loop = loopLimit === 0 && loopGapSec === 0; } catch (_) {} }
     if (!quiet) showToast(t("loopFullOn"), "fwd");
     syncAllLoopUI();
   }
@@ -7084,6 +7326,7 @@
     setFullLoop(loopMode !== "full");
   }
   function setSegmentLoop(aSec, bSec, label = "", jump = true) {
+    cancelLoopGap();
     const v = getVideoEl();
     const dur = getVideoDuration();
     let a = Number(aSec), b = Number(bSec);
@@ -7110,6 +7353,31 @@
     syncAllLoopUI();
     return true;
   }
+  function getActiveChapterIndex(chs, curSec) {
+    if (!chs || !chs.length) return -1;
+    let idx = 0;
+    for (let i = 0; i < chs.length; i++) {
+      if (chs[i].t <= curSec + 0.5) idx = i;
+      else break;
+    }
+    return idx;
+  }
+  function stepChapterLoop(delta) {
+    const v = getVideoEl();
+    const chs = getVideoChapters();
+    if (!v || !chs.length) {
+      showToast(t("loopNoChapters"), "back");
+      return false;
+    }
+    let idx = getActiveChapterIndex(chs, v.currentTime);
+    if (loopMode === "ab" && loopA !== null) {
+      const loopedIdx = chs.findIndex((c) => Math.abs(c.t - loopA) < 1.2);
+      if (loopedIdx >= 0) idx = loopedIdx;
+    }
+    const nextIdx = clamp(idx + delta, 0, chs.length - 1);
+    const ch = chs[nextIdx];
+    return setSegmentLoop(ch.t, ch.end, ch.title, true);
+  }
   function loopCurrentChapter() {
     const v = getVideoEl();
     if (!v) return false;
@@ -7119,12 +7387,7 @@
       setLoopPop(true);
       return false;
     }
-    const cur = v.currentTime;
-    let active = chs[0];
-    for (let i = 0; i < chs.length; i++) {
-      if (chs[i].t <= cur + 0.5) active = chs[i];
-      else break;
-    }
+    const active = chs[Math.max(0, getActiveChapterIndex(chs, v.currentTime))];
     return setSegmentLoop(active.t, active.end, active.title, false);
   }
   // Tezkor A–B tugmasi (Alt+L): 1-bosish A, 2-bosish B va yoqish, 3-bosish o'chirish
@@ -7133,6 +7396,7 @@
     if (!v) return;
     if (loopMode === "full") { clearLoop(); return; }
     if (loopA === null) {
+      cancelLoopGap();
       loopMode = "ab";
       loopA = Math.round(v.currentTime * 10) / 10;
       loopB = null;
@@ -7153,7 +7417,7 @@
     const vid = getVideoId();
     if (!vid || loopA === null || loopB === null || loopB <= loopA) return;
     const list = Array.isArray(savedLoops[vid]) ? savedLoops[vid].slice() : [];
-    const lbl = String(customLabel || loopLabel || `${fmt(loopA)}–${fmt(loopB)}`).trim().slice(0, 60);
+    const lbl = String(customLabel || loopDraftName || loopLabel || `${fmt(loopA)}–${fmt(loopB)}`).trim().slice(0, 60);
     const dup = list.findIndex((x) => Math.abs(x.a - loopA) < 0.5 && Math.abs(x.b - loopB) < 0.5);
     const item = { id: "lp_" + Date.now().toString(36), label: lbl, a: loopA, b: loopB, createdAt: Date.now() };
     if (dup >= 0) list[dup] = item;
@@ -7165,6 +7429,7 @@
       vids.slice(-120).forEach((k) => { next[k] = savedLoops[k]; });
       savedLoops = next;
     }
+    loopDraftName = "";
     chrome.storage.local.set({ savedLoops }).catch(() => {});
     showToast(t("loopSavedOk"), "fwd");
     if (loopPopOpen) renderLoopPop();
@@ -7180,7 +7445,7 @@
     if (loopPopOpen) renderLoopPop();
   }
   function handleLoopTick(v) {
-    if (!v || loopMode === "off") return false;
+    if (!v || loopMode === "off" || loopGapTimer) return false;
     const now = Date.now();
     if (loopMode === "ab" && loopA !== null && loopB !== null && v.currentTime >= loopB - 0.08) {
       if (now - loopEndedGuardAt < 250) return true;
@@ -7191,10 +7456,9 @@
         showToast(t("loopDoneToast"), "back");
         return false;
       }
-      try { v.currentTime = loopA; } catch (_) {}
-      if (v.paused) v.play().catch(() => {});
+      restartLoopAt(v, loopA);
       updateHud();
-      if (loopPopOpen) renderLoopPop();
+      if (loopPopOpen) updateLoopPopLive();
       return true;
     }
     if (loopMode === "full") {
@@ -7207,18 +7471,27 @@
           showToast(t("loopDoneToast"), "back");
           return false;
         }
-        try { v.currentTime = 0; } catch (_) {}
-        if (v.paused) v.play().catch(() => {});
+        restartLoopAt(v, 0);
         updateHud();
-        if (loopPopOpen) renderLoopPop();
+        if (loopPopOpen) updateLoopPopLive();
         return true;
       }
     }
     return false;
   }
-  // Videodagi yarimshaffof Loop Studio oynasi (#yta-looppop)
+
+  // O'lchami erkin o'zgaruvchi va suriluvchi Loop Studio oynasi (#yta-looppop)
   loopPop = el("div");
   loopPop.id = "yta-looppop";
+  const lpShell = el("div", "yta-lp-shell");
+  const lpGrip = el("div", "yta-lp-grip");
+  lpGrip.append(icon("grip", 14));
+  const lpEx = el("div", "yta-lp-ex");
+  const lpExL = el("div", "yta-lp-exl");
+  const lpEy = el("div", "yta-lp-ey");
+  const lpEyT = el("div", "yta-lp-eyt");
+  const lpSBadge = el("div", "yta-lp-sbadge");
+  loopPop.append(lpShell, lpGrip, lpEx, lpExL, lpEy, lpEyT, lpSBadge);
   ["click", "dblclick", "mousedown", "pointerdown", "mouseup", "pointerup", "wheel", "contextmenu"].forEach((ev) =>
     loopPop.addEventListener(ev, (e) => e.stopPropagation())
   );
@@ -7230,12 +7503,120 @@
   );
   document.documentElement.append(loopPop);
 
+  function getLoopPopBounds() {
+    const { vw, vh } = getViewportBox();
+    const maxW = Math.max(280, vw - 16);
+    const maxH = Math.max(260, vh - 16);
+    const minW = Math.min(310, maxW);
+    const minH = Math.min(300, maxH);
+    const autoW = clamp(Math.round(vw * 0.31), 360, Math.min(480, maxW));
+    const autoH = clamp(Math.round(vh * 0.64), 390, Math.min(580, maxH));
+    return { vw, vh, minW, minH, maxW, maxH, autoW, autoH };
+  }
+  function clampLoopPop() {
+    if (!loopPop) return;
+    const b = getLoopPopBounds();
+    const effW = clamp(Math.round(loopPopW || b.autoW), b.minW, b.maxW);
+    const effH = clamp(Math.round(loopPopH || b.autoH), b.minH, b.maxH);
+    loopPop.style.setProperty("--lp-w", effW + "px");
+    loopPop.style.setProperty("--lp-h", effH + "px");
+    loopPop.style.setProperty("--lp-maxw", b.maxW + "px");
+    loopPop.style.setProperty("--lp-maxh", b.maxH + "px");
+    loopPop.classList.toggle("lp-wide", effW >= 540);
+    let x, y;
+    if (loopPopPos && typeof loopPopPos.x === "number" && typeof loopPopPos.y === "number") {
+      x = clamp(Math.round(loopPopPos.x), 8, Math.max(8, b.vw - effW - 8));
+      y = clamp(Math.round(loopPopPos.y), 8, Math.max(8, b.vh - effH - 8));
+    } else {
+      const player = getActivePlayerHost();
+      const pr = player ? player.getBoundingClientRect() : null;
+      if (pr && pr.width > 120 && pr.height > 120) {
+        // Keng 27" ekranda pleyerning o'ng yonida joy bo'lsa — videoni yopmasdan yoniga qo'yamiz!
+        if (b.vw - pr.right >= effW + 24) {
+          x = Math.round(pr.right + 12);
+          y = clamp(Math.round(pr.top + 8), 8, Math.max(8, b.vh - effH - 8));
+        } else {
+          x = clamp(Math.round(pr.right - effW - 14), 8, Math.max(8, b.vw - effW - 8));
+          y = clamp(Math.round(pr.bottom - effH - 60), 8, Math.max(8, b.vh - effH - 8));
+        }
+      } else {
+        x = Math.max(8, b.vw - effW - 18);
+        y = Math.max(8, b.vh - effH - 68);
+      }
+    }
+    loopPop.style.left = x + "px";
+    loopPop.style.top = y + "px";
+    loopPop.style.right = "auto";
+    loopPop.style.bottom = "auto";
+    return { effW, effH, x, y, b };
+  }
+  function resetLoopPopLayout() {
+    loopPopW = 0;
+    loopPopH = 0;
+    loopPopPos = null;
+    clampLoopPop();
+    save({ loopPopW: 0, loopPopH: 0, loopPopPos: null });
+  }
+  const bindLoopResize = (handleEl, mode) => {
+    handleEl.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      resetLoopPopLayout();
+    });
+    handleEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = loopPop.getBoundingClientRect();
+      const st = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
+      try { handleEl.setPointerCapture(e.pointerId); } catch (_) {}
+      loopPop.classList.add("resizing");
+      lpSBadge.classList.add("show");
+      const move = (ev) => {
+        const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
+        const b = getLoopPopBounds();
+        let nw = st.w, nh = st.h, nx = st.left, ny = st.top;
+        if (mode === "br" || mode === "r") {
+          nw = Math.round(clamp(st.w + dx, b.minW, Math.max(b.minW, b.vw - st.left - 8)));
+        } else if (mode === "l") {
+          nw = Math.round(clamp(st.w - dx, b.minW, Math.max(b.minW, st.right - 8)));
+          nx = Math.max(8, Math.round(st.right - nw));
+        }
+        if (mode === "br" || mode === "b") {
+          nh = Math.round(clamp(st.h + dy, b.minH, Math.max(b.minH, b.vh - st.top - 8)));
+        } else if (mode === "t") {
+          nh = Math.round(clamp(st.h - dy, b.minH, Math.max(b.minH, st.bottom - 8)));
+          ny = Math.max(8, Math.round(st.bottom - nh));
+        }
+        loopPopW = nw;
+        loopPopH = nh;
+        loopPopPos = { x: nx, y: ny };
+        const info = clampLoopPop();
+        lpSBadge.textContent = `${info.effW} × ${info.effH}`;
+      };
+      const up = () => {
+        lpSBadge.classList.remove("show");
+        handleEl.removeEventListener("pointermove", move);
+        handleEl.removeEventListener("pointerup", up);
+        handleEl.removeEventListener("pointercancel", up);
+        loopPop.classList.remove("resizing");
+        save({ loopPopW, loopPopH, loopPopPos });
+      };
+      handleEl.addEventListener("pointermove", move);
+      handleEl.addEventListener("pointerup", up);
+      handleEl.addEventListener("pointercancel", up);
+    });
+  };
+  bindLoopResize(lpGrip, "br");
+  bindLoopResize(lpEx, "r");
+  bindLoopResize(lpExL, "l");
+  bindLoopResize(lpEy, "b");
+  bindLoopResize(lpEyT, "t");
+
   function placeLoopPop() {
     if (!loopPop) return;
-    const player = getActivePlayerHost();
-    const host = player || document.fullscreenElement || document.documentElement;
-    loopPop.dataset.where = player ? "player" : "page";
+    const host = document.fullscreenElement || document.documentElement;
     if (loopPop.parentElement !== host) host.append(loopPop);
+    clampLoopPop();
   }
   function setLoopPop(open) {
     loopPopOpen = !!open;
@@ -7245,43 +7626,143 @@
     }
     loopPop.classList.toggle("show", loopPopOpen);
   }
-  document.addEventListener("mousedown", (e) => {
-    if (!loopPopOpen) return;
-    const tg = e.target;
-    if (loopPop.contains(tg)) return;
-    if (ytpLoopBtn && ytpLoopBtn.contains(tg)) return;
-    if (hud && hud.contains(tg)) return;
-    if (loopHeadBtn && loopHeadBtn.contains(tg)) return;
-    setLoopPop(false);
-  });
+
+  let lpLiveRefs = null;
+  function getLoopStatusText() {
+    const cnt = loopCount ? ` · ${loopCount}${loopLimit ? "/" + loopLimit : "×"}` : "";
+    if (loopGapTimer) return t("lpGapWait");
+    if (loopMode === "full") return `${t("loopModeFull")}${cnt}`;
+    if (loopMode === "ab" && loopA !== null && loopB !== null) return `${fmt(loopA)}–${fmt(loopB)}${cnt}`;
+    if (loopMode === "ab" && loopA !== null) return `A ${fmt(loopA)}…`;
+    return t("loopModeOff");
+  }
+  // Yengil jonli yangilash (timeupdate / takrorlash paytida DOM ni buzmaydi, skroll va fokusni saqlaydi!)
+  function updateLoopPopLive() {
+    if (!loopPopOpen || !lpLiveRefs) return;
+    const v = getVideoEl();
+    const dur = getVideoDuration();
+    const cur = v && isFinite(v.currentTime) ? v.currentTime : 0;
+    if (lpLiveRefs.st) {
+      lpLiveRefs.st.textContent = getLoopStatusText();
+      lpLiveRefs.st.classList.toggle("on", loopMode !== "off");
+    }
+    if (lpLiveRefs.cnt) {
+      lpLiveRefs.cnt.textContent = `${t("loopCountLbl")}: ${loopCount}${loopLimit ? "/" + loopLimit : ""}`;
+    }
+    if (lpLiveRefs.curT) {
+      lpLiveRefs.curT.textContent = `${fmt(cur)} / ${dur ? fmt(dur) : "0:00"}`;
+    }
+    if (lpLiveRefs.playhead && dur > 0) {
+      lpLiveRefs.playhead.style.left = clamp((cur / dur) * 100, 0, 100).toFixed(2) + "%";
+    }
+    if (lpLiveRefs.range && dur > 0) {
+      if (loopMode === "full") {
+        lpLiveRefs.range.style.left = "0%";
+        lpLiveRefs.range.style.width = "100%";
+      } else if (loopA !== null && loopB !== null && loopB > loopA) {
+        const l = clamp((loopA / dur) * 100, 0, 100);
+        const w = clamp(((loopB - loopA) / dur) * 100, 0.5, 100 - l);
+        lpLiveRefs.range.style.left = l.toFixed(2) + "%";
+        lpLiveRefs.range.style.width = w.toFixed(2) + "%";
+      } else {
+        lpLiveRefs.range.style.left = "0%";
+        lpLiveRefs.range.style.width = "0%";
+      }
+    }
+    if (lpLiveRefs.thumbA && dur > 0) {
+      const aVal = loopA !== null ? loopA : cur;
+      lpLiveRefs.thumbA.style.left = clamp((aVal / dur) * 100, 0, 100).toFixed(2) + "%";
+      lpLiveRefs.thumbA.style.display = loopMode === "full" ? "none" : "grid";
+    }
+    if (lpLiveRefs.thumbB && dur > 0) {
+      const bVal = loopB !== null ? loopB : Math.min(dur, (loopA !== null ? loopA : cur) + 30);
+      lpLiveRefs.thumbB.style.left = clamp((bVal / dur) * 100, 0, 100).toFixed(2) + "%";
+      lpLiveRefs.thumbB.style.display = loopMode === "full" ? "none" : "grid";
+    }
+    if (lpLiveRefs.durSpan) {
+      if (loopMode === "full" && dur > 0) lpLiveRefs.durSpan.textContent = `${t("lpDuration")}: ${fmt(dur)}`;
+      else if (loopA !== null && loopB !== null && loopB > loopA) lpLiveRefs.durSpan.textContent = `${t("lpDuration")}: ${fmt(loopB - loopA)}`;
+      else lpLiveRefs.durSpan.textContent = "";
+    }
+    if (lpLiveRefs.playBtn && v) {
+      lpLiveRefs.playBtn.textContent = v.paused ? "▶" : "⏸";
+    }
+    if (lpLiveRefs.spdBtns) {
+      const rNow = curRate();
+      lpLiveRefs.spdBtns.forEach(([r, b]) => b.classList.toggle("on", Math.abs(rNow - r) < 0.02));
+    }
+    if (lpLiveRefs.chRows && lpLiveRefs.chRows.length) {
+      lpLiveRefs.chRows.forEach(({ row, start, end }) => {
+        row.classList.toggle("playing", cur >= start - 0.2 && cur < end);
+      });
+    }
+  }
 
   function renderLoopPop() {
     if (!loopPop) return;
+    const prevBodyScroll = lpShell.querySelector(".yta-lp-body")?.scrollTop || 0;
+    const prevListScroll = lpShell.querySelector(".yta-lp-list")?.scrollTop || 0;
     const v = getVideoEl();
     const dur = getVideoDuration();
     const vid = getVideoId();
-    loopPop.replaceChildren();
+    const chs = getVideoChapters();
+    const mySaved = vid && Array.isArray(savedLoops[vid]) ? savedLoops[vid] : [];
+    lpLiveRefs = { chRows: [], spdBtns: [] };
+    lpShell.replaceChildren();
+    clampLoopPop();
 
+    // 1. Suriladigan sarlavha (Header)
     const hd = el("div", "yta-lp-head");
     const ttl = el("div", "yta-lp-title");
     ttl.append(icon("repeat", 15), el("span", null, t("loopStudio")));
-    const stText =
-      loopMode === "full"
-        ? `${t("loopModeFull")}${loopCount ? ` · ${loopCount}×` : ""}`
-        : loopMode === "ab" && loopA !== null && loopB !== null
-        ? `${fmt(loopA)}–${fmt(loopB)}${loopCount ? ` · ${loopCount}×` : ""}`
-        : loopMode === "ab" && loopA !== null
-        ? `A ${fmt(loopA)}…`
-        : t("loopModeOff");
-    const st = el("span", "yta-lp-st" + (loopMode !== "off" ? " on" : ""), stText);
+    const st = el("span", "yta-lp-st" + (loopMode !== "off" ? " on" : ""), getLoopStatusText());
+    lpLiveRefs.st = st;
+    const fitB = el("button", "yta-lp-btn sm");
+    fitB.type = "button";
+    fitB.title = t("lpResetSize");
+    fitB.append(icon("fit", 12));
+    fitB.onclick = (e) => { e.stopPropagation(); resetLoopPopLayout(); };
     const cls = el("button", "yta-lp-btn sm", "×");
     cls.type = "button";
-    cls.onclick = () => setLoopPop(false);
-    hd.append(ttl, st, cls);
+    cls.title = t("close");
+    cls.onclick = (e) => { e.stopPropagation(); setLoopPop(false); };
+    hd.append(ttl, st, fitB, cls);
+    hd.addEventListener("dblclick", (e) => {
+      if (e.target && e.target.closest("button")) return;
+      resetLoopPopLayout();
+    });
+    hd.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || (e.target && e.target.closest("button"))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = loopPop.getBoundingClientRect();
+      const ds = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, w: r.width, h: r.height, moved: false };
+      try { hd.setPointerCapture(e.pointerId); } catch (_) {}
+      const move = (ev) => {
+        const dx = ev.clientX - ds.x, dy = ev.clientY - ds.y;
+        if (!ds.moved && Math.hypot(dx, dy) < 3) return;
+        if (!ds.moved) { ds.moved = true; loopPop.classList.add("dragging"); }
+        const b = getLoopPopBounds();
+        const nx = clamp(Math.round(ds.left + dx), 8, Math.max(8, b.vw - ds.w - 8));
+        const ny = clamp(Math.round(ds.top + dy), 8, Math.max(8, b.vh - ds.h - 8));
+        loopPopPos = { x: nx, y: ny };
+        loopPop.style.left = nx + "px";
+        loopPop.style.top = ny + "px";
+      };
+      const up = () => {
+        hd.removeEventListener("pointermove", move);
+        hd.removeEventListener("pointerup", up);
+        hd.removeEventListener("pointercancel", up);
+        loopPop.classList.remove("dragging");
+        if (ds.moved && loopPopPos) save({ loopPopPos });
+      };
+      hd.addEventListener("pointermove", move);
+      hd.addEventListener("pointerup", up);
+      hd.addEventListener("pointercancel", up);
+    });
 
-    const bd = el("div", "yta-lp-body");
-
-    // 1. 3-holatli rejim tanlagichi: O'chiq | To'liq video | Qism (A–B)
+    // 2. Doim ko'rinadigan yuqori qism: Rejim + Interaktiv A–B slayder
+    const topBar = el("div", "yta-lp-top");
     const modeBar = el("div", "yta-lp-modes");
     [
       ["off", t("loopModeOff")],
@@ -7305,159 +7786,444 @@
       };
       modeBar.append(b);
     });
-    bd.append(modeBar);
+    topBar.append(modeBar);
 
-    // 2. Qism (A–B) aniq sozlash paneli
-    const abBox = el("div", "yta-lp-box");
-    const inA = el("input", "yta-lp-in");
-    inA.type = "text";
-    inA.placeholder = "0:00";
-    inA.value = loopA !== null ? fmt(loopA) : (v ? fmt(v.currentTime) : "0:00");
-    const inB = el("input", "yta-lp-in");
-    inB.type = "text";
-    inB.placeholder = dur ? fmt(dur) : "1:00";
-    inB.value = loopB !== null ? fmt(loopB) : (dur ? fmt(Math.min(dur, (v ? v.currentTime : 0) + 30)) : "0:30");
+    // Interaktiv A–B diapazon slayderi (A/B tutqichlarini to'g'ridan-to'g'ri sudrash + bosib o'tish!)
+    const scrubWrap = el("div", "yta-lp-scrubwrap");
+    const scrub = el("div", "yta-lp-scrub");
+    const rail = el("div", "yta-lp-rail");
+    const rangeFill = el("div", "yta-lp-range");
+    const playhead = el("div", "yta-lp-playhead");
+    const thumbA = el("div", "yta-lp-thumb a", "A");
+    const thumbB = el("div", "yta-lp-thumb b", "B");
+    rail.append(rangeFill, playhead, thumbA, thumbB);
+    scrub.append(rail);
+    lpLiveRefs.range = rangeFill;
+    lpLiveRefs.playhead = playhead;
+    lpLiveRefs.thumbA = thumbA;
+    lpLiveRefs.thumbB = thumbB;
 
-    const mkPointRow = (tag, inp, isA) => {
-      const r = el("div", "yta-lp-row");
-      const btnNow = el("button", "yta-lp-btn", t("loopNow"));
-      btnNow.type = "button";
-      btnNow.onclick = () => {
-        if (!v) return;
-        const cur = Math.round(v.currentTime * 10) / 10;
-        inp.value = fmt(cur);
-        if (isA) {
-          loopA = cur;
-          if (loopMode === "ab" && loopB !== null && loopB > loopA) setSegmentLoop(loopA, loopB, loopLabel, false);
-          else syncAllLoopUI();
-        } else {
-          loopB = cur;
-          const aVal = parseTimeStr(inA.value);
-          if (aVal !== null && Math.abs(loopB - aVal) >= 0.5) setSegmentLoop(aVal, loopB, loopLabel, true);
-          else syncAllLoopUI();
-        }
-      };
-      const nudge = (delta) => {
-        const curVal = parseTimeStr(inp.value);
-        if (curVal === null) return;
-        const nv = clamp(Math.round((curVal + delta) * 10) / 10, 0, dur || 99999);
-        inp.value = fmt(nv);
-        const aVal = isA ? nv : parseTimeStr(inA.value);
-        const bVal = isA ? parseTimeStr(inB.value) : nv;
-        if (loopMode === "ab" && aVal !== null && bVal !== null && Math.abs(bVal - aVal) >= 0.5) {
-          setSegmentLoop(aVal, bVal, loopLabel, false);
-        }
-      };
-      const bMin = el("button", "yta-lp-btn", "−1s");
-      bMin.type = "button"; bMin.onclick = () => nudge(-1);
-      const bPls = el("button", "yta-lp-btn", "+1s");
-      bPls.type = "button"; bPls.onclick = () => nudge(1);
-      inp.onkeydown = (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
-          if (aVal !== null && bVal !== null) setSegmentLoop(aVal, bVal, loopLabel, true);
-        }
-      };
-      r.append(el("span", "yta-lp-lbl", tag), inp, btnNow, bMin, bPls);
-      return r;
+    const secFromClientX = (clientX) => {
+      const rr = rail.getBoundingClientRect();
+      if (!rr.width || !dur) return 0;
+      return Math.round(clamp((clientX - rr.left) / rr.width, 0, 1) * dur * 10) / 10;
     };
-    abBox.append(mkPointRow("A", inA, true), mkPointRow("B", inB, false));
-
-    const actRow = el("div", "yta-lp-acts");
-    const btnGo = el("button", "yta-lp-btn pri", t("loopApply"));
-    btnGo.type = "button";
-    btnGo.onclick = () => {
-      const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
-      if (aVal === null || bVal === null) { showToast(t("loopBadRange"), "back"); return; }
-      setSegmentLoop(aVal, bVal, loopLabel, true);
-    };
-    const btnCurCh = el("button", "yta-lp-btn", "🎵 " + t("loopCurChap"));
-    btnCurCh.type = "button";
-    btnCurCh.onclick = () => loopCurrentChapter();
-    const btnSave = el("button", "yta-lp-btn", t("loopSave"));
-    btnSave.type = "button";
-    btnSave.onclick = () => {
-      const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
-      if (aVal !== null && bVal !== null && Math.abs(bVal - aVal) >= 0.5) {
-        if (loopMode !== "ab" || loopA === null || loopB === null) setSegmentLoop(aVal, bVal, loopLabel, false);
-        saveCurrentLoop();
-      } else {
-        showToast(t("loopBadRange"), "back");
-      }
-    };
-    actRow.append(btnGo, btnCurCh, btnSave);
-    abBox.append(actRow);
-
-    // Takrorlash soni (∞ / 2× / 3× / 5× / 10×)
-    const limRow = el("div", "yta-lp-lim");
-    limRow.append(el("span", null, t("loopLimitLbl")));
-    [0, 2, 3, 5, 10].forEach((n) => {
-      const b = el("button", "yta-lp-btn sm" + (loopLimit === n ? " on" : ""), n === 0 ? "∞" : `${n}×`);
-      b.type = "button";
-      b.onclick = () => {
-        loopLimit = n;
-        loopCount = 0;
-        if (loopMode === "full" && v) { try { v.loop = n === 0; } catch (_) {} }
-        renderLoopPop();
-        updateHud();
-      };
-      limRow.append(b);
+    scrub.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target === thumbA || e.target === thumbB || !dur || !v) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const tSec = secFromClientX(e.clientX);
+      try { v.currentTime = tSec; } catch (_) {}
+      updateLoopPopLive();
     });
-    limRow.append(el("span", "yta-lp-cnt", `${t("loopCountLbl")}: ${loopCount}${loopLimit ? "/" + loopLimit : ""}`));
-    abBox.append(limRow);
-    bd.append(abBox);
-
-    // 3. Konsert treklari / Video boblari (1-bosishda aynan o'sha trekni loop qilish!)
-    const chs = getVideoChapters();
-    bd.append(el("div", "yta-lp-sec", `${t("loopChaptersTitle")}${chs.length ? ` (${chs.length})` : ""}`));
-    if (chs.length) {
-      const chList = el("div", "yta-lp-list");
-      chs.forEach((ch, idx) => {
-        const isOn = loopMode === "ab" && loopA !== null && loopB !== null && Math.abs(loopA - ch.t) < 1 && Math.abs(loopB - ch.end) < 1.5;
-        const row = el("div", "yta-lp-item" + (isOn ? " on" : ""));
-        row.append(
-          el("span", "yta-lp-itxt", `${idx + 1}. ${ch.title}`),
-          el("span", "yta-lp-itm", `${fmt(ch.t)}–${fmt(ch.end)}`),
-          el("span", "yta-lp-btn sm" + (isOn ? " pri" : ""), isOn ? "✓" : "↻")
-        );
-        row.onclick = () => {
-          if (isOn) clearLoop();
-          else setSegmentLoop(ch.t, ch.end, ch.title, true);
+    const bindScrubThumb = (thumb, isA) => {
+      thumb.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || !dur) return;
+        e.preventDefault();
+        e.stopPropagation();
+        try { thumb.setPointerCapture(e.pointerId); } catch (_) {}
+        thumb.classList.add("drag");
+        if (loopA === null) loopA = v ? Math.round(v.currentTime * 10) / 10 : 0;
+        if (loopB === null) loopB = Math.min(dur, Math.round((loopA + 30) * 10) / 10);
+        const move = (ev) => {
+          const sec = secFromClientX(ev.clientX);
+          if (isA) loopA = clamp(sec, 0, Math.max(0, loopB - 0.5));
+          else loopB = clamp(sec, Math.min(dur, loopA + 0.5), dur);
+          loopMode = "ab";
+          if (lpLiveRefs.inA) lpLiveRefs.inA.value = fmt(loopA);
+          if (lpLiveRefs.inB) lpLiveRefs.inB.value = fmt(loopB);
+          updateLoopPopLive();
+          paintLoopMarkers();
         };
-        chList.append(row);
+        const up = () => {
+          thumb.classList.remove("drag");
+          thumb.removeEventListener("pointermove", move);
+          thumb.removeEventListener("pointerup", up);
+          thumb.removeEventListener("pointercancel", up);
+          if (loopA !== null && loopB !== null && loopB - loopA >= 0.5) {
+            setSegmentLoop(loopA, loopB, loopLabel, false);
+          }
+        };
+        thumb.addEventListener("pointermove", move);
+        thumb.addEventListener("pointerup", up);
+        thumb.addEventListener("pointercancel", up);
       });
-      bd.append(chList);
+    };
+    bindScrubThumb(thumbA, true);
+    bindScrubThumb(thumbB, false);
+
+    const smeta = el("div", "yta-lp-smeta");
+    const curT = el("span", "yta-lp-curt", `${v ? fmt(v.currentTime) : "0:00"} / ${dur ? fmt(dur) : "0:00"}`);
+    const durSpan = el("span", "yta-lp-dur", "");
+    lpLiveRefs.curT = curT;
+    lpLiveRefs.durSpan = durSpan;
+    smeta.append(curT, durSpan);
+    scrubWrap.append(scrub, smeta);
+    topBar.append(scrubWrap);
+
+    // 3. 4 ta qulay navigatsiya yorlig'i (Hammasi | A–B | Treklar | Saqlangan)
+    const tabBar = el("div", "yta-lp-tabs");
+    [
+      ["all", t("lpTabAll")],
+      ["ab", t("lpTabAb")],
+      ["tracks", `${t("lpTabTracks")}${chs.length ? ` (${chs.length})` : ""}`],
+      ["saved", `${t("lpTabSaved")}${mySaved.length ? ` (${mySaved.length})` : ""}`],
+    ].forEach(([tk, lbl]) => {
+      const b = el("button", loopTab === tk ? "on" : "", lbl);
+      b.type = "button";
+      b.dataset.lptab = tk;
+      b.onclick = () => { loopTab = tk; renderLoopPop(); };
+      tabBar.append(b);
+    });
+
+    const bd = el("div", "yta-lp-body");
+
+    // --- A–B Sozlash bo'limi ---
+    const buildAbSection = () => {
+      const abBox = el("div", "yta-lp-box");
+      const inA = el("input", "yta-lp-in");
+      inA.type = "text";
+      inA.placeholder = "0:00";
+      inA.value = loopA !== null ? fmt(loopA) : (v ? fmt(v.currentTime) : "0:00");
+      const inB = el("input", "yta-lp-in");
+      inB.type = "text";
+      inB.placeholder = dur ? fmt(dur) : "1:00";
+      inB.value = loopB !== null ? fmt(loopB) : (dur ? fmt(Math.min(dur, (v ? v.currentTime : 0) + 30)) : "0:30");
+      lpLiveRefs.inA = inA;
+      lpLiveRefs.inB = inB;
+
+      const mkPointRow = (tag, inp, isA) => {
+        const r = el("div", "yta-lp-row");
+        const btnNow = el("button", "yta-lp-btn sm", t("loopNow"));
+        btnNow.type = "button";
+        btnNow.onclick = () => {
+          if (!v) return;
+          const cur = Math.round(v.currentTime * 10) / 10;
+          inp.value = fmt(cur);
+          if (isA) {
+            loopA = cur;
+            if (loopMode === "ab" && loopB !== null && loopB > loopA) setSegmentLoop(loopA, loopB, loopLabel, false);
+            else syncAllLoopUI();
+          } else {
+            loopB = cur;
+            const aVal = parseTimeStr(inA.value);
+            if (aVal !== null && Math.abs(loopB - aVal) >= 0.5) setSegmentLoop(aVal, loopB, loopLabel, true);
+            else syncAllLoopUI();
+          }
+        };
+        const nudge = (delta) => {
+          const curVal = parseTimeStr(inp.value);
+          if (curVal === null) return;
+          const nv = clamp(Math.round((curVal + delta) * 10) / 10, 0, dur || 99999);
+          inp.value = fmt(nv);
+          const aVal = isA ? nv : parseTimeStr(inA.value);
+          const bVal = isA ? parseTimeStr(inB.value) : nv;
+          if (loopMode === "ab" && aVal !== null && bVal !== null && Math.abs(bVal - aVal) >= 0.5) {
+            setSegmentLoop(aVal, bVal, loopLabel, false);
+          } else {
+            if (isA) loopA = nv; else loopB = nv;
+            updateLoopPopLive();
+          }
+        };
+        const bM5 = el("button", "yta-lp-btn sm", "−5");
+        bM5.type = "button"; bM5.onclick = () => nudge(-5);
+        const bM1 = el("button", "yta-lp-btn sm", "−1");
+        bM1.type = "button"; bM1.onclick = () => nudge(-1);
+        const bP1 = el("button", "yta-lp-btn sm", "+1");
+        bP1.type = "button"; bP1.onclick = () => nudge(1);
+        const bP5 = el("button", "yta-lp-btn sm", "+5");
+        bP5.type = "button"; bP5.onclick = () => nudge(5);
+        const bJump = el("button", "yta-lp-btn sm", isA ? "▶" : "−3s");
+        bJump.type = "button";
+        bJump.title = isA ? t("lpJumpA") : t("lpPreviewB");
+        bJump.onclick = () => {
+          if (!v) return;
+          const val = parseTimeStr(inp.value);
+          if (val === null) return;
+          const aVal = parseTimeStr(inA.value) ?? 0;
+          try { v.currentTime = isA ? val : Math.max(aVal, val - 3); } catch (_) {}
+          if (v.paused) v.play().catch(() => {});
+          updateLoopPopLive();
+        };
+        inp.onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
+            if (aVal !== null && bVal !== null) setSegmentLoop(aVal, bVal, loopLabel, true);
+          }
+        };
+        r.append(el("span", "yta-lp-lbl", tag), inp, btnNow, bM5, bM1, bP1, bP5, bJump);
+        return r;
+      };
+      abBox.append(mkPointRow("A", inA, true), mkPointRow("B", inB, false));
+
+      const actRow = el("div", "yta-lp-acts");
+      const btnGo = el("button", "yta-lp-btn pri", t("loopApply"));
+      btnGo.type = "button";
+      btnGo.onclick = () => {
+        const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
+        if (aVal === null || bVal === null) { showToast(t("loopBadRange"), "back"); return; }
+        setSegmentLoop(aVal, bVal, loopLabel, true);
+      };
+      const btnCurCh = el("button", "yta-lp-btn", "🎵 " + t("loopCurChap"));
+      btnCurCh.type = "button";
+      btnCurCh.onclick = () => loopCurrentChapter();
+      const shiftSeg = (dir) => {
+        const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
+        if (aVal === null || bVal === null || bVal <= aVal) return;
+        const len = bVal - aVal;
+        const na = clamp(aVal + dir * len, 0, Math.max(0, (dur || 99999) - len));
+        setSegmentLoop(na, na + len, "", true);
+      };
+      const bShB = el("button", "yta-lp-btn sm", "◀");
+      bShB.type = "button"; bShB.title = t("lpShiftBack"); bShB.onclick = () => shiftSeg(-1);
+      const bShF = el("button", "yta-lp-btn sm", "▶");
+      bShF.type = "button"; bShF.title = t("lpShiftFwd"); bShF.onclick = () => shiftSeg(1);
+      actRow.append(btnGo, btnCurCh, bShB, bShF);
+      abBox.append(actRow);
+
+      // Tezkor transport + Nomlab saqlash qatori
+      const saveRow = el("div", "yta-lp-row");
+      const bRestart = el("button", "yta-lp-btn sm", "↺ A");
+      bRestart.type = "button"; bRestart.title = t("lpJumpA");
+      bRestart.onclick = () => {
+        if (!v) return;
+        const target = loopMode === "ab" && loopA !== null ? loopA : 0;
+        try { v.currentTime = target; } catch (_) {}
+        if (v.paused) v.play().catch(() => {});
+        updateLoopPopLive();
+      };
+      const bPlay = el("button", "yta-lp-btn sm", v && v.paused ? "▶" : "⏸");
+      bPlay.type = "button";
+      bPlay.onclick = () => {
+        if (!v) return;
+        if (v.paused) v.play().catch(() => {}); else v.pause();
+        updateLoopPopLive();
+      };
+      lpLiveRefs.playBtn = bPlay;
+      const nameIn = el("input", "yta-lp-namein");
+      nameIn.type = "text";
+      nameIn.placeholder = t("lpNamePh");
+      nameIn.value = loopDraftName || loopLabel || "";
+      nameIn.oninput = () => { loopDraftName = nameIn.value; };
+      const btnSave = el("button", "yta-lp-btn", t("loopSave"));
+      btnSave.type = "button";
+      btnSave.onclick = () => {
+        const aVal = parseTimeStr(inA.value), bVal = parseTimeStr(inB.value);
+        if (aVal !== null && bVal !== null && Math.abs(bVal - aVal) >= 0.5) {
+          if (loopMode !== "ab" || loopA === null || loopB === null) setSegmentLoop(aVal, bVal, nameIn.value || loopLabel, false);
+          saveCurrentLoop(nameIn.value);
+        } else {
+          showToast(t("loopBadRange"), "back");
+        }
+      };
+      nameIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); btnSave.click(); } };
+      saveRow.append(bRestart, bPlay, nameIn, btnSave);
+      abBox.append(saveRow);
+
+      // Takrorlash soni (∞ / 2× / 3× / 5× / 10×)
+      const limRow = el("div", "yta-lp-lim");
+      limRow.append(el("span", null, t("loopLimitLbl")));
+      [0, 2, 3, 5, 10].forEach((n) => {
+        const b = el("button", "yta-lp-btn sm" + (loopLimit === n ? " on" : ""), n === 0 ? "∞" : `${n}×`);
+        b.type = "button";
+        b.onclick = () => {
+          loopLimit = n;
+          loopCount = 0;
+          if (loopMode === "full" && v) { try { v.loop = n === 0 && loopGapSec === 0; } catch (_) {} }
+          renderLoopPop();
+          updateHud();
+        };
+        limRow.append(b);
+      });
+      const cntEl = el("span", "yta-lp-cnt", `${t("loopCountLbl")}: ${loopCount}${loopLimit ? "/" + loopLimit : ""}`);
+      lpLiveRefs.cnt = cntEl;
+      limRow.append(cntEl);
+      abBox.append(limRow);
+
+      // Mashq tezligi (0.5×..1.5×) va takrorlar orasidagi pauza (0s..3s)
+      const spdRow = el("div", "yta-lp-lim yta-lp-spd");
+      spdRow.append(el("span", null, t("lpSpeedLbl")));
+      const rNow = curRate();
+      [0.5, 0.75, 1, 1.25, 1.5].forEach((r) => {
+        const b = el("button", "yta-lp-btn sm" + (Math.abs(rNow - r) < 0.02 ? " on" : ""), `${r}×`);
+        b.type = "button";
+        b.onclick = () => { setRate(r); updateLoopPopLive(); };
+        lpLiveRefs.spdBtns.push([r, b]);
+        spdRow.append(b);
+      });
+      abBox.append(spdRow);
+
+      const gapRow = el("div", "yta-lp-lim yta-lp-gap");
+      gapRow.append(el("span", null, t("lpGapLbl")));
+      [0, 1, 2, 3].forEach((sec) => {
+        const b = el("button", "yta-lp-btn sm" + (loopGapSec === sec ? " on" : ""), `${sec}s`);
+        b.type = "button";
+        b.onclick = () => {
+          loopGapSec = sec;
+          cancelLoopGap();
+          if (loopMode === "full" && v) { try { v.loop = loopLimit === 0 && sec === 0; } catch (_) {} }
+          save({ loopGapSec });
+          renderLoopPop();
+        };
+        gapRow.append(b);
+      });
+      abBox.append(gapRow);
+
+      return abBox;
+    };
+
+    // --- Konsert treklari / Boblar bo'limi (Qidiruv + Oldingi/Keyingi trek + 1-bosishda Loop) ---
+    const buildTracksSection = (compact) => {
+      const col = el("div", "yta-lp-col");
+      const secH = el("div", "yta-lp-sec");
+      secH.append(el("span", null, `${t("loopChaptersTitle")}${chs.length ? ` (${chs.length})` : ""}`));
+      if (chs.length) {
+        const nav = el("div", "yta-lp-tb");
+        const prevB = el("button", "yta-lp-btn sm", "⏮");
+        prevB.type = "button"; prevB.title = t("lpPrevTrack"); prevB.onclick = () => stepChapterLoop(-1);
+        const nextB = el("button", "yta-lp-btn sm", "⏭");
+        nextB.type = "button"; nextB.title = t("lpNextTrack"); nextB.onclick = () => stepChapterLoop(1);
+        nav.append(prevB, nextB);
+        secH.append(nav);
+      }
+      col.append(secH);
+
+      if (chs.length) {
+        const sRow = el("div", "yta-lp-tb");
+        const sIn = el("input", "yta-lp-search");
+        sIn.type = "search";
+        sIn.placeholder = t("lpSearchPh");
+        sIn.value = loopSearch;
+        sRow.append(sIn);
+        col.append(sRow);
+
+        const chList = el("div", "yta-lp-list" + (compact ? " compact" : ""));
+        const paintTracks = () => {
+          chList.replaceChildren();
+          lpLiveRefs.chRows = [];
+          const q = loopSearch.trim().toLowerCase();
+          const curSec = v && isFinite(v.currentTime) ? v.currentTime : 0;
+          const filtered = chs.map((ch, idx) => ({ ch, idx })).filter(({ ch }) => !q || ch.title.toLowerCase().includes(q));
+          if (!filtered.length) {
+            chList.append(el("div", "yta-lp-empty", t("cmdEmpty")));
+            return;
+          }
+          filtered.forEach(({ ch, idx }) => {
+            const isOn = loopMode === "ab" && loopA !== null && loopB !== null && Math.abs(loopA - ch.t) < 1 && Math.abs(loopB - ch.end) < 1.5;
+            const isPlaying = curSec >= ch.t - 0.2 && curSec < ch.end;
+            const row = el("div", "yta-lp-item" + (isOn ? " on" : "") + (isPlaying ? " playing" : ""));
+            const playOnly = el("button", "yta-lp-btn sm", "▶");
+            playOnly.type = "button";
+            playOnly.title = ch.title;
+            playOnly.onclick = (e) => {
+              e.stopPropagation();
+              if (!v) return;
+              try { v.currentTime = ch.t; } catch (_) {}
+              if (v.paused) v.play().catch(() => {});
+              updateLoopPopLive();
+            };
+            row.append(
+              el("span", "yta-lp-itxt", `${idx + 1}. ${ch.title}`),
+              el("span", "yta-lp-itm", `${fmt(ch.t)}–${fmt(ch.end)}`),
+              playOnly,
+              el("span", "yta-lp-btn sm" + (isOn ? " pri" : ""), isOn ? "✓" : "↻")
+            );
+            row.onclick = () => {
+              if (isOn) clearLoop();
+              else setSegmentLoop(ch.t, ch.end, ch.title, true);
+            };
+            lpLiveRefs.chRows.push({ row, start: ch.t, end: ch.end });
+            chList.append(row);
+          });
+        };
+        sIn.oninput = () => { loopSearch = sIn.value; paintTracks(); };
+        paintTracks();
+        col.append(chList);
+      } else {
+        col.append(el("div", "yta-lp-empty", t("loopNoChapters")));
+      }
+      return col;
+    };
+
+    // --- Saqlangan qismlar bo'limi ---
+    const buildSavedSection = (compact, withQuickAdd) => {
+      const col = el("div", "yta-lp-col");
+      col.append(el("div", "yta-lp-sec", `${t("loopSavedTitle")}${mySaved.length ? ` (${mySaved.length})` : ""}`));
+      if (withQuickAdd) {
+        const addR = el("div", "yta-lp-tb");
+        const nIn = el("input", "yta-lp-namein");
+        nIn.type = "text";
+        nIn.placeholder = t("lpNamePh");
+        nIn.value = loopDraftName || loopLabel || "";
+        nIn.oninput = () => { loopDraftName = nIn.value; };
+        const addB = el("button", "yta-lp-btn pri", t("loopSave"));
+        addB.type = "button";
+        addB.onclick = () => {
+          if (loopA !== null && loopB !== null && loopB > loopA) saveCurrentLoop(nIn.value);
+          else showToast(t("loopBadRange"), "back");
+        };
+        addR.append(nIn, addB);
+        col.append(addR);
+      }
+      if (mySaved.length) {
+        const svList = el("div", "yta-lp-list" + (compact ? " compact" : ""));
+        mySaved.forEach((it) => {
+          const isOn = loopMode === "ab" && loopA !== null && loopB !== null && Math.abs(loopA - it.a) < 0.6 && Math.abs(loopB - it.b) < 0.6;
+          const row = el("div", "yta-lp-item" + (isOn ? " on" : ""));
+          const edB = el("button", "yta-lp-btn sm", "✎");
+          edB.type = "button";
+          edB.title = t("lpEdit");
+          edB.onclick = (e) => {
+            e.stopPropagation();
+            loopA = it.a; loopB = it.b; loopLabel = it.label; loopDraftName = it.label; loopTab = "ab";
+            renderLoopPop();
+          };
+          const del = el("button", "yta-lp-btn sm danger", "×");
+          del.type = "button";
+          del.onclick = (e) => { e.stopPropagation(); deleteSavedLoop(vid, it.id); };
+          row.append(
+            el("span", "yta-lp-itxt", it.label),
+            el("span", "yta-lp-itm", `${fmt(it.a)}–${fmt(it.b)}`),
+            edB,
+            del
+          );
+          row.onclick = () => {
+            if (isOn) clearLoop();
+            else setSegmentLoop(it.a, it.b, it.label, true);
+          };
+          svList.append(row);
+        });
+        col.append(svList);
+      } else {
+        col.append(el("div", "yta-lp-empty", t("loopNoSaved")));
+      }
+      return col;
+    };
+
+    if (loopTab === "ab") {
+      bd.append(buildAbSection());
+    } else if (loopTab === "tracks") {
+      bd.append(buildTracksSection(false));
+    } else if (loopTab === "saved") {
+      bd.append(buildSavedSection(false, true));
     } else {
-      bd.append(el("div", "yta-lp-empty", t("loopNoChapters")));
+      // "Hammasi" yorlig'i: keng oynada (>=540px) avtomatik 2 ustunli professional studioga aylanadi!
+      const grid = el("div", "yta-lp-grid split");
+      const leftCol = el("div", "yta-lp-col");
+      leftCol.append(buildAbSection());
+      const rightCol = el("div", "yta-lp-col");
+      rightCol.append(buildTracksSection(true));
+      if (mySaved.length) rightCol.append(buildSavedSection(true, false));
+      grid.append(leftCol, rightCol);
+      bd.append(grid);
     }
 
-    // 4. Ushbu video uchun saqlangan looplar
-    const mySaved = (vid && Array.isArray(savedLoops[vid]) ? savedLoops[vid] : []);
-    if (mySaved.length) {
-      bd.append(el("div", "yta-lp-sec", `${t("loopSavedTitle")} (${mySaved.length})`));
-      const svList = el("div", "yta-lp-list");
-      mySaved.forEach((it) => {
-        const isOn = loopMode === "ab" && loopA !== null && loopB !== null && Math.abs(loopA - it.a) < 0.6 && Math.abs(loopB - it.b) < 0.6;
-        const row = el("div", "yta-lp-item" + (isOn ? " on" : ""));
-        const del = el("button", "yta-lp-btn sm danger", "×");
-        del.type = "button";
-        del.onclick = (e) => { e.stopPropagation(); deleteSavedLoop(vid, it.id); };
-        row.append(
-          el("span", "yta-lp-itxt", it.label),
-          el("span", "yta-lp-itm", `${fmt(it.a)}–${fmt(it.b)}`),
-          del
-        );
-        row.onclick = () => {
-          if (isOn) clearLoop();
-          else setSegmentLoop(it.a, it.b, it.label, true);
-        };
-        svList.append(row);
-      });
-      bd.append(svList);
-    }
-
-    loopPop.append(hd, bd);
+    lpShell.append(hd, topBar, tabBar, bd);
+    updateLoopPopLive();
+    if (prevBodyScroll) bd.scrollTop = prevBodyScroll;
+    const firstList = bd.querySelector(".yta-lp-list");
+    if (firstList && prevListScroll) firstList.scrollTop = prevListScroll;
   }
   const ACTIONS = {
     up: () => setRate(curRate() + spdStep),
@@ -7977,6 +8743,7 @@
     if (capMode !== "off") updateCapOverlay();
     syncTranscriptLine();
     if (isOpen()) updateMiniTimeline();
+    if (loopPopOpen) updateLoopPopLive();
   }, true);
   // Failsafe: video tugashiga yetib kelsa ham To'liq Loop ishonchli qaytadi (hatto playlist/autoplay bo'lsa ham)
   document.addEventListener("ended", (e) => {
@@ -7993,16 +8760,28 @@
         showToast(t("loopDoneToast"), "back");
         return;
       }
-      try { v.currentTime = 0; } catch (_) {}
-      v.play().catch(() => {});
+      restartLoopAt(v, 0);
       updateHud();
-      if (loopPopOpen) renderLoopPop();
+      if (loopPopOpen) updateLoopPopLive();
     } else if (loopMode === "ab" && loopA !== null && loopB !== null) {
-      try { v.currentTime = loopA; } catch (_) {}
-      v.play().catch(() => {});
+      restartLoopAt(v, loopA);
+      if (loopPopOpen) updateLoopPopLive();
     }
   }, true);
-  addEventListener("resize", () => { if (!hud.classList.contains("dragging")) applyHudPos(); });
+  let vpResizeRaf = 0;
+  const onViewportChange = () => {
+    if (vpResizeRaf) return;
+    vpResizeRaf = requestAnimationFrame(() => {
+      vpResizeRaf = 0;
+      if (!hud.classList.contains("dragging")) { applyHudPos(); clampHud(); }
+      if (!panel.classList.contains("resizing") && !panel.classList.contains("dragging")) applyPanelSize();
+      if (typeof clampLoopPop === "function" && loopPopOpen && !loopPop.classList.contains("resizing") && !loopPop.classList.contains("dragging")) {
+        clampLoopPop();
+      }
+    });
+  };
+  addEventListener("resize", onViewportChange);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", onViewportChange);
   // Shorts va SPA o'tishlarida yt-navigate-finish chiqmay qolsa ham URL o'zgarishini va DOM uzilishini ushlaymiz
   setInterval(() => {
     if (document.hidden) return;
@@ -8073,8 +8852,8 @@
   videoId = getVideoId();
 
   // ---------- Sozlamalarni yuklash ----------
-  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
-  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLastMode, capLang, capPillOn, capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
+  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
+  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLastMode, capLang, capPillOn, capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, panelPos, panelScreen, loopPopW, loopPopH, loopPopPos, loopGapSec, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
   function applySettings(s) {
     if (LANGS.includes(s.uiLang)) lang = s.uiLang;
     if (["auto", "light", "dark"].includes(s.theme)) theme = s.theme;
@@ -8115,8 +8894,23 @@
     if (GLOW_COLORS[s.glowColor] || isHex(s.glowColor)) glowColor = s.glowColor;
     if (GLOW_STYLES.some(([k]) => k === s.glowStyle)) glowStyle = s.glowStyle;
     if (typeof s.glowLevel === "number") glowLevel = clamp(s.glowLevel, 10, 100);
-    if (typeof s.panelW === "number") panelW = s.panelW ? clamp(s.panelW, PANEL_MIN.w, 1800) : 0;
-    if (typeof s.panelH === "number") panelH = s.panelH ? clamp(s.panelH, PANEL_MIN.h, 1600) : 0;
+    if (typeof s.panelW === "number") panelW = s.panelW ? clamp(s.panelW, PANEL_MIN.w, 2400) : 0;
+    if (typeof s.panelH === "number") panelH = s.panelH ? clamp(s.panelH, PANEL_MIN.h, 2000) : 0;
+    if (s.panelPos === null) panelPos = null;
+    else if (s.panelPos && typeof s.panelPos.x === "number" && typeof s.panelPos.y === "number" && isFinite(s.panelPos.x) && isFinite(s.panelPos.y)) {
+      panelPos = { x: Math.round(s.panelPos.x), y: Math.round(s.panelPos.y) };
+    }
+    if (s.panelScreen === null) panelScreen = null;
+    else if (s.panelScreen && typeof s.panelScreen.vw === "number" && typeof s.panelScreen.vh === "number" && s.panelScreen.vw > 0 && s.panelScreen.vh > 0) {
+      panelScreen = { vw: Math.round(s.panelScreen.vw), vh: Math.round(s.panelScreen.vh) };
+    }
+    if (typeof s.loopPopW === "number") loopPopW = s.loopPopW ? clamp(s.loopPopW, 300, 1400) : 0;
+    if (typeof s.loopPopH === "number") loopPopH = s.loopPopH ? clamp(s.loopPopH, 290, 1200) : 0;
+    if (s.loopPopPos === null) loopPopPos = null;
+    else if (s.loopPopPos && typeof s.loopPopPos.x === "number" && typeof s.loopPopPos.y === "number" && isFinite(s.loopPopPos.x) && isFinite(s.loopPopPos.y)) {
+      loopPopPos = { x: Math.round(s.loopPopPos.x), y: Math.round(s.loopPopPos.y) };
+    }
+    if ([0, 1, 2, 3].includes(Number(s.loopGapSec))) loopGapSec = Number(s.loopGapSec);
     const num = (v, lo, hi) => (typeof v === "number" && isFinite(v) ? clamp(v, lo, hi) : null);
     if (num(s.spdStep, 0.01, 2) !== null) spdStep = num(s.spdStep, 0.01, 2);
     if (num(s.spdPreset, 0.1, 16) !== null) spdPreset = num(s.spdPreset, 0.1, 16);

@@ -53,8 +53,9 @@
     let curT = 20;
     let rate = 1;
     let defRate = 1;
+    let paused = false;
     Object.defineProperty(v, "readyState", { value: 4, configurable: true });
-    Object.defineProperty(v, "paused", { value: false, configurable: true });
+    Object.defineProperty(v, "paused", { get: () => paused, configurable: true });
     Object.defineProperty(v, "ended", { value: false, configurable: true });
     Object.defineProperty(v, "duration", { value: dur, configurable: true });
     Object.defineProperty(v, "currentSrc", { value: "blob:https://www.youtube.com/mock", configurable: true });
@@ -76,7 +77,8 @@
       set: (val) => { defRate = Number(val); },
       configurable: true,
     });
-    v.play = () => Promise.resolve();
+    v.play = () => { paused = false; return Promise.resolve(); };
+    v.pause = () => { paused = true; };
   }
 
   hydrateVideo(document.getElementById("ghost-video"), 100);
@@ -94,7 +96,7 @@
     runtime: {
       id: "testext",
       lastError: null,
-      getManifest: () => ({ version: "8.2.0" }),
+      getManifest: () => ({ version: "8.4.0" }),
       onMessage: { addListener() {} },
       sendMessage: async (msg) => {
         if (msg && msg.type === "key-status") return { ok: true, mode: "key" };
@@ -378,6 +380,8 @@
 
   // 10. Edge resize handles (.yta-edge-x, .yta-edge-y) exist and resize freely
   await test("C10. Free edge & corner resize handles exist and resize panel width cleanly", async () => {
+    await chrome.storage.local.set({ panelW: 540, panelH: 480 });
+    await sleep(30);
     const ex = panel.querySelector(".yta-edge-x");
     const ey = panel.querySelector(".yta-edge-y");
     const gr = panel.querySelector(".yta-grip");
@@ -387,7 +391,7 @@
     ex.dispatchEvent(new PointerEvent("pointermove", { button: 0, clientX: 420, clientY: 300, pointerId: 2, bubbles: true }));
     ex.dispatchEvent(new PointerEvent("pointerup", { button: 0, clientX: 420, clientY: 300, pointerId: 2, bubbles: true }));
     const after = parseInt(panel.style.getPropertyValue("--yta-pw"), 10) || 0;
-    assert(after !== before && after >= 340, `edgeX drag should resize panel width (before=${before}, after=${after})`);
+    assert(after > before && after >= 580, `edgeX drag should expand panel width cleanly (before=${before}, after=${after})`);
   });
 
   // 11. Dedicated Subtitle Hotkey (Alt+C) toggles overlay + translucent language capsule + language switch
@@ -497,6 +501,160 @@
     real.currentTime = 60.1;
     real.dispatchEvent(new Event("timeupdate"));
     assert(Math.abs(real.currentTime - 60.1) < 0.2 && !document.querySelector(".yta-ytloop-band"), "Repeat #2 hit 2x limit and auto-cleared loop");
+    press(window, { code: "KeyR", key: "r", altKey: true }); // close Loop Studio
+  });
+
+  // 15. Panel Auto-Fit & Hard Viewport Clamping across ALL placements (prevents 27" / DPI off-screen stuck bug!)
+  await test("C15. Panel auto-fits any viewport on initial open and strictly clamps oversized saved sizes across all placements", async () => {
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    if (!panel.classList.contains("open")) {
+      press(window, { code: "KeyY", key: "y", altKey: true });
+      await sleep(60);
+    }
+    // 1. Test Auto-Fit (panelW=0, panelH=0)
+    await chrome.storage.local.set({ panelW: 0, panelH: 0, panelPos: null, placement: "tr" });
+    await sleep(50);
+    const autoRect = panel.getBoundingClientRect();
+    assert(autoRect.left >= 0 && autoRect.top >= 0 && autoRect.right <= vw + 1 && autoRect.bottom <= vh + 1,
+      `Auto-Fit tr must stay inside ${vw}x${vh}, got (${autoRect.left},${autoRect.top},${autoRect.right},${autoRect.bottom})`);
+
+    // 2. Test extreme oversized saved dimensions (e.g., synced from 27" 4K monitor!) across every corner placement
+    for (const pos of ["classic", "tr", "tl", "br", "bl"]) {
+      await chrome.storage.local.set({ panelW: 1800, panelH: 1400, panelPos: null, placement: pos });
+      await sleep(40);
+      const r = panel.getBoundingClientRect();
+      assert(r.left >= 0 && r.top >= 0 && r.right <= vw + 1 && r.bottom <= vh + 1,
+        `Oversized panel at placement=${pos} overflowed viewport ${vw}x${vh}: rect=(${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)})`);
+      const xRect = panel.querySelector(".yta-x").getBoundingClientRect();
+      const gRect = panel.querySelector(".yta-grip").getBoundingClientRect();
+      assert(xRect.top >= 0 && xRect.right <= vw + 1 && gRect.left >= 0 && gRect.bottom <= vh + 1,
+        `Close button & resize grip must stay reachable inside viewport at placement=${pos}`);
+    }
+  });
+
+  // 16. Panel Header Drag (clamped strictly inside screen) + 1-click Auto-Fit header button
+  await test("C16. Panel header drag stays strictly inside viewport and Auto-Fit button resets layout cleanly", async () => {
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    const hd = panel.querySelector(".yta-head");
+    const r0 = panel.getBoundingClientRect();
+    hd.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: r0.left + 40, clientY: r0.top + 12, pointerId: 3, bubbles: true }));
+    hd.dispatchEvent(new PointerEvent("pointermove", { button: 0, clientX: -3000, clientY: 5000, pointerId: 3, bubbles: true }));
+    hd.dispatchEvent(new PointerEvent("pointerup", { button: 0, clientX: -3000, clientY: 5000, pointerId: 3, bubbles: true }));
+    await sleep(30);
+    const rDrag = panel.getBoundingClientRect();
+    assert(panel.dataset.customPos === "1", "Header drag enabled custom position mode");
+    assert(rDrag.left >= 4 && rDrag.top >= 4 && rDrag.right <= vw && rDrag.bottom <= vh,
+      `Extreme drag must stay clamped inside ${vw}x${vh}, got (${Math.round(rDrag.left)},${Math.round(rDrag.top)},${Math.round(rDrag.right)},${Math.round(rDrag.bottom)})`);
+
+    // 1-click Auto-Fit header button restores auto size and clears customPos
+    const fitBtn = panel.querySelector(".yta-fitbtn");
+    assert(!!fitBtn, "Auto-Fit header button present");
+    fitBtn.click();
+    await sleep(40);
+    assert(!panel.dataset.customPos, "Auto-Fit button cleared customPos");
+    const st = await chrome.storage.local.get(["panelW", "panelH", "panelPos"]);
+    assert(st.panelW === 0 && st.panelH === 0 && st.panelPos === null, "Auto-Fit saved panelW=0, panelH=0, panelPos=null");
+  });
+
+  // 17. Loop Studio Resizable, Draggable, Tabbed Navigation, Track Search, Prev/Next & Non-Destructive Live Updates
+  await test("C17. Loop Studio resizes, drags inside viewport, filters tracks, steps chapters, and preserves focus on timeupdate", async () => {
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    press(window, { code: "KeyR", key: "r", altKey: true });
+    await sleep(40);
+    const lp = document.getElementById("yta-looppop");
+    assert(lp.classList.contains("show"), "Loop Studio opened");
+
+    // Drag header wildly off-screen -> strictly clamped inside viewport
+    const lpHd = lp.querySelector(".yta-lp-head");
+    const r0 = lp.getBoundingClientRect();
+    lpHd.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: r0.left + 30, clientY: r0.top + 10, pointerId: 4, bubbles: true }));
+    lpHd.dispatchEvent(new PointerEvent("pointermove", { button: 0, clientX: 5000, clientY: -2000, pointerId: 4, bubbles: true }));
+    lpHd.dispatchEvent(new PointerEvent("pointerup", { button: 0, clientX: 5000, clientY: -2000, pointerId: 4, bubbles: true }));
+    const rD = lp.getBoundingClientRect();
+    assert(rD.left >= 4 && rD.top >= 4 && rD.right <= vw && rD.bottom <= vh,
+      `Loop Studio drag clamped inside ${vw}x${vh}, got (${Math.round(rD.left)},${Math.round(rD.top)},${Math.round(rD.right)},${Math.round(rD.bottom)})`);
+
+    // Resize via corner grip -> widens cleanly and triggers .lp-wide at >= 540px
+    // First drag left to x=16 so there's room to widen to >=560px
+    lpHd.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: rD.left + 30, clientY: rD.top + 10, pointerId: 5, bubbles: true }));
+    lpHd.dispatchEvent(new PointerEvent("pointermove", { button: 0, clientX: 46, clientY: 30, pointerId: 5, bubbles: true }));
+    lpHd.dispatchEvent(new PointerEvent("pointerup", { button: 0, clientX: 46, clientY: 30, pointerId: 5, bubbles: true }));
+    const lpGrip = lp.querySelector(".yta-lp-grip");
+    const rBefore = lp.getBoundingClientRect();
+    lpGrip.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: rBefore.right - 4, clientY: rBefore.bottom - 4, pointerId: 6, bubbles: true }));
+    lpGrip.dispatchEvent(new PointerEvent("pointermove", { button: 0, clientX: rBefore.right + 260, clientY: rBefore.bottom + 80, pointerId: 6, bubbles: true }));
+    lpGrip.dispatchEvent(new PointerEvent("pointerup", { button: 0, clientX: rBefore.right + 260, clientY: rBefore.bottom + 80, pointerId: 6, bubbles: true }));
+    const rAfter = lp.getBoundingClientRect();
+    assert(rAfter.width > rBefore.width + 100 && lp.classList.contains("lp-wide"),
+      `Loop Studio resize widened (${Math.round(rBefore.width)} -> ${Math.round(rAfter.width)}) and enabled 2-column .lp-wide`);
+
+    // Switch to dedicated Tracks tab & filter concert tracks
+    lp.querySelector('button[data-lptab="tracks"]').click();
+    await sleep(20);
+    const searchIn = lp.querySelector(".yta-lp-search");
+    assert(!!searchIn, "Track search input present in Tracks tab");
+    searchIn.focus();
+    searchIn.value = "Deep";
+    searchIn.dispatchEvent(new Event("input", { bubbles: true }));
+    assert(lp.querySelectorAll(".yta-lp-item").length === 1, "Search 'Deep' filtered chapter list to 1 item");
+
+    // Fire timeupdate while search input focused -> focus MUST NOT be lost!
+    real.currentTime = 95;
+    real.dispatchEvent(new Event("timeupdate"));
+    assert(document.activeElement === searchIn, "timeupdate must NOT destroy focus inside Loop Studio inputs");
+
+    // Clear search and test Next Track button (⏭)
+    searchIn.value = "";
+    searchIn.dispatchEvent(new Event("input", { bubbles: true }));
+    const nextBtn = [...lp.querySelectorAll(".yta-lp-tb button")].find((b) => b.textContent === "⏭");
+    assert(!!nextBtn, "Next track button present");
+    nextBtn.click();
+    await sleep(20);
+    assert(Math.abs(real.currentTime - 180) < 1, `Next track stepped to Summary (180s), got ${real.currentTime}`);
+  });
+
+  // 18. Loop Studio Interactive Scrubber, Loop Speed (0.75x), B-3s Seam Preview & Pause Gap (1s)
+  await test("C18. Loop Studio interactive scrubber, 0.75x practice speed, B-3s preview and 1s pause gap work cleanly", async () => {
+    const lp = document.getElementById("yta-looppop");
+    lp.querySelector('button[data-lptab="ab"]').click();
+    await sleep(20);
+
+    // Quick practice speed 0.75x
+    const spd075 = [...lp.querySelectorAll(".yta-lp-spd button")].find((b) => b.textContent === "0.75×");
+    assert(!!spd075, "0.75× speed button present");
+    spd075.click();
+    assert(Math.abs(real.playbackRate - 0.75) < 0.01, `Loop speed set to 0.75x, got ${real.playbackRate}`);
+    const spd1 = [...lp.querySelectorAll(".yta-lp-spd button")].find((b) => b.textContent === "1×");
+    spd1.click();
+
+    // Set segment 100..130 and click B-3s preview button
+    const ins = lp.querySelectorAll(".yta-lp-in");
+    ins[0].value = "1:40";
+    ins[1].value = "2:10";
+    lp.querySelector(".yta-lp-acts .yta-lp-btn.pri").click();
+    await sleep(20);
+    const previewB = [...lp.querySelectorAll(".yta-lp-row button")].find((b) => b.textContent === "−3s");
+    assert(!!previewB, "B−3s preview button present");
+    previewB.click();
+    assert(Math.abs(real.currentTime - 127) < 0.5, `B−3s jumped to 127s, got ${real.currentTime}`);
+
+    // Enable 1s pause gap between repeats -> hitting B pauses video at A=100!
+    const gap1 = [...lp.querySelectorAll(".yta-lp-gap button")].find((b) => b.textContent === "1s");
+    assert(!!gap1, "1s pause gap button present");
+    gap1.click();
+    await sleep(270);
+    real.currentTime = 130.1;
+    real.dispatchEvent(new Event("timeupdate"));
+    assert(Math.abs(real.currentTime - 100) < 0.5 && real.paused === true,
+      `1s pause gap should jump to A=100 and pause briefly (t=${real.currentTime}, paused=${real.paused})`);
+
+    // Cleanup: reset gap to 0s and close Loop Studio
+    const gap0 = [...lp.querySelectorAll(".yta-lp-gap button")].find((b) => b.textContent === "0s");
+    gap0.click();
+    press(window, { code: "KeyR", key: "r", altKey: true });
   });
 
   const passed = results.filter((r) => r.ok).length;
