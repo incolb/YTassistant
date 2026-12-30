@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YT Assistant — Unit, Side Panel & Options V8 Test Suites</title>
+</head>
+<body>
+<pre id="uires">RUNNING</pre>
+<script src="/YT-Assistant/src/content/backup.js"></script>
+<script src="/YT-Assistant/src/content/shadowing.js"></script>
+<script>
+(async () => {
+  "use strict";
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const results = [];
+  const assert = (cond, msg) => { if (!cond) throw new Error("ASSERT FAILED: " + msg); };
+  const test = async (name, fn) => {
+    const t0 = Date.now();
+    try {
+      await fn();
+      results.push({ name, ok: true, ms: Date.now() - t0 });
+    } catch (e) {
+      results.push({ name, ok: false, ms: Date.now() - t0, error: String(e && e.stack ? e.stack : e) });
+    }
+  };
+
+  // ==================== PART A: Backup & Shadowing Pure Unit Tests ====================
+  await test("U1. Backup strips all secret keys and caches while preserving loops & library", async () => {
+    const B = window.__YTA_BACKUP;
+    const out = B.buildBackupPayload({
+      version: "8.5.0",
+      settings: {
+        uiStyle: "blueprint",
+        apiKey: "AIzaSecret123",
+        altKey: "gsk_Secret456",
+        altProviders: [{ base: "https://x.test", key: "secret" }],
+        blocked: { "gemini-4-hydrogen": Date.now() + 5000 },
+        "sum:vid1": "cached summary",
+        "tr:uz:vid1": "cached tr",
+      },
+      savedLoops: { v1: [{ id: "a", label: "Intro", a: 5, b: 15 }, { id: "dup", label: "Dup", a: 5.1, b: 15.1 }] },
+      bookmarks: { v1: [{ t: 20, note: "Important" }] },
+      videoIndex: { v1: { title: "Lecture 1" } },
+      pinnedVideos: ["v1", "v1", "v2"],
+    });
+    assert(out._yta === "backup" && out.formatVersion === 2, "v2 header present");
+    assert(out.settings.uiStyle === "blueprint", "normal setting kept");
+    for (const bad of ["apiKey", "altKey", "altProviders", "blocked", "sum:vid1", "tr:uz:vid1"]) {
+      assert(!(bad in out.settings), `secret/cache key ${bad} must be stripped`);
+    }
+    assert(out.savedLoops.v1.length === 1, "overlapping loop deduplicated in sanitizeSavedLoops");
+    assert(out.library.pinnedVideos.length === 2, "duplicate pinned videos deduplicated");
+  });
+
+  await test("U2. Backup parser supports v1 legacy and v2 backups and rejects invalid payloads", async () => {
+    const B = window.__YTA_BACKUP;
+    const v1 = B.parseAndValidateBackup({ _yta: "settings", settings: { uiStyle: "ios", apiKey: "BAD" } }, ["uiStyle"]);
+    assert(v1.settings.uiStyle === "ios" && !("apiKey" in v1.settings), "v1 backup parsed & filtered");
+
+    let threwBad = false;
+    try { B.parseAndValidateBackup("[1,2,3]"); } catch (_) { threwBad = true; }
+    assert(threwBad, "array JSON rejected");
+
+    let threwEmpty = false;
+    try { B.parseAndValidateBackup({ settings: { apiKey: "ONLY_SECRET" } }); } catch (_) { threwEmpty = true; }
+    assert(threwEmpty, "secret-only payload rejected as empty");
+  });
+
+  await test("U3. Backup merge vs replace handles savedLoops, bookmarks and customPrompts cleanly", async () => {
+    const B = window.__YTA_BACKUP;
+    const cur = {
+      savedLoops: { v1: [{ id: "1", label: "Keep", a: 10, b: 20 }] },
+      bookmarks: { v1: [{ t: 10, note: "Old" }] },
+      customPrompts: [{ id: "p1", label: "Brief", prompt: "Summarize" }],
+    };
+    const inc = B.parseAndValidateBackup({
+      formatVersion: 2,
+      settings: { customPrompts: [{ id: "p2", label: "Deep", prompt: "Analyze" }] },
+      savedLoops: { v1: [{ id: "2", label: "New", a: 30, b: 45 }] },
+      library: { bookmarks: { v1: [{ t: 10, note: "Old" }, { t: 40, note: "NewBM" }] } },
+    });
+    const m = B.mergeBackupData(cur, inc, "merge");
+    assert(m.savedLoops.v1.length === 2, `merge loops expected 2, got ${m.savedLoops.v1.length}`);
+    assert(m.bookmarks.v1.length === 2, `merge bookmarks deduped to 2, got ${m.bookmarks.v1.length}`);
+    assert(m.settings.customPrompts.length === 2, "customPrompts merged cleanly");
+
+    const rep = B.mergeBackupData(cur, inc, "replace");
+    assert(rep.savedLoops.v1.length === 1 && rep.savedLoops.v1[0].label === "New", "replace mode replaced loops cleanly");
+  });
+
+  await test("U4. Shadowing buildPhrases merges tiny fragments and aligns bilingual translations", async () => {
+    const S = window.__YTA_SHADOWING;
+    const tr = [
+      { t: 0, text: "Hello" },
+      { t: 0.9, text: "everyone, welcome back." },
+      { t: 5.5, text: "Today we study architecture." },
+    ];
+    const blocks = [{ t: 0, text: "Hello everyone, welcome back. Today we study architecture." }];
+    const trLines = ["Salom hammaga, xush kelibsiz. Bugun arxitekturani o'rganamiz."];
+    const ph = S.buildPhrases(tr, { duration: 12, blocks, trLines });
+    assert(ph.length === 2, `expected 2 merged speakable phrases, got ${ph.length}`);
+    assert(ph[0].orig === "Hello everyone, welcome back.", `first phrase merged cleanly: ${ph[0].orig}`);
+    assert(ph[0].tr.length > 5 && ph[1].tr.length > 5, "both phrases received aligned translation");
+    assert(S.findPhraseIndex(ph, 6.0) === 1, "findPhraseIndex locates phrase #2 at t=6.0");
+  });
+
+  await test("U5. Shadowing computePauseMs clamps auto pause and respects explicit durations", async () => {
+    const S = window.__YTA_SHADOWING;
+    assert(S.computePauseMs({ start: 0, end: 1 }, "auto") === 1500, "auto pause min clamp 1500ms");
+    assert(S.computePauseMs({ start: 0, end: 10 }, "auto") === 6000, "auto pause max clamp 6000ms");
+    assert(S.computePauseMs({ start: 0, end: 3 }, 2.5) === 2500, "explicit 2.5s pause = 2500ms");
+  });
+
+  await test("U6. Shadowing evaluateStep transitions across repeat, auto-next, infinite and finish", async () => {
+    const S = window.__YTA_SHADOWING;
+    const r1 = S.evaluateStep({ phraseIdx: 0, phraseCount: 3, repeatDone: 0, repeatsLimit: 2, autoNext: true });
+    assert(r1.action === "repeat" && r1.nextPhraseIdx === 0 && r1.nextRepeatDone === 1, "repeat 1 -> repeat");
+    const r2 = S.evaluateStep({ phraseIdx: 0, phraseCount: 3, repeatDone: 1, repeatsLimit: 2, autoNext: true });
+    assert(r2.action === "next" && r2.nextPhraseIdx === 1 && r2.nextRepeatDone === 0, "repeat 2 -> advance to phrase #1");
+    const rInf = S.evaluateStep({ phraseIdx: 1, phraseCount: 3, repeatDone: 9, repeatsLimit: 0, autoNext: true });
+    assert(rInf.action === "repeat" && rInf.nextPhraseIdx === 1, "repeatsLimit=0 loops infinitely");
+    const rEnd = S.evaluateStep({ phraseIdx: 2, phraseCount: 3, repeatDone: 1, repeatsLimit: 2, autoNext: true });
+    assert(rEnd.action === "finish", "last phrase completes cleanly");
+  });
+
+  // Helper to mount an HTML page inside a sandboxed iframe with injected chrome.* mock before its script executes
+  async function mountPageWithChrome(htmlPath, scriptPath, chromeFactory) {
+    const rawHtml = await (await fetch(htmlPath)).text();
+    const scriptSrc = await (await fetch(scriptPath)).text();
+    const cleanHtml = rawHtml.replace(/<script\s+src=["'][^"']+["']><\/script>/i, "");
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText = "width:420px;height:680px;border:0;position:fixed;left:-9999px;top:0;";
+    document.body.append(iframe);
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+    doc.open();
+    doc.write(cleanHtml);
+    doc.close();
+    const api = chromeFactory(win);
+    win.chrome = api.chrome;
+    const sc = doc.createElement("script");
+    sc.textContent = scriptSrc;
+    doc.body.append(sc);
+    await sleep(90);
+    return { iframe, doc, win, api, cleanup: () => iframe.remove() };
+  }
+
+  // ==================== PART B: Side Panel (sidepanel.js) Integration Suite ====================
+  await test("S1-S5. Side Panel renders Page AI, streams over supervisor-stream, manages Tabs/Multi-Compare & Policy Control", async () => {
+    const rpcLog = [];
+    let portServer = null;
+
+    const ctx = await mountPageWithChrome("/YT-Assistant/sidepanel.html", "/YT-Assistant/sidepanel.js", () => {
+      const store = new Map([["uiLang", "uz"]]);
+      const chrome = {
+        storage: {
+          local: {
+            async get(k) { return typeof k === "string" ? { [k]: store.get(k) } : {}; },
+            async set(o) { Object.entries(o).forEach(([k, v]) => store.set(k, v)); },
+          },
+        },
+        permissions: { async request() { return true; } },
+        runtime: {
+          connect({ name }) {
+            const msgLs = [];
+            const port = {
+              name,
+              onMessage: { addListener: (fn) => msgLs.push(fn) },
+              onDisconnect: { addListener() {} },
+              postMessage(m) {
+                rpcLog.push({ port: name, m });
+                if (m.op === "ai.askStream") {
+                  setTimeout(() => msgLs.forEach((fn) => fn({ v: 2, id: m.id, kind: "delta", text: "Salom " })), 10);
+                  setTimeout(() => msgLs.forEach((fn) => fn({ v: 2, id: m.id, kind: "delta", text: "dunya!" })), 20);
+                  setTimeout(() => msgLs.forEach((fn) => fn({ v: 2, id: m.id, kind: "done", ok: true, data: { text: "Salom dunya!", model: "gemini-4-hydrogen" } })), 35);
+                }
+              },
+            };
+            portServer = { emit: (m) => msgLs.forEach((fn) => fn(m)) };
+            return port;
+          },
+          async sendMessage(msg) {
+            rpcLog.push(msg);
+            const op = msg && msg.op;
+            if (op === "core.capabilities") return { ok: true, data: { capabilities: { tabs: true, allHttps: true } } };
+            if (op === "supervisor.extractPage") return { ok: true, data: { title: "Arch Daily Article", url: "https://archdaily.com/1", host: "archdaily.com", text: "Concrete and steel", totalChars: 5200, videoCount: 1, isYouTube: false } };
+            if (op === "tabs.list") return {
+              ok: true,
+              data: [
+                { tabId: 1, title: "Arch Daily", host: "archdaily.com", url: "https://archdaily.com/1", siteType: "web", active: true, audible: false, muted: false },
+                { tabId: 2, title: "Arch Daily", host: "archdaily.com", url: "https://archdaily.com/1", siteType: "web", active: false, audible: false, muted: false },
+                { tabId: 3, title: "Concert Live", host: "youtube.com", url: "https://youtube.com/watch?v=1", siteType: "youtube", active: false, audible: true, muted: false },
+              ],
+            };
+            if (op === "supervisor.findDuplicates") return { ok: true, data: { extraCount: 1, groups: [{ keepTabId: 1, duplicateTabIds: [2] }] } };
+            if (op === "supervisor.extractMultiTab") return {
+              ok: true,
+              data: {
+                succeeded: 2,
+                items: [
+                  { ok: true, page: { title: "Arch Daily", host: "archdaily.com", url: "https://archdaily.com/1", text: "A" } },
+                  { ok: true, page: { title: "Concert Live", host: "youtube.com", url: "https://youtube.com/watch?v=1", text: "B" } },
+                ],
+              },
+            };
+            if (op === "core.health") return { ok: true, data: { ok: true, kernelVersion: "2.3.0", services: { tabs: { trackedTabs: 3, mode: "active-browser-wide" }, ai: { providers: ["gemini"], activeCooldowns: [], configured: { altCount: 1 } } } } };
+            if (op === "storage.stats") return { ok: true, data: { totalBytes: 20480, schemaVersion: 3 } };
+            if (op === "ai.quickModels") return { ok: true, data: { quickModel: "", options: [{ value: "", label: "Avto (Gemini 4)" }] } };
+            if (op === "policy.setRule") return { ok: true, data: { rules: { "archdaily.com": { access: msg.payload.access } } } };
+            if (op === "supervisor.consumePendingAction") return { ok: true, data: null };
+            return { ok: true, data: {} };
+          },
+        },
+      };
+      return { chrome };
+    });
+
+    try {
+      const { doc } = ctx;
+      // S1: Page card loaded
+      assert(doc.getElementById("pageTitle").textContent === "Arch Daily Article", "S1: Page card title rendered");
+      assert(doc.getElementById("tabCountBadge").textContent === "3", "S1: Tab count badge = 3");
+      assert(doc.getElementById("permBanner").classList.contains("hidden"), "S1: Permission banner hidden when granted");
+
+      // S2: Streaming Page AI chat via quick chip
+      doc.querySelector('.sp-chip[data-act="summarize"]').click();
+      await sleep(90);
+      const botBubbles = doc.querySelectorAll(".sp-msg.bot");
+      assert(botBubbles.length === 1 && botBubbles[0].textContent.includes("Salom dunya!"), "S2: Streamed bot response rendered");
+      assert(botBubbles[0].textContent.includes("gemini-4-hydrogen"), "S2: Model tag rendered in bot footer");
+
+      // S3: Tabs view -> search, duplicates button, multi-tab select & compare
+      doc.querySelector('.sp-tab[data-tab="tabs"]').click();
+      await sleep(40);
+      assert(!doc.getElementById("btnCloseDupes").classList.contains("hidden"), "S3: Duplicate close button visible");
+      const chks = [...doc.querySelectorAll(".sp-tchk")];
+      assert(chks.length === 3, `S3: 3 tabs rendered, got ${chks.length}`);
+      chks[0].checked = true; chks[0].dispatchEvent(new Event("change"));
+      chks[2].checked = true; chks[2].dispatchEvent(new Event("change"));
+      assert(!doc.getElementById("multiBar").classList.contains("hidden"), "S3: Multi-tab compare bar shown for 2 selected tabs");
+      doc.getElementById("btnCompareTabs").click();
+      await sleep(90);
+      assert(rpcLog.some((x) => x.op === "supervisor.extractMultiTab"), "S4: Multi-tab compare invoked supervisor.extractMultiTab");
+
+      // S5: Control tab -> health cards + policy rule button
+      doc.querySelector('.sp-tab[data-tab="control"]').click();
+      await sleep(40);
+      assert(doc.getElementById("stKernel").textContent.includes("2.3.0"), "S5: Kernel health rendered in Control tab");
+      doc.querySelector('#hostRuleRow button[data-acc="readonly"]').click();
+      await sleep(30);
+      assert(rpcLog.some((x) => x.op === "policy.setRule" && x.payload.access === "readonly"), "S5: Policy rule RPC sent");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  // ==================== PART C: Options Page (options.js) Integration Suite ====================
+  await test("O1-O5. Options page loads settings, applies free presets, manages alt pool, policy rules & backup v2", async () => {
+    const store = new Map([
+      ["apiKey", "AIzaTestKey"],
+      ["model", "gemini-4-hydrogen"],
+      ["fallbacks", "gemini-3.8-flash"],
+      ["altProviders", []],
+    ]);
+    const policy = { globalMode: "standard", protectSensitiveSites: true, rules: {} };
+    const rpcCalls = [];
+
+    const ctx = await mountPageWithChrome("/YT-Assistant/options.html", "/YT-Assistant/options.js", () => ({
+      chrome: {
+        permissions: { async request() { return true; }, async remove() { return true; } },
+        storage: {
+          local: {
+            async get(keys) {
+              const out = {};
+              const arr = Array.isArray(keys) ? keys : [keys];
+              arr.forEach((k) => { if (store.has(k)) out[k] = store.get(k); });
+              return out;
+            },
+            async set(obj) { Object.entries(obj).forEach(([k, v]) => store.set(k, v)); },
+          },
+        },
+        runtime: {
+          getManifest: () => ({ version: "8.5.0" }),
+          async sendMessage(msg) {
+            rpcCalls.push(msg);
+            const op = msg && msg.op;
+            if (op === "core.health") return { ok: true, data: { ok: true, kernelVersion: "2.3.0", runtime: "extension", services: { tabs: { mode: "active-browser-wide", trackedTabs: 4 }, ai: { providers: ["gemini", "openai-compat"], concurrency: { active: 0, maxConcurrent: 2 }, activeCooldowns: [] } } } };
+            if (op === "core.capabilities") return { ok: true, data: { capabilities: { tabs: true, webNavigation: false, allHttps: true } } };
+            if (op === "policy.get") return { ok: true, data: policy };
+            if (op === "policy.setRule") {
+              if (msg.payload.access == null) delete policy.rules[msg.payload.host];
+              else policy.rules[msg.payload.host] = { access: msg.payload.access };
+              return { ok: true, data: policy };
+            }
+            if (op === "storage.stats") return {
+              ok: true,
+              data: {
+                schemaVersion: 3, totalKeys: 14, totalBytes: 12288, sessionBackedByChrome: true,
+                buckets: { contentCache: { keys: 3, bytes: 4096 }, library: { keys: 2, bytes: 2048 }, settings: { keys: 9, bytes: 6144 } },
+              },
+            };
+            if (op === "storage.export") return { ok: true, data: { _yta: "backup", formatVersion: 2, summary: { settingsCount: 9, loopsCount: 2 }, settings: { model: "gemini-4-hydrogen" } } };
+            if (op === "storage.import") return { ok: true, data: { importedKeys: 5, mode: msg.payload.mode || "merge" } };
+            return { ok: true, data: {} };
+          },
+        },
+      },
+    }));
+
+    try {
+      const { doc } = ctx;
+      // O1: Settings loaded + Health & Backup pills rendered
+      assert(doc.getElementById("model").value === "gemini-4-hydrogen", "O1: Model input hydrated");
+      assert(doc.getElementById("hKernel").textContent.includes("2.3.0"), "O1: Kernel health card populated");
+      assert(doc.getElementById("bkSummary").querySelectorAll(".bk-pill").length === 3, "O1: Backup summary pills rendered");
+
+      // O2: Free preset populates Base URL, model & quick model chips
+      doc.getElementById("presetNvidia").click();
+      assert(doc.getElementById("altBase").value.includes("nvidia.com"), "O2: NVIDIA preset filled Base URL");
+      assert(doc.getElementById("altQuickChips").querySelectorAll(".mchip").length >= 3, "O2: NVIDIA quick model chips rendered");
+
+      // O3: Adding Ollama local provider to multi-provider pool (no API key needed)
+      doc.getElementById("presetOllama").click();
+      doc.getElementById("addPoolBtn").click();
+      await sleep(40);
+      assert(doc.getElementById("poolList").querySelectorAll(".rule-row").length === 1, "O3: Provider added to #poolList");
+      assert(Array.isArray(store.get("altProviders")) && store.get("altProviders").length === 1, "O3: altProviders persisted");
+
+      // O4: Adding & deleting a policy domain rule
+      doc.getElementById("ruleHost").value = "example.com";
+      doc.getElementById("ruleAccess").value = "deny";
+      doc.getElementById("addRule").click();
+      await sleep(30);
+      assert(doc.getElementById("ruleList").textContent.includes("example.com — deny"), "O4: Policy rule rendered");
+
+      // O5: Backup import mode selector present and defaults to merge
+      assert(doc.getElementById("importMode").value === "merge", "O5: Import mode defaults to merge");
+      assert(doc.getElementById("updInfo").textContent.includes("8.5.0"), "O5: Version label shows 8.5.0");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  const passed = results.filter((r) => r.ok).length;
+  const failed = results.length - passed;
+  document.getElementById("uires").textContent = JSON.stringify({ ok: failed === 0, passed, failed, results }, null, 2);
+})();
+</script>
+</body>
+</html>

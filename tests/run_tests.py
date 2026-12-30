@@ -45,7 +45,17 @@ def check_manifest_and_zip():
 
     with zipfile.ZipFile(ROOT / "YT-Assistant.zip") as zf:
         names = set(zf.namelist())
-        for req in ["manifest.json", "background.js", "sidepanel.html", "sidepanel.css", "sidepanel.js", "src/adapters/universal-speed.js"]:
+        for req in [
+            "manifest.json",
+            "background.js",
+            "sidepanel.html",
+            "sidepanel.css",
+            "sidepanel.js",
+            "src/adapters/universal-speed.js",
+            "src/content/backup.js",
+            "src/content/shadowing.js",
+            "src/styles/floating-studios.css",
+        ]:
             assert req in names, f"zip missing {req}"
         for i in range(12):
             matches = [n for n in names if n.startswith(f"src/bg/{i:02d}-") and n.endswith(".js")]
@@ -97,6 +107,8 @@ def run_v8_suite(browser):
                 "YT-Assistant/content.js",
                 "YT-Assistant/styles_catalog.js",
                 "YT-Assistant/src/utils/themePointerTracker.js",
+                "YT-Assistant/src/content/backup.js",
+                "YT-Assistant/src/content/shadowing.js",
                 "YT-Assistant/src/adapters/universal-speed.js",
                 "YT-Assistant.user.js",
             ] + sorted(p.relative_to(ROOT).as_posix() for p in (EXT / "src" / "bg").glob("*.js"))
@@ -240,7 +252,7 @@ window.GM_xmlhttpRequest = (opts) => {
                     raise SystemExit(1)
                 print(f"Controls V8 suite: {cdata['passed']}/{cdata['passed'] + cdata['failed']} passed")
 
-            # 5. Universal HTML5 Video Speed Controller E2E Smoke (non-YouTube site)
+            # 5. Universal HTML5 Video Speed & Loop Controller E2E Smoke (non-YouTube site)
             uni_html = ROOT / "tests" / "_unispeed_smoke.html"
             try:
                 uni_html.write_text(
@@ -248,12 +260,15 @@ window.GM_xmlhttpRequest = (opts) => {
 <html><body style="margin:0"><video id="v" style="width:480px;height:270px;display:block"></video><input id="rng" type="range"><pre id="unires">RUNNING</pre>
 <script>
 const v = document.getElementById("v");
-let r = 1, dr = 1;
+let r = 1, dr = 1, curT = 10, lp = false;
 Object.defineProperty(v, "readyState", { value: 4 });
 Object.defineProperty(v, "paused", { value: false });
 Object.defineProperty(v, "duration", { value: 120 });
+Object.defineProperty(v, "currentTime", { get: () => curT, set: (x) => { curT = Number(x); } });
+Object.defineProperty(v, "loop", { get: () => lp, set: (x) => { lp = !!x; } });
 Object.defineProperty(v, "playbackRate", { get: () => r, set: (x) => { r = Number(x); } });
 Object.defineProperty(v, "defaultPlaybackRate", { get: () => dr, set: (x) => { dr = Number(x); } });
+v.play = () => Promise.resolve();
 </script>
 <script src="/YT-Assistant/src/adapters/universal-speed.js"></script>
 <script>
@@ -262,11 +277,39 @@ document.getElementById("rng").focus();
 window.dispatchEvent(new KeyboardEvent("keydown", { code: "BracketRight", key: "]", bubbles: true, cancelable: true }));
 const afterUp = v.playbackRate;
 const afterDef = v.defaultPlaybackRate;
+
+// Test Full Loop (∞)
+const btns = [...host.shadowRoot.querySelectorAll("button.b")];
+const btnFull = btns.find((b) => b.textContent === "∞");
+const btnAb = btns.find((b) => b.textContent === "A–B");
+btnFull.click();
+const fullOn = v.loop === true && btnFull.classList.contains("on");
+v.currentTime = 119.8;
+v.dispatchEvent(new Event("timeupdate"));
+const fullRewound = v.currentTime === 0;
+v.currentTime = 120;
+v.dispatchEvent(new Event("ended"));
+const fullEndedRewound = v.currentTime === 0;
+
+// Test A-B Segment Loop
+v.currentTime = 20;
+btnAb.click(); // set A = 20 (auto disables full loop)
+v.currentTime = 35;
+btnAb.click(); // set B = 35 & jump to 20
+const abJumpedA = Math.abs(v.currentTime - 20) < 0.1 && v.loop === false;
+v.currentTime = 35.2;
+v.dispatchEvent(new Event("timeupdate"));
+const abLooped = Math.abs(v.currentTime - 20) < 0.1;
+btnAb.click(); // clear A-B
+const abCleared = window.__ytaUniversalSpeed.getState().loopA === null;
+
 const vis1 = window.__ytaUniversalSpeed.isVisible();
 window.__ytaUniversalSpeed.toggle();
 const vis2 = window.__ytaUniversalSpeed.isVisible();
-const ok = !!host && !!host.shadowRoot && Math.abs(afterUp - 1.1) < 0.001 && Math.abs(afterDef - 1.1) < 0.001 && vis1 === true && vis2 === false;
-document.getElementById("unires").textContent = JSON.stringify({ ok, afterUp, afterDef, vis1, vis2 });
+const ok = !!host && !!host.shadowRoot && Math.abs(afterUp - 1.1) < 0.001 && Math.abs(afterDef - 1.1) < 0.001
+  && fullOn && fullRewound && fullEndedRewound && abJumpedA && abLooped && abCleared
+  && vis1 === true && vis2 === false;
+document.getElementById("unires").textContent = JSON.stringify({ ok, afterUp, afterDef, fullOn, fullRewound, fullEndedRewound, abJumpedA, abLooped, abCleared, vis1, vis2 });
 </script></body></html>""",
                     encoding="utf-8",
                 )
@@ -286,12 +329,37 @@ document.getElementById("unires").textContent = JSON.stringify({ ok, afterUp, af
                     assert m5, "Universal speed smoke output missing"
                     undata = json.loads(m5.group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
                     tag = "PASS" if undata["ok"] else "FAIL"
-                    print(f"[{tag}] Universal Video Speed E2E smoke: rate={undata['afterUp']} defRate={undata['afterDef']} toggle={undata['vis1']}->{undata['vis2']}")
+                    print(f"[{tag}] Universal Video Speed & Loop E2E smoke: rate={undata['afterUp']} fullLoop={undata['fullOn']}/{undata['fullRewound']} abLoop={undata['abJumpedA']}/{undata['abLooped']} toggle={undata['vis1']}->{undata['vis2']}")
                     if not undata["ok"]:
                         raise SystemExit(1)
             finally:
                 if uni_html.exists():
                     uni_html.unlink()
+
+            # 6. Backup/Shadowing Unit Tests + Side Panel + Options Page V8 Suites
+            with tempfile.TemporaryDirectory() as profile6:
+                cmd6 = [
+                    browser,
+                    "--headless=new",
+                    "--disable-gpu",
+                    "--no-first-run",
+                    f"--user-data-dir={profile6}",
+                    "--virtual-time-budget=8000",
+                    "--dump-dom",
+                    f"http://127.0.0.1:{port}/tests/ui-suites.test.html",
+                ]
+                proc6 = subprocess.run(cmd6, capture_output=True, text=True, timeout=30)
+                m6 = re.search(r'<pre id="uires">([\s\S]*?)</pre>', proc6.stdout)
+                assert m6, "UI suites output missing"
+                uidata = json.loads(m6.group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+                for item in uidata["results"]:
+                    tag = "PASS" if item["ok"] else "FAIL"
+                    print(f"[{tag}] {item['name']} ({item['ms']} ms)")
+                    if not item["ok"]:
+                        print("      ", item.get("error", ""))
+                if not uidata["ok"]:
+                    raise SystemExit(1)
+                print(f"UI & Module V8 suite: {uidata['passed']}/{uidata['passed'] + uidata['failed']} passed")
         finally:
             httpd.shutdown()
 

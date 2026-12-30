@@ -363,6 +363,19 @@ async function refreshSupervisor() {
       $("cacheInfo").textContent = cc
         ? `Saqlangan xulosa/tahlil/tarjimalar: ${cc.keys} ta (~${(cc.bytes / 1024).toFixed(1)} KB)`
         : `Jami: ${s.totalKeys} ta (~${kb} KB)`;
+      const bkBox = $("bkSummary");
+      if (bkBox && s.buckets) {
+        bkBox.replaceChildren();
+        const addP = (txt) => {
+          const sp = document.createElement("span");
+          sp.className = "bk-pill";
+          sp.textContent = txt;
+          bkBox.append(sp);
+        };
+        addP(`Sozlamalar: ${(s.buckets.settings && s.buckets.settings.keys) || 0}`);
+        addP(`Kutubxona: ${(s.buckets.library && s.buckets.library.keys) || 0}`);
+        addP(`Kesh: ${(cc && cc.keys) || 0}`);
+      }
     }
 
     if (capRes && capRes.ok && capRes.data) {
@@ -510,10 +523,11 @@ $("exportCfg").addEventListener("click", async () => {
   const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "yt-assistant-settings.json";
+  a.download = `yt-assistant-backup-v${curVer}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  flashStatus("Eksport qilindi");
+  const sm = r.data && r.data.summary;
+  flashStatus(sm ? `Eksport qilindi (${sm.settingsCount} sozlama · ${sm.loopsCount} loop)` : "Eksport qilindi");
 });
 
 $("importCfg").addEventListener("click", () => $("importFile").click());
@@ -523,14 +537,15 @@ $("importFile").addEventListener("change", async (e) => {
   if (!file) return;
   try {
     const parsed = JSON.parse(await file.text());
-    const r = await rpc("storage.import", { data: parsed });
+    const mode = $("importMode") ? $("importMode").value : "merge";
+    const r = await rpc("storage.import", { data: parsed, mode });
     if (!r || !r.ok) throw new Error((r && r.error && r.error.message) || "Import xatosi");
     const s = await chrome.storage.local.get(["model", "fallbacks", "altBase", "altModel"]);
     if (s.model) $("model").value = s.model;
     if (s.fallbacks != null) $("fallbacks").value = s.fallbacks;
     if (s.altBase != null) $("altBase").value = s.altBase;
     if (s.altModel != null) $("altModel").value = s.altModel;
-    flashStatus(`Import qilindi (${r.data.importedKeys} ta sozlama)`, 3500);
+    flashStatus(`Import qilindi (${r.data.importedKeys} ta kalit · ${r.data.mode || mode})`, 3500);
     refreshSupervisor();
   } catch (err) {
     $("out").textContent = "Import xatosi: " + (err && err.message ? err.message : String(err));
@@ -539,7 +554,7 @@ $("importFile").addEventListener("change", async (e) => {
 
 // ---- Versiyani GitHub'dan tekshirish ----
 let latestUpdInfo = null;
-const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.4.0";
+const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.5.0";
 $("updInfo").textContent = `Joriy versiya: v${curVer}`;
 $("doUpd").addEventListener("click", () => {
   if (latestUpdInfo && latestUpdInfo.zipUrl) window.open(latestUpdInfo.zipUrl, "_blank", "noopener");

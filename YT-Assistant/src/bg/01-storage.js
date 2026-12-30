@@ -384,34 +384,105 @@
 
     async function exportConfig() {
       const all = (await get(null, "local")) || {};
-      const out = {};
+      const settings = {};
       for (const k of Object.keys(all)) {
-        if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k)) out[k] = all[k];
+        if (CACHE_PREFIX.test(k) || SECRET_KEYS.has(k) || k.startsWith("_")) continue;
+        if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos") continue;
+        settings[k] = all[k];
       }
+      const savedLoops = all.savedLoops && typeof all.savedLoops === "object" && !Array.isArray(all.savedLoops) ? all.savedLoops : {};
+      const bookmarks = all.bookmarks && typeof all.bookmarks === "object" && !Array.isArray(all.bookmarks) ? all.bookmarks : {};
+      const videoIndex = all.videoIndex && typeof all.videoIndex === "object" && !Array.isArray(all.videoIndex) ? all.videoIndex : {};
+      const pinnedVideos = Array.isArray(all.pinnedVideos) ? all.pinnedVideos.slice(0, 3) : [];
+      let loopsCount = 0;
+      Object.values(savedLoops).forEach((arr) => { if (Array.isArray(arr)) loopsCount += arr.length; });
+      let bookmarksCount = 0;
+      Object.values(bookmarks).forEach((arr) => { if (Array.isArray(arr)) bookmarksCount += arr.length; });
       return {
-        _yta: "settings",
+        _yta: "backup",
+        formatVersion: 2,
         version: BG.getCurVersion(),
         schemaVersion: CONSTANTS.SCHEMA_VERSION,
         exportedAt: new Date().toISOString(),
-        settings: out,
+        summary: {
+          settingsCount: Object.keys(settings).length,
+          loopsCount,
+          bookmarksCount,
+          videosCount: Object.keys(videoIndex).length,
+        },
+        settings,
+        savedLoops,
+        library: { bookmarks, videoIndex, pinnedVideos },
       };
     }
 
-    async function importConfig(parsed) {
-      const data = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
+    async function importConfig(parsed, opts = {}) {
+      const mode = opts && opts.mode === "replace" ? "replace" : "merge";
+      const data = parsed && typeof parsed.settings === "object" && !Array.isArray(parsed.settings) ? parsed.settings : parsed;
       if (!data || typeof data !== "object" || Array.isArray(data)) {
         throw new KernelError(ERR.VALIDATION, "Noto'g'ri sozlamalar JSON formati.");
       }
       const clean = {};
       for (const k of Object.keys(data)) {
-        if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k) && !k.startsWith("_")) {
+        if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k) && !k.startsWith("_") && k !== "library") {
           clean[k] = data[k];
         }
       }
+      const rawLoops = parsed && parsed.savedLoops && typeof parsed.savedLoops === "object" && !Array.isArray(parsed.savedLoops) ? parsed.savedLoops : null;
+      const lib = parsed && parsed.library && typeof parsed.library === "object" && !Array.isArray(parsed.library) ? parsed.library : {};
+      const rawBms = lib.bookmarks && typeof lib.bookmarks === "object" && !Array.isArray(lib.bookmarks) ? lib.bookmarks : null;
+      const rawVidx = lib.videoIndex && typeof lib.videoIndex === "object" && !Array.isArray(lib.videoIndex) ? lib.videoIndex : null;
+      const rawPins = Array.isArray(lib.pinnedVideos) ? lib.pinnedVideos : null;
+
+      if (mode === "merge") {
+        const cur = (await get(["savedLoops", "bookmarks", "videoIndex", "pinnedVideos"], "local")) || {};
+        if (rawLoops) {
+          const mergedLoops = { ...(cur.savedLoops && typeof cur.savedLoops === "object" ? cur.savedLoops : {}) };
+          for (const [vid, list] of Object.entries(rawLoops)) {
+            if (!Array.isArray(list)) continue;
+            const base = Array.isArray(mergedLoops[vid]) ? mergedLoops[vid].slice() : [];
+            for (const it of list) {
+              if (!it || typeof it !== "object" || !isFinite(Number(it.a)) || !isFinite(Number(it.b))) continue;
+              const dup = base.findIndex((x) => Math.abs(x.a - it.a) < 0.5 && Math.abs(x.b - it.b) < 0.5);
+              if (dup >= 0) base[dup] = { ...base[dup], ...it };
+              else base.push(it);
+            }
+            mergedLoops[vid] = base.slice(0, 20);
+          }
+          clean.savedLoops = mergedLoops;
+        }
+        if (rawBms) {
+          const mergedBms = { ...(cur.bookmarks && typeof cur.bookmarks === "object" ? cur.bookmarks : {}) };
+          for (const [vid, list] of Object.entries(rawBms)) {
+            if (!Array.isArray(list)) continue;
+            const base = Array.isArray(mergedBms[vid]) ? mergedBms[vid].slice() : [];
+            for (const bm of list) {
+              if (!bm || typeof bm !== "object") continue;
+              const dup = base.some((x) => Math.abs(Number(x.t) - Number(bm.t)) < 0.5 && (x.note || "") === (bm.note || ""));
+              if (!dup) base.push(bm);
+            }
+            mergedBms[vid] = base.slice(0, 100);
+          }
+          clean.bookmarks = mergedBms;
+        }
+        if (rawVidx) {
+          clean.videoIndex = { ...(cur.videoIndex && typeof cur.videoIndex === "object" ? cur.videoIndex : {}), ...rawVidx };
+        }
+        if (rawPins) {
+          const setPins = new Set([...(Array.isArray(cur.pinnedVideos) ? cur.pinnedVideos : []), ...rawPins.filter((x) => typeof x === "string")]);
+          clean.pinnedVideos = [...setPins].slice(0, 3);
+        }
+      } else {
+        if (rawLoops) clean.savedLoops = rawLoops;
+        if (rawBms) clean.bookmarks = rawBms;
+        if (rawVidx) clean.videoIndex = rawVidx;
+        if (rawPins) clean.pinnedVideos = rawPins.slice(0, 3);
+      }
+
       const count = Object.keys(clean).length;
       if (!count) throw new KernelError(ERR.VALIDATION, "Import qilinadigan sozlamalar topilmadi.");
       await set(clean, "local");
-      return { importedKeys: count, keys: Object.keys(clean) };
+      return { importedKeys: count, mode, keys: Object.keys(clean) };
     }
 
     return {

@@ -32,13 +32,14 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- Istalgan monitor va ekran o'lchamiga avtomatik moslashuvchi panel (kichik oyna, noutbuk, 24\"–34\" monitor, 4K, portret va istalgan DPI):\n"
-    "  * Dastlabki ochilishda joriy ekran o'lchamiga proporsional avtomatik moslashish va barcha burchaklarda (classic/tr/tl/br/bl) ekran chegarasidan chiqmaslik kafolati\n"
-    "  * Boshqa monitor yoki DPI ga o'tganda avtomatik qayta chegaralash (visualViewport + resize + post-layout tekshiruv), sarlavhadan surish va 1-bosishda 'Ekranga moslash' (⊡) tugmasi\n"
-    "- Yangi avlod Loop Studio (o'lchami o'zgaruvchi, suriluvchi va qulay navigatsiyali):\n"
-    "  * Burchak va 4 chetdan erkin resize + sarlavhadan ekran bo'ylab surish + keng oynada (>=540px) avtomatik 2-ustunli rejim\n"
-    "  * 4 ta navigatsiya yorlig'i (Hammasi / A–B / Treklar / Saqlangan), interaktiv A–B diapazon slayderi (sudraluvchi A/B tutqichlar + jonli playhead)\n"
-    "  * Konsert treklari bo'yicha jonli qidiruv, Oldingi/Keyingi trek tugmalari, −5s/−1s/+1s/+5s sozlash, B−3s sinash, nomlab saqlash, mashq tezligi (0.5×–1.5×) va qayta boshlash pauzasi (0s–3s)"
+    "- Shadowing Til O'rganish Studiyasi (Alt+S · Loop Studio + 2-qatorli subtitr integratsiyasi):\n"
+    "  * Subtitr iboralari bo'yicha avtomatik Tinglash -> Gapirish pauzasi (Avto / 1.5s / 2.5s / 4s) -> Takrorlash (1x/2x/3x/∞) -> Avto-Keyingi oqimi\n"
+    "  * Video ustida suzuvchi Shadowing kartasi (jonli taymer, audio to'lqin indikatori, asl + tarjima, bosiladigan so'z lug'ati, Oldingi/Qaytarish/Keyingi)\n"
+    "- 16 ta mavzuga (D01–D16) to'liq uyg'unlashtirilgan vizual tizim:\n"
+    "  * Loop Studio, Subtitr kapsulasi, Shadowing kartasi va So'z lug'ati endi barcha yorug'/to'q va arxitekturaviy mavzularga (Glass, Minimalism, Neumorphism, HUD, Blueprint, iOS va b.) moslashadi\n"
+    "  * Loop Studio taymlaynida bob chiziqlari, faol aksent nuri, tabular-nums taymerlar hamda Side Panel, Options va Universal Speed pultida vizual sayqallash\n"
+    "- To'liq Zaxira Nusxa (Backup v2 — Eksport / Merge Import): Sozlamalar + Saqlangan looplar + Belgilar + Kutubxona (API kalitlarisiz, ma'lumot yo'qotmasdan birlashtirish)\n"
+    "- Kengaytirilgan Chrome V8 avtomatik testlar to'plami (Kernel, YouTube Controls, Shadowing, Backup, Side Panel, Options, Universal Speed Loop)"
 )
 
 # 1. Remove old versioned zip files if present
@@ -80,6 +81,10 @@ bg_src = "\n\n".join(bg_parts)
 cat_src = (EXT / "styles_catalog.js").read_text(encoding="utf-8")
 ptr_path = EXT / "src" / "utils" / "themePointerTracker.js"
 ptr_src = ptr_path.read_text(encoding="utf-8") if ptr_path.exists() else ""
+backup_path = EXT / "src" / "content" / "backup.js"
+backup_src = backup_path.read_text(encoding="utf-8") if backup_path.exists() else ""
+shadow_path = EXT / "src" / "content" / "shadowing.js"
+shadow_src = shadow_path.read_text(encoding="utf-8") if shadow_path.exists() else ""
 cs_src = (EXT / "content.js").read_text(encoding="utf-8")
 themes_dir = EXT / "src" / "styles" / "themes"
 theme_css_parts = []
@@ -88,6 +93,9 @@ if (themes_dir / "base-tokens.css").exists():
 if themes_dir.exists():
     for tp in sorted(themes_dir.glob("d*.css")):
         theme_css_parts.append(tp.read_text(encoding="utf-8"))
+floating_css_path = EXT / "src" / "styles" / "floating-studios.css"
+if floating_css_path.exists():
+    theme_css_parts.append(floating_css_path.read_text(encoding="utf-8"))
 css_src = "\n\n".join(
     [(EXT / "content.css").read_text(encoding="utf-8"), (EXT / "styles_15.css").read_text(encoding="utf-8")]
     + theme_css_parts
@@ -621,6 +629,11 @@ userscript = f"""// ==UserScript==
 
   // ---- Load Pointer-Tracking Specular Engine ----
 {ptr_src}
+
+  // ---- Load Modular Backup & Shadowing Engines ----
+{backup_src}
+
+{shadow_src}
 
   // ---- Start content UI ----
   (function (chrome) {{

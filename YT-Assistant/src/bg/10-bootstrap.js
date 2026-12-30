@@ -104,8 +104,8 @@
     });
     router.registerOp("storage.import", {
       capability: "core:write",
-      description: "Import validated non-secret settings JSON",
-      handler: (p) => storage.importConfig(p.data !== undefined ? p.data : p),
+      description: "Import validated non-secret settings & backup JSON",
+      handler: (p) => storage.importConfig(p && p.data !== undefined ? p.data : p, { mode: p && p.mode }),
     });
 
     // Browser-Wide Tab & Site Supervisor

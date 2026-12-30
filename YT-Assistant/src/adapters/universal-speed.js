@@ -88,34 +88,46 @@
   style.textContent = `
     :host { all: initial; }
     .box {
-      display: flex; align-items: center; gap: 4px; padding: 6px 8px;
-      border-radius: 12px; background: rgba(16, 18, 26, .88); color: #f4f6fb;
+      display: flex; align-items: center; gap: 4px; padding: 6px 9px;
+      border-radius: 14px; background: rgba(13, 16, 25, .9); color: #f4f7fc;
       border: 1px solid rgba(255, 255, 255, .18);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 255, 255, .24);
+      backdrop-filter: blur(18px) saturate(165%); -webkit-backdrop-filter: blur(18px) saturate(165%);
       font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       user-select: none;
     }
-    .drag { cursor: grab; padding: 0 4px; color: rgba(255,255,255,.55); font-size: 13px; }
+    .drag { cursor: grab; padding: 0 4px; color: rgba(255,255,255,.5); font-size: 13px; }
     .drag:active { cursor: grabbing; }
     .rate {
-      min-width: 44px; text-align: center; font: 700 13px/1 ui-monospace, Consolas, monospace;
-      color: #a5b4fc; background: rgba(255,255,255,.08); border: 0; border-radius: 7px;
-      padding: 6px 7px; cursor: pointer;
+      min-width: 46px; text-align: center; font: 700 13px/1 ui-monospace, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      color: #a5b4fc; background: rgba(255,255,255,.09); border: 1px solid rgba(165, 180, 252, .22);
+      border-radius: 8px; padding: 6px 7px; cursor: pointer;
+      transition: background-color 140ms cubic-bezier(.23,1,.32,1), color 140ms ease, transform 100ms ease;
     }
-    .rate:hover { background: rgba(255,255,255,.16); color: #fff; }
+    .rate:hover { background: rgba(255,255,255,.18); color: #fff; }
+    .rate:active { transform: scale(.95); }
     button.b {
-      border: 0; border-radius: 7px; padding: 6px 8px; cursor: pointer;
+      border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; cursor: pointer;
       background: rgba(255,255,255,.08); color: #e5e7eb; font: 600 11.5px/1 inherit;
-      transition: background .12s ease;
+      transition: background-color 140ms cubic-bezier(.23,1,.32,1), color 140ms ease, transform 100ms ease, box-shadow 140ms ease;
     }
-    button.b:hover { background: rgba(255,255,255,.2); color: #fff; }
-    button.b.on { background: #6366f1; color: #fff; }
+    button.b:hover { background: rgba(255,255,255,.19); color: #fff; }
+    button.b:active { transform: scale(.94); }
+    button.b.on {
+      background: linear-gradient(135deg, #6366f1, #38bdf8); color: #fff;
+      box-shadow: 0 2px 10px rgba(99, 102, 241, .42);
+    }
     .badge {
-      font: 600 10px/1 ui-monospace, Consolas, monospace; color: #86efac;
-      padding: 0 4px; display: none;
+      font: 700 10.5px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums;
+      color: #6ee7b7; background: rgba(16, 185, 129, .18);
+      border: 1px solid rgba(52, 211, 153, .36); border-radius: 999px;
+      padding: 4px 7px; display: none;
     }
-    .badge.show { display: inline; }
+    .badge.show { display: inline-flex; align-items: center; }
+    @media (prefers-reduced-motion: reduce) {
+      .rate, button.b { transition-duration: 0.01ms !important; }
+    }
   `;
 
   const mk = (tag, cls, txt) => {
@@ -309,7 +321,10 @@
   window.__ytaUniversalSpeed = {
     toggle() { visible = !visible; syncUi(); return visible; },
     setRate,
+    toggleFullLoop,
+    toggleLoop,
     findBestVideo,
     isVisible: () => visible,
+    getState: () => ({ visible, loopFull, loopA, loopB }),
   };
 })();

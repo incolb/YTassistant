@@ -186,8 +186,17 @@
       refShortP: "Oldingi javobni eng muhim 3-5 qisqa tezisga siqib ber, ortiqcha so'zlarsiz.",
       refTableP: "Oldingi javobdagi asosiy faktlar va nuqtalarni o'qishli Markdown jadvali ko'rinishida tartibla.",
       studioTitle: "Jonli uslublar studiyasi", studioGallery: "Galereya", studioLive: "Jonli ko'rish", studioPrev: "Oldingi uslub", studioNext: "Keyingi uslub",
-      exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "Sozlamalar zaxirasi",
-      cfgExported: "Sozlamalar eksport qilindi", cfgImported: "Sozlamalar yuklandi", cfgBad: "Noto'g'ri JSON fayl",
+      exportCfg: "Eksport (.json)", importCfg: "Import (.json)", sBackup: "To'liq zaxira nusxa (Backup)",
+      cfgExported: "Zaxira nusxa eksport qilindi (kalitlarsiz)", cfgImported: "Zaxira yuklandi", cfgBad: "Noto'g'ri JSON fayl",
+      bkMerge: "Birlashtirish", bkReplace: "Almashtirish", bkHint: "Sozlamalar, saqlangan looplar, belgilar va kutubxona saqlanadi (API kalitlarsiz).",
+      bkStatSet: "Sozlama", bkStatLoop: "Loop", bkStatBm: "Belgi", bkStatLib: "Video",
+      shTab: "Shadow", shTitle: "Shadowing (Til mashqi)", shListen: "TINGLANG", shSpeak: "TAKRORLANG", shPaused: "PAUZA",
+      shStart: "Shadowing boshlash", shStop: "To'xtatish", shNoSubs: "Shadowing uchun avval subtitr kerak (Matn tabidan AI subtitr yaratishingiz mumkin).",
+      shRepeats: "Takror:", shPause: "Gapirish pauzasi:", shPauseAuto: "Avto", shAutoNext: "Avto-keyingi ibora",
+      shDone: "Shadowing mashqi yakunlandi!", shKey: "Shadowing mashqi (yoqish / o'chirish)",
+      shPrev: "Oldingi ibora", shNext: "Keyingi ibora", shReplay: "Qayta tinglash",
+      shPracticeDesc: "Har bir subtitr iborasini tinglang, pauzada ovoz chiqarib qaytaring va avtomatik keyingi iboraga o'ting.",
+      shPracticed: "Mashq qilindi", shOnToast: "Shadowing yoqildi", shOffToast: "Shadowing to'xtatildi",
       saveSend: "Saqlash va yuborish",
       smSummary: "Xulosa", smChapters: "Boblar", smFact: "Fakt-chek", smStudy: "Konspekt",
       genChapters: "Boblarga ajratish", genFact: "Faktlarni tekshirish", genStudy: "Konspekt va test yaratish",
@@ -348,8 +357,17 @@
       refShortP: "Сожми предыдущий ответ до 3-5 самых важных коротких тезисов без воды.",
       refTableP: "Оформи ключевые факты из предыдущего ответа в виде аккуратной Markdown-таблицы.",
       studioTitle: "Живая студия стилей", studioGallery: "Галерея", studioLive: "Живой просмотр", studioPrev: "Предыдущий стиль", studioNext: "Следующий стиль",
-      exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Резервная копия настроек",
-      cfgExported: "Настройки экспортированы", cfgImported: "Настройки загружены", cfgBad: "Неверный JSON-файл",
+      exportCfg: "Экспорт (.json)", importCfg: "Импорт (.json)", sBackup: "Полная резервная копия",
+      cfgExported: "Резервная копия экспортирована (без ключей)", cfgImported: "Резервная копия загружена", cfgBad: "Неверный JSON-файл",
+      bkMerge: "Объединить", bkReplace: "Заменить", bkHint: "Сохраняются настройки, петли, закладки и библиотека (без API-ключей).",
+      bkStatSet: "Настр.", bkStatLoop: "Петли", bkStatBm: "Закл.", bkStatLib: "Видео",
+      shTab: "Shadow", shTitle: "Shadowing (Речевая практика)", shListen: "СЛУШАЙТЕ", shSpeak: "ПОВТОРЯЙТЕ", shPaused: "ПАУЗА",
+      shStart: "Начать Shadowing", shStop: "Остановить", shNoSubs: "Для Shadowing нужны субтитры (их можно создать через AI во вкладке Текст).",
+      shRepeats: "Повторы:", shPause: "Пауза речи:", shPauseAuto: "Авто", shAutoNext: "Авто-переход к следующей фразе",
+      shDone: "Тренировка Shadowing завершена!", shKey: "Режим Shadowing (вкл / выкл)",
+      shPrev: "Предыдущая фраза", shNext: "Следующая фраза", shReplay: "Повторить фразу",
+      shPracticeDesc: "Слушайте каждую фразу субтитров, повторяйте вслух во время паузы и переходите дальше автоматически.",
+      shPracticed: "Отработано", shOnToast: "Shadowing включён", shOffToast: "Shadowing остановлен",
       saveSend: "Сохранить и отправить",
       smSummary: "Саммари", smChapters: "Главы", smFact: "Фактчек", smStudy: "Конспект",
       genChapters: "Разбить на главы", genFact: "Проверить факты", genStudy: "Создать конспект и тест",
@@ -510,8 +528,17 @@
       refShortP: "Compress your previous answer into 3-5 crisp, high-signal bullet takeaways.",
       refTableP: "Organize the key facts and points from your previous answer into a clean Markdown table.",
       studioTitle: "Live Style Studio", studioGallery: "Gallery", studioLive: "Live Preview", studioPrev: "Previous style", studioNext: "Next style",
-      exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Settings backup",
-      cfgExported: "Settings exported", cfgImported: "Settings imported", cfgBad: "Invalid JSON file",
+      exportCfg: "Export (.json)", importCfg: "Import (.json)", sBackup: "Full Backup & Restore",
+      cfgExported: "Backup exported (no API keys)", cfgImported: "Backup restored", cfgBad: "Invalid JSON file",
+      bkMerge: "Merge", bkReplace: "Replace", bkHint: "Includes settings, saved loops, bookmarks & library (API keys are never exported).",
+      bkStatSet: "Settings", bkStatLoop: "Loops", bkStatBm: "Marks", bkStatLib: "Videos",
+      shTab: "Shadow", shTitle: "Shadowing Practice", shListen: "LISTEN", shSpeak: "SPEAK NOW", shPaused: "PAUSED",
+      shStart: "Start Shadowing", shStop: "Stop", shNoSubs: "Subtitles are required for Shadowing (generate AI subtitles in the Transcript tab).",
+      shRepeats: "Repeats:", shPause: "Speak pause:", shPauseAuto: "Auto", shAutoNext: "Auto-advance to next phrase",
+      shDone: "Shadowing session complete!", shKey: "Shadowing practice (toggle)",
+      shPrev: "Previous phrase", shNext: "Next phrase", shReplay: "Replay phrase",
+      shPracticeDesc: "Listen to each subtitle phrase, repeat aloud during the pause countdown, and auto-advance.",
+      shPracticed: "Practiced", shOnToast: "Shadowing ON", shOffToast: "Shadowing OFF",
       saveSend: "Save & send",
       smSummary: "Summary", smChapters: "Chapters", smFact: "Fact-check", smStudy: "Study",
       genChapters: "Generate chapters", genFact: "Fact-check video", genStudy: "Create study guide",
@@ -835,6 +862,13 @@
   let loopPopW = 0, loopPopH = 0, loopPopPos = null; // Loop Studio foydalanuvchi o'lchami/joyi (0/null = avto)
   let savedLoops = {}; // { [vid]: [{ id, label, a, b, createdAt }] }
   let loopPop = null, ytpLoopBtn = null;
+  // Shadowing (Subtitr + Loop til mashqi) holati
+  const BACKUP_API = globalThis.__YTA_BACKUP || null;
+  const SHADOW_API = globalThis.__YTA_SHADOWING || null;
+  let shadowOn = false, shadowPhrases = [], shadowIdx = 0, shadowRepDone = 0, shadowPhase = "idle";
+  let shadowRepeats = 2, shadowPause = "auto", shadowAutoNext = true, shadowPracticed = 0;
+  let shadowSpeakTimer = 0, shadowSpeakTick = 0, shadowSpeakEndAt = 0, shadowSpeakTotalMs = 0, shadowGuardAt = 0;
+  let shadowCard = null, backupImportMode = "merge";
   let fontFamily = "sans";
   let iconSize = 32; // tugma kengligi, px
   let fontFail = false;
@@ -3786,6 +3820,10 @@
     settingsUI && settingsUI.sync();
   };
   const cbProgEl = el("span", "yta-cb-prog");
+  const cbShadowBtn = el("button", "yta-cb-btn ic");
+  cbShadowBtn.type = "button";
+  cbShadowBtn.append(icon("mic", 12));
+  cbShadowBtn.onclick = (e) => { e.stopPropagation(); toggleShadowing(); };
   const cbGear = el("button", "yta-cb-btn ic");
   cbGear.type = "button";
   cbGear.append(icon("gear", 13));
@@ -3805,6 +3843,7 @@
     ...cbLangBtns,
     el("span", "yta-cb-sep"),
     cbBiBtn,
+    cbShadowBtn,
     cbFsDown,
     cbFsUp,
     cbProgEl,
@@ -3821,6 +3860,82 @@
   const wordPop = el("div");
   wordPop.id = "yta-wpop";
   document.documentElement.append(wordPop);
+
+  // Video ustidagi suzuvchi Shadowing murabbiy kartasi (#yta-shadow)
+  shadowCard = el("div");
+  shadowCard.id = "yta-shadow";
+  const shTop = el("div", "yta-sh-top");
+  const shPhaseEl = el("span", "yta-sh-phase");
+  const shWave = el("span", "yta-sh-wave");
+  shWave.append(el("i"), el("i"), el("i"));
+  const shPhaseTxt = el("span", null, "");
+  shPhaseEl.append(shWave, shPhaseTxt);
+  const shMeta = el("div", "yta-sh-meta");
+  const shIdxPill = el("span", "yta-sh-pill", "#1/1");
+  const shRepPill = el("span", "yta-sh-pill", "1/2");
+  shMeta.append(shIdxPill, shRepPill);
+  shTop.append(shPhaseEl, shMeta);
+
+  const shTextBox = el("div", "yta-sh-text");
+  const shOrigEl = el("div", "yta-sh-orig");
+  const shTrEl = el("div", "yta-sh-tr");
+  shTextBox.append(shOrigEl, shTrEl);
+
+  const shProgWrap = el("div", "yta-sh-progwrap");
+  const shProgBar = el("div", "yta-sh-prog");
+  shProgWrap.append(shProgBar);
+
+  const shCtrl = el("div", "yta-sh-ctrl");
+  const shPrevBtn = el("button", "yta-sh-btn", "⏮");
+  shPrevBtn.type = "button";
+  shPrevBtn.onclick = (e) => { e.stopPropagation(); stepShadowPhrase(-1); };
+  const shRepBtn = el("button", "yta-sh-btn", "↺");
+  shRepBtn.type = "button";
+  shRepBtn.onclick = (e) => { e.stopPropagation(); startShadowPhrase(shadowIdx, true); };
+  const shPlayBtn = el("button", "yta-sh-btn pri", "⏸");
+  shPlayBtn.type = "button";
+  shPlayBtn.onclick = (e) => {
+    e.stopPropagation();
+    const v = getVideoEl();
+    if (!v) return;
+    if (shadowPhase === "speak") {
+      cancelShadowTimers();
+      shadowPhase = "listen";
+      startShadowPhrase(shadowIdx, false);
+    } else if (v.paused) {
+      shadowPhase = "listen";
+      v.play().catch(() => {});
+      updateShadowCardUI();
+    } else {
+      cancelShadowTimers();
+      shadowPhase = "paused";
+      v.pause();
+      updateShadowCardUI();
+    }
+  };
+  const shNextBtn = el("button", "yta-sh-btn", "⏭");
+  shNextBtn.type = "button";
+  shNextBtn.onclick = (e) => { e.stopPropagation(); stepShadowPhrase(1); };
+  const shSpdBtn = el("button", "yta-sh-btn", "1×");
+  shSpdBtn.type = "button";
+  shSpdBtn.onclick = (e) => {
+    e.stopPropagation();
+    const steps = [0.75, 0.85, 1];
+    const r = curRate();
+    const next = steps.find((x) => x > r + 0.03) || steps[0];
+    setRate(next);
+    updateShadowCardUI();
+  };
+  const shStopBtn = el("button", "yta-sh-btn danger", "×");
+  shStopBtn.type = "button";
+  shStopBtn.onclick = (e) => { e.stopPropagation(); stopShadowing(false); };
+  shCtrl.append(shPrevBtn, shRepBtn, shPlayBtn, shNextBtn, shSpdBtn, shStopBtn);
+
+  shadowCard.append(shTop, shTextBox, shProgWrap, shCtrl);
+  ["click", "dblclick", "mousedown", "pointerdown", "mouseup", "pointerup", "wheel", "contextmenu"].forEach((ev) =>
+    shadowCard.addEventListener(ev, (e) => e.stopPropagation())
+  );
+  document.documentElement.append(shadowCard);
   let wordWasPlaying = false;
   function closeWordPop(resume = true) {
     if (!wordPop.classList.contains("show")) return;
@@ -3942,6 +4057,10 @@
     });
     cbBiBtn.title = t("capBi");
     cbBiBtn.classList.toggle("on", capMode === "bi");
+    if (cbShadowBtn) {
+      cbShadowBtn.title = `${t("shTitle")} (${fmtKey(keys.shadow) || "Alt+S"})`;
+      cbShadowBtn.classList.toggle("sh-on", shadowOn);
+    }
     cbGear.title = t("gSub");
     cbClose.title = t("capOff");
     const busy = !!(trPending && trPending === curL && trProg.n > 0);
@@ -4022,6 +4141,11 @@
       return;
     }
     syncCapBar();
+    if (shadowOn) {
+      capOverlay.classList.remove("show");
+      lastCapSig = "";
+      return;
+    }
     if (!transcript || !transcript.length) {
       capOverlay.classList.remove("show");
       lastCapSig = "";
@@ -4338,7 +4462,7 @@
     const hex = usePresetAccent ? (preset.colors?.accent || "#005FB8") : accentHex(accent);
     const onAcc = usePresetAccent ? (preset.colors?.onAccent || contrastFg(hex)) : contrastFg(hex);
     const ico = iconHex(iconColor);
-    [btn, panel, hud, toast, capOverlay, capBar, loopPop].filter(Boolean).forEach((n) => {
+    [btn, panel, hud, toast, capOverlay, capBar, loopPop, shadowCard, wordPop].filter(Boolean).forEach((n) => {
       n.dataset.theme = th;
       if (n !== hud) n.dataset.mode = th;
       n.dataset.style = stId;
@@ -4365,11 +4489,15 @@
       if (hud) hud.style.setProperty("--ff", f.stack);
       if (toast) toast.style.setProperty("--ff", f.stack);
       if (capOverlay) capOverlay.style.setProperty("--ff", f.stack);
+      if (loopPop) loopPop.style.setProperty("--ff", f.stack);
+      if (shadowCard) shadowCard.style.setProperty("--ff", f.stack);
     } else {
       panel.style.removeProperty("--ff");
       if (hud) hud.style.removeProperty("--ff");
       if (toast) toast.style.removeProperty("--ff");
       if (capOverlay) capOverlay.style.removeProperty("--ff");
+      if (loopPop) loopPop.style.removeProperty("--ff");
+      if (shadowCard) shadowCard.style.removeProperty("--ff");
     }
     if (f.web) ensureWebFont(fontFamily);
     applyGlow();
@@ -4565,7 +4693,8 @@
     placeCap();
     applyPanelSize();
     if (typeof placeLoopPop === "function") placeLoopPop();
-    setTimeout(() => { updateHud(); applyPanelSize(); if (typeof clampLoopPop === "function") clampLoopPop(); }, 250);
+    if (typeof placeShadowCard === "function" && shadowOn) placeShadowCard();
+    setTimeout(() => { updateHud(); applyPanelSize(); if (typeof clampLoopPop === "function") clampLoopPop(); if (typeof placeShadowCard === "function" && shadowOn) placeShadowCard(); }, 250);
   });
 
   // ---------- Interfeys: ko'rsatish ----------
@@ -5208,15 +5337,45 @@
       add(syncRangeBounds(hRange, false)),
       pResetBtn
     );
-    // Sozlamalar zaxirasi (Eksport / Import JSON)
+    // To'liq zaxira nusxa (Backup v2: Sozlamalar + Saqlangan looplar + Belgilar + Kutubxona, kalitlarsiz)
+    const bkStats = el("div", "yta-bkstats");
+    const syncBkStats = () => {
+      bkStats.replaceChildren();
+      const st = BACKUP_API
+        ? BACKUP_API.countStats({ settings: curVals(), savedLoops, bookmarks, videoIndex, pinnedVideos })
+        : { settingsCount: KEYS.length, loopsCount: 0, bookmarksCount: 0, videosCount: 0 };
+      [
+        `${t("bkStatSet")}: ${st.settingsCount}`,
+        `${t("bkStatLoop")}: ${st.loopsCount}`,
+        `${t("bkStatBm")}: ${st.bookmarksCount}`,
+        `${t("bkStatLib")}: ${st.videosCount}`,
+      ].forEach((txt) => bkStats.append(el("span", "yta-bkpill", txt)));
+    };
+    const bkModeCtl = segCtl(
+      [
+        { value: "merge", label: t("bkMerge") },
+        { value: "replace", label: t("bkReplace") },
+      ],
+      () => backupImportMode,
+      (v) => { backupImportMode = v; bkModeCtl.sync(); }
+    );
     const bkRow = el("div", "yta-bkrow");
     const expCfgBtn = el("button", "yta-wide", t("exportCfg"));
     expCfgBtn.onclick = () => {
-      const data = curVals();
-      const blob = new Blob([JSON.stringify({ _yta: "settings", version: VERSION, settings: data }, null, 2)], { type: "application/json" });
+      const payload = BACKUP_API
+        ? BACKUP_API.buildBackupPayload({
+            version: VERSION,
+            settings: curVals(),
+            savedLoops,
+            bookmarks,
+            videoIndex,
+            pinnedVideos,
+          })
+        : { _yta: "backup", formatVersion: 2, version: VERSION, settings: curVals(), savedLoops, library: { bookmarks, videoIndex, pinnedVideos } };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "yt-assistant-settings.json";
+      a.download = `yt-assistant-backup-v${VERSION}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       showToast(t("cfgExported"), "fwd");
@@ -5228,16 +5387,37 @@
       impIn.value = "";
       if (!f) return;
       try {
-        const parsed = JSON.parse(await f.text());
-        const src = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
-        if (!src || typeof src !== "object" || Array.isArray(src)) throw new Error("bad");
-        const clean = {};
-        KEYS.forEach((k) => { if (k in src) clean[k] = src[k]; });
-        await chrome.storage.local.set(clean);
-        applySettings(clean);
-        rebuildSettings();
-        render();
-        showToast(t("cfgImported"), "fwd");
+        const raw = await f.text();
+        if (BACKUP_API) {
+          const parsed = BACKUP_API.parseAndValidateBackup(raw, KEYS);
+          const merged = BACKUP_API.mergeBackupData(
+            { savedLoops, bookmarks, videoIndex, pinnedVideos, customPrompts, chSpeeds },
+            parsed,
+            backupImportMode
+          );
+          savedLoops = merged.savedLoops;
+          bookmarks = merged.bookmarks;
+          videoIndex = merged.videoIndex;
+          pinnedVideos = merged.pinnedVideos;
+          await chrome.storage.local.set(merged.storagePatch);
+          applySettings(merged.settings);
+          rebuildSettings();
+          if (loopPopOpen) renderLoopPop();
+          render();
+          const st = merged.stats;
+          showToast(`${t("cfgImported")} (${st.settingsCount} · ${st.loopsCount} loop · ${st.bookmarksCount})`, "fwd");
+        } else {
+          const parsed = JSON.parse(raw);
+          const src = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
+          if (!src || typeof src !== "object" || Array.isArray(src)) throw new Error("bad");
+          const clean = {};
+          KEYS.forEach((k) => { if (k in src) clean[k] = src[k]; });
+          await chrome.storage.local.set(clean);
+          applySettings(clean);
+          rebuildSettings();
+          render();
+          showToast(t("cfgImported"), "fwd");
+        }
       } catch (_) {
         showToast(t("cfgBad"), "back");
       }
@@ -5245,7 +5425,8 @@
     const impCfgBtn = el("button", "yta-wide", t("importCfg"));
     impCfgBtn.onclick = () => impIn.click();
     bkRow.append(expCfgBtn, impCfgBtn, impIn);
-    sec(t("sBackup"), bkRow);
+    add({ node: bkStats, sync: syncBkStats });
+    sec(t("sBackup"), bkStats, add(bkModeCtl), bkRow, el("div", "yta-hint yta-pad", t("bkHint")));
     // Animatsiyalar (hammasi bitta kalit bilan)
     cur = G.anim;
     sec(
@@ -5438,7 +5619,7 @@
     // Alohida Subtitrlar bo'limi (rejim, hotkey, videodagi yarimshaffof til kapsulasi va kengaytirilgan dizayn)
     cur = G.sub;
     const subKeyBox = el("div", "yta-keys");
-    subKeyBox.append(krow("subKey", "sub"));
+    subKeyBox.append(krow("subKey", "sub"), krow("shKey", "shadow"));
     const csGrid = el("div", "yta-chipgrid");
     const csBtns = CAP_STYLES.map(([k, key]) => {
       const b2 = el("button", "yta-fontb", t(key));
@@ -5980,6 +6161,7 @@
       { cat: "AI", label: t("genAnScore"), run: () => { tab = "analyze"; tabIdx = 1; anMode = "score"; render(); runAnalyze(); } },
       { cat: "Tool", label: t("cropFrame"), run: () => { tab = "qa"; tabIdx = 2; render(); startRegionCrop(); } },
       { cat: "Loop", label: "🔁 " + t("loopStudio"), run: () => setLoopPop(true) },
+      { cat: "Loop", label: "🎙 " + t("shTitle"), run: () => toggleShadowing() },
       { cat: "Loop", label: "∞ " + t("spLoopFull"), run: () => toggleFullLoop() },
       { cat: "Loop", label: "🎵 " + t("loopCurChap"), run: () => loopCurrentChapter() },
       { cat: "Tool", label: t("bmAdd"), run: () => addBookmark() },
@@ -6998,6 +7180,7 @@
     loopFull: { c: "KeyL", k: "L", m: 6 },
     loopMenu: { c: "KeyR", k: "R", m: 2 },
     sub: { c: "KeyC", k: "C", m: 2 },
+    shadow: { c: "KeyS", k: "S", m: 2 },
   };
   let spdStep = 0.1, spdPreset = 2, skipFwd = 2, skipBack = 2;
   let hudOn = true, hudMode = "full", hudPos = null, hudEditOpen = false; // hudMode: full | mini | pill
@@ -7290,13 +7473,16 @@
   function syncAllLoopUI() {
     ensureYtpLoopBtn();
     paintLoopMarkers();
-    if (loopHeadBtn) loopHeadBtn.classList.toggle("on", loopMode !== "off");
+    if (loopHeadBtn) loopHeadBtn.classList.toggle("on", loopMode !== "off" || shadowOn);
+    if (loopPop) loopPop.classList.toggle("is-active", loopMode !== "off" || shadowOn);
     if (isOpen()) updateMiniTimeline();
     updateHud();
+    syncCapBar();
     if (loopPopOpen) renderLoopPop();
   }
   function clearLoop(quiet) {
     cancelLoopGap();
+    if (shadowOn) stopShadowing(true);
     loopMode = "off";
     loopA = null;
     loopB = null;
@@ -7310,8 +7496,9 @@
   }
   function setFullLoop(on, quiet) {
     cancelLoopGap();
-    const v = getVideoEl();
     if (!on) { clearLoop(quiet); return; }
+    if (shadowOn) stopShadowing(true);
+    const v = getVideoEl();
     loopMode = "full";
     loopA = null;
     loopB = null;
@@ -7327,6 +7514,7 @@
   }
   function setSegmentLoop(aSec, bSec, label = "", jump = true) {
     cancelLoopGap();
+    if (shadowOn) stopShadowing(true);
     const v = getVideoEl();
     const dur = getVideoDuration();
     let a = Number(aSec), b = Number(bSec);
@@ -7480,6 +7668,214 @@
     return false;
   }
 
+  // ---- Shadowing Til Mashqi (Subtitr iborasi -> Tinglash -> Gapirish pauzasi -> Avto-Keyingi) ----
+  function cancelShadowTimers() {
+    if (shadowSpeakTimer) { clearTimeout(shadowSpeakTimer); shadowSpeakTimer = 0; }
+    if (shadowSpeakTick) { clearInterval(shadowSpeakTick); shadowSpeakTick = 0; }
+    shadowSpeakEndAt = 0;
+    shadowSpeakTotalMs = 0;
+  }
+  function rebuildShadowPhrases() {
+    if (!SHADOW_API || !transcript || !transcript.length) { shadowPhrases = []; return shadowPhrases; }
+    const targetL = effectiveCapLang();
+    const trSt = targetL && targetL !== "orig" ? trStore[targetL] : null;
+    shadowPhrases = SHADOW_API.buildPhrases(transcript, {
+      duration: getVideoDuration(),
+      blocks: trSt && trSt.lines && trSt.lines.length ? getBlocks() : null,
+      trLines: trSt && trSt.lines && trSt.lines.length ? trSt.lines : null,
+    });
+    return shadowPhrases;
+  }
+  function placeShadowCard() {
+    if (!shadowCard) return;
+    const player = getActivePlayerHost();
+    const host = player || document.fullscreenElement || document.documentElement;
+    shadowCard.dataset.where = player ? "player" : "page";
+    if (shadowCard.parentElement !== host) host.append(shadowCard);
+  }
+  function updateShadowCardUI() {
+    if (!shadowCard) return;
+    if (!shadowOn || !shadowPhrases.length) {
+      shadowCard.classList.remove("show");
+      shadowCard.dataset.phase = "idle";
+      return;
+    }
+    placeShadowCard();
+    let ph = shadowPhrases[clamp(shadowIdx, 0, shadowPhrases.length - 1)];
+    if (!ph.tr) {
+      const targetL = effectiveCapLang();
+      const trSt = targetL && targetL !== "orig" ? trStore[targetL] : null;
+      if (trSt && trSt.lines && trSt.lines.length) {
+        rebuildShadowPhrases();
+        ph = shadowPhrases[clamp(shadowIdx, 0, shadowPhrases.length - 1)] || ph;
+      }
+    }
+    const v = getVideoEl();
+    shadowCard.dataset.phase = shadowPhase;
+    shadowCard.classList.add("show");
+    shIdxPill.textContent = `#${shadowIdx + 1}/${shadowPhrases.length}`;
+    shRepPill.textContent = shadowRepeats > 0 ? `${Math.min(shadowRepDone + 1, shadowRepeats)}/${shadowRepeats}` : `${shadowRepDone + 1}×`;
+    shPrevBtn.title = t("shPrev");
+    shRepBtn.title = t("shReplay");
+    shNextBtn.title = t("shNext");
+    shStopBtn.title = t("shStop");
+    shSpdBtn.textContent = `${fmtRate(curRate())}×`;
+
+    if (shadowPhase === "speak") {
+      const rem = Math.max(0, (shadowSpeakEndAt - Date.now()) / 1000);
+      shPhaseTxt.textContent = `${t("shSpeak")} · ${rem.toFixed(1)}s`;
+      const frac = shadowSpeakTotalMs > 0 ? clamp(rem * 1000 / shadowSpeakTotalMs, 0, 1) : 0;
+      shProgBar.style.transform = `scaleX(${frac.toFixed(3)})`;
+      shPlayBtn.textContent = "▶";
+    } else if (shadowPhase === "paused") {
+      shPhaseTxt.textContent = t("shPaused");
+      shPlayBtn.textContent = "▶";
+    } else {
+      shPhaseTxt.textContent = t("shListen");
+      const cur = v && isFinite(v.currentTime) ? v.currentTime : ph.start;
+      const frac = clamp((cur - ph.start) / Math.max(0.5, ph.end - ph.start), 0, 1);
+      shProgBar.style.transform = `scaleX(${frac.toFixed(3)})`;
+      shPlayBtn.textContent = v && v.paused ? "▶" : "⏸";
+    }
+
+    if (shOrigEl.dataset.sig !== `${shadowIdx}:${ph.orig}:${ph.tr}`) {
+      shOrigEl.dataset.sig = `${shadowIdx}:${ph.orig}:${ph.tr}`;
+      renderCapLine(shOrigEl, ph.orig, capLookup);
+      shTrEl.textContent = ph.tr || "";
+    }
+    if (lpLiveRefs && lpLiveRefs.shOrig) {
+      lpLiveRefs.shOrig.textContent = ph.orig;
+      if (lpLiveRefs.shTr) lpLiveRefs.shTr.textContent = ph.tr || "";
+      if (lpLiveRefs.shStat) {
+        lpLiveRefs.shStat.textContent = `#${shadowIdx + 1}/${shadowPhrases.length} · ${t("shPracticed")}: ${shadowPracticed}`;
+      }
+    }
+  }
+  function enterShadowSpeakPhase(v) {
+    if (!shadowOn || !shadowPhrases.length || !SHADOW_API) return;
+    cancelShadowTimers();
+    const ph = shadowPhrases[shadowIdx];
+    const pauseMs = SHADOW_API.computePauseMs(ph, shadowPause);
+    shadowPhase = "speak";
+    shadowPracticed++;
+    if (v) { try { v.pause(); } catch (_) {} }
+
+    const finishSpeak = () => {
+      cancelShadowTimers();
+      if (!shadowOn) return;
+      const step = SHADOW_API.evaluateStep({
+        phraseIdx: shadowIdx,
+        phraseCount: shadowPhrases.length,
+        repeatDone: shadowRepDone,
+        repeatsLimit: shadowRepeats,
+        autoNext: shadowAutoNext,
+      });
+      if (step.action === "finish") {
+        stopShadowing(true);
+        showToast(t("shDone"), "fwd");
+        return;
+      }
+      shadowIdx = step.nextPhraseIdx;
+      shadowRepDone = step.nextRepeatDone;
+      startShadowPhrase(shadowIdx, false);
+    };
+
+    if (pauseMs <= 0) {
+      finishSpeak();
+      return;
+    }
+    shadowSpeakTotalMs = pauseMs;
+    shadowSpeakEndAt = Date.now() + pauseMs;
+    updateShadowCardUI();
+    if (loopPopOpen) updateLoopPopLive();
+    shadowSpeakTick = setInterval(() => {
+      if (!shadowOn || shadowPhase !== "speak") { cancelShadowTimers(); return; }
+      updateShadowCardUI();
+      if (loopPopOpen) updateLoopPopLive();
+    }, 90);
+    shadowSpeakTimer = setTimeout(finishSpeak, pauseMs);
+  }
+  function startShadowPhrase(idx, resetRep = true) {
+    if (!shadowOn || !shadowPhrases.length) return;
+    cancelShadowTimers();
+    shadowIdx = clamp(idx, 0, shadowPhrases.length - 1);
+    if (resetRep) shadowRepDone = 0;
+    shadowPhase = "listen";
+    shadowGuardAt = 0;
+    const ph = shadowPhrases[shadowIdx];
+    const v = getVideoEl();
+    if (v) {
+      try { v.loop = false; v.currentTime = ph.start; } catch (_) {}
+      v.play().catch(() => {});
+    }
+    updateShadowCardUI();
+    if (loopPopOpen) updateLoopPopLive();
+  }
+  function stepShadowPhrase(delta) {
+    if (!shadowOn || !shadowPhrases.length) return false;
+    const nextIdx = clamp(shadowIdx + delta, 0, shadowPhrases.length - 1);
+    startShadowPhrase(nextIdx, true);
+    return true;
+  }
+  function handleShadowTick(v) {
+    if (!shadowOn || !v || !shadowPhrases.length || shadowPhase !== "listen") return false;
+    const ph = shadowPhrases[shadowIdx];
+    if (!ph) return false;
+    updateShadowCardUI();
+    if (v.currentTime >= ph.end - 0.08) {
+      const now = Date.now();
+      if (now - shadowGuardAt < 250) return true;
+      shadowGuardAt = now;
+      enterShadowSpeakPhase(v);
+      return true;
+    }
+    return false;
+  }
+  async function startShadowing(fromCurrentTime = true) {
+    const v = getVideoEl();
+    if (!v || !SHADOW_API) return false;
+    if (!transcript && getVideoId()) await loadTranscript();
+    rebuildShadowPhrases();
+    if (!shadowPhrases.length) {
+      showToast(t("shNoSubs"), "back");
+      return false;
+    }
+    // Clear manual loop without recursion
+    cancelLoopGap();
+    loopMode = "off"; loopA = null; loopB = null; loopLabel = ""; loopCount = 0; loopEndedGuardAt = 0;
+    try { v.loop = false; } catch (_) {}
+    shadowOn = true;
+    shadowPracticed = 0;
+    shadowIdx = fromCurrentTime ? SHADOW_API.findPhraseIndex(shadowPhrases, v.currentTime) : 0;
+    shadowRepDone = 0;
+    if (capOverlay) capOverlay.classList.remove("show");
+    ensureOverlayTranslation();
+    startShadowPhrase(shadowIdx, true);
+    showToast(t("shOnToast"), "fwd");
+    syncAllLoopUI();
+    return true;
+  }
+  function stopShadowing(quiet = false) {
+    cancelShadowTimers();
+    const wasOn = shadowOn;
+    shadowOn = false;
+    shadowPhase = "idle";
+    shadowGuardAt = 0;
+    if (shadowCard) {
+      shadowCard.classList.remove("show");
+      shadowCard.dataset.phase = "idle";
+    }
+    if (wasOn && !quiet) showToast(t("shOffToast"), "back");
+    if (wasOn) {
+      syncAllLoopUI();
+      if (capMode !== "off") { lastCapSig = ""; updateCapOverlay(); }
+    }
+  }
+  function toggleShadowing() {
+    if (shadowOn) stopShadowing(false);
+    else startShadowing(true);
+  }
+
   // O'lchami erkin o'zgaruvchi va suriluvchi Loop Studio oynasi (#yta-looppop)
   loopPop = el("div");
   loopPop.id = "yta-looppop";
@@ -7629,6 +8025,10 @@
 
   let lpLiveRefs = null;
   function getLoopStatusText() {
+    if (shadowOn) {
+      const phStr = shadowPhrases.length ? `#${shadowIdx + 1}/${shadowPhrases.length}` : "";
+      return shadowPhase === "speak" ? `🎙 ${t("shSpeak")} ${phStr}` : `🎧 ${t("shTab")} ${phStr}`;
+    }
     const cnt = loopCount ? ` · ${loopCount}${loopLimit ? "/" + loopLimit : "×"}` : "";
     if (loopGapTimer) return t("lpGapWait");
     if (loopMode === "full") return `${t("loopModeFull")}${cnt}`;
@@ -7642,9 +8042,11 @@
     const v = getVideoEl();
     const dur = getVideoDuration();
     const cur = v && isFinite(v.currentTime) ? v.currentTime : 0;
+    if (loopPop) loopPop.classList.toggle("is-active", loopMode !== "off" || shadowOn);
     if (lpLiveRefs.st) {
       lpLiveRefs.st.textContent = getLoopStatusText();
-      lpLiveRefs.st.classList.toggle("on", loopMode !== "off");
+      lpLiveRefs.st.classList.toggle("on", loopMode !== "off" || (shadowOn && shadowPhase !== "speak"));
+      lpLiveRefs.st.classList.toggle("speak", shadowOn && shadowPhase === "speak");
     }
     if (lpLiveRefs.cnt) {
       lpLiveRefs.cnt.textContent = `${t("loopCountLbl")}: ${loopCount}${loopLimit ? "/" + loopLimit : ""}`;
@@ -7768,13 +8170,19 @@
       ["off", t("loopModeOff")],
       ["full", t("loopModeFull")],
       ["ab", t("loopModeAb")],
+      ["shadow", "🎙 " + t("shTab")],
     ].forEach(([m, lbl]) => {
-      const b = el("button", loopMode === m ? "on" : "", lbl);
+      const activeMode = shadowOn ? "shadow" : loopMode;
+      const b = el("button", activeMode === m ? "on" : "", lbl);
       b.type = "button";
       b.onclick = () => {
         if (m === "off") clearLoop();
         else if (m === "full") setFullLoop(true);
-        else {
+        else if (m === "shadow") {
+          loopTab = "shadow";
+          if (!shadowOn) startShadowing(true);
+          else renderLoopPop();
+        } else {
           if (loopA === null || loopB === null) {
             const cur = v ? v.currentTime : 0;
             const end = dur > 0 ? Math.min(dur, cur + 30) : cur + 30;
@@ -7788,10 +8196,19 @@
     });
     topBar.append(modeBar);
 
-    // Interaktiv A–B diapazon slayderi (A/B tutqichlarini to'g'ridan-to'g'ri sudrash + bosib o'tish!)
+    // Interaktiv A–B diapazon slayderi (bob chiziqlari + A/B tutqichlarini sudrash + bosib o'tish!)
     const scrubWrap = el("div", "yta-lp-scrubwrap");
     const scrub = el("div", "yta-lp-scrub");
     const rail = el("div", "yta-lp-rail");
+    if (dur > 0 && chs.length) {
+      chs.forEach((ch) => {
+        if (ch.t <= 0 || ch.t >= dur) return;
+        const tick = el("span", "yta-lp-chtick");
+        tick.style.left = clamp((ch.t / dur) * 100, 0, 100).toFixed(2) + "%";
+        tick.title = `${fmt(ch.t)} ${ch.title}`;
+        rail.append(tick);
+      });
+    }
     const rangeFill = el("div", "yta-lp-range");
     const playhead = el("div", "yta-lp-playhead");
     const thumbA = el("div", "yta-lp-thumb a", "A");
@@ -7861,12 +8278,13 @@
     scrubWrap.append(scrub, smeta);
     topBar.append(scrubWrap);
 
-    // 3. 4 ta qulay navigatsiya yorlig'i (Hammasi | A–B | Treklar | Saqlangan)
+    // 3. 5 ta qulay navigatsiya yorlig'i (Hammasi | A–B | Treklar | Shadow | Saqlangan)
     const tabBar = el("div", "yta-lp-tabs");
     [
       ["all", t("lpTabAll")],
       ["ab", t("lpTabAb")],
       ["tracks", `${t("lpTabTracks")}${chs.length ? ` (${chs.length})` : ""}`],
+      ["shadow", t("shTab")],
       ["saved", `${t("lpTabSaved")}${mySaved.length ? ` (${mySaved.length})` : ""}`],
     ].forEach(([tk, lbl]) => {
       const b = el("button", loopTab === tk ? "on" : "", lbl);
@@ -8201,10 +8619,86 @@
       return col;
     };
 
+    // --- Shadowing Til Mashqi bo'limi ---
+    const buildShadowSection = () => {
+      const col = el("div", "yta-lp-col");
+      const hero = el("div", "yta-lp-shhero");
+      const curPh = shadowOn && shadowPhrases[shadowIdx] ? shadowPhrases[shadowIdx] : null;
+      const shOrig = el("div", "yta-lp-shorig", curPh ? curPh.orig : t("shTitle"));
+      const shTr = el("div", "yta-lp-shtr", curPh ? (curPh.tr || "") : t("shPracticeDesc"));
+      const shStat = el(
+        "div",
+        "yta-lp-shstat",
+        curPh ? `#${shadowIdx + 1}/${shadowPhrases.length} · ${t("shPracticed")}: ${shadowPracticed}` : `${fmtKey(keys.shadow) || "Alt+S"}`
+      );
+      lpLiveRefs.shOrig = shOrig;
+      lpLiveRefs.shTr = shTr;
+      lpLiveRefs.shStat = shStat;
+      hero.append(shOrig, shTr, shStat);
+
+      const actRow = el("div", "yta-lp-acts");
+      const toggleBtn = el("button", "yta-lp-btn " + (shadowOn ? "danger" : "pri"), shadowOn ? t("shStop") : "🎙 " + t("shStart"));
+      toggleBtn.type = "button";
+      toggleBtn.onclick = () => toggleShadowing();
+      const prevP = el("button", "yta-lp-btn sm", "⏮");
+      prevP.type = "button"; prevP.title = t("shPrev"); prevP.disabled = !shadowOn;
+      prevP.onclick = () => stepShadowPhrase(-1);
+      const repP = el("button", "yta-lp-btn sm", "↺");
+      repP.type = "button"; repP.title = t("shReplay"); repP.disabled = !shadowOn;
+      repP.onclick = () => startShadowPhrase(shadowIdx, true);
+      const nextP = el("button", "yta-lp-btn sm", "⏭");
+      nextP.type = "button"; nextP.title = t("shNext"); nextP.disabled = !shadowOn;
+      nextP.onclick = () => stepShadowPhrase(1);
+      actRow.append(toggleBtn, prevP, repP, nextP);
+
+      const cfgBox = el("div", "yta-lp-box");
+      const repRow = el("div", "yta-lp-lim");
+      repRow.append(el("span", null, t("shRepeats")));
+      [1, 2, 3, 0].forEach((n) => {
+        const b = el("button", "yta-lp-btn sm" + (shadowRepeats === n ? " on" : ""), n === 0 ? "∞" : `${n}×`);
+        b.type = "button";
+        b.onclick = () => { shadowRepeats = n; save({ shadowRepeats }); renderLoopPop(); updateShadowCardUI(); };
+        repRow.append(b);
+      });
+
+      const pauseRow = el("div", "yta-lp-lim");
+      pauseRow.append(el("span", null, t("shPause")));
+      [["auto", t("shPauseAuto")], [1.5, "1.5s"], [2.5, "2.5s"], [4, "4s"]].forEach(([pv, lbl]) => {
+        const b = el("button", "yta-lp-btn sm" + (shadowPause === pv ? " on" : ""), lbl);
+        b.type = "button";
+        b.onclick = () => { shadowPause = pv; save({ shadowPause }); renderLoopPop(); };
+        pauseRow.append(b);
+      });
+
+      const autoRow = el("div", "yta-lp-lim");
+      autoRow.append(el("span", null, t("shAutoNext")));
+      const autoBtn = el("button", "yta-lp-btn sm" + (shadowAutoNext ? " on" : ""), shadowAutoNext ? "ON" : "OFF");
+      autoBtn.type = "button";
+      autoBtn.onclick = () => { shadowAutoNext = !shadowAutoNext; save({ shadowAutoNext }); renderLoopPop(); };
+      autoRow.append(autoBtn);
+
+      const spdRow = el("div", "yta-lp-lim yta-lp-spd");
+      spdRow.append(el("span", null, t("lpSpeedLbl")));
+      const rNow = curRate();
+      [0.75, 0.85, 1].forEach((r) => {
+        const b = el("button", "yta-lp-btn sm" + (Math.abs(rNow - r) < 0.02 ? " on" : ""), `${r}×`);
+        b.type = "button";
+        b.onclick = () => { setRate(r); updateLoopPopLive(); updateShadowCardUI(); };
+        lpLiveRefs.spdBtns.push([r, b]);
+        spdRow.append(b);
+      });
+
+      cfgBox.append(repRow, pauseRow, autoRow, spdRow);
+      col.append(hero, actRow, cfgBox);
+      return col;
+    };
+
     if (loopTab === "ab") {
       bd.append(buildAbSection());
     } else if (loopTab === "tracks") {
       bd.append(buildTracksSection(false));
+    } else if (loopTab === "shadow") {
+      bd.append(buildShadowSection());
     } else if (loopTab === "saved") {
       bd.append(buildSavedSection(false, true));
     } else {
@@ -8241,6 +8735,7 @@
     loopFull: () => toggleFullLoop(),
     loopMenu: () => setLoopPop(!loopPopOpen),
     sub: () => toggleSubtitles(),
+    shadow: () => toggleShadowing(),
   };
 
   // Tugma birikmalari: e.code bo'yicha (klaviatura tilidan mustaqil) + modifikatorlar
@@ -8735,6 +9230,7 @@
   document.addEventListener("timeupdate", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+    if (shadowOn && handleShadowTick(v)) return;
     if (handleLoopTick(v)) return;
     checkSponsorBlock(v);
     const now = Date.now();
@@ -8749,6 +9245,10 @@
   document.addEventListener("ended", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+    if (shadowOn && shadowPhase === "listen") {
+      enterShadowSpeakPhase(v);
+      return;
+    }
     if (loopMode === "full") {
       const now = Date.now();
       if (now - loopEndedGuardAt > 400) {
@@ -8824,6 +9324,7 @@
     videoMeta = null; trLang = "orig"; trPending = null; trError = null; trQuery = ""; lastCurRow = null;
     attachedFrames = []; commentsCache = null; pageInnertube = null;
     clearLoop(true);
+    stopShadowing(true);
     setLoopPop(false);
     hideSelPop();
     if (capOverlay) capOverlay.classList.remove("show");
@@ -8852,8 +9353,8 @@
   videoId = getVideoId();
 
   // ---------- Sozlamalarni yuklash ----------
-  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
-  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLastMode, capLang, capPillOn, capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, panelPos, panelScreen, loopPopW, loopPopH, loopPopPos, loopGapSec, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
+  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec", "shadowRepeats", "shadowPause", "shadowAutoNext", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
+  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLastMode, capLang, capPillOn, capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, panelPos, panelScreen, loopPopW, loopPopH, loopPopPos, loopGapSec, shadowRepeats, shadowPause, shadowAutoNext, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
   function applySettings(s) {
     if (LANGS.includes(s.uiLang)) lang = s.uiLang;
     if (["auto", "light", "dark"].includes(s.theme)) theme = s.theme;
@@ -8911,6 +9412,9 @@
       loopPopPos = { x: Math.round(s.loopPopPos.x), y: Math.round(s.loopPopPos.y) };
     }
     if ([0, 1, 2, 3].includes(Number(s.loopGapSec))) loopGapSec = Number(s.loopGapSec);
+    if ([0, 1, 2, 3].includes(Number(s.shadowRepeats))) shadowRepeats = Number(s.shadowRepeats);
+    if (s.shadowPause === "auto" || [1.5, 2.5, 4].includes(Number(s.shadowPause))) shadowPause = s.shadowPause === "auto" ? "auto" : Number(s.shadowPause);
+    if (typeof s.shadowAutoNext === "boolean") shadowAutoNext = s.shadowAutoNext;
     const num = (v, lo, hi) => (typeof v === "number" && isFinite(v) ? clamp(v, lo, hi) : null);
     if (num(s.spdStep, 0.01, 2) !== null) spdStep = num(s.spdStep, 0.01, 2);
     if (num(s.spdPreset, 0.1, 16) !== null) spdPreset = num(s.spdPreset, 0.1, 16);

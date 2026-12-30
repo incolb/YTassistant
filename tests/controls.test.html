@@ -5,6 +5,12 @@
   <title>YT Assistant — Controls, Speed HUD & Shortcuts V8 Regression Tests</title>
   <link rel="stylesheet" href="/YT-Assistant/content.css">
   <link rel="stylesheet" href="/YT-Assistant/styles_15.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/base-tokens.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d01-glassmorphism.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d02-minimalism.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d14-blueprint.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d16-ios.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/floating-studios.css">
   <style>
     body { margin: 0; background: #111; color: #fff; }
     #ghost-wrap { display: none; }
@@ -96,7 +102,7 @@
     runtime: {
       id: "testext",
       lastError: null,
-      getManifest: () => ({ version: "8.4.0" }),
+      getManifest: () => ({ version: "8.5.0" }),
       onMessage: { addListener() {} },
       sendMessage: async (msg) => {
         if (msg && msg.type === "key-status") return { ok: true, mode: "key" };
@@ -131,6 +137,8 @@
 </script>
 <script src="/YT-Assistant/styles_catalog.js"></script>
 <script src="/YT-Assistant/src/utils/themePointerTracker.js"></script>
+<script src="/YT-Assistant/src/content/backup.js"></script>
+<script src="/YT-Assistant/src/content/shadowing.js"></script>
 <script src="/YT-Assistant/content.js"></script>
 <script>
 (async () => {
@@ -501,6 +509,8 @@
     real.currentTime = 60.1;
     real.dispatchEvent(new Event("timeupdate"));
     assert(Math.abs(real.currentTime - 60.1) < 0.2 && !document.querySelector(".yta-ytloop-band"), "Repeat #2 hit 2x limit and auto-cleared loop");
+    const limInf = [...lp.querySelectorAll(".yta-lp-lim button")].find((b) => b.textContent === "∞");
+    if (limInf) limInf.click();
     press(window, { code: "KeyR", key: "r", altKey: true }); // close Loop Studio
   });
 
@@ -655,6 +665,132 @@
     const gap0 = [...lp.querySelectorAll(".yta-lp-gap button")].find((b) => b.textContent === "0s");
     gap0.click();
     press(window, { code: "KeyR", key: "r", altKey: true });
+  });
+
+  // 19. 16-Theme Floating Studios Harmonization (Light mode readability + Architectural Blueprint 0px geometry)
+  await test("C19. Floating studios (#yta-looppop, #yta-capbar, #yta-shadow) sync across 16 themes and light/dark modes", async () => {
+    const lp = document.getElementById("yta-looppop");
+    const cb = document.getElementById("yta-capbar");
+    const sh = document.getElementById("yta-shadow");
+    assert(!!lp && !!cb && !!sh, "All floating studios mounted");
+
+    const rgbLum = (str) => {
+      const m = String(str || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (!m) return -1;
+      return 0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]);
+    };
+
+    // Light Editorial Minimalism (D02) -> bright surface & dark ink!
+    await chrome.storage.local.set({ uiStyle: "modern-minimalism", theme: "light" });
+    await sleep(40);
+    assert(lp.dataset.style === "modern-minimalism" && lp.dataset.mode === "light", `loopPop synced D02 light (${lp.dataset.style}/${lp.dataset.mode})`);
+    assert(cb.dataset.style === "modern-minimalism" && sh.dataset.style === "modern-minimalism", "capBar & shadowCard synced D02");
+    const csLight = getComputedStyle(lp);
+    assert(rgbLum(csLight.backgroundColor) > 200 && rgbLum(csLight.color) < 80,
+      `D02 light contrast expected bright bg & dark fg, got bg=${csLight.backgroundColor} fg=${csLight.color}`);
+
+    // Apple iOS HIG Light (D16) -> high-contrast light frost + rounded corners
+    await chrome.storage.local.set({ uiStyle: "ios", theme: "light" });
+    await sleep(40);
+    const csIos = getComputedStyle(lp);
+    assert(rgbLum(csIos.backgroundColor) > 190 && parseFloat(csIos.borderRadius) >= 16,
+      `D16 iOS light expected bright frosted surface & >=16px radius, got bg=${csIos.backgroundColor} r=${csIos.borderRadius}`);
+
+    // Blueprint Dark (D14) -> strict 0px radius + dark drafting sheet
+    await chrome.storage.local.set({ uiStyle: "blueprint", theme: "dark" });
+    await sleep(40);
+    const csBp = getComputedStyle(lp);
+    assert(parseFloat(csBp.borderRadius) === 0 && rgbLum(csBp.backgroundColor) < 80,
+      `D14 Blueprint dark expected 0px radius & dark bg, got r=${csBp.borderRadius} bg=${csBp.backgroundColor}`);
+  });
+
+  // 20. Shadowing Studio E2E (Alt+S -> Listen -> Speak Pause Countdown -> Next Phrase -> Loop Switch Cleanup)
+  await test("C20. Shadowing Studio (Alt+S) plays phrase, enters Speak countdown on phrase end, steps phrases, and yields cleanly to manual loop", async () => {
+    const sh = document.getElementById("yta-shadow");
+    const lp = document.getElementById("yta-looppop");
+    real.currentTime = 0.5;
+    press(window, { code: "KeyS", key: "s", altKey: true });
+    await sleep(60);
+    assert(sh.classList.contains("show") && sh.dataset.phase === "listen",
+      `Alt+S started Shadowing in listen phase (show=${sh.classList.contains("show")}, phase=${sh.dataset.phase})`);
+    assert(sh.querySelector(".yta-sh-orig").textContent.includes("Birinchi"),
+      `Shadowing card shows active transcript phrase, got: ${sh.querySelector(".yta-sh-orig").textContent}`);
+
+    // Open Loop Studio All tab first -> verify zero vertical overlap between A-B box and Tracks section!
+    press(window, { code: "KeyR", key: "r", altKey: true });
+    await sleep(30);
+    assert(lp.classList.contains("is-active"), "Loop Studio shows active glow border while Shadowing");
+    assert(!document.getElementById("yta-cap").classList.contains("show"), "Standard #yta-cap hides cleanly while #yta-shadow is active");
+    lp.querySelector('button[data-lptab="all"]').click();
+    await sleep(20);
+    const cols = lp.querySelectorAll(".yta-lp-grid > .yta-lp-col");
+    if (cols.length >= 2 && !lp.classList.contains("lp-wide")) {
+      const r0 = cols[0].getBoundingClientRect();
+      const r1 = cols[1].getBoundingClientRect();
+      assert(r0.bottom <= r1.top + 1, `Loop Studio single-column cols must not overlap (col0.bottom=${r0.bottom}, col1.top=${r1.top})`);
+    }
+    lp.querySelector('button[data-lptab="shadow"]').click();
+    await sleep(30);
+    assert(!!lp.querySelector(".yta-lp-shhero"), "Loop Studio Shadow tab rendered hero card");
+
+    // Advance playback past end of phrase #1 -> pauses video and enters SPEAK phase!
+    real.currentTime = 5.2;
+    real.dispatchEvent(new Event("timeupdate"));
+    await sleep(30);
+    assert(sh.dataset.phase === "speak" && real.paused === true,
+      `Hitting phrase end entered speak phase and paused video (phase=${sh.dataset.phase}, paused=${real.paused})`);
+
+    // Step to next phrase via Shadowing card Next button
+    const nextSh = [...sh.querySelectorAll(".yta-sh-btn")].find((b) => b.textContent === "⏭");
+    assert(!!nextSh, "Shadowing Next button present");
+    nextSh.click();
+    await sleep(30);
+    assert(sh.dataset.phase === "listen", `Next button moved back to listen phase, got ${sh.dataset.phase}`);
+
+    // Switching to Full Loop cleanly stops Shadowing (no dual-timer fight!)
+    press(window, { code: "KeyL", key: "l", altKey: true, shiftKey: true });
+    await sleep(30);
+    assert(!sh.classList.contains("show") && real.loop === true && !!document.querySelector(".yta-ytloop-band.full"),
+      `Switching to Full Loop cleanly stopped Shadowing (show=${sh.classList.contains("show")}, loop=${real.loop})`);
+    press(window, { code: "KeyL", key: "l", altKey: true, shiftKey: true });
+    press(window, { code: "KeyR", key: "r", altKey: true });
+  });
+
+  // 21. Full v2 Backup Export (strips secrets) + Non-Destructive Merge Verification
+  await test("C21. Full v2 Backup includes savedLoops & bookmarks, strips secrets, and merges without duplicates", async () => {
+    const B = window.__YTA_BACKUP;
+    assert(!!B, "__YTA_BACKUP loaded before content.js");
+    const payload = B.buildBackupPayload({
+      version: "8.5.0",
+      settings: { uiStyle: "ios", apiKey: "AIzaSUPERSECRET", altKey: "nvapi-SECRET", shadowRepeats: 3 },
+      savedLoops: { vidA: [{ id: "1", label: "Solo", a: 10, b: 25 }] },
+      bookmarks: { vidA: [{ t: 12, note: "Key point" }] },
+      videoIndex: { vidA: { title: "Concert" } },
+      pinnedVideos: ["vidA"],
+    });
+    assert(payload.formatVersion === 2 && !("apiKey" in payload.settings) && !("altKey" in payload.settings), "Secrets stripped from backup payload");
+    assert(payload.summary.loopsCount === 1 && payload.summary.bookmarksCount === 1, "Backup summary counts loops & bookmarks");
+
+    const parsed = B.parseAndValidateBackup(JSON.stringify(payload));
+    const merged = B.mergeBackupData(
+      { savedLoops: { vidA: [{ id: "old", label: "Outro", a: 50, b: 70 }], vidB: [{ id: "b1", label: "Chorus", a: 5, b: 15 }] } },
+      parsed,
+      "merge"
+    );
+    assert(merged.savedLoops.vidA.length === 2 && merged.savedLoops.vidB.length === 1, "Merge kept existing loops and appended imported loop");
+  });
+
+  // 22. Shadowing SPA Navigation Cleanup
+  await test("C22. Navigating to a new YouTube video cleanly stops Shadowing and hides #yta-shadow", async () => {
+    const sh = document.getElementById("yta-shadow");
+    real.currentTime = 0.5;
+    press(window, { code: "KeyS", key: "s", altKey: true });
+    await sleep(50);
+    assert(sh.classList.contains("show"), "Shadowing active before navigation");
+    history.pushState(null, "", "/watch?v=NeWViDeO999");
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+    await sleep(40);
+    assert(!sh.classList.contains("show") && sh.dataset.phase === "idle", "Shadowing cleaned up on YouTube SPA navigation");
   });
 
   const passed = results.filter((r) => r.ok).length;

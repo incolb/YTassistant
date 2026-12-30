@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "8.4.0",
+  "version": "8.5.0",
   "description": "YouTube va butun brauzer uchun AI nazoratchi: Gemini 4 + Bepul Multi-Provider AI havzasi (NVIDIA NIM/Groq/OpenRouter/Ollama), Yon Panel, ko'p-tab taqqoslash, universal video tezlik va 16 ta UI/UX tizimi (UZ/RU/EN).",
   "permissions": [
     "storage",
@@ -39,6 +39,8 @@
       "js": [
         "styles_catalog.js",
         "src/utils/themePointerTracker.js",
+        "src/content/backup.js",
+        "src/content/shadowing.js",
         "content.js"
       ],
       "css": [
@@ -60,7 +62,8 @@
         "src/styles/themes/d13-shadcn.css",
         "src/styles/themes/d14-blueprint.css",
         "src/styles/themes/d15-aurora.css",
-        "src/styles/themes/d16-ios.css"
+        "src/styles/themes/d16-ios.css",
+        "src/styles/floating-studios.css"
       ],
       "run_at": "document_idle"
     }

@@ -4,45 +4,71 @@
   <meta charset="utf-8">
   <title>YT Assistant — API va Brauzer Nazorati</title>
   <style>
-    :root { color-scheme: light dark; --bg:#fff; --fg:#15171c; --muted:#6b7280; --line:rgba(15,23,42,.14); --surface:#f3f4f7; --accent:#5b5bd6; --ok:#1a7f37; --warn:#b45309; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#17181c; --fg:#ececf1; --muted:#9a9aa6; --line:rgba(255,255,255,.16); --surface:#23252b; --accent:#6e6ef0; --ok:#4ade80; --warn:#fbbf24; } }
-    body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 Roboto, "Segoe UI", system-ui, sans-serif; }
-    main { max-width: 620px; margin: 42px auto; padding: 0 20px 56px; }
-    h1 { display: flex; align-items: center; gap: 10px; font-size: 22px; margin: 0 0 6px; }
-    p.lead { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
-    label { display: block; margin-top: 18px; font-weight: 600; font-size: 14px; }
-    input[type=text], input[type=password], select { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; box-sizing: border-box; }
+    :root {
+      color-scheme: light dark;
+      --bg:#f4f6fb; --card:#ffffff; --fg:#121722; --muted:#5e6a7e;
+      --line:rgba(15,23,42,.12); --surface:#eef1f7; --accent:#5558e6; --accent2:#0ea5e9;
+      --ok:#16a34a; --warn:#b45309; --sh:0 4px 20px rgba(15,23,42,.06);
+      --ease:cubic-bezier(0.23,1,0.32,1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:#0d1017; --card:#151924; --fg:#eef2fa; --muted:#94a1b8;
+        --line:rgba(255,255,255,.12); --surface:#1d2230; --accent:#7376ff; --accent2:#38bdf8;
+        --ok:#4ade80; --warn:#fbbf24; --sh:0 8px 28px rgba(0,0,0,.38);
+      }
+    }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 14.5px/1.52 Roboto, "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 680px; margin: 34px auto; padding: 0 20px 64px; }
+    h1 { display: flex; align-items: center; gap: 11px; font-size: 23px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 6px; }
+    p.lead { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+    label { display: block; margin-top: 16px; font-weight: 600; font-size: 13.5px; }
+    input[type=text], input[type=password], select {
+      width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line);
+      border-radius: 10px; background: var(--card); color: var(--fg); font: inherit; box-sizing: border-box;
+      transition: border-color 140ms var(--ease);
+    }
     input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
     small { display: block; margin-top: 6px; color: var(--muted); font-size: 12.5px; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
-    button { padding: 10px 16px; border: 0; border-radius: 10px; font: 600 13.5px/1 inherit; cursor: pointer; background: var(--accent); color: #fff; }
-    button.ghost { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+    button {
+      padding: 10px 16px; border: 0; border-radius: 10px; font: 600 13.5px/1 inherit; cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 82%, var(--accent2)));
+      color: #fff; transition: filter 140ms var(--ease), transform 100ms var(--ease), border-color 140ms var(--ease);
+    }
+    button:hover { filter: brightness(1.06); }
+    button:active { transform: scale(0.97); }
+    button.ghost { background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+    button.ghost:hover { border-color: var(--accent); filter: none; }
     button.danger { background: rgba(220,38,38,.12); color: #dc2626; }
     button.sm { padding: 7px 11px; font-size: 12.5px; border-radius: 8px; }
-    @media (prefers-color-scheme: dark) { button.danger { background: rgba(248,113,113,.15); color: #fca5a5; } }
-    #status { color: var(--ok); font-size: 13px; }
-    pre { white-space: pre-wrap; margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--surface); font: 12.5px/1.5 ui-monospace, Consolas, monospace; max-height: 280px; overflow: auto; }
+    @media (prefers-color-scheme: dark) { button.danger { background: rgba(248,113,113,.16); color: #fca5a5; } }
+    #status { color: var(--ok); font-size: 13px; font-weight: 600; }
+    pre { white-space: pre-wrap; margin-top: 14px; padding: 12px; border-radius: 11px; background: var(--card); border: 1px solid var(--line); font: 12.5px/1.5 ui-monospace, Consolas, monospace; max-height: 280px; overflow: auto; }
     pre:empty { display: none; }
     #modelChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
     #modelChips:empty { display: none; }
-    .mchip { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: 500 12px/1 ui-monospace, Consolas, monospace; cursor: pointer; }
+    .mchip { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); font: 500 12px/1 ui-monospace, Consolas, monospace; cursor: pointer; }
     .mchip:hover { border-color: var(--accent); color: var(--accent); }
-    h2 { font-size: 16.5px; margin: 34px 0 6px; }
+    h2 { font-size: 16.5px; font-weight: 700; margin: 34px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); letter-spacing: -.01em; }
     code { background: var(--surface); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
-    .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: var(--surface); font-size: 13px; }
+    .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--sh); font-size: 13px; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-    .stat-card { padding: 11px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
-    .stat-k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
-    .stat-v { font-size: 14.5px; font-weight: 700; margin-top: 3px; }
+    .stat-card { padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--accent), var(--sh); }
+    .stat-k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+    .stat-v { font-size: 14.5px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
     .perm-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .perm-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
-    .perm-badge { font: 700 11px/1 ui-monospace, Consolas, monospace; padding: 3px 7px; border-radius: 99px; background: rgba(128,128,128,.16); color: var(--muted); }
-    .perm-badge.on { background: rgba(26,127,55,.16); color: var(--ok); }
-    .rule-form { display: grid; grid-template-columns: 1fr 124px auto; gap: 8px; margin-top: 10px; }
+    .perm-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--sh); font-size: 13px; }
+    .perm-badge { font: 700 10.5px/1 ui-monospace, Consolas, monospace; padding: 4px 8px; border-radius: 99px; background: rgba(128,128,128,.16); color: var(--muted); }
+    .perm-badge.on { background: rgba(22,163,74,.16); color: var(--ok); }
+    .rule-form { display: grid; grid-template-columns: 1fr 128px auto; gap: 8px; margin-top: 10px; }
     .rule-form input, .rule-form select { margin-top: 0; }
     .rule-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-    .rule-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 9px; background: var(--surface); font-size: 13px; }
+    .rule-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 13px; }
     .chk-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; cursor: pointer; }
+    .bk-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .bk-pill { font: 600 11.5px/1 ui-monospace, Consolas, monospace; padding: 5px 9px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }
   </style>
 </head>
 <body>
@@ -150,17 +176,22 @@
   </div>
   <pre id="updNotes"></pre>
 
-  <h2>Mahalliy kesh va zaxira nusxa</h2>
+  <h2>Mahalliy kesh va to'liq zaxira nusxa (Backup v2)</h2>
   <div class="cache-row">
     <span id="cacheInfo">Hisoblanmoqda…</span>
     <button id="clearCache" class="danger">Keshni tozalash</button>
   </div>
+  <div id="bkSummary" class="bk-pills"></div>
   <div class="row" style="margin-top:12px">
-    <button id="exportCfg" class="ghost">Sozlamalarni eksport (.json)</button>
+    <button id="exportCfg" class="ghost">To'liq eksport (.json)</button>
+    <select id="importMode" style="width:auto;margin-top:0;padding:8px 10px;font-size:13px">
+      <option value="merge">Birlashtirish (Merge — tavsiya)</option>
+      <option value="replace">Almashtirish (Replace)</option>
+    </select>
     <button id="importCfg" class="ghost">Import (.json)</button>
     <input id="importFile" type="file" accept="application/json,.json" hidden>
   </div>
-  <small>Eksport fayliga API kalitlar xavfsizlik uchun kiritilmaydi — faqat interfeys, tezlik, siyosat qoidalari va tugmalar saqlanadi.</small>
+  <small>Eksport fayliga API kalitlar xavfsizlik uchun kiritilmaydi — faqat sozlamalar, saqlangan looplar, belgilar, kutubxona va siyosat qoidalari saqlanadi.</small>
 </main>
 <script src="options.js"></script>
 </body>
