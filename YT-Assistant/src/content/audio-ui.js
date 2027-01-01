@@ -1,6 +1,7 @@
-// YT Assistant v10.0 — Dedicated Headphone Audio Optimization Panel UI (5th Tab: "Ovoz")
-// 100% Trusted-Types safe (zero innerHTML), 16-theme token native, real-time FFT canvas visualizer +
-// live video acoustic diagnosis + 1-click adaptive sets + 10 permanent Windows headphone modes + 8-band Pro fine-tune.
+// YT Assistant v10.1 — Refined Headphone Audio Optimization Console ("Ovoz" / "Audio" Tab)
+// Clean 3-view architecture (Smart Recommendations | 10 Permanent Modes | Pro 8-Band EQ),
+// 100% monochrome vector SVG icons (zero messy OS emojis), zero innerHTML (Trusted Types safe),
+// fits cleanly on a single screen across all 16 themes (D01–D16) in both Light & Dark modes.
 (() => {
   "use strict";
 
@@ -18,6 +19,28 @@
     "mono_fix",
   ];
 
+  // Crisp 14x14 monochrome stroke SVG icon paths (zero emoji clutter)
+  const ICON_PATHS = {
+    flat: ["M3 12v-1a9 9 0 0 1 18 0v1", "M3 14a2 2 0 0 1 2-2h1v6H5a2 2 0 0 1-2-2z", "M21 14a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z"],
+    podcast: ["M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v1a7 7 0 0 1-14 0v-1", "M12 18v4", "M8 22h8"],
+    noise_clean: ["M3 12h3l2-6 4 12 2-6h7"],
+    mic_rescue: ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.7-3.7a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"],
+    ear_safe: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "M9 12l2 2 4-4"],
+    night: ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"],
+    bass: ["M11 5L6 9H2v6h4l5 4V5z", "M15.5 8.5a5 5 0 0 1 0 7", "M19 5a9.5 9.5 0 0 1 0 14"],
+    vocal: ["M9 18V5l12-2v13", "M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
+    instrumental: ["M4 12a8 8 0 0 1 16 0", "M7 12a5 5 0 0 1 10 0", "M12 12v8", "M9 20h6"],
+    mono_fix: ["M12 3v18", "M4 8l4 8H0l4-8z", "M20 8l4 8h-8l4-8z", "M4 8h16"],
+    auto_master: ["M12 2l2.2 6.2L20 10.5l-5.8 2.3L12 19l-2.2-6.2L4 10.5l5.8-2.3z"],
+    scan: ["M3 12h2", "M7 8v8", "M11 4v16", "M15 7v10", "M19 10v4", "M21 12h0"],
+    check: ["M5 13l4 4L19 7"],
+    sliders: ["M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M2 14h4", "M10 8h4", "M18 16h4"],
+    bolt: ["M13 2L3 14h7l-1 8 10-12h-7z"],
+    pip: ["M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M12 12h7v5h-7z"],
+    dub: ["M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M17 11a5 5 0 0 1-10 0", "M19 8c1 1.2 1 4.8 0 6"],
+    reset: ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"],
+  };
+
   function el(tag, cls, txt) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -25,41 +48,58 @@
     return n;
   }
 
-  /**
-   * Build a tiny 8-bar inline SVG curve preview for an audio recipe (zero innerHTML).
-   */
+  function svgIcon(name, size = 14) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.9");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("class", "yta-ao-svg");
+    svg.setAttribute("aria-hidden", "true");
+    const paths = ICON_PATHS[name] || ICON_PATHS.flat;
+    for (const d of paths) {
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", d);
+      svg.append(p);
+    }
+    return svg;
+  }
+
   function buildMiniEqSvg(eq = []) {
     const svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 64 22");
+    svg.setAttribute("viewBox", "0 0 56 18");
     svg.setAttribute("class", "yta-ao-eqmini");
     svg.setAttribute("aria-hidden", "true");
 
-    // Zero baseline
     const base = document.createElementNS(SVG_NS, "line");
     base.setAttribute("x1", "0");
-    base.setAttribute("y1", "11");
-    base.setAttribute("x2", "64");
-    base.setAttribute("y2", "11");
+    base.setAttribute("y1", "9");
+    base.setAttribute("x2", "56");
+    base.setAttribute("y2", "9");
     base.setAttribute("stroke", "currentColor");
-    base.setAttribute("stroke-opacity", "0.22");
+    base.setAttribute("stroke-opacity", "0.2");
     base.setAttribute("stroke-width", "1");
     svg.append(base);
 
     const pts = [];
     for (let i = 0; i < 8; i++) {
       const db = Math.max(-10, Math.min(10, Number(eq[i]) || 0));
-      const x = 4 + i * 8;
-      const y = 11 - (db / 10) * 9;
+      const x = 3.5 + i * 7;
+      const y = 9 - (db / 10) * 7.2;
       pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
       const bar = document.createElementNS(SVG_NS, "line");
       bar.setAttribute("x1", x.toFixed(1));
-      bar.setAttribute("y1", "11");
+      bar.setAttribute("y1", "9");
       bar.setAttribute("x2", x.toFixed(1));
       bar.setAttribute("y2", y.toFixed(1));
       bar.setAttribute("stroke", "currentColor");
-      bar.setAttribute("stroke-width", "3");
+      bar.setAttribute("stroke-width", "2.4");
       bar.setAttribute("stroke-linecap", "round");
-      bar.setAttribute("stroke-opacity", Math.abs(db) < 0.4 ? "0.25" : "0.78");
+      bar.setAttribute("stroke-opacity", Math.abs(db) < 0.4 ? "0.22" : "0.75");
       svg.append(bar);
     }
 
@@ -67,57 +107,50 @@
     poly.setAttribute("points", pts.join(" "));
     poly.setAttribute("fill", "none");
     poly.setAttribute("stroke", "currentColor");
-    poly.setAttribute("stroke-width", "1.3");
+    poly.setAttribute("stroke-width", "1.2");
     poly.setAttribute("stroke-linecap", "round");
     poly.setAttribute("stroke-linejoin", "round");
     svg.append(poly);
     return svg;
   }
 
-  /**
-   * Build concise human-readable technical summary badge for a DSP recipe (e.g. "HPF 115Hz · LPF 8.2k · +15% · Voice").
-   */
   function recipeSpecLine(r = {}) {
     const parts = [];
-    if (r.width === 0) parts.push("MONO FIX");
+    if (r.width === 0) parts.push("MONO");
     else if (r.width > 110) parts.push(`3D ${r.width}%`);
     if (r.hpf && r.hpf > 35) parts.push(`HPF ${r.hpf}Hz`);
     if (r.lpf && r.lpf < 18000) parts.push(`LPF ${(r.lpf / 1000).toFixed(1)}k`);
     if (r.boost && r.boost !== 100) parts.push(`${r.boost}%`);
     if (r.comp && r.comp !== "off") parts.push(String(r.comp).toUpperCase());
     if (r.crossfeed) parts.push("Crossfeed");
-    return parts.length ? parts.join(" · ") : "Flat 0 dB";
+    return parts.length ? parts.join(" · ") : "Flat · 0 dB";
   }
 
   /**
-   * Render the complete Headphone Audio Optimizer Studio into `container`.
-   * Returns a cleanup function `{ stop() }` that stops the canvas animation loop cleanly.
+   * Render the clean, compact 3-view Headphone Audio Studio into `container`.
    */
   function renderAudioTab(container, ctx = {}) {
     const {
       t = (k) => k,
       studio,
       audioApi = globalThis.__YTA_AUDIO,
-      analyzerApi = globalThis.__YTA_AUDIO_ANALYZER,
       analysis = null,
       scanning = false,
       scanProgress = 0,
-      proOpen = false,
+      subTab = "smart", // "smart" | "modes" | "pro"
       catFilter = "all",
-      rememberPermanent = true,
-      rememberPerChannel = false,
+      saveScope = "global", // "global" | "channel" | "once"
       channelName = "",
       dubEnabled = false,
       pipActive = false,
       onScan = () => {},
+      onSetSubTab = () => {},
       onApplyRecipe = () => {},
       onApplyProfile = () => {},
       onToggleEnabled = () => {},
       onToggleBypass = () => {},
-      onTogglePro = () => {},
       onSetCat = () => {},
-      onToggleRemember = () => {},
-      onTogglePerChannel = () => {},
+      onSetSaveScope = () => {},
       onToggleDub = () => {},
       onLaunchPip = () => {},
       onReset = () => {},
@@ -134,6 +167,7 @@
     };
     const profiles = (audioApi && audioApi.AUDIO_PROFILES) || {};
     const bands = (audioApi && audioApi.EQ_BANDS) || [];
+    const cleanCh = String(channelName || "").trim();
 
     const profileTitle = (id) => {
       if (id === "auto_master") return t("aoSetAuto");
@@ -145,236 +179,268 @@
       return t("aoPD_" + id) || "";
     };
 
-    // ==== 1. HERO CARD: Live Spectrum + Status + Analyze + A/B Bypass ====
-    const hero = el("div", "yta-ao-hero" + (st.active ? " is-on" : "") + (st.bypass ? " is-bypass" : ""));
-    const hTop = el("div", "yta-ao-htop");
-    const badgeTxt = st.bypass
+    // ==== 1. COMPACT CONTROL DECK (Status + Live Spectrum + Analyze + A/B + ON/OFF) ====
+    const deck = el("div", "yta-ao-hero" + (st.active ? " is-on" : "") + (st.bypass ? " is-bypass" : ""));
+
+    const topRow = el("div", "yta-ao-htop");
+    const statusBox = el("div", "yta-ao-stbox");
+    const led = el("i", "yta-ao-led" + (st.active ? " on" : st.bypass ? " warn" : ""));
+    const activeName = st.bypass
       ? t("aoBypassOn")
       : !st.enabled
       ? t("aoOffState")
-      : `${(profiles[st.activeProfile] && profiles[st.activeProfile].icon) || "✨"} ${profileTitle(st.activeProfile)}`;
-    const badge = el("span", "yta-ao-badge" + (st.active ? " on" : ""), badgeTxt);
+      : profileTitle(st.activeProfile);
+    const dbSpan = el("span", "yta-ao-dbpill", `${st.rmsDb > -60 ? st.rmsDb : "—"} dB`);
+    statusBox.append(led, el("span", "yta-ao-stname", activeName), dbSpan);
 
     const hActs = el("div", "yta-ao-hacts");
-    const abBtn = el("button", "yta-ao-chip" + (st.bypass ? " warn" : st.active ? " on" : ""), st.bypass ? t("aoOrigShort") : t("aoAbBtn"));
+    const abBtn = el("button", "yta-ao-pill" + (st.bypass ? " warn" : ""), st.bypass ? t("aoOrigShort") : t("aoAbBtn"));
     abBtn.type = "button";
     abBtn.title = t("aoAbTip");
     abBtn.disabled = !st.enabled || st.activeProfile === "flat";
     abBtn.onclick = () => onToggleBypass(!st.bypass);
 
-    const pwrBtn = el("button", "yta-ao-chip" + (st.enabled ? " on" : ""), st.enabled ? "ON" : "OFF");
+    const pwrBtn = el("button", "yta-ao-pill" + (st.enabled ? " on" : ""), st.enabled ? "ON" : "OFF");
     pwrBtn.type = "button";
     pwrBtn.title = t("aoPowerTip");
     pwrBtn.onclick = () => onToggleEnabled(!st.enabled);
 
     hActs.append(abBtn, pwrBtn);
-    hTop.append(badge, hActs);
+    topRow.append(statusBox, hActs);
 
-    // Real-Time Canvas Visualizer + L/R Ear Meters
-    const visWrap = el("div", "yta-ao-vis");
+    // Compact Live Spectrum Strip + Side-by-Side Analyze CTA (zero wasted vertical space!)
+    const visRow = el("div", "yta-ao-visrow");
+    const visBox = el("div", "yta-ao-vis");
     const canvas = document.createElement("canvas");
     canvas.className = "yta-ao-canvas";
-    canvas.width = 280;
-    canvas.height = 46;
-
-    const meters = el("div", "yta-ao-meters");
-    const mkMeter = (lbl) => {
+    canvas.width = 210;
+    canvas.height = 28;
+    const lrCol = el("div", "yta-ao-lr");
+    const mkBar = (lbl) => {
       const r = el("div", "yta-ao-mrow");
-      const bar = el("div", "yta-ao-mbar");
-      const fill = el("div", "yta-ao-mfill");
-      bar.append(fill);
-      r.append(el("span", "yta-ao-mlbl", lbl), bar);
-      return { r, fill };
+      const tr = el("div", "yta-ao-mbar");
+      const fl = el("div", "yta-ao-mfill");
+      tr.append(fl);
+      r.append(el("span", "yta-ao-mlbl", lbl), tr);
+      return { r, fl };
     };
-    const mL = mkMeter("L");
-    const mR = mkMeter("R");
-    const dbLbl = el("div", "yta-ao-db", `${st.rmsDb > -60 ? st.rmsDb : "—"} dB`);
-    meters.append(mL.r, mR.r, dbLbl);
-    visWrap.append(canvas, meters);
+    const mL = mkBar("L");
+    const mR = mkBar("R");
+    lrCol.append(mL.r, mR.r);
+    visBox.append(canvas, lrCol);
 
-    // Hero Analyze Action Button
-    const scanBtn = el("button", "yta-primary yta-ao-scanbtn", scanning ? `${t("aoScanning")} ${scanProgress}%` : `🔍 ${t("aoScanBtn")}`);
+    const scanBtn = el("button", "yta-ao-scanbtn" + (scanning ? " busy" : ""));
     scanBtn.type = "button";
     scanBtn.disabled = scanning;
+    scanBtn.append(svgIcon("scan", 13), el("span", null, scanning ? `${scanProgress}%` : t("aoScanShort")));
+    scanBtn.title = t("aoScanBtn");
     scanBtn.onclick = () => onScan();
 
-    hero.append(hTop, visWrap, scanBtn);
+    visRow.append(visBox, scanBtn);
+    deck.append(topRow, visRow);
+
     if (scanning) {
       const pWrap = el("div", "yta-ao-sprog");
       const pFill = el("div", "yta-ao-sfill");
-      pFill.style.width = `${Math.max(6, Math.min(100, scanProgress))}%`;
+      pFill.style.width = `${Math.max(8, Math.min(100, scanProgress))}%`;
       pWrap.append(pFill);
-      hero.append(pWrap);
+      deck.append(pWrap);
     }
-    wrap.append(hero);
+    wrap.append(deck);
 
-    // ==== 2. ADAPTIVE VIDEO ANALYSIS & TAILORED RECOMMENDATION SETS ====
-    const recSec = el("div", "yta-ao-sec");
-    const recHead = el("div", "yta-ao-sech");
-    recHead.append(el("strong", null, t("aoRecTitle")));
-    if (analysis) {
-      const gKey = { music: "aoGenreMusic", podcast: "aoGenrePod", cinema: "aoGenreCin" }[analysis.contentType] || "aoGenreCin";
-      const srcTag = analysis.source === "live-fft" ? "Live FFT" : "Smart Meta";
-      recHead.append(el("span", "yta-ao-tag", `${t(gKey)} · ${srcTag}`));
-    }
-    recSec.append(recHead);
-
-    if (analysis) {
-      // Diagnosed Acoustic Issues Strip
-      const diagRow = el("div", "yta-ao-diags");
-      if (analysis.issues && analysis.issues.length) {
-        analysis.issues.forEach((iss) => {
-          const pill = el("span", "yta-ao-diag sev-" + iss.severity, `${t("aoIss_" + iss.code) || iss.code} (${iss.val})`);
-          diagRow.append(pill);
-        });
-      } else {
-        const cleanMsg = analysis.source === "live-fft" ? t("aoNoDefects") : t("aoMetaOnlyHint");
-        diagRow.append(el("span", "yta-ao-diag sev-ok", cleanMsg));
-      }
-      recSec.append(diagRow);
-
-      // 4 Ranked 1-Click Recommendation Cards
-      const setList = el("div", "yta-ao-sets");
-      (analysis.sets || []).forEach((item) => {
-        const isOn = st.activeProfile === item.id && st.enabled && !st.bypass;
-        const card = el("button", "yta-ao-setcard" + (item.isAuto ? " auto" : "") + (isOn ? " on" : ""));
-        card.type = "button";
-        const top = el("div", "yta-ao-settop");
-        const titleNode = el("span", "yta-ao-setname", `${(item.recipe && item.recipe.icon) || "✨"} ${profileTitle(item.id)}`);
-        top.append(titleNode, buildMiniEqSvg(item.recipe && item.recipe.eq));
-        const desc = el("div", "yta-ao-setdesc", profileDesc(item.id));
-        const spec = el("div", "yta-ao-setspec", recipeSpecLine(item.recipe));
-        card.append(top, desc, spec);
-        card.onclick = () => {
-          if (item.isAuto) onApplyRecipe({ ...item.recipe, label: t("aoSetAuto") });
-          else onApplyProfile(item.id);
-        };
-        setList.append(card);
-      });
-      recSec.append(setList);
-    } else {
-      recSec.append(el("div", "yta-ao-hint", t("aoScanHint")));
-    }
-    wrap.append(recSec);
-
-    // ==== 3. PERMANENT HEADPHONE MODES ("Doimiy rejimlar") ====
-    const permSec = el("div", "yta-ao-sec");
-    const permHead = el("div", "yta-ao-sech");
-    permHead.append(el("strong", null, t("aoModesTitle")));
-    const catBar = el("div", "yta-ao-cats");
+    // ==== 2. CLEAN 3-SEGMENT SUB-NAVIGATION (Eliminates vertical chaos!) ====
+    const subNav = el("div", "yta-ao-subnav");
     [
-      ["all", t("aoCatAll")],
-      ["speech", t("aoCatSpeech")],
-      ["music", t("aoCatMusic")],
-    ].forEach(([ck, lbl]) => {
-      const cb = el("button", "yta-ao-cat" + (catFilter === ck ? " on" : ""), lbl);
-      cb.type = "button";
-      cb.onclick = () => onSetCat(ck);
-      catBar.append(cb);
+      ["smart", t("aoSubSmart")],
+      ["modes", t("aoSubModes")],
+      ["pro", t("aoSubPro")],
+    ].forEach(([sk, lbl]) => {
+      const b = el("button", "yta-ao-subbtn" + (subTab === sk ? " on" : ""), lbl);
+      b.type = "button";
+      b.dataset.sub = sk;
+      b.onclick = () => onSetSubTab(sk);
+      subNav.append(b);
     });
-    permHead.append(catBar);
-    permSec.append(permHead);
+    wrap.append(subNav);
 
-    const grid = el("div", "yta-ao-pgrid");
-    PROFILE_ORDER.forEach((pid) => {
-      const prof = profiles[pid];
-      if (!prof) return;
-      if (catFilter === "speech" && prof.cat !== "speech" && pid !== "flat" && pid !== "night") return;
-      if (catFilter === "music" && prof.cat !== "music" && pid !== "flat" && pid !== "night") return;
-      const isOn = st.activeProfile === pid && st.enabled && !st.bypass;
-      const card = el("button", "yta-ao-pcard" + (isOn ? " on" : ""));
-      card.type = "button";
-      card.dataset.profile = pid;
-      const pt = el("div", "yta-ao-ptop");
-      pt.append(el("span", "yta-ao-pico", prof.icon), el("span", "yta-ao-pname", profileTitle(pid)));
-      const pd = el("div", "yta-ao-pdesc", profileDesc(pid));
-      card.append(pt, pd);
-      card.onclick = () => onApplyProfile(pid);
-      grid.append(card);
-    });
-    permSec.append(grid);
+    // ==== VIEW A: SMART RECOMMENDATIONS (Fits on 1 screen, zero duplicates!) ====
+    if (subTab === "smart") {
+      const sec = el("div", "yta-ao-pane");
+      if (analysis) {
+        const metaBar = el("div", "yta-ao-metabar");
+        const gKey = { music: "aoGenreMusic", podcast: "aoGenrePod", cinema: "aoGenreCin" }[analysis.contentType] || "aoGenreCin";
+        metaBar.append(
+          el("span", "yta-ao-metalbl", t(gKey)),
+          el("span", "yta-ao-tag", analysis.source === "live-fft" ? "Live FFT" : "Smart Meta")
+        );
+        sec.append(metaBar);
 
-    // Persistence Switches (Permanent Global + Per-Channel)
-    const memRow = el("div", "yta-ao-memrow");
-    const remBtn = el("button", "yta-ao-chip" + (rememberPermanent ? " on" : ""), `${rememberPermanent ? "✓ " : ""}${t("aoKeepPerm")}`);
-    remBtn.type = "button";
-    remBtn.onclick = () => onToggleRemember(!rememberPermanent);
+        // Concise top-3 diagnosis tags (calm, readable, never screaming clutter)
+        const diagRow = el("div", "yta-ao-diags");
+        const topIssues = Array.isArray(analysis.issues) ? analysis.issues.slice(0, 3) : [];
+        if (topIssues.length) {
+          topIssues.forEach((iss) => {
+            diagRow.append(el("span", "yta-ao-diag sev-" + iss.severity, `${t("aoIss_" + iss.code) || iss.code} · ${iss.val}`));
+          });
+          if (analysis.issues.length > 3) {
+            diagRow.append(el("span", "yta-ao-diag sev-info", `+${analysis.issues.length - 3}`));
+          }
+        } else {
+          const cleanMsg = analysis.source === "live-fft" ? t("aoNoDefects") : t("aoMetaOnlyHint");
+          diagRow.append(el("span", "yta-ao-diag sev-ok", cleanMsg));
+        }
+        sec.append(diagRow);
 
-    const chLabel = channelName ? `${t("aoKeepCh")} (${channelName.slice(0, 14)})` : t("aoKeepCh");
-    const chBtn = el("button", "yta-ao-chip" + (rememberPerChannel ? " on" : ""), `${rememberPerChannel ? "✓ " : ""}${chLabel}`);
-    chBtn.type = "button";
-    chBtn.onclick = () => onTogglePerChannel(!rememberPerChannel);
-    memRow.append(remBtn, chBtn);
-    permSec.append(memRow);
-    wrap.append(permSec);
+        // 4 Clean Ranked Set Cards (1 Auto-Master Hero + 3 Compact Smart Picks)
+        const setList = el("div", "yta-ao-sets");
+        (analysis.sets || []).forEach((item) => {
+          const isOn = st.activeProfile === item.id && st.enabled && !st.bypass;
+          const card = el("button", "yta-ao-setcard" + (item.isAuto ? " auto" : "") + (isOn ? " on" : ""));
+          card.type = "button";
+          card.dataset.set = item.id;
 
-    // ==== 4. PRO FINE-TUNE STUDIO (Collapsible 8-Band EQ, Filters, Stage, Smart Tools) ====
-    const proSec = el("div", "yta-ao-sec");
-    const proToggle = el("button", "yta-ao-protog", `${proOpen ? "▾" : "▸"} ${t("aoProTitle")}`);
-    proToggle.type = "button";
-    proToggle.onclick = () => onTogglePro(!proOpen);
-    proSec.append(proToggle);
+          const left = el("div", "yta-ao-setmain");
+          const head = el("div", "yta-ao-sethead");
+          head.append(svgIcon(item.id, 14), el("span", "yta-ao-setname", profileTitle(item.id)));
+          if (isOn) head.append(svgIcon("check", 13));
+          left.append(head);
+          left.append(el("div", "yta-ao-setdesc", profileDesc(item.id)));
+          left.append(el("div", "yta-ao-setspec", recipeSpecLine(item.recipe)));
 
-    if (proOpen) {
-      const proBox = el("div", "yta-ao-probox");
+          const right = el("div", "yta-ao-setr");
+          right.append(buildMiniEqSvg(item.recipe && item.recipe.eq));
+          card.append(left, right);
 
-      // Volume Boost 50%..300%
-      const boostRow = el("div", "yta-ao-srow");
-      const boostVal = el("span", "yta-ao-sval", `${st.boostPct}%`);
-      const boostIn = document.createElement("input");
-      boostIn.type = "range"; boostIn.min = "50"; boostIn.max = "300"; boostIn.step = "5"; boostIn.value = String(st.boostPct);
-      boostIn.oninput = () => { boostVal.textContent = `${boostIn.value}%`; if (studio) studio.setBoost(Number(boostIn.value)); onMutated(); };
-      boostRow.append(el("span", "yta-ao-slbl", t("audBoost")), boostIn, boostVal);
+          card.onclick = () => {
+            if (item.isAuto) onApplyRecipe({ ...item.recipe, label: t("aoSetAuto") });
+            else onApplyProfile(item.id);
+          };
+          setList.append(card);
+        });
+        sec.append(setList);
+      } else {
+        sec.append(el("div", "yta-ao-hint", t("aoScanHint")));
+      }
+      wrap.append(sec);
+    }
 
-      // HPF Rumble Cut (20..180Hz)
-      const hpfRow = el("div", "yta-ao-srow");
-      const hpfVal = el("span", "yta-ao-sval", `${st.hpfHz} Hz`);
-      const hpfIn = document.createElement("input");
-      hpfIn.type = "range"; hpfIn.min = "20"; hpfIn.max = "180"; hpfIn.step = "5"; hpfIn.value = String(st.hpfHz);
-      hpfIn.oninput = () => { hpfVal.textContent = `${hpfIn.value} Hz`; if (studio) studio.setHpf(Number(hpfIn.value)); onMutated(); };
-      hpfRow.append(el("span", "yta-ao-slbl", t("aoHpf")), hpfIn, hpfVal);
+    // ==== VIEW B: 10 PERMANENT HEADPHONE MODES (Compact 2-Col Grid, Fits on 1 Screen!) ====
+    if (subTab === "modes") {
+      const sec = el("div", "yta-ao-pane");
+      const bar = el("div", "yta-ao-sech");
+      bar.append(el("span", "yta-ao-metalbl", t("aoModesTitle")));
+      const cats = el("div", "yta-ao-cats");
+      [
+        ["all", t("aoCatAll")],
+        ["speech", t("aoCatSpeech")],
+        ["music", t("aoCatMusic")],
+      ].forEach(([ck, lbl]) => {
+        const cb = el("button", "yta-ao-cat" + (catFilter === ck ? " on" : ""), lbl);
+        cb.type = "button";
+        cb.onclick = () => onSetCat(ck);
+        cats.append(cb);
+      });
+      bar.append(cats);
+      sec.append(bar);
 
-      // LPF Hiss Cut (4000..20000Hz)
-      const lpfRow = el("div", "yta-ao-srow");
-      const lpfVal = el("span", "yta-ao-sval", `${(st.lpfHz / 1000).toFixed(1)} kHz`);
-      const lpfIn = document.createElement("input");
-      lpfIn.type = "range"; lpfIn.min = "4000"; lpfIn.max = "20000"; lpfIn.step = "500"; lpfIn.value = String(st.lpfHz);
-      lpfIn.oninput = () => { lpfVal.textContent = `${(Number(lpfIn.value) / 1000).toFixed(1)} kHz`; if (studio) studio.setLpf(Number(lpfIn.value)); onMutated(); };
-      lpfRow.append(el("span", "yta-ao-slbl", t("aoLpf")), lpfIn, lpfVal);
+      const grid = el("div", "yta-ao-pgrid");
+      PROFILE_ORDER.forEach((pid) => {
+        const prof = profiles[pid];
+        if (!prof) return;
+        if (catFilter === "speech" && prof.cat !== "speech" && pid !== "flat" && pid !== "night") return;
+        if (catFilter === "music" && prof.cat !== "music" && pid !== "flat" && pid !== "night") return;
+        const isOn = st.activeProfile === pid && st.enabled && !st.bypass;
+        const card = el("button", "yta-ao-pcard" + (isOn ? " on" : ""));
+        card.type = "button";
+        card.dataset.profile = pid;
+        const top = el("div", "yta-ao-ptop");
+        top.append(svgIcon(pid, 13), el("span", "yta-ao-pname", profileTitle(pid)));
+        if (isOn) top.append(svgIcon("check", 12));
+        card.append(top, el("div", "yta-ao-pdesc", profileDesc(pid)));
+        card.onclick = () => onApplyProfile(pid);
+        grid.append(card);
+      });
+      sec.append(grid);
 
-      // Stereo Width (0% Mono .. 150% Wide) + Headphone Crossfeed
-      const widRow = el("div", "yta-ao-srow");
-      const widVal = el("span", "yta-ao-sval", st.stereoWidth === 0 ? "MONO" : `${st.stereoWidth}%`);
-      const widIn = document.createElement("input");
-      widIn.type = "range"; widIn.min = "0"; widIn.max = "150"; widIn.step = "5"; widIn.value = String(st.stereoWidth);
-      widIn.oninput = () => {
-        const v = Number(widIn.value);
-        widVal.textContent = v === 0 ? "MONO" : `${v}%`;
-        if (studio) studio.setStereoWidth(v);
-        onMutated();
+      // Clean Single-Line Mutually Exclusive Save Scope Control
+      const scopeRow = el("div", "yta-ao-scoperow");
+      scopeRow.append(el("span", "yta-ao-slbl", t("aoSaveLbl")));
+      const scopeSeg = el("div", "yta-ao-seg");
+      [
+        ["global", t("aoKeepPerm"), t("aoKeepPerm")],
+        ["channel", cleanCh || t("aoKeepCh"), cleanCh ? `${t("aoKeepCh")}: ${cleanCh}` : t("aoKeepCh")],
+        ["once", t("aoSaveOnce"), t("aoSaveOnce")],
+      ].forEach(([sc, lbl, tip]) => {
+        const sb = el("button", "yta-ao-segb" + (saveScope === sc ? " on" : ""), lbl);
+        sb.type = "button";
+        sb.title = tip;
+        sb.onclick = () => onSetSaveScope(sc);
+        scopeSeg.append(sb);
+      });
+      scopeRow.append(scopeSeg);
+      sec.append(scopeRow);
+      wrap.append(sec);
+    }
+
+    // ==== VIEW C: PRO 8-BAND EQ, FILTERS, HEADPHONE STAGE & SMART TOOLS ====
+    if (subTab === "pro") {
+      const sec = el("div", "yta-ao-pane");
+
+      // Sliders Card
+      const sCard = el("div", "yta-ao-procard");
+      const addSlider = (label, min, max, step, val, fmtFn, onChange) => {
+        const r = el("div", "yta-ao-srow");
+        const vSpan = el("span", "yta-ao-sval", fmtFn(val));
+        const inp = document.createElement("input");
+        inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(val);
+        inp.oninput = () => {
+          const nv = Number(inp.value);
+          vSpan.textContent = fmtFn(nv);
+          onChange(nv);
+          onMutated(false);
+        };
+        r.append(el("span", "yta-ao-slbl", label), inp, vSpan);
+        sCard.append(r);
       };
-      widRow.append(el("span", "yta-ao-slbl", t("aoWidth")), widIn, widVal);
+      addSlider(t("audBoost"), 50, 300, 5, st.boostPct, (v) => `${v}%`, (v) => studio && studio.setBoost(v));
+      addSlider(t("aoHpf"), 20, 180, 5, st.hpfHz, (v) => `${v} Hz`, (v) => studio && studio.setHpf(v));
+      addSlider(t("aoLpf"), 4000, 20000, 500, st.lpfHz, (v) => `${(v / 1000).toFixed(1)} kHz`, (v) => studio && studio.setLpf(v));
+      addSlider(t("aoWidth"), 0, 150, 5, st.stereoWidth, (v) => (v === 0 ? "MONO" : `${v}%`), (v) => studio && studio.setStereoWidth(v));
 
-      // Dynamics Compressor Mode + Crossfeed
-      const dynRow = el("div", "yta-ao-chips");
+      // Dynamics & Crossfeed Row
+      const dynRow = el("div", "yta-ao-scoperow");
       dynRow.append(el("span", "yta-ao-slbl", t("aoComp")));
+      const dynSeg = el("div", "yta-ao-seg");
       [
         ["off", t("aoCompOff")],
         ["voice", t("aoCompVoice")],
         ["night", t("aoCompNight")],
         ["limiter", t("aoCompLim")],
       ].forEach(([cm, lbl]) => {
-        const b = el("button", "yta-ao-chip" + (st.compMode === cm ? " on" : ""), lbl);
+        const b = el("button", "yta-ao-segb" + (st.compMode === cm ? " on" : ""), lbl);
         b.type = "button";
         b.onclick = () => { if (studio) studio.setCompMode(cm); onMutated(true); };
-        dynRow.append(b);
+        dynSeg.append(b);
       });
-      const cfBtn = el("button", "yta-ao-chip" + (st.crossfeed ? " on" : ""), t("aoCrossfeed"));
+      dynRow.append(dynSeg);
+      sCard.append(dynRow);
+      sec.append(sCard);
+
+      // 8-Band Mastering EQ Card
+      const eqCard = el("div", "yta-ao-procard");
+      const eqHead = el("div", "yta-ao-sech");
+      eqHead.append(el("span", "yta-ao-metalbl", "8-Band Mastering EQ"));
+      const eqActs = el("div", "yta-ao-hacts");
+      const cfBtn = el("button", "yta-ao-pill" + (st.crossfeed ? " on" : ""), t("aoCrossfeed"));
       cfBtn.type = "button";
       cfBtn.onclick = () => { if (studio) studio.setCrossfeed(!st.crossfeed); onMutated(true); };
-      dynRow.append(cfBtn);
+      const rstBtn = el("button", "yta-ao-pill danger");
+      rstBtn.type = "button";
+      rstBtn.append(svgIcon("reset", 11), el("span", null, t("audReset")));
+      rstBtn.onclick = () => onReset();
+      eqActs.append(cfBtn, rstBtn);
+      eqHead.append(eqActs);
 
-      // 8-Band Mastering EQ Grid
       const eqGrid = el("div", "yta-ao-eq8");
       bands.forEach((bd, idx) => {
         const cell = el("div", "yta-ao-eqcell");
@@ -386,38 +452,41 @@
           const val = Number(sl.value);
           gTxt.textContent = `${val > 0 ? "+" : ""}${val}`;
           if (studio) studio.setEqBand(idx, val);
-          onMutated();
+          onMutated(false);
         };
         cell.append(el("span", "yta-ao-eqf", bd.label), sl, gTxt);
         eqGrid.append(cell);
       });
+      eqCard.append(eqHead, eqGrid);
+      sec.append(eqCard);
 
-      // Smart Audio Utilities Row (Silence Skipper, Pitch, Dubbing, Bilingual PiP, Reset)
-      const utilRow = el("div", "yta-ao-chips");
-      const silB = el("button", "yta-ao-chip" + (st.silenceSkip ? " on" : ""), `⚡ ${t("audSilence")}${st.savedSec > 0 ? ` (${st.savedSec}s)` : ""}`);
-      silB.type = "button";
-      silB.onclick = () => { if (studio) studio.setSilenceSkip(!st.silenceSkip); onMutated(true); };
-      const pitB = el("button", "yta-ao-chip" + (st.preservesPitch ? " on" : ""), t("audPitch"));
-      pitB.type = "button";
-      pitB.onclick = () => { if (studio) studio.setPreservesPitch(!st.preservesPitch); onMutated(true); };
-      const dubB = el("button", "yta-ao-chip" + (dubEnabled ? " on" : ""), `🔊 ${t("audDub")}`);
-      dubB.type = "button";
-      dubB.onclick = () => onToggleDub();
-      const pipB = el("button", "yta-ao-chip" + (pipActive ? " on" : ""), `⧉ ${t("audPip")}`);
-      pipB.type = "button";
-      pipB.onclick = () => onLaunchPip();
-      const rstB = el("button", "yta-ao-chip danger", t("audReset"));
-      rstB.type = "button";
-      rstB.onclick = () => onReset();
-      utilRow.append(silB, pitB, dubB, pipB, rstB);
+      // Compact Smart Audio Tools Row
+      const utilRow = el("div", "yta-ao-tools");
+      const addTool = (icoName, label, active, onClick) => {
+        const b = el("button", "yta-ao-pill" + (active ? " on" : ""));
+        b.type = "button";
+        b.append(svgIcon(icoName, 12), el("span", null, label));
+        b.onclick = onClick;
+        utilRow.append(b);
+      };
+      addTool("bolt", `${t("audSilence")}${st.savedSec > 0 ? ` (${st.savedSec}s)` : ""}`, st.silenceSkip, () => {
+        if (studio) studio.setSilenceSkip(!st.silenceSkip);
+        onMutated(true);
+      });
+      addTool("sliders", t("audPitch"), st.preservesPitch, () => {
+        if (studio) studio.setPreservesPitch(!st.preservesPitch);
+        onMutated(true);
+      });
+      addTool("dub", t("audDub"), dubEnabled, () => onToggleDub());
+      addTool("pip", t("audPip"), pipActive, () => onLaunchPip());
+      sec.append(utilRow);
 
-      proBox.append(boostRow, hpfRow, lpfRow, widRow, dynRow, eqGrid, utilRow);
-      proSec.append(proBox);
+      wrap.append(sec);
     }
-    wrap.append(proSec);
+
     container.append(wrap);
 
-    // ==== 5. Lightweight Live FFT Canvas Loop (auto-stops when tab unmounts!) ====
+    // ==== Lightweight Live Spectrum Canvas Loop ====
     let rafId = 0;
     let stopped = false;
     const g2d = canvas.getContext ? canvas.getContext("2d") : null;
@@ -434,39 +503,36 @@
         const cs = getComputedStyle(wrap);
         const acc = (cs.getPropertyValue("--accent") || "#38bdf8").trim() || "#38bdf8";
         const frame = studio && typeof studio.readLiveFrame === "function" ? studio.readLiveFrame(false) : null;
-        const bars = 24;
+        const bars = 20;
         const bw = (W - (bars - 1) * 3) / bars;
 
         if (frame && frame.freqBins && frame.rmsDb > -62) {
           const step = Math.max(1, Math.floor(frame.freqBins.length / (bars * 2)));
           for (let i = 0; i < bars; i++) {
             const rawV = frame.freqBins[Math.min(frame.freqBins.length - 1, i * step + 1)] || 0;
-            const norm = Math.max(0.08, rawV / 255);
-            const bh = Math.max(3, norm * (H - 4));
+            const norm = Math.max(0.1, rawV / 255);
+            const bh = Math.max(3, norm * (H - 3));
             g2d.fillStyle = acc;
-            g2d.globalAlpha = 0.32 + norm * 0.68;
+            g2d.globalAlpha = 0.28 + norm * 0.72;
             g2d.fillRect(i * (bw + 3), H - bh, bw, bh);
           }
           g2d.globalAlpha = 1;
-          const pctL = Math.max(2, Math.min(100, ((frame.leftDb + 60) / 60) * 100));
-          const pctR = Math.max(2, Math.min(100, ((frame.rightDb + 60) / 60) * 100));
-          mL.fill.style.width = `${pctL.toFixed(0)}%`;
-          mR.fill.style.width = `${pctR.toFixed(0)}%`;
-          dbLbl.textContent = `${Math.round(frame.rmsDb)} dB`;
+          mL.fl.style.width = `${Math.max(4, Math.min(100, ((frame.leftDb + 60) / 60) * 100)).toFixed(0)}%`;
+          mR.fl.style.width = `${Math.max(4, Math.min(100, ((frame.rightDb + 60) / 60) * 100)).toFixed(0)}%`;
+          dbSpan.textContent = `${Math.round(frame.rmsDb)} dB`;
         } else {
-          // Crisp static EQ curve silhouette when video is paused or silent
           for (let i = 0; i < bars; i++) {
             const eqIdx = Math.min(7, Math.floor((i / bars) * 8));
             const db = Number(st.eqGains[eqIdx]) || 0;
-            const norm = Math.max(0.14, Math.min(0.92, 0.38 + db / 22));
-            const bh = norm * (H - 8);
+            const norm = Math.max(0.16, Math.min(0.92, 0.36 + db / 22));
+            const bh = norm * (H - 4);
             g2d.fillStyle = acc;
-            g2d.globalAlpha = 0.25 + (st.active ? 0.3 : 0);
+            g2d.globalAlpha = 0.22 + (st.active ? 0.34 : 0);
             g2d.fillRect(i * (bw + 3), H - bh, bw, bh);
           }
           g2d.globalAlpha = 1;
-          mL.fill.style.width = "8%";
-          mR.fill.style.width = "8%";
+          mL.fl.style.width = "10%";
+          mR.fl.style.width = "10%";
         }
       }
       rafId = requestAnimationFrame(drawFrame);
@@ -483,6 +549,7 @@
 
   globalThis.__YTA_AUDIO_UI = Object.freeze({
     PROFILE_ORDER,
+    svgIcon,
     buildMiniEqSvg,
     recipeSpecLine,
     renderAudioTab,

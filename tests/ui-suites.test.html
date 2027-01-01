@@ -449,7 +449,7 @@
           },
         },
         runtime: {
-          getManifest: () => ({ version: "10.0.0" }),
+          getManifest: () => ({ version: "10.1.0" }),
           async sendMessage(msg) {
             rpcCalls.push(msg);
             const op = msg && msg.op;
@@ -507,7 +507,7 @@
       assert(doc.documentElement.dataset.style === "futuristic-hud" && doc.documentElement.dataset.mode === "dark", "O5: Options synced 16-theme (futuristic-hud/dark)");
       assert(!!doc.getElementById("cloudPush") && !!doc.getElementById("cloudPull"), "O5: Cloud Sync controls mounted");
       assert(doc.getElementById("importMode").value === "merge", "O5: Import mode defaults to merge");
-      assert(doc.getElementById("updInfo").textContent.includes("10.0.0"), "O5: Version label shows 10.0.0");
+      assert(doc.getElementById("updInfo").textContent.includes("10.1.0"), "O5: Version label shows 10.1.0");
     } finally {
       ctx.cleanup();
     }

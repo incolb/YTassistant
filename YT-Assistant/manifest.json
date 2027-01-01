@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "10.0.0",
-  "description": "YouTube va butun brauzer uchun AI + Naushnik Ovoz Optimizatsiyasi (v10.0): Jonli FFT akustik tahlil, video kamchiliklariga mos Avto-Master setlar, 10 ta doimiy naushnik rejimi, 8-polosali EQ/Stereo/Mono Fix, Shadowing 2.0, Mind-Map va Cloud Sync.",
+  "version": "10.1.0",
+  "description": "YouTube va butun brauzer uchun AI + Naushnik Ovoz Optimizatsiyasi (v10.1): Tartibli 3-bo'limli Audio Konsol (Tavsiya / Rejimlar / Pro EQ), jonli FFT tahlil, Avto-Master, 10 ta naushnik rejimi, 8-polosali EQ/Stereo/Mono Fix, Shadowing 2.0 va Cloud Sync.",
   "permissions": [
     "storage",
     "alarms",

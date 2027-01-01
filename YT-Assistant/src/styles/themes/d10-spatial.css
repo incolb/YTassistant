@@ -103,7 +103,14 @@
   border-bottom: 0;
   background: none;
 }
-#yta-panel[data-style="spatial-glass"] .yta-main { order: 3; }
+#yta-panel[data-style="spatial-glass"] .yta-main {
+  order: 3;
+  min-height: 0;
+  overflow: hidden;
+}
+#yta-panel[data-style="spatial-glass"] .yta-body {
+  padding-bottom: 14px;
+}
 
 /* Floating Bottom Spatial Capsule Dock (999px) */
 #yta-panel[data-style="spatial-glass"] .yta-tabrow {

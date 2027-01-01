@@ -231,21 +231,21 @@
       mmTitle: "Interaktiv Mind-Map", mmBtn: "Mind-Map", mmSvg: "SVG yuklash", mmPng: "PNG yuklash", mmEmpty: "Mind-Map uchun avval Xulosa yoki Tahlil yarating.", mmJumpHint: "Vaqtli tugunni bossangiz video shu joyga o'tadi",
       pdfBtn: "PDF / Chop etish", plBtn: "Kurs xulosasi", plNone: "Bu sahifada YouTube Playlist topilmadi.", liveBtn: "Jonli chat tahlili", liveNone: "Jonli efir chati xabarlari topilmadi.", bkStatVocab: "Lug'at",
       tabAudio: "Ovoz",
-      aoSetAuto: "Avto-Master (Shu video uchun)", aoSetAutoDesc: "Jonli tahlil asosida aynan shu video nuqsonlariga moslangan maxsus EQ, filtr va dinamika.", aoCustom: "Maxsus sozlama", aoBypassOn: "Asl ovoz (A/B)", aoOffState: "Ovoz filtri o'chiq", aoOrigShort: "Asl (A)", aoAbBtn: "A/B", aoAbTip: "Asl va optimallashgan ovozni jonli taqqoslash", aoPowerTip: "Ovoz optimizatsiyasini yoqish/o'chirish",
-      aoScanBtn: "Videoni jonli tahlil qil (Avto-Ovoz)", aoScanning: "Tahlil qilinmoqda…", aoScanHint: "Videoni ijro etib «Tahlil qil» tugmasini bosing — chastota, shovqin, ovoz balandligi va chap/o'ng quloq balansi tekshiriladi.", aoRecTitle: "Video uchun tavsiya etilgan setlar", aoGenreMusic: "Musiqa / Qo'shiq", aoGenrePod: "Podkast / Nutq", aoGenreCin: "Video / Vlog", aoNoDefects: "✓ Ovoz sifati yaxshi — naushnik uchun sayqallash setlari tayyor", aoMetaOnlyHint: "Video to'xtatilgan: janr bo'yicha setlar tanlandi (jonli FFT uchun videoni o'ynating)",
-      aoIss_lr_imbalance: "⚠ 1-quloq balans buzilgan", aoIss_too_quiet: "⚠ Ovoz juda past", aoIss_too_loud: "⚠ Baland / qattiq siqilgan", aoIss_low_rumble: "⚠ Past chastotali g'uvillash", aoIss_room_mud: "⚠ Bo'g'iq xona aks-sadosi", aoIss_weak_voice: "⚠ Muallif nutqi zaif", aoIss_harsh_sibilance: "⚠ Keskin chiyillovchi tovush", aoIss_high_hiss: "⚠ Mikrofon shivirlashi (hiss)", aoIss_wide_dynamics: "⚠ Katta baland/past farq", aoIss_thin_bass: "ℹ Bass biroz kuchsiz",
-      aoModesTitle: "Doimiy naushnik rejimlari", aoCatAll: "Hammasi", aoCatSpeech: "Nutq", aoCatMusic: "Musiqa", aoKeepPerm: "Doimiy saqlash", aoKeepCh: "Kanal uchun", aoProTitle: "Pro sozlama (8-polosali EQ, filtrlar, sahna)",
+      aoSetAuto: "Avto-Master (Shu video uchun)", aoSetAutoDesc: "Jonli tahlil asosida shu video uchun maxsus EQ va filtr", aoCustom: "Maxsus sozlama", aoBypassOn: "Asl ovoz (A/B)", aoOffState: "Ovoz filtri o'chiq", aoOrigShort: "Asl (A)", aoAbBtn: "A/B", aoAbTip: "Asl va optimallashgan ovozni jonli taqqoslash", aoPowerTip: "Ovoz optimizatsiyasini yoqish/o'chirish",
+      aoScanBtn: "Videoni jonli tahlil qil (Avto-Ovoz)", aoScanShort: "Tahlil", aoSubSmart: "Tavsiya", aoSubModes: "Rejimlar", aoSubPro: "Pro EQ", aoSaveLbl: "Saqlash:", aoSaveOnce: "1 video", aoScanning: "Tahlil qilinmoqda…", aoScanHint: "Videoni ijro etib «Tahlil» tugmasini bosing — chastota, shovqin va L/R balans tekshiriladi.", aoRecTitle: "Video uchun tavsiya etilgan setlar", aoGenreMusic: "Musiqa / Qo'shiq", aoGenrePod: "Podkast / Nutq", aoGenreCin: "Video / Vlog", aoNoDefects: "Ovoz toza — naushnik uchun sayqallash tayyor", aoMetaOnlyHint: "Video pauzada: janr bo'yicha tanlandi (jonli FFT uchun o'ynating)",
+      aoIss_lr_imbalance: "1-quloq balans buzilgan", aoIss_too_quiet: "Ovoz juda past", aoIss_too_loud: "Baland / qattiq siqilgan", aoIss_low_rumble: "Past g'uvillash", aoIss_room_mud: "Bo'g'iq xona aks-sadosi", aoIss_weak_voice: "Muallif nutqi zaif", aoIss_harsh_sibilance: "Keskin chiyillash", aoIss_high_hiss: "Mikrofon shivirlashi", aoIss_wide_dynamics: "Katta ovoz farqi", aoIss_thin_bass: "Bass kuchsiz",
+      aoModesTitle: "Doimiy naushnik rejimlari", aoCatAll: "Hammasi", aoCatSpeech: "Nutq", aoCatMusic: "Musiqa", aoKeepPerm: "Doimiy", aoKeepCh: "Kanal", aoProTitle: "Pro sozlama (8-polosali EQ, filtrlar, sahna)",
       aoHpf: "G'uvillash kesish", aoLpf: "Shivirlash kesish", aoWidth: "Stereo kenglik", aoComp: "Dinamika:", aoCompOff: "O'chiq", aoCompVoice: "Nutq", aoCompNight: "Tungi", aoCompLim: "Limiter", aoCrossfeed: "Crossfeed",
-      aoP_flat: "Tekis (Asl)", aoPD_flat: "Hech qanday o'zgartirishsiz sof asl tovush",
-      aoP_podcast: "Podkast / Nutq", aoPD_podcast: "Muallif ovozini kuchaytirish, xona bo'g'iqligini olib tashlash",
-      aoP_noise_clean: "Shovqin tozalash", aoPD_noise_clean: "G'uvillash, shamol va mikrofon shivirlashini kesish",
-      aoP_mic_rescue: "Sifatsiz ovoz", aoPD_mic_rescue: "Arzon/uzoq mikrofonda yozilgan bo'g'iq nutqni tiklash",
-      aoP_ear_safe: "Balandni tozalash", aoPD_ear_safe: "Noaniq, keskin va quloqni charchatuvchi ovozni yumshatish",
-      aoP_night: "Tungi naushnik", aoPD_night: "Kutilmagan baland zarbalarni tekislab quloqni asraydi",
-      aoP_bass: "Bass kuchaytirish", aoPD_bass: "Qo'shiqlar uchun chuqur zarbali bass va tiniq yuqorilar",
-      aoP_vocal: "Vokal fokus", aoPD_vocal: "Qo'shiqchi ovozini instrumentlardan oldinga tiniq chiqarish",
-      aoP_instrumental: "Instrumental 3D", aoPD_instrumental: "Konsert va akustika uchun keng stereo sahna va yorqinlik",
-      aoP_mono_fix: "Mono (1-quloq)", aoPD_mono_fix: "Faqat chap yoki o'ng quloqda chiqadigan ovozni ikkalasiga tenglash",
+      aoP_flat: "Tekis (Asl)", aoPD_flat: "O'zgartirishsiz sof asl tovush",
+      aoP_podcast: "Podkast / Nutq", aoPD_podcast: "Muallif ovozini tiniqlashtirish",
+      aoP_noise_clean: "Shovqin tozalash", aoPD_noise_clean: "G'uvillash va shivirlashni kesish",
+      aoP_mic_rescue: "Sifatsiz ovoz", aoPD_mic_rescue: "Bo'g'iq mikrofon nutqini tiklash",
+      aoP_ear_safe: "Balandni tozalash", aoPD_ear_safe: "Keskin tovushni yumshatish",
+      aoP_night: "Tungi naushnik", aoPD_night: "Baland zarbalarni tekislash",
+      aoP_bass: "Bass kuchaytirish", aoPD_bass: "Chuqur zarbali bass va tiniqlik",
+      aoP_vocal: "Vokal fokus", aoPD_vocal: "Qo'shiqchi ovozini oldinga olish",
+      aoP_instrumental: "Instrumental 3D", aoPD_instrumental: "Keng konsert sahnasi va detal",
+      aoP_mono_fix: "Mono (1-quloq)", aoPD_mono_fix: "Bir quloqli ovozni tenglash",
       stThinking: "fikrlamoqda…", stFallback: "ga o'tildi…", stFastRetry: "tezkor rejim…",
       selExplain: "Tushuntir", selPrompt: "Shu parchani tushuntir",
       chSpeed: "Kanal tezligini eslab qolish", chSpeedHint: "Har bir kanal uchun oxirgi tanlangan tezlikni avtomatik eslab qoladi.",
@@ -424,21 +424,21 @@
       mmTitle: "Интерактивный Mind-Map", mmBtn: "Mind-Map", mmSvg: "Скачать SVG", mmPng: "Скачать PNG", mmEmpty: "Сначала создайте Резюме или Анализ для Mind-Map.", mmJumpHint: "Нажмите узел с временем, чтобы перейти к моменту видео",
       pdfBtn: "PDF / Печать", plBtn: "Обзор курса", plNone: "Плейлист YouTube на странице не найден.", liveBtn: "Анализ лайв-чата", liveNone: "Сообщения лайв-чата не найдены.", bkStatVocab: "Словарь",
       tabAudio: "Звук",
-      aoSetAuto: "Авто-Мастер (для этого видео)", aoSetAutoDesc: "Индивидуальный EQ, фильтры и динамика, подобранные под недостатки этого видео.", aoCustom: "Своя настройка", aoBypassOn: "Оригинал (A/B)", aoOffState: "Обработка выкл.", aoOrigShort: "Ориг (A)", aoAbBtn: "A/B", aoAbTip: "Сравнить оригинал и оптимизированный звук", aoPowerTip: "Включить/выключить оптимизацию звука",
-      aoScanBtn: "Анализ видео (Авто-Звук)", aoScanning: "Анализирую…", aoScanHint: "Запустите видео и нажмите «Анализ» — проверим спектр, шум, громкость и баланс левого/правого уха.", aoRecTitle: "Рекомендуемые сеты для видео", aoGenreMusic: "Музыка / Песня", aoGenrePod: "Подкаст / Речь", aoGenreCin: "Видео / Влог", aoNoDefects: "✓ Явных дефектов нет — готовы сеты улучшения для наушников", aoMetaOnlyHint: "Видео на паузе: подобрано по жанру (включите видео для живого FFT-скана)",
-      aoIss_lr_imbalance: "⚠ Разбаланс Л/П наушников", aoIss_too_quiet: "⚠ Слишком тихий звук", aoIss_too_loud: "⚠ Громко / перегружено", aoIss_low_rumble: "⚠ Низкочастотный гул", aoIss_room_mud: "⚠ Гул комнаты / мутность", aoIss_weak_voice: "⚠ Слабый голос автора", aoIss_harsh_sibilance: "⚠ Резкие шипящие (сибилянты)", aoIss_high_hiss: "⚠ Фоновый шип микрофона", aoIss_wide_dynamics: "⚠ Сильные скачки громкости", aoIss_thin_bass: "ℹ Маловато баса",
-      aoModesTitle: "Постоянные режимы (Наушники)", aoCatAll: "Все", aoCatSpeech: "Речь", aoCatMusic: "Музыка", aoKeepPerm: "Запомнить всегда", aoKeepCh: "Для канала", aoProTitle: "Про-настройка (8-полос. EQ, фильтры, сцена)",
+      aoSetAuto: "Авто-Мастер (для этого видео)", aoSetAutoDesc: "Индивидуальный EQ и фильтры под это видео", aoCustom: "Своя настройка", aoBypassOn: "Оригинал (A/B)", aoOffState: "Обработка выкл.", aoOrigShort: "Ориг (A)", aoAbBtn: "A/B", aoAbTip: "Сравнить оригинал и оптимизированный звук", aoPowerTip: "Включить/выключить оптимизацию звука",
+      aoScanBtn: "Анализ видео (Авто-Звук)", aoScanShort: "Анализ", aoSubSmart: "Советы", aoSubModes: "Режимы", aoSubPro: "Pro EQ", aoSaveLbl: "Память:", aoSaveOnce: "1 видео", aoScanning: "Анализирую…", aoScanHint: "Запустите видео и нажмите «Анализ» — проверим спектр, шум и баланс Л/П.", aoRecTitle: "Рекомендуемые сеты для видео", aoGenreMusic: "Музыка / Песня", aoGenrePod: "Подкаст / Речь", aoGenreCin: "Видео / Влог", aoNoDefects: "Чистый звук — сеты улучшения готовы", aoMetaOnlyHint: "Пауза: подобрано по жанру (включите видео для FFT)",
+      aoIss_lr_imbalance: "Разбаланс Л/П", aoIss_too_quiet: "Тихий звук", aoIss_too_loud: "Перегруз / громко", aoIss_low_rumble: "Низкий гул", aoIss_room_mud: "Гул комнаты", aoIss_weak_voice: "Слабый голос", aoIss_harsh_sibilance: "Резкие сибилянты", aoIss_high_hiss: "Шип микрофона", aoIss_wide_dynamics: "Скачки громкости", aoIss_thin_bass: "Мало баса",
+      aoModesTitle: "Постоянные режимы (Наушники)", aoCatAll: "Все", aoCatSpeech: "Речь", aoCatMusic: "Музыка", aoKeepPerm: "Всегда", aoKeepCh: "Канал", aoProTitle: "Про-настройка (8-полос. EQ, фильтры, сцена)",
       aoHpf: "Срез гула (HPF)", aoLpf: "Срез шипа (LPF)", aoWidth: "Ширина стерео", aoComp: "Динамика:", aoCompOff: "Выкл", aoCompVoice: "Речь", aoCompNight: "Ночь", aoCompLim: "Лимитер", aoCrossfeed: "Crossfeed",
-      aoP_flat: "Ровный (Ориг.)", aoPD_flat: "Чистый исходный звук без обработки",
-      aoP_podcast: "Подкаст / Речь", aoPD_podcast: "Усиливает голос диктора и убирает гулкость комнаты",
-      aoP_noise_clean: "Убрать шум", aoPD_noise_clean: "Срезает гул, ветер и высокочастотный шип микрофона",
-      aoP_mic_rescue: "Плохой микрофон", aoPD_mic_rescue: "Спасает глухую и тихую запись дешёвого микрофона",
-      aoP_ear_safe: "Смягчить резкость", aoPD_ear_safe: "Убирает крикливость, грязь и резкие верха для наушников",
-      aoP_night: "Ночной режим", aoPD_night: "Выравнивает шёпот и громкие взрывы, бережёт слух",
-      aoP_bass: "Усилить бас", aoPD_bass: "Глубокий плотный бас в наушниках и чистая середина",
-      aoP_vocal: "Фокус на вокал", aoPD_vocal: "Выдвигает голос певца вперёд над инструментами",
-      aoP_instrumental: "Инструментал 3D", aoPD_instrumental: "Широкая концертная сцена и прозрачные детали",
-      aoP_mono_fix: "Моно (1 ухо)", aoPD_mono_fix: "Исправляет видео, где звук идёт только в один наушник",
+      aoP_flat: "Ровный (Ориг.)", aoPD_flat: "Чистый звук без обработки",
+      aoP_podcast: "Подкаст / Речь", aoPD_podcast: "Чёткий голос без гула комнаты",
+      aoP_noise_clean: "Убрать шум", aoPD_noise_clean: "Срез гула и шипа микрофона",
+      aoP_mic_rescue: "Плохой микрофон", aoPD_mic_rescue: "Спасение глухой и тихой речи",
+      aoP_ear_safe: "Смягчить резкость", aoPD_ear_safe: "Мягкий звук без усталости ушей",
+      aoP_night: "Ночной режим", aoPD_night: "Выравнивание тихих и громких пиков",
+      aoP_bass: "Усилить бас", aoPD_bass: "Плотный бас и чистая середина",
+      aoP_vocal: "Фокус на вокал", aoPD_vocal: "Голос певца на переднем плане",
+      aoP_instrumental: "Инструментал 3D", aoPD_instrumental: "Широкая сцена и прозрачность",
+      aoP_mono_fix: "Моно (1 ухо)", aoPD_mono_fix: "Исправление звука в одном ухе",
       stThinking: "думает…", stFallback: "переход…", stFastRetry: "быстрый режим…",
       selExplain: "Объяснить", selPrompt: "Объясни этот фрагмент",
       chSpeed: "Запоминать скорость для канала", chSpeedHint: "Автоматически запоминает выбранную скорость для каждого YouTube-канала.",
@@ -617,21 +617,21 @@
       mmTitle: "Interactive Mind-Map", mmBtn: "Mind-Map", mmSvg: "Export SVG", mmPng: "Export PNG", mmEmpty: "Generate a Summary or Analysis first to build a Mind-Map.", mmJumpHint: "Click any timestamped node to jump directly to that moment",
       pdfBtn: "PDF / Print", plBtn: "Course Roadmap", plNone: "No YouTube Playlist detected on this page.", liveBtn: "Live Chat Digest", liveNone: "No live stream chat messages detected.", bkStatVocab: "Vocab",
       tabAudio: "Audio",
-      aoSetAuto: "Auto-Master (This Video)", aoSetAutoDesc: "Custom EQ, filters & dynamics synthesized specifically for this video's acoustic profile.", aoCustom: "Custom Tuning", aoBypassOn: "Original (A/B)", aoOffState: "Audio DSP Off", aoOrigShort: "Orig (A)", aoAbBtn: "A/B", aoAbTip: "Toggle live Before/After comparison in headphones", aoPowerTip: "Enable or disable audio optimization",
-      aoScanBtn: "Analyze Playing Video (Auto-Audio)", aoScanning: "Analyzing…", aoScanHint: "Play the video and click Analyze to inspect real-time FFT spectrum, noise, loudness & L/R balance.", aoRecTitle: "Recommended Sets for This Video", aoGenreMusic: "Music / Song", aoGenrePod: "Podcast / Speech", aoGenreCin: "Video / Vlog", aoNoDefects: "✓ Clean source detected — headphone polish sets ready", aoMetaOnlyHint: "Video paused: genre-matched sets ready (play video for live FFT scan)",
-      aoIss_lr_imbalance: "⚠ L/R headphone imbalance", aoIss_too_quiet: "⚠ Audio too quiet", aoIss_too_loud: "⚠ Hot / clipped audio", aoIss_low_rumble: "⚠ Low-end rumble/hum", aoIss_room_mud: "⚠ Boxy room mud", aoIss_weak_voice: "⚠ Distant/weak voice", aoIss_harsh_sibilance: "⚠ Harsh sibilance", aoIss_high_hiss: "⚠ Mic static / hiss", aoIss_wide_dynamics: "⚠ Wide dynamic jumps", aoIss_thin_bass: "ℹ Light sub-bass",
-      aoModesTitle: "Permanent Headphone Modes", aoCatAll: "All", aoCatSpeech: "Speech", aoCatMusic: "Music", aoKeepPerm: "Keep Always", aoKeepCh: "Per Channel", aoProTitle: "Pro Fine-Tune (8-Band EQ, Filters, Stage)",
+      aoSetAuto: "Auto-Master (This Video)", aoSetAutoDesc: "Custom EQ, filters & dynamics tuned for this video", aoCustom: "Custom Tuning", aoBypassOn: "Original (A/B)", aoOffState: "Audio DSP Off", aoOrigShort: "Orig (A)", aoAbBtn: "A/B", aoAbTip: "Toggle live Before/After comparison in headphones", aoPowerTip: "Enable or disable audio optimization",
+      aoScanBtn: "Analyze Playing Video (Auto-Audio)", aoScanShort: "Analyze", aoSubSmart: "Smart", aoSubModes: "Modes", aoSubPro: "Pro EQ", aoSaveLbl: "Save:", aoSaveOnce: "Once", aoScanning: "Analyzing…", aoScanHint: "Play the video and click Analyze to inspect FFT spectrum, noise & L/R balance.", aoRecTitle: "Recommended Sets for This Video", aoGenreMusic: "Music / Song", aoGenrePod: "Podcast / Speech", aoGenreCin: "Video / Vlog", aoNoDefects: "Clean source — headphone polish sets ready", aoMetaOnlyHint: "Paused: genre-matched sets ready (play video for FFT)",
+      aoIss_lr_imbalance: "L/R imbalance", aoIss_too_quiet: "Too quiet", aoIss_too_loud: "Hot / clipped", aoIss_low_rumble: "Low rumble", aoIss_room_mud: "Room mud", aoIss_weak_voice: "Weak voice", aoIss_harsh_sibilance: "Harsh sibilance", aoIss_high_hiss: "Mic hiss", aoIss_wide_dynamics: "Wide dynamics", aoIss_thin_bass: "Light bass",
+      aoModesTitle: "Headphone Modes", aoCatAll: "All", aoCatSpeech: "Speech", aoCatMusic: "Music", aoKeepPerm: "Always", aoKeepCh: "Channel", aoProTitle: "Pro Fine-Tune (8-Band EQ, Filters, Stage)",
       aoHpf: "Rumble Cut", aoLpf: "Hiss Cut", aoWidth: "Stereo Width", aoComp: "Dynamics:", aoCompOff: "Off", aoCompVoice: "Voice", aoCompNight: "Night", aoCompLim: "Limiter", aoCrossfeed: "Crossfeed",
-      aoP_flat: "Flat (Original)", aoPD_flat: "Unprocessed native YouTube audio",
-      aoP_podcast: "Podcast / Voice", aoPD_podcast: "Boosts speaker clarity and cleans room boxiness",
-      aoP_noise_clean: "Noise & Hiss Clean", aoPD_noise_clean: "Cuts AC hum, rumble, and high-frequency mic hiss",
-      aoP_mic_rescue: "Cheap-Mic Rescue", aoPD_mic_rescue: "Restores muffled, quiet, poorly recorded speech",
-      aoP_ear_safe: "Tame Loud / Harsh", aoPD_ear_safe: "Smooths muddy, harsh, fatiguing audio for headphones",
-      aoP_night: "Night Headphones", aoPD_night: "Evens out whispers and loud spikes to protect ears",
-      aoP_bass: "Deep Bass Boost", aoPD_bass: "Punchy headphone sub-bass with clean articulation",
-      aoP_vocal: "Vocal Focus", aoPD_vocal: "Brings lead vocals forward with crisp presence",
-      aoP_instrumental: "Instrumental 3D", aoPD_instrumental: "Wide concert soundstage and airy sparkle",
-      aoP_mono_fix: "Mono Fix (1-Ear)", aoPD_mono_fix: "Fixes broken left-only or right-only YouTube audio",
+      aoP_flat: "Flat (Original)", aoPD_flat: "Native YouTube audio",
+      aoP_podcast: "Podcast / Voice", aoPD_podcast: "Clear voice, less room mud",
+      aoP_noise_clean: "Noise & Hiss", aoPD_noise_clean: "Cuts hum, rumble & mic hiss",
+      aoP_mic_rescue: "Mic Rescue", aoPD_mic_rescue: "Rescues quiet muffled speech",
+      aoP_ear_safe: "Tame Harsh", aoPD_ear_safe: "Smooths loud, fatiguing highs",
+      aoP_night: "Night Mode", aoPD_night: "Evens whispers & loud spikes",
+      aoP_bass: "Deep Bass", aoPD_bass: "Punchy sub-bass & clarity",
+      aoP_vocal: "Vocal Focus", aoPD_vocal: "Brings lead vocals forward",
+      aoP_instrumental: "Instrumental 3D", aoPD_instrumental: "Wide concert stage & air",
+      aoP_mono_fix: "Mono Fix (1-Ear)", aoPD_mono_fix: "Balances single-ear audio",
       stThinking: "thinking…", stFallback: "switched…", stFastRetry: "fast retry…",
       selExplain: "Explain", selPrompt: "Explain this excerpt",
       chSpeed: "Remember speed per channel", chSpeedHint: "Automatically remembers your preferred playback speed for each YouTube channel.",
@@ -945,7 +945,7 @@
   let shadowCoach = null, shadowLastEval = null;
   let vocab = [], studyStats = { days: {}, scoreSum: 0, scoreCount: 0 }, vcReviewOn = false, vcReveal = false, vcSearch = "";
   let audioStudio = null, autoDubber = null, activePip = null, dubEnabled = false;
-  let audioAnalysis = null, audioAnalysisVid = "", audioScanning = false, audioScanProg = 0, audioProOpen = false, audioCatFilter = "all";
+  let audioAnalysis = null, audioAnalysisVid = "", audioScanning = false, audioScanProg = 0, audioSubTab = "smart", audioCatFilter = "all";
   let audioPermMode = "flat", audioPermRecipe = null, audioKeepPerm = true, audioPerChannel = false, audioChModes = {}, audioUiHandle = null;
   let mindMapModal = null, lastHeatmapVid = "", heatmapPts = [];
   function getAudioChannelName() {
@@ -1014,6 +1014,7 @@
     if (!AUDIO_ANALYZER_API || audioScanning) return;
     const st = ensureAudioStudio();
     const vid = getVideoId() || "_page";
+    audioSubTab = "smart";
     audioScanning = true;
     audioScanProg = 10;
     if (isOpen() && tab === "audio") render();
@@ -1022,10 +1023,10 @@
         durationMs: 1350,
         onProgress: (p) => {
           audioScanProg = p;
-          const btnEl = body.querySelector(".yta-ao-scanbtn");
-          if (btnEl) btnEl.textContent = `${t("aoScanning")} ${p}%`;
+          const btnSpan = body.querySelector(".yta-ao-scanbtn span");
+          if (btnSpan) btnSpan.textContent = `${p}%`;
           const pf = body.querySelector(".yta-ao-sfill");
-          if (pf) pf.style.width = `${Math.max(6, p)}%`;
+          if (pf) pf.style.width = `${Math.max(8, p)}%`;
         },
       });
       audioAnalysis = res;
@@ -6865,22 +6866,22 @@
     if (tab === "audio" && AUDIO_UI_API) {
       const st = ensureAudioStudio();
       const instantAnalysis = ensureInstantAudioRecommendations();
+      const saveScope = audioPerChannel ? "channel" : audioKeepPerm ? "global" : "once";
       audioUiHandle = AUDIO_UI_API.renderAudioTab(body, {
         t,
         studio: st,
         audioApi: AUDIO_API,
-        analyzerApi: AUDIO_ANALYZER_API,
         analysis: instantAnalysis,
         scanning: audioScanning,
         scanProgress: audioScanProg,
-        proOpen: audioProOpen,
+        subTab: audioSubTab,
         catFilter: audioCatFilter,
-        rememberPermanent: audioKeepPerm,
-        rememberPerChannel: audioPerChannel,
+        saveScope,
         channelName: getAudioChannelName(),
         dubEnabled,
         pipActive: !!activePip,
         onScan: () => runVideoAudioAnalysis(),
+        onSetSubTab: (sk) => { audioSubTab = sk; render(); },
         onApplyRecipe: (rec) => {
           if (st) st.applyRecipe(rec);
           persistAudioChoice();
@@ -6901,18 +6902,12 @@
           syncAudioTabBadge();
           render();
         },
-        onTogglePro: (open) => { audioProOpen = open; render(); },
         onSetCat: (cat) => { audioCatFilter = cat; render(); },
-        onToggleRemember: (on) => {
-          audioKeepPerm = on;
-          save({ audioKeepPerm });
-          if (on) persistAudioChoice();
-          render();
-        },
-        onTogglePerChannel: (on) => {
-          audioPerChannel = on;
-          save({ audioPerChannel });
-          if (on) persistAudioChoice();
+        onSetSaveScope: (sc) => {
+          audioKeepPerm = sc === "global";
+          audioPerChannel = sc === "channel";
+          save({ audioKeepPerm, audioPerChannel });
+          if (sc !== "once") persistAudioChoice();
           render();
         },
         onToggleDub: () => { toggleAutoDubbing(); render(); },
