@@ -498,6 +498,29 @@
     if (chrome.runtime && chrome.runtime.onInstalled && typeof chrome.runtime.onInstalled.addListener === "function") {
       chrome.runtime.onInstalled.addListener((details) => {
         kernel.logger.info("kernel", "Extension installed/updated", details);
+        // Auto-recover ALL non-secret user settings, visual styles & hotkeys from chrome.storage.sync if local storage was wiped
+        if (chrome.storage && chrome.storage.sync && typeof chrome.storage.sync.get === "function") {
+          Promise.all([
+            storage.get(null, "local"),
+            chrome.storage.sync.get(["ytaPrefsV1", "ytaHotkeysV1"]).catch(() => ({})),
+          ]).then(([loc, syn]) => {
+            const cur = loc && typeof loc === "object" ? loc : {};
+            const merged = {};
+            const prefs = syn && syn.ytaPrefsV1 && typeof syn.ytaPrefsV1 === "object" ? syn.ytaPrefsV1 : null;
+            const hk = syn && syn.ytaHotkeysV1 && typeof syn.ytaHotkeysV1 === "object" ? syn.ytaHotkeysV1 : null;
+            const applyMissing = (src) => {
+              if (!src) return;
+              for (const k of Object.keys(src)) {
+                if (k === "updatedAt" || k.startsWith("_")) continue;
+                if (k === "apiKey" || k === "altKey" || k === "altProviders" || k === "cloudSyncToken") continue;
+                if (cur[k] === undefined && src[k] !== undefined) merged[k] = src[k];
+              }
+            };
+            applyMissing(prefs);
+            applyMissing(hk);
+            if (Object.keys(merged).length) storage.set(merged, "local").catch(() => {});
+          }).catch(() => {});
+        }
         kernel.boot().catch(() => {});
       });
     }

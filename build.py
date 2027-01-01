@@ -33,6 +33,9 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
+    "- 3-qavatli Sozlamalar Himoyasi (Zero-Loss Persistence):\n"
+    "  * Obnovleniya yoki qayta o'rnatishdan keyin barcha 70+ non-secret sozlamalar (hotkeylar, tezliklar, D01–D16 visual stillar, mavzu, shriftlar, matn/promptlar, panel/subtitr/HUD joylashuvi) avtomatik tiklanadi\n"
+    "  * chrome.storage.local + chrome.storage.sync (debounced, 8KB limit-safe) + youtube.com localStorage zaxira qatlami (API kalitlar sizib chiqmaydi)\n"
     "- Shadowing 2.0 & SM-2 Lug'at Studiyasi:\n"
     "  * Mikrofon yozuvi (MediaRecorder) + qayta tinglash + so'zma-so'z talaffuz aniqligi (SpeechRecognition diff %)\n"
     "  * Subtitr so'z lug'atidan 1-bosishda shaxsiy lug'atga saqlash, SM-2 Flashcards takrorlash, Anki (.tsv) eksport va kunlik streak tahlili\n"

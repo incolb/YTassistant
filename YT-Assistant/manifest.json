@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "description": "YouTube va butun brauzer uchun AI nazoratchi v9.0: Shadowing 2.0 + SM-2 Lug'at/Anki, Pro Audio EQ + Silence Skip + Auto-Dubbing + Bilingual PiP, Interaktiv Mind-Map + Heatmap + PDF, 16-mavzuli Yon Panel, Selection AI va GitHub Gist Cloud Sync.",
   "permissions": [
     "storage",

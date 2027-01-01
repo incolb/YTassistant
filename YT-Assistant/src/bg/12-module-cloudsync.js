@@ -15,22 +15,22 @@
   const TOKEN_KEY = "cloudSyncToken";
   const META_KEY = "_bgCloudSyncMeta";
   const SYNC_PREF_KEYS = [
-    "uiLang",
-    "theme",
-    "uiStyle",
-    "appearance",
-    "effectsMode",
-    "motionMode",
-    "accent",
-    "capMode",
-    "capLang",
-    "perf",
-    "answerMode",
-    "spdStep",
-    "spdPreset",
-    "shadowRepeats",
-    "shadowPause",
-    "shadowAutoNext",
+    "uiLang", "theme", "placement", "iconOpacity",
+    "useSearch", "useVision", "useComments",
+    "capMode", "capLastMode", "capLang", "capPillOn", "capStyle",
+    "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup",
+    "sbOn", "sbAuto", "sbCats",
+    "chSpeedOn", "chSpeeds", "userStyle", "customPrompts",
+    "accent", "uiStyle", "appearance", "effectsMode", "motionMode",
+    "fontSize", "perf", "answerMode", "fontFamily",
+    "iconSize", "iconColor", "anim", "animLevel",
+    "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel",
+    "panelW", "panelH", "panelPos", "panelScreen",
+    "loopPopW", "loopPopH", "loopPopPos", "loopGapSec",
+    "shadowRepeats", "shadowPause", "shadowAutoNext",
+    "spdStep", "spdPreset", "skipFwd", "skipBack",
+    "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos",
+    "keys",
   ];
 
   function hasChromeSync() {

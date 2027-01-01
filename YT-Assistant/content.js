@@ -1160,7 +1160,111 @@
   };
   const parseTime = (s) => s.split(":").map(Number).reduce((a, n) => a * 60 + n, 0);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const save = (obj) => chrome.storage.local.set(obj).catch(() => {});
+  const HOTKEY_BACKUP_KEY = "__yta_hotkeys_backup_v1";
+  const SETTINGS_BACKUP_KEY = "__yta_settings_backup_v1";
+  const HOTKEY_FIELDS = new Set(["keys", "spdStep", "spdPreset", "skipFwd", "skipBack"]);
+  const SECRET_MIRROR_BLOCK = new Set(["apiKey", "altKey", "altProviders", "cloudSyncToken", "blocked", "_cacheIdx", "cachedModels", "usageStats", "updateInfo", "updateCheckedAt", "_bgSchemaVersion", "_bgMeta"]);
+  const PERSIST_PREF_KEYS = new Set([
+    "uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments",
+    "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup",
+    "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds",
+    "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily",
+    "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel",
+    "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec",
+    "shadowRepeats", "shadowPause", "shadowAutoNext",
+    "spdStep", "spdPreset", "skipFwd", "skipBack",
+    "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys",
+  ]);
+  let syncDebounceT = 0;
+  let pendingSyncObj = null;
+  const flushSyncMirror = () => {
+    syncDebounceT = 0;
+    const snap = pendingSyncObj;
+    pendingSyncObj = null;
+    if (!snap || !chrome || !chrome.storage || !chrome.storage.sync || typeof chrome.storage.sync.set !== "function") return;
+    try {
+      const hk = { updatedAt: snap.updatedAt || Date.now() };
+      for (const f of HOTKEY_FIELDS) if (snap[f] !== undefined) hk[f] = snap[f];
+      const payload = {};
+      if (JSON.stringify(hk).length < 7500) payload.ytaHotkeysV1 = hk;
+      // Full prefs: drop oversized text fields only if over Chrome's 8KB per-item sync limit
+      let prefs = Object.assign({}, snap);
+      if (JSON.stringify(prefs).length >= 7500) {
+        delete prefs.customPrompts;
+        delete prefs.userStyle;
+        delete prefs.chSpeeds;
+      }
+      if (JSON.stringify(prefs).length < 7500) {
+        payload.ytaPrefsV1 = prefs;
+        payload.ytaPrefsAt = snap.updatedAt || Date.now();
+      }
+      if (Object.keys(payload).length) chrome.storage.sync.set(payload).catch(() => {});
+    } catch (_) {}
+  };
+  const writeSettingsMirror = (obj) => {
+    if (!obj || typeof obj !== "object") return;
+    try {
+      const prevRaw = localStorage.getItem(SETTINGS_BACKUP_KEY);
+      const prev = prevRaw ? JSON.parse(prevRaw) : {};
+      const next = Object.assign({}, prev && typeof prev === "object" ? prev : {});
+      let touched = false;
+      let hkTouched = false;
+      for (const k of Object.keys(obj)) {
+        if (!PERSIST_PREF_KEYS.has(k) || SECRET_MIRROR_BLOCK.has(k) || obj[k] === undefined) continue;
+        next[k] = obj[k];
+        touched = true;
+        if (HOTKEY_FIELDS.has(k)) hkTouched = true;
+      }
+      if (!touched) return;
+      next.updatedAt = Date.now();
+      localStorage.setItem(SETTINGS_BACKUP_KEY, JSON.stringify(next));
+      if (hkTouched) {
+        const hk = { updatedAt: next.updatedAt };
+        for (const f of HOTKEY_FIELDS) if (next[f] !== undefined) hk[f] = next[f];
+        localStorage.setItem(HOTKEY_BACKUP_KEY, JSON.stringify(hk));
+      }
+      pendingSyncObj = next;
+      if (syncDebounceT) clearTimeout(syncDebounceT);
+      syncDebounceT = setTimeout(flushSyncMirror, 800);
+    } catch (_) {}
+  };
+  const readSettingsMirror = async () => {
+    let fromSyncPrefs = null, fromSyncHk = null;
+    try {
+      if (chrome && chrome.storage && chrome.storage.sync && typeof chrome.storage.sync.get === "function") {
+        const res = await chrome.storage.sync.get(["ytaPrefsV1", "ytaHotkeysV1"]);
+        if (res && res.ytaPrefsV1 && typeof res.ytaPrefsV1 === "object") fromSyncPrefs = res.ytaPrefsV1;
+        if (res && res.ytaHotkeysV1 && typeof res.ytaHotkeysV1 === "object") fromSyncHk = res.ytaHotkeysV1;
+      }
+    } catch (_) {}
+    let fromLs = null, fromLsHk = null;
+    try {
+      const r1 = localStorage.getItem(SETTINGS_BACKUP_KEY);
+      if (r1) { const p = JSON.parse(r1); if (p && typeof p === "object") fromLs = p; }
+    } catch (_) {}
+    try {
+      const r2 = localStorage.getItem(HOTKEY_BACKUP_KEY);
+      if (r2) { const p = JSON.parse(r2); if (p && typeof p === "object") fromLsHk = p; }
+    } catch (_) {}
+    // Merge oldest -> newest so the most recent non-secret value wins for every single field
+    const layers = [fromSyncPrefs, fromSyncHk, fromLsHk, fromLs]
+      .filter(Boolean)
+      .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
+    if (!layers.length) return null;
+    const out = {};
+    for (const layer of layers) {
+      for (const k of Object.keys(layer)) {
+        if (PERSIST_PREF_KEYS.has(k) && !SECRET_MIRROR_BLOCK.has(k) && layer[k] !== undefined) {
+          out[k] = layer[k];
+        }
+      }
+    }
+    return Object.keys(out).length ? out : null;
+  };
+  const save = (obj) => {
+    chrome.storage.local.set(obj).catch(() => {});
+    if (obj && typeof obj === "object") writeSettingsMirror(obj);
+  };
   // Kesh LRU limiti (40 ta yozuv): mahalliy xotira (10 MB) to'lib sozlamalarni buzmasligi uchun
   const MAX_CACHE = 40;
   async function saveCache(key, val) {
@@ -4655,6 +4759,7 @@
     const appearance = { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode };
     try {
       await chrome.storage.local.set({ uiStyle, appearance });
+      writeSettingsMirror({ uiStyle, appearance });
       showToast(`${t("galSaved")}: ${STYLE_LABEL[uiStyle] || uiStyle}`, "fwd");
     } catch (_) {
       uiStyle = prevCommitted;
@@ -4685,6 +4790,7 @@
     const appearance = { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode };
     try {
       await chrome.storage.local.set({ uiStyle, appearance, effectsMode, motionMode, accent, theme });
+      writeSettingsMirror({ uiStyle, appearance, effectsMode, motionMode, accent, theme });
       showToast(t("galResetOk"), "fwd");
     } catch (_) {
       showToast(t("galSaveErr"), "back");
@@ -5642,6 +5748,7 @@
           vocab = merged.vocab || vocab;
           studyStats = merged.studyStats || studyStats;
           await chrome.storage.local.set(merged.storagePatch);
+          writeSettingsMirror(merged.settings || merged.storagePatch);
           applySettings(merged.settings);
           rebuildSettings();
           if (loopPopOpen) renderLoopPop();
@@ -5655,6 +5762,7 @@
           const clean = {};
           KEYS.forEach((k) => { if (k in src) clean[k] = src[k]; });
           await chrome.storage.local.set(clean);
+          writeSettingsMirror(clean);
           applySettings(clean);
           rebuildSettings();
           render();
@@ -10078,7 +10186,24 @@
     updateHud();
   }
   applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize(); applyCapLook();
-  chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos", "savedLoops", "vocab", "studyStats"]).then((s) => {
+  chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos", "savedLoops", "vocab", "studyStats"]).then(async (s) => {
+    // Obnovleniya / qayta o'rnatishdan keyin yo'qolgan BARCHA sozlamalar (stillar, matnlar, shrift, panel, subtitr, HUD, hotkeylar)
+    // chrome.storage.sync va localStorage zaxirasidan avtomatik tiklanadi (hech bir mavjud qiymat ustidan yozilmaydi)
+    const mirror = await readSettingsMirror();
+    if (mirror) {
+      const restorePatch = {};
+      KEYS.forEach((k) => {
+        if (s[k] === undefined && mirror[k] !== undefined) {
+          s[k] = mirror[k];
+          restorePatch[k] = mirror[k];
+        }
+      });
+      if (Object.keys(restorePatch).length) chrome.storage.local.set(restorePatch).catch(() => {});
+    }
+    // Barcha mavjud sozlamalarni zaxira oynaga sinxron saqlab boramiz
+    const curMirror = {};
+    KEYS.forEach((k) => { if (s[k] !== undefined) curMirror[k] = s[k]; });
+    if (Object.keys(curMirror).length) writeSettingsMirror(curMirror);
     if (s.bookmarks && typeof s.bookmarks === "object") bookmarks = s.bookmarks;
     if (s.videoIndex && typeof s.videoIndex === "object") videoIndex = s.videoIndex;
     if (Array.isArray(s.pinnedVideos)) pinnedVideos = s.pinnedVideos.slice(0, 3);
