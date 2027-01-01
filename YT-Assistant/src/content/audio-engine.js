@@ -1,25 +1,164 @@
-// YT Assistant v9.0 — Pro Audio Studio (Web Audio 5-Band EQ, 300% Volume Boost, Smart Silence Skipper),
-// Synced AI Auto-Dubbing with Auto-Ducking, and Document Picture-in-Picture with Live Bilingual Subtitles.
+// YT Assistant v10.0 — Pro Headphone Audio Optimization & Mastering DSP Engine
+// Real-time Web Audio graph: High-Pass Rumble Filter -> Low-Pass Hiss Filter -> 8-Band Mastering EQ ->
+// Stereo Width / Mono Fix / Headphone Crossfeed Matrix -> Volume Boost (50-300%) ->
+// Adaptive Dynamics Compressor (Voice / Night / Limiter) -> Brickwall Ear-Safe Limiter ->
+// Live Spectrum + L/R Balance Analyser + Smart Silence Skipper + Synced AI Auto-Dubbing + Bilingual PiP.
 // 100% Trusted-Types safe (zero innerHTML), lazy single-attach WeakMap AudioContext graph.
 (() => {
   "use strict";
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+  // 8-Band Headphone Mastering EQ (covers sub-bass, mud, room boxiness, body, speech, vocal clarity, sibilance, air)
   const EQ_BANDS = Object.freeze([
     { freq: 60, type: "lowshelf", label: "60Hz" },
-    { freq: 230, type: "peaking", label: "230Hz", q: 1.0 },
-    { freq: 910, type: "peaking", label: "910Hz", q: 1.0 },
-    { freq: 3600, type: "peaking", label: "3.6kHz", q: 1.0 },
-    { freq: 14000, type: "highshelf", label: "14kHz" },
+    { freq: 150, type: "peaking", label: "150Hz", q: 1.0 },
+    { freq: 350, type: "peaking", label: "350Hz", q: 1.1 },
+    { freq: 900, type: "peaking", label: "900Hz", q: 1.0 },
+    { freq: 2200, type: "peaking", label: "2.2k", q: 1.1 },
+    { freq: 4500, type: "peaking", label: "4.5k", q: 1.1 },
+    { freq: 7500, type: "peaking", label: "7.5k", q: 1.3 },
+    { freq: 13000, type: "highshelf", label: "13k" },
   ]);
 
+  const COMP_MODES = Object.freeze({
+    off: Object.freeze({ threshold: -2, knee: 6, ratio: 1.5, attack: 0.005, release: 0.12 }),
+    voice: Object.freeze({ threshold: -20, knee: 14, ratio: 3.5, attack: 0.006, release: 0.16 }),
+    night: Object.freeze({ threshold: -30, knee: 20, ratio: 6.5, attack: 0.003, release: 0.22 }),
+    limiter: Object.freeze({ threshold: -12, knee: 8, ratio: 8.0, attack: 0.002, release: 0.1 }),
+  });
+
+  // 10 Permanent Windows Headphone Audio Modes (every parameter drives real Web Audio DSP nodes!)
+  const AUDIO_PROFILES = Object.freeze({
+    flat: Object.freeze({
+      id: "flat",
+      cat: "general",
+      icon: "🎧",
+      eq: Object.freeze([0, 0, 0, 0, 0, 0, 0, 0]),
+      hpf: 20,
+      lpf: 20000,
+      boost: 100,
+      comp: "off",
+      width: 100,
+      crossfeed: false,
+    }),
+    podcast: Object.freeze({
+      id: "podcast",
+      cat: "speech",
+      icon: "🎙",
+      eq: Object.freeze([-4, -2, -2.5, 1.5, 4.5, 4, -1.5, 1]),
+      hpf: 85,
+      lpf: 16000,
+      boost: 120,
+      comp: "voice",
+      width: 85,
+      crossfeed: true,
+    }),
+    noise_clean: Object.freeze({
+      id: "noise_clean",
+      cat: "speech",
+      icon: "🧹",
+      eq: Object.freeze([-6, -3, -4, 1, 4.5, 3.5, -3.5, -5]),
+      hpf: 115,
+      lpf: 8200,
+      boost: 115,
+      comp: "voice",
+      width: 80,
+      crossfeed: true,
+    }),
+    mic_rescue: Object.freeze({
+      id: "mic_rescue",
+      cat: "speech",
+      icon: "🛠",
+      eq: Object.freeze([-5, -3.5, -5, 2, 6, 5.5, -2.5, 2]),
+      hpf: 100,
+      lpf: 13500,
+      boost: 140,
+      comp: "voice",
+      width: 75,
+      crossfeed: true,
+    }),
+    ear_safe: Object.freeze({
+      id: "ear_safe",
+      cat: "speech",
+      icon: "🛡",
+      eq: Object.freeze([-2, -2.5, -3.5, 0.5, 1.5, -3, -5, -3.5]),
+      hpf: 75,
+      lpf: 11500,
+      boost: 92,
+      comp: "limiter",
+      width: 90,
+      crossfeed: true,
+    }),
+    night: Object.freeze({
+      id: "night",
+      cat: "general",
+      icon: "🌙",
+      eq: Object.freeze([-3, -1, -1.5, 1.5, 3.5, 2, -2.5, -2]),
+      hpf: 65,
+      lpf: 14000,
+      boost: 110,
+      comp: "night",
+      width: 85,
+      crossfeed: true,
+    }),
+    bass: Object.freeze({
+      id: "bass",
+      cat: "music",
+      icon: "🔊",
+      eq: Object.freeze([6.5, 4, -1.5, 0, 1, 2, 0.5, 2.5]),
+      hpf: 24,
+      lpf: 20000,
+      boost: 108,
+      comp: "off",
+      width: 115,
+      crossfeed: false,
+    }),
+    vocal: Object.freeze({
+      id: "vocal",
+      cat: "music",
+      icon: "🎤",
+      eq: Object.freeze([-2, -1.5, -1, 2.5, 5, 5.5, -1, 2.5]),
+      hpf: 60,
+      lpf: 18500,
+      boost: 110,
+      comp: "voice",
+      width: 95,
+      crossfeed: false,
+    }),
+    instrumental: Object.freeze({
+      id: "instrumental",
+      cat: "music",
+      icon: "🎸",
+      eq: Object.freeze([3, 1.5, -1, 0.5, 2, 3.5, 2, 4.5]),
+      hpf: 22,
+      lpf: 20000,
+      boost: 105,
+      comp: "off",
+      width: 140,
+      crossfeed: false,
+    }),
+    mono_fix: Object.freeze({
+      id: "mono_fix",
+      cat: "speech",
+      icon: "⚖",
+      eq: Object.freeze([-3, -1, -1.5, 1, 3.5, 3, -1, 1]),
+      hpf: 75,
+      lpf: 16000,
+      boost: 115,
+      comp: "voice",
+      width: 0,
+      crossfeed: false,
+    }),
+  });
+
+  // Backward-compatible v9.0 alias map
   const EQ_PRESETS = Object.freeze({
-    flat: Object.freeze([0, 0, 0, 0, 0]),
-    voice: Object.freeze([-4, 1, 5, 4, 1]),
-    vocal: Object.freeze([-3, 0, 4, 6, 2]),
-    bass: Object.freeze([6, 4, 0, 1, 2]),
-    podcast: Object.freeze([-5, 2, 4, 3, -1]),
+    flat: AUDIO_PROFILES.flat.eq,
+    voice: AUDIO_PROFILES.podcast.eq,
+    vocal: AUDIO_PROFILES.vocal.eq,
+    bass: AUDIO_PROFILES.bass.eq,
+    podcast: AUDIO_PROFILES.podcast.eq,
   });
 
   // ---- Pure DSP & Timing Helpers (Unit-Testable) ----
@@ -35,9 +174,46 @@
     return clamp(20 * Math.log10(rms), -100, 0);
   }
 
+  function computePeakDb(samples) {
+    if (!samples || !samples.length) return -100;
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const a = Math.abs(Number(samples[i]) || 0);
+      if (a > peak) peak = a;
+    }
+    if (peak <= 1e-6) return -100;
+    return clamp(20 * Math.log10(peak), -100, 0);
+  }
+
   /**
-   * Pure Smart Silence Skipper state machine with hysteresis to prevent rapid chatter.
+   * Compute L->L, R->L, L->R, R->R stereo matrix gains for width (0..150%) and headphone crossfeed.
+   * width = 0 => pure clean mono sum (0.5 L + 0.5 R to both ears, fixes 1-ear videos!)
+   * width = 100 => normal stereo (with optional subtle 14% headphone crossfeed)
+   * width = 140 => widened concert stereo stage
    */
+  function computeStereoMatrix(widthPct = 100, crossfeed = false) {
+    const w = clamp(Number(widthPct), 0, 150) / 100;
+    // Standard M/S matrix: outL = (1+w)/2 * L + (1-w)/2 * R
+    let ll = 0.5 * (1 + w);
+    let rl = 0.5 * (1 - w);
+    if (crossfeed && w > 0.25) {
+      // Blend 14% opposite channel into each ear to relieve hard-panned headphone fatigue
+      const cf = 0.14;
+      const nll = ll * (1 - cf) + rl * cf;
+      const nrl = rl * (1 - cf) + ll * cf;
+      ll = nll;
+      rl = nrl;
+    }
+    // Normalize gain slightly when widening > 100% to prevent peaks exceeding headroom
+    const norm = w > 1 ? 1 / (1 + (w - 1) * 0.35) : 1;
+    return {
+      ll: Math.round(ll * norm * 1000) / 1000,
+      rl: Math.round(rl * norm * 1000) / 1000,
+      lr: Math.round(rl * norm * 1000) / 1000,
+      rr: Math.round(ll * norm * 1000) / 1000,
+    };
+  }
+
   function createSilenceTracker(opts = {}) {
     let thresholdDb = Number.isFinite(opts.thresholdDb) ? opts.thresholdDb : -38;
     let minSilenceMs = Number.isFinite(opts.minSilenceMs) ? opts.minSilenceMs : 380;
@@ -85,21 +261,17 @@
     };
   }
 
-  /**
-   * Compute optimal speechSynthesis utterance rate so translated cue fits its time window cleanly.
-   */
   function computeDubRate(text, windowSec, baseRate = 1.05) {
     const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) return clamp(Number(baseRate) || 1.05, 0.75, 2.0);
     const dur = Math.max(1.2, Number(windowSec) || 3.5);
-    // Average comfortable speech is ~14.5 chars/sec at 1.0x
     const estAt1x = clean.length / 14.5;
     const needed = estAt1x / (dur * 0.92);
     const target = Math.max(Number(baseRate) || 1.05, needed);
     return Math.round(clamp(target, 0.85, 1.85) * 100) / 100;
   }
 
-  // ---- Web Audio Studio Controller (Single-Attach WeakMap Graph) ----
+  // ---- Web Audio Mastering Studio Controller (Single-Attach WeakMap Graph) ----
   function createAudioStudio(opts = {}) {
     const videoGraphs = new WeakMap();
     const tracker = createSilenceTracker();
@@ -108,19 +280,39 @@
     const applyRate = typeof opts.applyRate === "function" ? opts.applyRate : (v, r) => { try { v.playbackRate = r; } catch (_) {} };
     const onState = typeof opts.onState === "function" ? opts.onState : () => {};
 
-    let boostPct = 100; // 100..300
-    let eqPreset = "flat";
-    let eqGains = [0, 0, 0, 0, 0];
+    let enabled = true;
+    let bypass = false; // Instant A/B comparison (true = hear raw unprocessed sound!)
+    let activeProfile = "flat";
+    let customLabel = "";
+    let boostPct = 100;
+    let eqGains = [0, 0, 0, 0, 0, 0, 0, 0];
+    let hpfHz = 20;
+    let lpfHz = 20000;
+    let compMode = "off";
+    let stereoWidth = 100;
+    let crossfeed = false;
     let preservesPitch = true;
     let silenceSkip = false;
     let silenceRate = 3.0;
-    let duckMult = 1.0; // 1.0 normal, ~0.2 while auto-dubbing speaks
+    let duckMult = 1.0;
     let silenceTimer = 0;
     let activeVideo = null;
     let lastRmsDb = -60;
 
+    function isNonFlat() {
+      return (
+        boostPct !== 100 ||
+        hpfHz > 25 ||
+        lpfHz < 19500 ||
+        compMode !== "off" ||
+        stereoWidth !== 100 ||
+        crossfeed ||
+        eqGains.some((g) => Math.abs(g) > 0.1)
+      );
+    }
+
     function needsAudioGraph() {
-      return boostPct !== 100 || eqGains.some((g) => Math.abs(g) > 0.1) || silenceSkip || duckMult < 0.99;
+      return (enabled && !bypass && isNonFlat()) || silenceSkip || duckMult < 0.99;
     }
 
     function ensureGraph(video) {
@@ -137,6 +329,33 @@
       try {
         const ctx = new AC();
         const source = ctx.createMediaElementSource(video);
+
+        // Pre-DSP raw L/R analyser taps (measures true incoming YouTube audio BEFORE our EQ fixes it!)
+        const rawSplitter = ctx.createChannelSplitter(2);
+        const rawAnalyser = ctx.createAnalyser();
+        rawAnalyser.fftSize = 2048;
+        rawAnalyser.smoothingTimeConstant = 0.72;
+        const rawLeftAnalyser = ctx.createAnalyser();
+        rawLeftAnalyser.fftSize = 512;
+        const rawRightAnalyser = ctx.createAnalyser();
+        rawRightAnalyser.fftSize = 512;
+        source.connect(rawAnalyser);
+        source.connect(rawSplitter);
+        rawSplitter.connect(rawLeftAnalyser, 0);
+        rawSplitter.connect(rawRightAnalyser, 1);
+
+        // High-pass (rumble/hum cut) + Low-pass (hiss cut)
+        const hpf = ctx.createBiquadFilter();
+        hpf.type = "highpass";
+        hpf.frequency.value = 20;
+        hpf.Q.value = 0.707;
+
+        const lpf = ctx.createBiquadFilter();
+        lpf.type = "lowpass";
+        lpf.frequency.value = 20000;
+        lpf.Q.value = 0.707;
+
+        // 8-Band Mastering EQ
         const filters = EQ_BANDS.map((b) => {
           const f = ctx.createBiquadFilter();
           f.type = b.type;
@@ -145,29 +364,91 @@
           f.gain.value = 0;
           return f;
         });
+
+        // Stereo Width / Mono-Fix / Headphone Crossfeed 2x2 Matrix
+        const stSplit = ctx.createChannelSplitter(2);
+        const gLL = ctx.createGain(); gLL.gain.value = 1;
+        const gRL = ctx.createGain(); gRL.gain.value = 0;
+        const gLR = ctx.createGain(); gLR.gain.value = 0;
+        const gRR = ctx.createGain(); gRR.gain.value = 1;
+        const stMerge = ctx.createChannelMerger(2);
+
+        stSplit.connect(gLL, 0);
+        stSplit.connect(gRL, 1);
+        stSplit.connect(gLR, 0);
+        stSplit.connect(gRR, 1);
+        gLL.connect(stMerge, 0, 0);
+        gRL.connect(stMerge, 0, 0);
+        gLR.connect(stMerge, 0, 1);
+        gRR.connect(stMerge, 0, 1);
+
+        // Volume Boost Gain -> Adaptive Compressor -> Brickwall Ear-Safe Limiter -> Post Analyser -> Destination
         const gainNode = ctx.createGain();
         gainNode.gain.value = 1;
+
         const compressor = ctx.createDynamicsCompressor();
-        compressor.threshold.value = -3;
-        compressor.knee.value = 12;
-        compressor.ratio.value = 4;
+        compressor.threshold.value = -2;
+        compressor.knee.value = 6;
+        compressor.ratio.value = 1.5;
         compressor.attack.value = 0.005;
         compressor.release.value = 0.12;
+
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -1.2;
+        limiter.knee.value = 2;
+        limiter.ratio.value = 18;
+        limiter.attack.value = 0.001;
+        limiter.release.value = 0.08;
+
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
-        const samples = new Float32Array(analyser.fftSize);
+        analyser.smoothingTimeConstant = 0.78;
+        const postSplit = ctx.createChannelSplitter(2);
+        const postLeft = ctx.createAnalyser();
+        postLeft.fftSize = 512;
+        const postRight = ctx.createAnalyser();
+        postRight.fftSize = 512;
 
-        let prev = source;
+        source.connect(hpf);
+        hpf.connect(lpf);
+        let prev = lpf;
         for (const f of filters) {
           prev.connect(f);
           prev = f;
         }
-        prev.connect(gainNode);
+        prev.connect(stSplit);
+        stMerge.connect(gainNode);
         gainNode.connect(compressor);
-        compressor.connect(analyser);
+        compressor.connect(limiter);
+        limiter.connect(analyser);
+        analyser.connect(postSplit);
+        postSplit.connect(postLeft, 0);
+        postSplit.connect(postRight, 1);
         analyser.connect(ctx.destination);
 
-        const g = { ctx, source, filters, gainNode, compressor, analyser, samples };
+        const g = {
+          ctx,
+          source,
+          hpf,
+          lpf,
+          filters,
+          matrix: { gLL, gRL, gLR, gRR },
+          gainNode,
+          compressor,
+          limiter,
+          analyser,
+          postLeft,
+          postRight,
+          rawAnalyser,
+          rawLeftAnalyser,
+          rawRightAnalyser,
+          samples: new Float32Array(analyser.fftSize),
+          rawFreq: new Uint8Array(rawAnalyser.frequencyBinCount),
+          rawTime: new Float32Array(rawAnalyser.fftSize),
+          lrBufL: new Float32Array(512),
+          lrBufR: new Float32Array(512),
+          visBins: new Uint8Array(analyser.frequencyBinCount),
+        };
         videoGraphs.set(video, g);
         return g;
       } catch (_) {
@@ -189,7 +470,6 @@
       if (!existing && !needsAudioGraph()) return true;
       const g = existing || ensureGraph(v);
       if (!g) {
-        // Fallback when AudioContext is unavailable: use native video.volume for ducking
         if (duckMult < 0.99) {
           if (v.dataset.ytaOrigVol == null) v.dataset.ytaOrigVol = String(v.volume);
           try { v.volume = clamp(Number(v.dataset.ytaOrigVol) * duckMult, 0.05, 1); } catch (_) {}
@@ -199,13 +479,66 @@
         }
         return false;
       }
+
       const now = g.ctx.currentTime;
-      const targetGain = clamp((boostPct / 100) * duckMult, 0.05, 3.0);
-      g.gainNode.gain.setTargetAtTime(targetGain, now, 0.035);
+      const active = enabled && !bypass;
+      g.hpf.frequency.setTargetAtTime(active ? clamp(hpfHz, 20, 220) : 20, now, 0.03);
+      g.lpf.frequency.setTargetAtTime(active ? clamp(lpfHz, 3500, 20000) : 20000, now, 0.03);
       for (let i = 0; i < g.filters.length; i++) {
-        g.filters[i].gain.setTargetAtTime(clamp(eqGains[i] || 0, -12, 12), now, 0.035);
+        g.filters[i].gain.setTargetAtTime(active ? clamp(eqGains[i] || 0, -12, 12) : 0, now, 0.03);
       }
+      const mx = active ? computeStereoMatrix(stereoWidth, crossfeed) : { ll: 1, rl: 0, lr: 0, rr: 1 };
+      g.matrix.gLL.gain.setTargetAtTime(mx.ll, now, 0.03);
+      g.matrix.gRL.gain.setTargetAtTime(mx.rl, now, 0.03);
+      g.matrix.gLR.gain.setTargetAtTime(mx.lr, now, 0.03);
+      g.matrix.gRR.gain.setTargetAtTime(mx.rr, now, 0.03);
+
+      const effBoost = active ? boostPct / 100 : 1;
+      g.gainNode.gain.setTargetAtTime(clamp(effBoost * duckMult, 0.05, 3.0), now, 0.035);
+
+      const cm = COMP_MODES[active ? compMode : "off"] || COMP_MODES.off;
+      g.compressor.threshold.setTargetAtTime(cm.threshold, now, 0.04);
+      g.compressor.knee.setTargetAtTime(cm.knee, now, 0.04);
+      g.compressor.ratio.setTargetAtTime(cm.ratio, now, 0.04);
+      g.compressor.attack.setTargetAtTime(cm.attack, now, 0.04);
+      g.compressor.release.setTargetAtTime(cm.release, now, 0.04);
       return true;
+    }
+
+    // Read real-time spectrum + L/R levels for the live visualizer and acoustic analyzer
+    function readLiveFrame(raw = false) {
+      const v = getVideo();
+      if (!v) return null;
+      const g = ensureGraph(v);
+      if (!g) return null;
+      if (raw) {
+        g.rawAnalyser.getByteFrequencyData(g.rawFreq);
+        g.rawAnalyser.getFloatTimeDomainData(g.rawTime);
+        g.rawLeftAnalyser.getFloatTimeDomainData(g.lrBufL);
+        g.rawRightAnalyser.getFloatTimeDomainData(g.lrBufR);
+        return {
+          sampleRate: g.ctx.sampleRate || 48000,
+          fftSize: g.rawAnalyser.fftSize,
+          freqBins: g.rawFreq,
+          rmsDb: computeRmsDb(g.rawTime),
+          peakDb: computePeakDb(g.rawTime),
+          leftDb: computeRmsDb(g.lrBufL),
+          rightDb: computeRmsDb(g.lrBufR),
+        };
+      }
+      g.analyser.getByteFrequencyData(g.visBins);
+      g.analyser.getFloatTimeDomainData(g.samples);
+      g.postLeft.getFloatTimeDomainData(g.lrBufL);
+      g.postRight.getFloatTimeDomainData(g.lrBufR);
+      lastRmsDb = computeRmsDb(g.samples);
+      return {
+        sampleRate: g.ctx.sampleRate || 48000,
+        fftSize: g.analyser.fftSize,
+        freqBins: g.visBins,
+        rmsDb: lastRmsDb,
+        leftDb: computeRmsDb(g.lrBufL),
+        rightDb: computeRmsDb(g.lrBufR),
+      };
     }
 
     function stopSilenceLoop() {
@@ -253,25 +586,95 @@
       }, 75);
     }
 
+    function applyRecipe(recipe = {}, opts2 = {}) {
+      if (!recipe || typeof recipe !== "object") return;
+      if (Array.isArray(recipe.eq)) {
+        eqGains = EQ_BANDS.map((_, i) => Math.round(clamp(Number(recipe.eq[i]) || 0, -12, 12) * 10) / 10);
+      }
+      if (Number.isFinite(Number(recipe.hpf))) hpfHz = Math.round(clamp(Number(recipe.hpf), 20, 220));
+      if (Number.isFinite(Number(recipe.lpf))) lpfHz = Math.round(clamp(Number(recipe.lpf), 3500, 20000));
+      if (Number.isFinite(Number(recipe.boost))) boostPct = Math.round(clamp(Number(recipe.boost), 50, 300));
+      if (recipe.comp && COMP_MODES[recipe.comp]) compMode = recipe.comp;
+      if (Number.isFinite(Number(recipe.width))) stereoWidth = Math.round(clamp(Number(recipe.width), 0, 150));
+      if (typeof recipe.crossfeed === "boolean") crossfeed = recipe.crossfeed;
+      activeProfile = String(recipe.id || "custom");
+      customLabel = String(recipe.label || "");
+      enabled = true;
+      bypass = false;
+      syncGraph();
+      if (!opts2.silent) onState(getState());
+    }
+
+    function applyProfile(id, opts2 = {}) {
+      const alias = { voice: "podcast" }[id] || id;
+      const prof = AUDIO_PROFILES[alias] || AUDIO_PROFILES.flat;
+      applyRecipe(prof, opts2);
+    }
+
+    function setEnabled(on) {
+      enabled = !!on;
+      syncGraph();
+      onState(getState());
+    }
+
+    function setBypass(on) {
+      bypass = !!on;
+      syncGraph();
+      onState(getState());
+    }
+
     function setBoost(pct) {
       boostPct = Math.round(clamp(Number(pct) || 100, 50, 300));
+      if (activeProfile === "flat") activeProfile = "custom";
       syncGraph();
       onState(getState());
     }
 
     function setEqPreset(name) {
-      const key = EQ_PRESETS[name] ? name : "flat";
-      eqPreset = key;
-      eqGains = EQ_PRESETS[key].slice();
-      syncGraph();
-      onState(getState());
+      applyProfile(name);
     }
 
     function setEqBand(idx, db) {
       if (idx < 0 || idx >= EQ_BANDS.length) return;
       eqGains = eqGains.slice();
       eqGains[idx] = Math.round(clamp(Number(db) || 0, -12, 12) * 10) / 10;
-      eqPreset = "custom";
+      activeProfile = "custom";
+      customLabel = "";
+      syncGraph();
+      onState(getState());
+    }
+
+    function setHpf(hz) {
+      hpfHz = Math.round(clamp(Number(hz) || 20, 20, 220));
+      activeProfile = "custom";
+      syncGraph();
+      onState(getState());
+    }
+
+    function setLpf(hz) {
+      lpfHz = Math.round(clamp(Number(hz) || 20000, 3500, 20000));
+      activeProfile = "custom";
+      syncGraph();
+      onState(getState());
+    }
+
+    function setCompMode(mode) {
+      compMode = COMP_MODES[mode] ? mode : "off";
+      activeProfile = "custom";
+      syncGraph();
+      onState(getState());
+    }
+
+    function setStereoWidth(pct) {
+      stereoWidth = Math.round(clamp(Number(pct) || 100, 0, 150));
+      activeProfile = "custom";
+      syncGraph();
+      onState(getState());
+    }
+
+    function setCrossfeed(on) {
+      crossfeed = !!on;
+      activeProfile = "custom";
       syncGraph();
       onState(getState());
     }
@@ -300,9 +703,17 @@
     }
 
     function resetAll() {
+      enabled = true;
+      bypass = false;
+      activeProfile = "flat";
+      customLabel = "";
       boostPct = 100;
-      eqPreset = "flat";
-      eqGains = [0, 0, 0, 0, 0];
+      eqGains = [0, 0, 0, 0, 0, 0, 0, 0];
+      hpfHz = 20;
+      lpfHz = 20000;
+      compMode = "off";
+      stereoWidth = 100;
+      crossfeed = false;
       preservesPitch = true;
       silenceSkip = false;
       duckMult = 1.0;
@@ -311,12 +722,36 @@
       onState(getState());
     }
 
+    function exportRecipe() {
+      return {
+        id: activeProfile,
+        label: customLabel,
+        eq: eqGains.slice(),
+        hpf: hpfHz,
+        lpf: lpfHz,
+        boost: boostPct,
+        comp: compMode,
+        width: stereoWidth,
+        crossfeed,
+      };
+    }
+
     function getState() {
       const sl = tracker.getStats();
       return {
+        enabled,
+        bypass,
+        active: enabled && !bypass && isNonFlat(),
+        activeProfile,
+        eqPreset: activeProfile,
+        customLabel,
         boostPct,
-        eqPreset,
         eqGains: eqGains.slice(),
+        hpfHz,
+        lpfHz,
+        compMode,
+        stereoWidth,
+        crossfeed,
         preservesPitch,
         silenceSkip,
         silenceRate,
@@ -329,9 +764,20 @@
 
     return {
       syncGraph,
+      readLiveFrame,
+      applyProfile,
+      applyRecipe,
+      exportRecipe,
+      setEnabled,
+      setBypass,
       setBoost,
       setEqPreset,
       setEqBand,
+      setHpf,
+      setLpf,
+      setCompMode,
+      setStereoWidth,
+      setCrossfeed,
       setPreservesPitch,
       setSilenceSkip,
       setDuck,
@@ -456,7 +902,6 @@
   async function openBilingualPiP({ video, getCaption, getState, onAction, onClose } = {}) {
     if (!video) return { ok: false, reason: "no_video" };
 
-    // Preferred path: Chromium Document Picture-in-Picture API (rich subtitles + controls!)
     if (window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === "function") {
       try {
         if (window.documentPictureInPicture.window) {
@@ -573,12 +1018,9 @@
             try { pipWin.close(); } catch (_) {}
           },
         };
-      } catch (_) {
-        // Fall through to standard PiP
-      }
+      } catch (_) {}
     }
 
-    // Fallback: Standard HTMLVideoElement Picture-in-Picture
     if (typeof video.requestPictureInPicture === "function") {
       try {
         if (document.pictureInPictureElement === video) {
@@ -597,7 +1039,11 @@
   globalThis.__YTA_AUDIO = Object.freeze({
     EQ_BANDS,
     EQ_PRESETS,
+    COMP_MODES,
+    AUDIO_PROFILES,
     computeRmsDb,
+    computePeakDb,
+    computeStereoMatrix,
     createSilenceTracker,
     computeDubRate,
     createAudioStudio,

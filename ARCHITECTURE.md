@@ -1,4 +1,4 @@
-# YT Assistant — Modular Architecture (`v9.0.0` / Kernel `v2.3.0`)
+# YT Assistant — Modular Architecture (`v10.0.0` / Kernel `v2.3.0`)
 
 This document describes the modular backend kernel (`YT-Assistant/src/bg/`) and modular frontend foundation (`YT-Assistant/src/content/`, `YT-Assistant/src/styles/`, `YT-Assistant/src/adapters/`) powering both the Chrome/Yandex MV3 extension and the standalone Tampermonkey userscript.
 
@@ -8,7 +8,7 @@ The codebase runs from a single source of truth across two runtimes without Node
 
 1. **Chrome / Edge / Yandex / Brave MV3 Extension:**
    - Service Worker (`YT-Assistant/background.js`) loads `src/bg/00..12` synchronously via `importScripts(...)`, hooks all Chrome event listeners (`onMessage`, `onConnect`, `onAlarm`, `tabs`, `contextMenus`, `commands`, `permissions`, `storage`, `sidePanel`/`action`) synchronously on wake-up, and boots the kernel.
-   - Content script pipeline (`manifest.json`) loads `styles_catalog.js` → `src/utils/themePointerTracker.js` → `src/content/vocab-srs.js` → `src/content/backup.js` → `src/content/shadowing.js` → `src/content/audio-engine.js` → `src/content/mindmap.js` → `src/content/playlist-live.js` → `src/content/study-export.js` → `content.js`, paired with `content.css` + `styles_15.css` + `src/styles/themes/*.css` + `src/styles/floating-studios.css`.
+   - Content script pipeline (`manifest.json`) loads `styles_catalog.js` → `src/utils/themePointerTracker.js` → `src/content/vocab-srs.js` → `src/content/backup.js` → `src/content/shadowing.js` → `src/content/audio-engine.js` → `src/content/audio-analyzer.js` → `src/content/audio-ui.js` → `src/content/mindmap.js` → `src/content/playlist-live.js` → `src/content/study-export.js` → `content.js`, paired with `content.css` + `styles_15.css` + `src/styles/themes/*.css` + `src/styles/floating-studios.css`.
 2. **Tampermonkey / Violentmonkey Userscript (`YT-Assistant.user.js`):**
    - `python build.py` embeds the exact same ordered backend modules inside an isolated IIFE (`__YTA_BG_SCOPE`, `__YTA_BG_BUNDLED = true`) backed by `bgChrome` and lazy-streaming `gmFetch`, followed by the exact same frontend modules and combined CSS.
 
@@ -39,7 +39,9 @@ The codebase runs from a single source of truth across two runtimes without Node
 | `src/content/vocab-srs.js` | Personal Vocabulary Deck, SuperMemo SM-2 spaced repetition flashcards, Anki (`.tsv`) exporter, and Daily Study Streak/Analytics engine (`__YTA_VOCAB`) |
 | `src/content/backup.js` | Pure Backup v2 payload builder (settings, loops, bookmarks, library, vocab, study stats), strict validator, secret-stripper, and deduplicating `merge`/`replace` engine (`__YTA_BACKUP`) |
 | `src/content/shadowing.js` | Shadowing 2.0 & Pronunciation Coach engine: phrase grouping, bilingual alignment, word-level Levenshtein pronunciation diff (`scorePronunciation`), and `MediaRecorder` + `SpeechRecognition` voice coach (`__YTA_SHADOWING`) |
-| `src/content/audio-engine.js` | Pro Audio & Video Studio: lazy single-attach Web Audio 5-band EQ + 300% Volume Boost + Compressor + Smart Silence Skipper (`createSilenceTracker`), Synced AI Auto-Dubbing with Auto-Ducking (`createAutoDubber`), and Document PiP with live bilingual subtitles (`__YTA_AUDIO`) |
+| `src/content/audio-engine.js` | Pro Headphone Mastering DSP: lazy single-attach Web Audio HPF/LPF + 8-band Mastering EQ + Stereo Width/Mono-Fix/Crossfeed 2×2 Matrix + 300% Boost + Voice/Night/Limiter Compressor + Brickwall Ear-Safe Limiter + A/B Bypass + 10 Permanent Headphone Modes + Silence Skipper + Synced AI Auto-Dubbing + Bilingual PiP (`__YTA_AUDIO`) |
+| `src/content/audio-analyzer.js` | Real-Time Live FFT Acoustic Analyzer & Adaptive Recommender: captures spectral bands, RMS/peak/crest loudness & L/R imbalance, diagnoses audible defects, classifies Podcast/Music/Cinema, and synthesizes custom Auto-Master DSP sets (`__YTA_AUDIO_ANALYZER`) |
+| `src/content/audio-ui.js` | Dedicated 5th Panel Tab (`Ovoz`) Headphone Audio Studio UI: live 24-bar FFT spectrum canvas, L/R ear meters, instant A/B compare, diagnostic pills, 1-click tailored sets with inline mini-EQ SVGs, 10 permanent modes, per-channel persistence & expandable 8-band Pro fine-tune (`__YTA_AUDIO_UI`) |
 | `src/content/mindmap.js` | Offline Markdown/Chapters → Interactive SVG Mind-Map with clickable `[mm:ss]` jump nodes and SVG/PNG export (`__YTA_MINDMAP`) |
 | `src/content/playlist-live.js` | Mini-Timeline `Most Replayed` Heatmap SVG parser/renderer, YouTube Playlist Course extractor, and Live Stream Chat collector (`__YTA_PLAYLIST_LIVE`) |
 | `src/content/study-export.js` | Printable / Save-as-PDF Study Sheet HTML5 exporter (Summary, Analysis, Mind-Map SVG, Bookmarks, Saved Vocab, Q&A) with strict HTML escaping (`__YTA_STUDY_EXPORT`) |

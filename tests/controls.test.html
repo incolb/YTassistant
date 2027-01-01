@@ -141,6 +141,8 @@
 <script src="/YT-Assistant/src/content/backup.js"></script>
 <script src="/YT-Assistant/src/content/shadowing.js"></script>
 <script src="/YT-Assistant/src/content/audio-engine.js"></script>
+<script src="/YT-Assistant/src/content/audio-analyzer.js"></script>
+<script src="/YT-Assistant/src/content/audio-ui.js"></script>
 <script src="/YT-Assistant/src/content/mindmap.js"></script>
 <script src="/YT-Assistant/src/content/playlist-live.js"></script>
 <script src="/YT-Assistant/src/content/study-export.js"></script>
@@ -810,7 +812,7 @@
     assert(!!audTab, "Audio tab present in Loop Studio");
     audTab.click();
     await sleep(30);
-    assert(lp.querySelectorAll(".yta-aud-band").length === 5, "5-band EQ sliders rendered");
+    assert(lp.querySelectorAll(".yta-aud-band").length === 8, "8-band mastering EQ sliders rendered");
     assert(lp.textContent.includes("300%"), "300% Volume Boost preset present");
     press(window, { code: "KeyR", key: "r", altKey: true });
 
@@ -849,6 +851,42 @@
     const heatEl = panel.querySelector(".yta-mtlheat");
     assert(!!heatEl && !!heatEl.querySelector(".yta-mtlheat-line"), "Heatmap SVG sparkline rendered inside .yta-minitl");
     hmHost.remove();
+  });
+
+  // 25. Dedicated 5th Panel Tab ("Ovoz" / Headphone Audio Optimizer) + Live Analysis + Permanent Modes + A/B Bypass
+  await test("C25. Panel Ovoz tab mounts visualizer, recommended sets, 10 headphone modes, Pro 8-band EQ & A/B bypass", async () => {
+    assert(!!window.__YTA_AUDIO_ANALYZER && !!window.__YTA_AUDIO_UI, "v10.0 Audio Analyzer & UI loaded");
+    // Close library drawer if open, click 5th tab (data-tab="audio")
+    const libCls = panel.querySelector(".yta-lib .yta-ib");
+    if (libCls) libCls.click();
+    const audTabBtn = panel.querySelector('.yta-tabs button[data-tab="audio"]');
+    assert(!!audTabBtn, "5th tab (Ovoz / Audio) mounted in panel tab bar");
+    audTabBtn.click();
+    await sleep(40);
+
+    assert(!!panel.querySelector(".yta-ao-canvas"), "Live spectrum visualizer canvas rendered");
+    assert(panel.querySelectorAll(".yta-ao-setcard").length === 4, "4 adaptive recommended set cards rendered");
+    assert(panel.querySelectorAll(".yta-ao-pcard").length === 10, "10 permanent headphone mode cards rendered");
+
+    // Apply "podcast" permanent headphone mode -> tab shows active green indicator & A/B bypass enabled
+    const podCard = panel.querySelector('.yta-ao-pcard[data-profile="podcast"]');
+    assert(!!podCard, "Podcast permanent mode card present");
+    podCard.click();
+    await sleep(30);
+    assert(audTabBtn.classList.contains("ao-live"), "Audio tab shows live active dot after selecting mode");
+
+    // Expand Pro Fine-Tune drawer -> verify 8-band EQ sliders + HPF/LPF/Width sliders
+    const proBtn = panel.querySelector(".yta-ao-protog");
+    assert(!!proBtn, "Pro Fine-Tune toggle present");
+    proBtn.click();
+    await sleep(30);
+    assert(panel.querySelectorAll(".yta-ao-eqcell").length === 8, "8-band Pro Mastering EQ sliders rendered");
+
+    // Toggle A/B Bypass -> hero enters is-bypass state
+    const abBtn = panel.querySelectorAll(".yta-ao-hacts .yta-ao-chip")[0];
+    abBtn.click();
+    await sleep(20);
+    assert(panel.querySelector(".yta-ao-hero").classList.contains("is-bypass"), "A/B bypass toggled cleanly");
   });
 
   const passed = results.filter((r) => r.ok).length;

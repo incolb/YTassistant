@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "9.0.1",
-  "description": "YouTube va butun brauzer uchun AI nazoratchi v9.0: Shadowing 2.0 + SM-2 Lug'at/Anki, Pro Audio EQ + Silence Skip + Auto-Dubbing + Bilingual PiP, Interaktiv Mind-Map + Heatmap + PDF, 16-mavzuli Yon Panel, Selection AI va GitHub Gist Cloud Sync.",
+  "version": "10.0.0",
+  "description": "YouTube va butun brauzer uchun AI + Naushnik Ovoz Optimizatsiyasi (v10.0): Jonli FFT akustik tahlil, video kamchiliklariga mos Avto-Master setlar, 10 ta doimiy naushnik rejimi, 8-polosali EQ/Stereo/Mono Fix, Shadowing 2.0, Mind-Map va Cloud Sync.",
   "permissions": [
     "storage",
     "alarms",
@@ -43,6 +43,8 @@
         "src/content/backup.js",
         "src/content/shadowing.js",
         "src/content/audio-engine.js",
+        "src/content/audio-analyzer.js",
+        "src/content/audio-ui.js",
         "src/content/mindmap.js",
         "src/content/playlist-live.js",
         "src/content/study-export.js",

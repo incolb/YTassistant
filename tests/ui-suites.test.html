@@ -10,6 +10,8 @@
 <script src="/YT-Assistant/src/content/backup.js"></script>
 <script src="/YT-Assistant/src/content/shadowing.js"></script>
 <script src="/YT-Assistant/src/content/audio-engine.js"></script>
+<script src="/YT-Assistant/src/content/audio-analyzer.js"></script>
+<script src="/YT-Assistant/src/content/audio-ui.js"></script>
 <script src="/YT-Assistant/src/content/mindmap.js"></script>
 <script src="/YT-Assistant/src/content/playlist-live.js"></script>
 <script src="/YT-Assistant/src/content/study-export.js"></script>
@@ -228,6 +230,60 @@
     assert(lvPrompt.user.includes("Ali: Qachon boshlanadi?"), "live chat prompt formatted");
   });
 
+  await test("U12. Headphone DSP Matrix (Mono Fix, Crossfeed, Wide 3D) & 10 Permanent Headphone Profiles", async () => {
+    const A = window.__YTA_AUDIO;
+    assert(Object.keys(A.AUDIO_PROFILES).length === 10 && A.EQ_BANDS.length === 8, "10 headphone profiles + 8 EQ bands");
+    const mono = A.computeStereoMatrix(0, false);
+    assert(mono.ll === 0.5 && mono.rl === 0.5 && mono.lr === 0.5 && mono.rr === 0.5, `Mono fix must sum 0.5L+0.5R, got ${JSON.stringify(mono)}`);
+    const cf = A.computeStereoMatrix(100, true);
+    assert(cf.ll > 0.8 && cf.rl > 0.1 && Math.abs(cf.ll + cf.rl - 1) < 0.01, `Crossfeed matrix invalid: ${JSON.stringify(cf)}`);
+    const wide = A.computeStereoMatrix(140, false);
+    assert(wide.ll > 0.9 && wide.rl < 0, `Wide 3D matrix invalid: ${JSON.stringify(wide)}`);
+
+    const st = A.createAudioStudio({ getVideo: () => null });
+    st.applyProfile("mic_rescue");
+    assert(st.getState().active === true && st.getState().hpfHz === 100 && st.getState().boostPct === 140, "mic_rescue profile applied");
+    st.setBypass(true);
+    assert(st.getState().active === false && st.getState().bypass === true, "A/B bypass deactivates DSP cleanly");
+    const exp = st.exportRecipe();
+    assert(exp.id === "mic_rescue" && exp.eq.length === 8, "exportRecipe serializes 8-band recipe");
+  });
+
+  await test("U13. Live FFT Acoustic Analyzer diagnoses muddy/quiet/1-ear podcast & recommends music sets accurately", async () => {
+    const AN = window.__YTA_AUDIO_ANALYZER;
+    // Synthesize a realistic bad podcast FFT frame: heavy 150-380Hz mud, low 20-100Hz rumble, weak 1-4kHz speech, high hiss, quiet -31dB, 1-ear L/R imbalance!
+    const bins = new Uint8Array(1024);
+    const binHz = 48000 / 2048; // 23.4375 Hz/bin
+    for (let i = 1; i < 1024; i++) {
+      const hz = i * binHz;
+      if (hz >= 20 && hz <= 100) bins[i] = 170;      // rumble
+      else if (hz >= 140 && hz <= 380) bins[i] = 210; // room mud
+      else if (hz >= 1100 && hz <= 4400) bins[i] = 45; // weak voice
+      else if (hz >= 9500 && hz <= 17500) bins[i] = 115; // mic hiss
+      else bins[i] = 40;
+    }
+    const sig = AN.aggregateFrames([
+      { sampleRate: 48000, fftSize: 2048, freqBins: bins, rmsDb: -31, peakDb: -18, leftDb: -24, rightDb: -36 },
+      { sampleRate: 48000, fftSize: 2048, freqBins: bins, rmsDb: -30, peakDb: -17, leftDb: -23, rightDb: -35 },
+    ]);
+    assert(sig.hasSignal && sig.source === "live-fft" && sig.lrImbalanceDb >= 10, `expected live-fft with L/R imbalance, got ${JSON.stringify(sig)}`);
+
+    const podRec = AN.buildRecommendations(sig, { title: "Tech Podcast #42 Interview", channel: "DevTalk", duration: 2400 });
+    assert(podRec.contentType === "podcast", `expected podcast, got ${podRec.contentType}`);
+    const codes = podRec.issues.map((x) => x.code);
+    for (const req of ["lr_imbalance", "too_quiet", "low_rumble", "room_mud", "weak_voice", "high_hiss"]) {
+      assert(codes.includes(req), `expected defect ${req} in ${JSON.stringify(codes)}`);
+    }
+    const auto = podRec.sets[0].recipe;
+    assert(auto.width === 0 && auto.boost >= 125 && auto.hpf >= 115 && auto.lpf <= 8500 && auto.eq[2] < -3 && auto.eq[4] > 4,
+      `Auto-Master did not fix all defects: ${JSON.stringify(auto)}`);
+
+    // Music video classification & tailored music sets (Bass / Vocal / Instrumental)
+    const musRec = AN.buildRecommendations(null, { title: "Artist - Night Drive (Official Music Video)", isMusicVid: true });
+    assert(musRec.contentType === "music" && musRec.sets.some((s) => s.id === "bass") && musRec.sets.some((s) => s.id === "vocal"),
+      `Music sets missing: ${JSON.stringify(musRec.sets.map((s) => s.id))}`);
+  });
+
   // Helper to mount an HTML page inside a sandboxed iframe with injected chrome.* mock before its script executes
   async function mountPageWithChrome(htmlPath, scriptPath, chromeFactory) {
     const rawHtml = await (await fetch(htmlPath)).text();
@@ -393,7 +449,7 @@
           },
         },
         runtime: {
-          getManifest: () => ({ version: "9.0.0" }),
+          getManifest: () => ({ version: "10.0.0" }),
           async sendMessage(msg) {
             rpcCalls.push(msg);
             const op = msg && msg.op;
@@ -451,7 +507,7 @@
       assert(doc.documentElement.dataset.style === "futuristic-hud" && doc.documentElement.dataset.mode === "dark", "O5: Options synced 16-theme (futuristic-hud/dark)");
       assert(!!doc.getElementById("cloudPush") && !!doc.getElementById("cloudPull"), "O5: Cloud Sync controls mounted");
       assert(doc.getElementById("importMode").value === "merge", "O5: Import mode defaults to merge");
-      assert(doc.getElementById("updInfo").textContent.includes("9.0.0"), "O5: Version label shows 9.0.0");
+      assert(doc.getElementById("updInfo").textContent.includes("10.0.0"), "O5: Version label shows 10.0.0");
     } finally {
       ctx.cleanup();
     }

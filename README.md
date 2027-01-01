@@ -1,10 +1,18 @@
-# YT Assistant v9.0.0 — Browser-Wide AI Supervisor, Shadowing 2.0, Pro Audio & Knowledge Studio
+# YT Assistant v10.0.0 — Headphone Audio Optimizer, Browser-Wide AI Supervisor & Study Studio
 
-YouTube va **butun brauzer** uchun modulli AI nazoratchi (**UZ / RU / EN**) — **Shadowing 2.0 (Mikrofon + Talaffuz aniqligi %) + SM-2 Lug'at/Anki Flashcards**, **Pro Audio Studio (5-polosali EQ, 300% Boost, Silence Skipper, AI Auto-Dubbing + Bilingual Document PiP)**, **Interaktiv SVG Mind-Map + Most Replayed Heatmap + PDF Study Sheet + Playlist/Live Chat tahlili**, **100% bepul Smart Brain Engine (Gemini 4 + NVIDIA NIM / Groq / OpenRouter / Ollama)**, **16 ta mavzu bilan jonli sinxronlangan Side Panel & Options**, **Selection Mini-AI kapsulasi** va **shaxsiy GitHub Gist Cloud Sync**.
+YouTube va **butun brauzer** uchun modulli AI + **Windows Naushnik Ovoz Optimizatsiyasi** (**UZ / RU / EN**) — **Jonli FFT Akustik Tahlil + Avto-Master setlar**, **10 ta doimiy naushnik rejimi + 8-polosali EQ / Stereo / Mono Fix / Crossfeed**, **Shadowing 2.0 + SM-2 Lug'at/Anki**, **AI Auto-Dubbing + Bilingual PiP**, **Interaktiv SVG Mind-Map + Heatmap + PDF**, **100% bepul Smart Brain Engine**, **16-mavzuli Side Panel** va **GitHub Gist Cloud Sync**.
 
 ---
 
-## Yangi va Asosiy imkoniyatlar (`v8.5` → `v9.0`)
+## Yangi va Asosiy imkoniyatlar (`v9.0` → `v10.0`)
+
+### 0. Katta burilish: Windows Naushniklar uchun Aqlli Ovoz Optimizatsiyasi (`Ovoz` tabi · `v10.0`)
+- **Panelda alohida tezkor «Ovoz» bo'limi:** API kalit va subtitrsiz ham bir zumda ishlaydi — jonli **24-ustunli spektr vizualizatori**, **L/R quloq balansi indikatorlari**, **A/B Taqqoslash (`Asl` ↔ `Optimizatsiya`)** va **ON/OFF** tugmasi.
+- **O'ynayotgan videoni jonli FFT tahlil qilish:** 1.4 soniyada real-time chastota spektri, ovoz balandligi (RMS/Peak dB), dinamik diapazon va chap/o'ng quloq balansini o'lchab aniq kamchiliklarni topadi (*past ovoz, xona bo'g'iqligi, past chastotali g'uvillash, zaif nutq, keskin chiyillash, mikrofon shivirlashi, 1-quloq balans buzilishi*).
+- **Video uchun maxsus 1-bosishli tavsiya setlari:** Aynan shu video nuqsonlari asosida sintez qilingan **✨ Avto-Master** hamda janrga mos eng kuchli setlar:
+  - *Podkast / Ma'ruza:* Muallif ovozini kuchaytirish, shovqin va g'uvillashni kesish, sifatsiz mikrofonni tiklash, baland noaniq tovushni yumshatish, 1-quloq Mono tuzatish.
+  - *Qo'shiq / Konsert:* Chuqur Bass kuchaytirish, Vokal fokus, Instrumental 3D keng sahna, Tungi naushnik.
+- **10 ta doimiy naushnik rejimi + Pro 8-polosali sozlama:** **Doimiy saqlash (Global)** yoki **Kanal bo'yicha eslab qolish** (3-qavatli Zero-Loss Persistence bilan obnovleniyadan keyin ham saqlanadi), 8-polosali Mastering EQ (`60Hz–13kHz`), HPF/LPF filtrlar, Stereo Width (`0% Mono – 150% 3D`), Crossfeed va Broadcast/Tungi/Limiter dinamikasi.
 
 ### 1. Shadowing 2.0 + Shaxsiy SM-2 Lug'at & Anki Studiyasi (`Alt+S`)
 - **Mikrofon yozuvi va talaffuz bahosi:** Shadowing kartasida (`#yta-shadow`) ovozingizni yozib oling (`MediaRecorder`), darhol qayta tinglang va **SpeechRecognition** orqali so'zma-so'z aniqlik farqini (yashil = to'g'ri, sariq = yaqin, qizil = tushib qolgan, `%` ball) ko'ring.

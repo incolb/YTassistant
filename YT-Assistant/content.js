@@ -230,6 +230,22 @@
       audTab: "Audio", audBoost: "Ovoz kuchaytirish", audEq: "5-polosali EQ", audFlat: "Tekis", audVoice: "Nutq", audVocal: "Vokal", audBass: "Bass", audPod: "Podkast", audPitch: "Tonni saqlash (Pitch)", audSilence: "Sukunatni o'tkazish", audSilSaved: "Tejaldi", audDub: "AI Dublyaj (Auto-Duck)", audDubOn: "AI Dublyaj yoqildi", audDubOff: "AI Dublyaj o'chirildi", audPip: "2-tilli PiP oyna", audReset: "Audioni tiklash",
       mmTitle: "Interaktiv Mind-Map", mmBtn: "Mind-Map", mmSvg: "SVG yuklash", mmPng: "PNG yuklash", mmEmpty: "Mind-Map uchun avval Xulosa yoki Tahlil yarating.", mmJumpHint: "Vaqtli tugunni bossangiz video shu joyga o'tadi",
       pdfBtn: "PDF / Chop etish", plBtn: "Kurs xulosasi", plNone: "Bu sahifada YouTube Playlist topilmadi.", liveBtn: "Jonli chat tahlili", liveNone: "Jonli efir chati xabarlari topilmadi.", bkStatVocab: "Lug'at",
+      tabAudio: "Ovoz",
+      aoSetAuto: "Avto-Master (Shu video uchun)", aoSetAutoDesc: "Jonli tahlil asosida aynan shu video nuqsonlariga moslangan maxsus EQ, filtr va dinamika.", aoCustom: "Maxsus sozlama", aoBypassOn: "Asl ovoz (A/B)", aoOffState: "Ovoz filtri o'chiq", aoOrigShort: "Asl (A)", aoAbBtn: "A/B", aoAbTip: "Asl va optimallashgan ovozni jonli taqqoslash", aoPowerTip: "Ovoz optimizatsiyasini yoqish/o'chirish",
+      aoScanBtn: "Videoni jonli tahlil qil (Avto-Ovoz)", aoScanning: "Tahlil qilinmoqda…", aoScanHint: "Videoni ijro etib «Tahlil qil» tugmasini bosing — chastota, shovqin, ovoz balandligi va chap/o'ng quloq balansi tekshiriladi.", aoRecTitle: "Video uchun tavsiya etilgan setlar", aoGenreMusic: "Musiqa / Qo'shiq", aoGenrePod: "Podkast / Nutq", aoGenreCin: "Video / Vlog", aoNoDefects: "✓ Ovoz sifati yaxshi — naushnik uchun sayqallash setlari tayyor", aoMetaOnlyHint: "Video to'xtatilgan: janr bo'yicha setlar tanlandi (jonli FFT uchun videoni o'ynating)",
+      aoIss_lr_imbalance: "⚠ 1-quloq balans buzilgan", aoIss_too_quiet: "⚠ Ovoz juda past", aoIss_too_loud: "⚠ Baland / qattiq siqilgan", aoIss_low_rumble: "⚠ Past chastotali g'uvillash", aoIss_room_mud: "⚠ Bo'g'iq xona aks-sadosi", aoIss_weak_voice: "⚠ Muallif nutqi zaif", aoIss_harsh_sibilance: "⚠ Keskin chiyillovchi tovush", aoIss_high_hiss: "⚠ Mikrofon shivirlashi (hiss)", aoIss_wide_dynamics: "⚠ Katta baland/past farq", aoIss_thin_bass: "ℹ Bass biroz kuchsiz",
+      aoModesTitle: "Doimiy naushnik rejimlari", aoCatAll: "Hammasi", aoCatSpeech: "Nutq", aoCatMusic: "Musiqa", aoKeepPerm: "Doimiy saqlash", aoKeepCh: "Kanal uchun", aoProTitle: "Pro sozlama (8-polosali EQ, filtrlar, sahna)",
+      aoHpf: "G'uvillash kesish", aoLpf: "Shivirlash kesish", aoWidth: "Stereo kenglik", aoComp: "Dinamika:", aoCompOff: "O'chiq", aoCompVoice: "Nutq", aoCompNight: "Tungi", aoCompLim: "Limiter", aoCrossfeed: "Crossfeed",
+      aoP_flat: "Tekis (Asl)", aoPD_flat: "Hech qanday o'zgartirishsiz sof asl tovush",
+      aoP_podcast: "Podkast / Nutq", aoPD_podcast: "Muallif ovozini kuchaytirish, xona bo'g'iqligini olib tashlash",
+      aoP_noise_clean: "Shovqin tozalash", aoPD_noise_clean: "G'uvillash, shamol va mikrofon shivirlashini kesish",
+      aoP_mic_rescue: "Sifatsiz ovoz", aoPD_mic_rescue: "Arzon/uzoq mikrofonda yozilgan bo'g'iq nutqni tiklash",
+      aoP_ear_safe: "Balandni tozalash", aoPD_ear_safe: "Noaniq, keskin va quloqni charchatuvchi ovozni yumshatish",
+      aoP_night: "Tungi naushnik", aoPD_night: "Kutilmagan baland zarbalarni tekislab quloqni asraydi",
+      aoP_bass: "Bass kuchaytirish", aoPD_bass: "Qo'shiqlar uchun chuqur zarbali bass va tiniq yuqorilar",
+      aoP_vocal: "Vokal fokus", aoPD_vocal: "Qo'shiqchi ovozini instrumentlardan oldinga tiniq chiqarish",
+      aoP_instrumental: "Instrumental 3D", aoPD_instrumental: "Konsert va akustika uchun keng stereo sahna va yorqinlik",
+      aoP_mono_fix: "Mono (1-quloq)", aoPD_mono_fix: "Faqat chap yoki o'ng quloqda chiqadigan ovozni ikkalasiga tenglash",
       stThinking: "fikrlamoqda…", stFallback: "ga o'tildi…", stFastRetry: "tezkor rejim…",
       selExplain: "Tushuntir", selPrompt: "Shu parchani tushuntir",
       chSpeed: "Kanal tezligini eslab qolish", chSpeedHint: "Har bir kanal uchun oxirgi tanlangan tezlikni avtomatik eslab qoladi.",
@@ -407,6 +423,22 @@
       audTab: "Аудио", audBoost: "Усиление громкости", audEq: "5-полосный EQ", audFlat: "Ровный", audVoice: "Речь", audVocal: "Вокал", audBass: "Бас", audPod: "Подкаст", audPitch: "Сохранять тон (Pitch)", audSilence: "Пропуск тишины", audSilSaved: "Сэкономлено", audDub: "ИИ-дубляж (Auto-Duck)", audDubOn: "ИИ-дубляж включён", audDubOff: "ИИ-дубляж выключен", audPip: "PiP с 2 субтитрами", audReset: "Сброс аудио",
       mmTitle: "Интерактивный Mind-Map", mmBtn: "Mind-Map", mmSvg: "Скачать SVG", mmPng: "Скачать PNG", mmEmpty: "Сначала создайте Резюме или Анализ для Mind-Map.", mmJumpHint: "Нажмите узел с временем, чтобы перейти к моменту видео",
       pdfBtn: "PDF / Печать", plBtn: "Обзор курса", plNone: "Плейлист YouTube на странице не найден.", liveBtn: "Анализ лайв-чата", liveNone: "Сообщения лайв-чата не найдены.", bkStatVocab: "Словарь",
+      tabAudio: "Звук",
+      aoSetAuto: "Авто-Мастер (для этого видео)", aoSetAutoDesc: "Индивидуальный EQ, фильтры и динамика, подобранные под недостатки этого видео.", aoCustom: "Своя настройка", aoBypassOn: "Оригинал (A/B)", aoOffState: "Обработка выкл.", aoOrigShort: "Ориг (A)", aoAbBtn: "A/B", aoAbTip: "Сравнить оригинал и оптимизированный звук", aoPowerTip: "Включить/выключить оптимизацию звука",
+      aoScanBtn: "Анализ видео (Авто-Звук)", aoScanning: "Анализирую…", aoScanHint: "Запустите видео и нажмите «Анализ» — проверим спектр, шум, громкость и баланс левого/правого уха.", aoRecTitle: "Рекомендуемые сеты для видео", aoGenreMusic: "Музыка / Песня", aoGenrePod: "Подкаст / Речь", aoGenreCin: "Видео / Влог", aoNoDefects: "✓ Явных дефектов нет — готовы сеты улучшения для наушников", aoMetaOnlyHint: "Видео на паузе: подобрано по жанру (включите видео для живого FFT-скана)",
+      aoIss_lr_imbalance: "⚠ Разбаланс Л/П наушников", aoIss_too_quiet: "⚠ Слишком тихий звук", aoIss_too_loud: "⚠ Громко / перегружено", aoIss_low_rumble: "⚠ Низкочастотный гул", aoIss_room_mud: "⚠ Гул комнаты / мутность", aoIss_weak_voice: "⚠ Слабый голос автора", aoIss_harsh_sibilance: "⚠ Резкие шипящие (сибилянты)", aoIss_high_hiss: "⚠ Фоновый шип микрофона", aoIss_wide_dynamics: "⚠ Сильные скачки громкости", aoIss_thin_bass: "ℹ Маловато баса",
+      aoModesTitle: "Постоянные режимы (Наушники)", aoCatAll: "Все", aoCatSpeech: "Речь", aoCatMusic: "Музыка", aoKeepPerm: "Запомнить всегда", aoKeepCh: "Для канала", aoProTitle: "Про-настройка (8-полос. EQ, фильтры, сцена)",
+      aoHpf: "Срез гула (HPF)", aoLpf: "Срез шипа (LPF)", aoWidth: "Ширина стерео", aoComp: "Динамика:", aoCompOff: "Выкл", aoCompVoice: "Речь", aoCompNight: "Ночь", aoCompLim: "Лимитер", aoCrossfeed: "Crossfeed",
+      aoP_flat: "Ровный (Ориг.)", aoPD_flat: "Чистый исходный звук без обработки",
+      aoP_podcast: "Подкаст / Речь", aoPD_podcast: "Усиливает голос диктора и убирает гулкость комнаты",
+      aoP_noise_clean: "Убрать шум", aoPD_noise_clean: "Срезает гул, ветер и высокочастотный шип микрофона",
+      aoP_mic_rescue: "Плохой микрофон", aoPD_mic_rescue: "Спасает глухую и тихую запись дешёвого микрофона",
+      aoP_ear_safe: "Смягчить резкость", aoPD_ear_safe: "Убирает крикливость, грязь и резкие верха для наушников",
+      aoP_night: "Ночной режим", aoPD_night: "Выравнивает шёпот и громкие взрывы, бережёт слух",
+      aoP_bass: "Усилить бас", aoPD_bass: "Глубокий плотный бас в наушниках и чистая середина",
+      aoP_vocal: "Фокус на вокал", aoPD_vocal: "Выдвигает голос певца вперёд над инструментами",
+      aoP_instrumental: "Инструментал 3D", aoPD_instrumental: "Широкая концертная сцена и прозрачные детали",
+      aoP_mono_fix: "Моно (1 ухо)", aoPD_mono_fix: "Исправляет видео, где звук идёт только в один наушник",
       stThinking: "думает…", stFallback: "переход…", stFastRetry: "быстрый режим…",
       selExplain: "Объяснить", selPrompt: "Объясни этот фрагмент",
       chSpeed: "Запоминать скорость для канала", chSpeedHint: "Автоматически запоминает выбранную скорость для каждого YouTube-канала.",
@@ -584,6 +616,22 @@
       audTab: "Audio", audBoost: "Volume Boost", audEq: "5-Band EQ", audFlat: "Flat", audVoice: "Voice", audVocal: "Vocal", audBass: "Bass", audPod: "Podcast", audPitch: "Preserve Pitch", audSilence: "Smart Silence Skip", audSilSaved: "Saved", audDub: "AI Auto-Dubbing", audDubOn: "AI Auto-Dubbing ON", audDubOff: "AI Auto-Dubbing OFF", audPip: "Bilingual PiP Window", audReset: "Reset Audio",
       mmTitle: "Interactive Mind-Map", mmBtn: "Mind-Map", mmSvg: "Export SVG", mmPng: "Export PNG", mmEmpty: "Generate a Summary or Analysis first to build a Mind-Map.", mmJumpHint: "Click any timestamped node to jump directly to that moment",
       pdfBtn: "PDF / Print", plBtn: "Course Roadmap", plNone: "No YouTube Playlist detected on this page.", liveBtn: "Live Chat Digest", liveNone: "No live stream chat messages detected.", bkStatVocab: "Vocab",
+      tabAudio: "Audio",
+      aoSetAuto: "Auto-Master (This Video)", aoSetAutoDesc: "Custom EQ, filters & dynamics synthesized specifically for this video's acoustic profile.", aoCustom: "Custom Tuning", aoBypassOn: "Original (A/B)", aoOffState: "Audio DSP Off", aoOrigShort: "Orig (A)", aoAbBtn: "A/B", aoAbTip: "Toggle live Before/After comparison in headphones", aoPowerTip: "Enable or disable audio optimization",
+      aoScanBtn: "Analyze Playing Video (Auto-Audio)", aoScanning: "Analyzing…", aoScanHint: "Play the video and click Analyze to inspect real-time FFT spectrum, noise, loudness & L/R balance.", aoRecTitle: "Recommended Sets for This Video", aoGenreMusic: "Music / Song", aoGenrePod: "Podcast / Speech", aoGenreCin: "Video / Vlog", aoNoDefects: "✓ Clean source detected — headphone polish sets ready", aoMetaOnlyHint: "Video paused: genre-matched sets ready (play video for live FFT scan)",
+      aoIss_lr_imbalance: "⚠ L/R headphone imbalance", aoIss_too_quiet: "⚠ Audio too quiet", aoIss_too_loud: "⚠ Hot / clipped audio", aoIss_low_rumble: "⚠ Low-end rumble/hum", aoIss_room_mud: "⚠ Boxy room mud", aoIss_weak_voice: "⚠ Distant/weak voice", aoIss_harsh_sibilance: "⚠ Harsh sibilance", aoIss_high_hiss: "⚠ Mic static / hiss", aoIss_wide_dynamics: "⚠ Wide dynamic jumps", aoIss_thin_bass: "ℹ Light sub-bass",
+      aoModesTitle: "Permanent Headphone Modes", aoCatAll: "All", aoCatSpeech: "Speech", aoCatMusic: "Music", aoKeepPerm: "Keep Always", aoKeepCh: "Per Channel", aoProTitle: "Pro Fine-Tune (8-Band EQ, Filters, Stage)",
+      aoHpf: "Rumble Cut", aoLpf: "Hiss Cut", aoWidth: "Stereo Width", aoComp: "Dynamics:", aoCompOff: "Off", aoCompVoice: "Voice", aoCompNight: "Night", aoCompLim: "Limiter", aoCrossfeed: "Crossfeed",
+      aoP_flat: "Flat (Original)", aoPD_flat: "Unprocessed native YouTube audio",
+      aoP_podcast: "Podcast / Voice", aoPD_podcast: "Boosts speaker clarity and cleans room boxiness",
+      aoP_noise_clean: "Noise & Hiss Clean", aoPD_noise_clean: "Cuts AC hum, rumble, and high-frequency mic hiss",
+      aoP_mic_rescue: "Cheap-Mic Rescue", aoPD_mic_rescue: "Restores muffled, quiet, poorly recorded speech",
+      aoP_ear_safe: "Tame Loud / Harsh", aoPD_ear_safe: "Smooths muddy, harsh, fatiguing audio for headphones",
+      aoP_night: "Night Headphones", aoPD_night: "Evens out whispers and loud spikes to protect ears",
+      aoP_bass: "Deep Bass Boost", aoPD_bass: "Punchy headphone sub-bass with clean articulation",
+      aoP_vocal: "Vocal Focus", aoPD_vocal: "Brings lead vocals forward with crisp presence",
+      aoP_instrumental: "Instrumental 3D", aoPD_instrumental: "Wide concert soundstage and airy sparkle",
+      aoP_mono_fix: "Mono Fix (1-Ear)", aoPD_mono_fix: "Fixes broken left-only or right-only YouTube audio",
       stThinking: "thinking…", stFallback: "switched…", stFastRetry: "fast retry…",
       selExplain: "Explain", selPrompt: "Explain this excerpt",
       chSpeed: "Remember speed per channel", chSpeedHint: "Automatically remembers your preferred playback speed for each YouTube channel.",
@@ -885,6 +933,8 @@
   const SHADOW_API = globalThis.__YTA_SHADOWING || null;
   const VOCAB_API = globalThis.__YTA_VOCAB || null;
   const AUDIO_API = globalThis.__YTA_AUDIO || null;
+  const AUDIO_ANALYZER_API = globalThis.__YTA_AUDIO_ANALYZER || null;
+  const AUDIO_UI_API = globalThis.__YTA_AUDIO_UI || null;
   const MINDMAP_API = globalThis.__YTA_MINDMAP || null;
   const PL_LIVE_API = globalThis.__YTA_PLAYLIST_LIVE || null;
   const STUDY_EXP_API = globalThis.__YTA_STUDY_EXPORT || null;
@@ -895,7 +945,97 @@
   let shadowCoach = null, shadowLastEval = null;
   let vocab = [], studyStats = { days: {}, scoreSum: 0, scoreCount: 0 }, vcReviewOn = false, vcReveal = false, vcSearch = "";
   let audioStudio = null, autoDubber = null, activePip = null, dubEnabled = false;
+  let audioAnalysis = null, audioAnalysisVid = "", audioScanning = false, audioScanProg = 0, audioProOpen = false, audioCatFilter = "all";
+  let audioPermMode = "flat", audioPermRecipe = null, audioKeepPerm = true, audioPerChannel = false, audioChModes = {}, audioUiHandle = null;
   let mindMapModal = null, lastHeatmapVid = "", heatmapPts = [];
+  function getAudioChannelName() {
+    if (videoMeta && videoMeta.channel) return String(videoMeta.channel).trim();
+    const n = document.querySelector("ytd-channel-name a, #owner #channel-name a, #upload-info #channel-name a");
+    return n ? String(n.textContent || "").trim() : "";
+  }
+  function syncAudioTabBadge() {
+    const active = !!(audioStudio && audioStudio.getState().active);
+    if (typeof tabBtns !== "undefined" && Array.isArray(tabBtns)) {
+      const ab = tabBtns.find((b) => b.dataset.tab === "audio");
+      if (ab) ab.classList.toggle("ao-live", active);
+    }
+  }
+  function persistAudioChoice() {
+    if (!audioStudio) return;
+    const rec = audioStudio.exportRecipe();
+    const ch = getAudioChannelName();
+    if (audioPerChannel && ch) {
+      audioChModes = { ...audioChModes, [ch.toLowerCase()]: rec };
+      save({ audioChModes });
+    }
+    if (audioKeepPerm) {
+      audioPermMode = rec.id || "flat";
+      audioPermRecipe = rec.id === "custom" || rec.id === "auto_master" ? rec : null;
+      save({ audioPermMode, audioPermRecipe });
+    }
+    syncAudioTabBadge();
+  }
+  function applyPersistedAudioMode() {
+    const st = ensureAudioStudio();
+    if (!st) return;
+    const ch = getAudioChannelName().toLowerCase();
+    if (audioPerChannel && ch && audioChModes && audioChModes[ch]) {
+      st.applyRecipe(audioChModes[ch], { silent: true });
+      syncAudioTabBadge();
+      return;
+    }
+    if (audioKeepPerm) {
+      if (audioPermRecipe && (audioPermMode === "custom" || audioPermMode === "auto_master")) {
+        st.applyRecipe(audioPermRecipe, { silent: true });
+      } else if (audioPermMode && audioPermMode !== "flat") {
+        st.applyProfile(audioPermMode, { silent: true });
+      }
+    }
+    syncAudioTabBadge();
+  }
+  function getAudioMetaContext() {
+    const v = getVideoEl();
+    return {
+      title: (videoMeta && videoMeta.title) || document.title.replace(/\s*-\s*YouTube\s*$/, ""),
+      channel: getAudioChannelName(),
+      isMusicVid,
+      duration: (v && isFinite(v.duration) ? v.duration : 0) || (videoMeta && videoMeta.length) || 0,
+    };
+  }
+  function ensureInstantAudioRecommendations() {
+    const vid = getVideoId() || "_page";
+    if (!AUDIO_ANALYZER_API) return null;
+    if (audioAnalysis && audioAnalysisVid === vid) return audioAnalysis;
+    audioAnalysis = AUDIO_ANALYZER_API.buildRecommendations(null, getAudioMetaContext());
+    audioAnalysisVid = vid;
+    return audioAnalysis;
+  }
+  async function runVideoAudioAnalysis() {
+    if (!AUDIO_ANALYZER_API || audioScanning) return;
+    const st = ensureAudioStudio();
+    const vid = getVideoId() || "_page";
+    audioScanning = true;
+    audioScanProg = 10;
+    if (isOpen() && tab === "audio") render();
+    try {
+      const res = await AUDIO_ANALYZER_API.analyzePlayingVideo(st, getAudioMetaContext(), {
+        durationMs: 1350,
+        onProgress: (p) => {
+          audioScanProg = p;
+          const btnEl = body.querySelector(".yta-ao-scanbtn");
+          if (btnEl) btnEl.textContent = `${t("aoScanning")} ${p}%`;
+          const pf = body.querySelector(".yta-ao-sfill");
+          if (pf) pf.style.width = `${Math.max(6, p)}%`;
+        },
+      });
+      audioAnalysis = res;
+      audioAnalysisVid = vid;
+    } finally {
+      audioScanning = false;
+      audioScanProg = 100;
+      if (isOpen() && tab === "audio") render();
+    }
+  }
   function persistVocab() { chrome.storage.local.set({ vocab }).catch(() => {}); }
   function persistStudyStats() { chrome.storage.local.set({ studyStats }).catch(() => {}); }
   function recordStudyEvent(kind, extra) {
@@ -3711,6 +3851,7 @@
     { id: "analyze", ico: "activity", short: "ANL", key: "2" },
     { id: "qa", ico: "chat", short: "Q&A", key: "3" },
     { id: "text", ico: "alignLeft", short: "TXT", key: "4" },
+    { id: "audio", ico: "volume", short: "AUD", key: "5" },
   ];
   const tabBtns = TAB_META.map((tm) => {
     const b = el("button");
@@ -6385,10 +6526,10 @@
     row.classList.add("flash");
   }
   function playSwap() {
+    body.classList.remove("swap-fwd", "swap-back", "swap-open");
     if (!swapAnim) return;
     swapAnim = false;
     if (!anim) return;
-    body.classList.remove("swap-fwd", "swap-back", "swap-open");
     void body.offsetWidth;
     body.classList.add("swap-" + swapDir);
   }
@@ -6617,6 +6758,7 @@
       { cat: "Tab", label: t("tabAnalyze"), run: () => { tab = "analyze"; tabIdx = 1; render(); } },
       { cat: "Tab", label: t("tabQa"), run: () => { tab = "qa"; tabIdx = 2; render(); } },
       { cat: "Tab", label: t("tabText"), run: () => { tab = "text"; tabIdx = 3; render(); } },
+      { cat: "Tab", label: "🎧 " + t("tabAudio") + " — " + t("aoScanBtn"), run: () => { tab = "audio"; tabIdx = 4; render(); } },
       { cat: "Music", label: "🎵 " + t("findLyrics"), run: () => { tab = "text"; tabIdx = 3; findSongLyricsSmart(); } },
       { cat: "AI", label: "✨ " + t("genAiSub"), run: () => { tab = "text"; tabIdx = 3; generateAiSubtitles(false); } },
       { cat: "AI", label: "🎵 " + t("genAnMusic"), run: () => { tab = "analyze"; tabIdx = 1; anMode = "music"; render(); runAnalyze(); } },
@@ -6700,22 +6842,95 @@
     libHeadBtn.title = t("libTitle");
     fitHeadBtn.title = t("panelFitTip");
     updateChromeBar();
+    if (audioUiHandle) { audioUiHandle.stop(); audioUiHandle = null; }
     const prevTop = body.scrollTop;
     body.replaceChildren();
     foot.replaceChildren();
     sub.style.display = "none";
     tabBtns.forEach((b) => {
-      const key = { summary: "tabSummary", analyze: "tabAnalyze", qa: "tabQa", text: "tabText" }[b.dataset.tab];
+      const key = { summary: "tabSummary", analyze: "tabAnalyze", qa: "tabQa", text: "tabText", audio: "tabAudio" }[b.dataset.tab];
       const lbl = b.querySelector(".yta-tlbl");
       if (lbl) lbl.textContent = t(key);
       else b.textContent = t(key);
       b.title = t(key);
       b.classList.toggle("on", b.dataset.tab === tab);
     });
+    syncAudioTabBadge();
     placeTabThumb(tabThumbInstant);
     tabThumbInstant = false;
     updateMiniTimeline();
     syncSplitLayout();
+
+    // Dedicated Headphone Audio Optimizer Tab — works immediately WITHOUT subtitles or API key!
+    if (tab === "audio" && AUDIO_UI_API) {
+      const st = ensureAudioStudio();
+      const instantAnalysis = ensureInstantAudioRecommendations();
+      audioUiHandle = AUDIO_UI_API.renderAudioTab(body, {
+        t,
+        studio: st,
+        audioApi: AUDIO_API,
+        analyzerApi: AUDIO_ANALYZER_API,
+        analysis: instantAnalysis,
+        scanning: audioScanning,
+        scanProgress: audioScanProg,
+        proOpen: audioProOpen,
+        catFilter: audioCatFilter,
+        rememberPermanent: audioKeepPerm,
+        rememberPerChannel: audioPerChannel,
+        channelName: getAudioChannelName(),
+        dubEnabled,
+        pipActive: !!activePip,
+        onScan: () => runVideoAudioAnalysis(),
+        onApplyRecipe: (rec) => {
+          if (st) st.applyRecipe(rec);
+          persistAudioChoice();
+          render();
+        },
+        onApplyProfile: (pid) => {
+          if (st) st.applyProfile(pid);
+          persistAudioChoice();
+          render();
+        },
+        onToggleEnabled: (on) => {
+          if (st) st.setEnabled(on);
+          syncAudioTabBadge();
+          render();
+        },
+        onToggleBypass: (byp) => {
+          if (st) st.setBypass(byp);
+          syncAudioTabBadge();
+          render();
+        },
+        onTogglePro: (open) => { audioProOpen = open; render(); },
+        onSetCat: (cat) => { audioCatFilter = cat; render(); },
+        onToggleRemember: (on) => {
+          audioKeepPerm = on;
+          save({ audioKeepPerm });
+          if (on) persistAudioChoice();
+          render();
+        },
+        onTogglePerChannel: (on) => {
+          audioPerChannel = on;
+          save({ audioPerChannel });
+          if (on) persistAudioChoice();
+          render();
+        },
+        onToggleDub: () => { toggleAutoDubbing(); render(); },
+        onLaunchPip: () => { launchBilingualPip().then(() => { if (tab === "audio") render(); }); },
+        onReset: () => {
+          if (st) st.resetAll();
+          if (dubEnabled) toggleAutoDubbing(false);
+          persistAudioChoice();
+          render();
+        },
+        onMutated: (rerender) => {
+          persistAudioChoice();
+          if (rerender) render();
+        },
+      });
+      playSwap();
+      return;
+    }
 
     if (!getVideoId()) { body.append(el("div", "yta-empty", t("noVideo"))); splitCol.replaceChildren(); return; }
     if (transcript === null && !transcriptError) { body.append(el("div", "yta-empty", t("loadingSub"))); splitCol.replaceChildren(); return; }
@@ -7348,6 +7563,7 @@
     btn.classList.toggle("active", open);
     if (!open) {
       if (capturing) endCapture();
+      if (audioUiHandle) { audioUiHandle.stop(); audioUiHandle = null; }
       setStudio(false, false);
       setDrawer(false);
       setLibrary(false);
@@ -7663,7 +7879,7 @@
   scrim.onclick = () => { setDrawer(false); setLibrary(false); };
   sheetClose.onclick = () => setDrawer(false);
   tabBtns.forEach((b) => (b.onclick = () => {
-    const ni = ["summary", "analyze", "qa", "text"].indexOf(b.dataset.tab);
+    const ni = ["summary", "analyze", "qa", "text", "audio"].indexOf(b.dataset.tab);
     swapDir = ni >= tabIdx ? "fwd" : "back";
     tabIdx = ni;
     tab = b.dataset.tab;
@@ -9405,7 +9621,13 @@
       actRow.append(dubBtn, pipBtn, rstBtn);
 
       smartBox.append(silRow, pitchRow, actRow);
-      col.append(boostBox, eqBox, smartBox);
+      const openFullAud = el("button", "yta-lp-btn pri", `🎧 ${t("tabAudio")} — ${t("aoScanBtn")}`);
+      openFullAud.type = "button";
+      openFullAud.onclick = () => {
+        setLoopPop(false);
+        openPanel(true).then(() => { tab = "audio"; tabIdx = 4; render(); });
+      };
+      col.append(openFullAud, boostBox, eqBox, smartBox);
       return col;
     };
 
@@ -10046,6 +10268,8 @@
     if (autoDubber) autoDubber.resetCue();
     closeMindMap();
     heatmapPts = []; lastHeatmapVid = "";
+    audioAnalysis = null; audioAnalysisVid = "";
+    setTimeout(applyPersistedAudioMode, 750);
     setLoopPop(false);
     hideSelPop();
     if (capOverlay) capOverlay.classList.remove("show");
@@ -10074,8 +10298,8 @@
   videoId = getVideoId();
 
   // ---------- Sozlamalarni yuklash ----------
-  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec", "shadowRepeats", "shadowPause", "shadowAutoNext", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
-  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLastMode, capLang, capPillOn, capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, panelPos, panelScreen, loopPopW, loopPopH, loopPopPos, loopGapSec, shadowRepeats, shadowPause, shadowAutoNext, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
+  const KEYS = ["uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments", "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup", "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds", "audioPermMode", "audioPermRecipe", "audioKeepPerm", "audioPerChannel", "audioChModes", "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily", "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel", "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec", "shadowRepeats", "shadowPause", "shadowAutoNext", "spdStep", "spdPreset", "skipFwd", "skipBack", "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys"];
+  const curVals = () => ({ uiLang: lang, theme, placement, iconOpacity, useSearch, useVision, useComments, capMode, capLastMode, capLang, capPillOn, capStyle, capFs, capFont, capBold, capColor, capBgOp, capBottom, capMaxW, capMaxLines, capLookup, sbOn, sbAuto, sbCats, userStyle, customPrompts, chSpeedOn, chSpeeds, audioPermMode, audioPermRecipe, audioKeepPerm, audioPerChannel, audioChModes, accent, uiStyle, appearance: { schemaVersion: 1, presetId: uiStyle, effects: effectsMode, motion: motionMode }, effectsMode, motionMode, fontSize, perf, answerMode, fontFamily, iconSize, iconColor, anim, animLevel, glowOn, glowMode, glowColor, glowStyle, glowLevel, panelW, panelH, panelPos, panelScreen, loopPopW, loopPopH, loopPopPos, loopGapSec, shadowRepeats, shadowPause, shadowAutoNext, spdStep, spdPreset, skipFwd, skipBack, hudOn, hudMode, hudScale, hudFs, hudStyle, hudFont, hudXSign, hudDec, hudColor, hudPos, keys });
   function applySettings(s) {
     if (LANGS.includes(s.uiLang)) lang = s.uiLang;
     if (["auto", "light", "dark"].includes(s.theme)) theme = s.theme;
@@ -10107,6 +10331,11 @@
     }
     if (typeof s.chSpeedOn === "boolean") chSpeedOn = s.chSpeedOn;
     if (s.chSpeeds && typeof s.chSpeeds === "object" && !Array.isArray(s.chSpeeds)) chSpeeds = s.chSpeeds;
+    if (typeof s.audioPermMode === "string" && s.audioPermMode) audioPermMode = s.audioPermMode;
+    if (s.audioPermRecipe === null || (s.audioPermRecipe && typeof s.audioPermRecipe === "object")) audioPermRecipe = s.audioPermRecipe;
+    if (typeof s.audioKeepPerm === "boolean") audioKeepPerm = s.audioKeepPerm;
+    if (typeof s.audioPerChannel === "boolean") audioPerChannel = s.audioPerChannel;
+    if (s.audioChModes && typeof s.audioChModes === "object" && !Array.isArray(s.audioChModes)) audioChModes = s.audioChModes;
     if (s.accent === "preset" || ACCENTS[s.accent] || isHex(s.accent)) accent = s.accent;
     if (ICON_COLORS[s.iconColor] || isHex(s.iconColor)) iconColor = s.iconColor;
     if (["off", "soft", "full"].includes(s.animLevel)) { animLevel = s.animLevel; anim = animLevel !== "off"; }
@@ -10213,6 +10442,7 @@
     applySettings(s);
     if (panel.classList.contains("open")) render();
     setTimeout(applyChannelSpeed, 800);
+    setTimeout(applyPersistedAudioMode, 900);
     if (sbOn && getVideoId()) loadSponsorBlock(getVideoId());
     if (capMode !== "off" && getVideoId() && !transcript) {
       loadTranscript().then(() => { ensureOverlayTranslation(); updateCapOverlay(); });
