@@ -23,6 +23,7 @@
     youtubeModule,
     updater,
     supervisor,
+    cloudsync,
   } = BG;
 
   let bootstrapped = false;
@@ -267,6 +268,16 @@
         description: "Inject or toggle the universal HTML5 video speed controller on any non-YouTube tab",
         handler: (p) => supervisor.toggleUniversalSpeed(p || {}),
       });
+      router.registerOp("supervisor.toggleSelectionAi", {
+        capability: "core:write",
+        description: "Inject or toggle the cross-site floating Selection AI capsule on the active tab",
+        handler: (p) => supervisor.toggleSelectionAi(p || {}),
+      });
+      router.registerOp("supervisor.selectionAction", {
+        capability: "site:read",
+        description: "Receive a 1-click Selection AI capsule action from any page and route to Side Panel",
+        handler: (p, ctx) => supervisor.handleSelectionAction(p || {}, ctx.sender),
+      });
       router.registerOp("supervisor.consumePendingAction", {
         capability: "core:write",
         description: "Read and clear any pending Context Menu action for the Side Panel",
@@ -281,6 +292,37 @@
           } catch (_) {}
           return { ok: true };
         },
+      });
+    }
+
+    // Cloud Sync (Private GitHub Gist Backup v2 + chrome.storage.sync lightweight prefs)
+    if (cloudsync) {
+      router.registerOp("cloud.status", {
+        capability: "core:read",
+        description: "Check private GitHub Gist & chrome.storage.sync configuration status (never returns token)",
+        handler: () => cloudsync.getStatus(),
+      });
+      router.registerOp("cloud.configure", {
+        capability: "core:write",
+        description: "Configure GitHub Gist token, gistId, or auto-sync preference",
+        handler: (p) => cloudsync.configure(p || {}),
+      });
+      router.registerOp("cloud.push", {
+        capability: "core:write",
+        rateLimit: { capacity: 12, refillPerSec: 0.2 },
+        description: "Push secret-free Backup v2 payload to user's private GitHub Gist",
+        handler: () => cloudsync.pushToGist(),
+      });
+      router.registerOp("cloud.pull", {
+        capability: "core:write",
+        rateLimit: { capacity: 12, refillPerSec: 0.2 },
+        description: "Pull and merge Backup v2 payload from user's GitHub Gist",
+        handler: (p) => cloudsync.pullFromGist(p || {}),
+      });
+      router.registerOp("cloud.syncPrefs", {
+        capability: "core:write",
+        description: "Push or pull lightweight preferences via chrome.storage.sync",
+        handler: (p) => cloudsync.syncChromePrefs(p && p.direction === "pull" ? "pull" : "push"),
       });
     }
 
@@ -398,10 +440,33 @@
       chrome.runtime.onConnect.addListener((port) => router.handleRuntimeConnect(port));
     }
 
-    // 3. Synchronously hook MV3 alarms, tabs & contextMenus listeners if APIs are present
+    // 3. Synchronously hook MV3 alarms, tabs, commands & contextMenus listeners if APIs are present
     scheduler.hookAlarmListener();
     tabs.hookChromeTabListeners();
     if (supervisor) supervisor.hookContextMenuListener();
+
+    if (chrome.commands && chrome.commands.onCommand && typeof chrome.commands.onCommand.addListener === "function") {
+      chrome.commands.onCommand.addListener((command, tab) => {
+        const tabId = tab && typeof tab.id === "number" ? tab.id : null;
+        if (command === "open-sidepanel") {
+          if (chrome.sidePanel && typeof chrome.sidePanel.open === "function") {
+            const openFor = (id) => { if (id != null) chrome.sidePanel.open({ tabId: id }).catch(() => {}); };
+            if (tabId != null) openFor(tabId);
+            else if (chrome.tabs && typeof chrome.tabs.query === "function") {
+              chrome.tabs.query({ active: true, currentWindow: true }).then((arr) => arr && arr[0] && openFor(arr[0].id)).catch(() => {});
+            }
+          }
+          return;
+        }
+        if (command === "toggle-universal-speed" && supervisor) {
+          kernel.boot().then(() => supervisor.toggleUniversalSpeed({ tabId })).catch(() => {});
+          return;
+        }
+        if (command === "toggle-selection-ai" && supervisor) {
+          kernel.boot().then(() => supervisor.toggleSelectionAi({ tabId })).catch(() => {});
+        }
+      });
+    }
 
     // 4. Dynamically react when user grants/revokes optional browser-wide permissions
     if (chrome.permissions) {

@@ -626,6 +626,24 @@
       flashCtrl((r && r.error && r.error.message) || "Pultni ishga tushirib bo'lmadi");
     }
   };
+  const triggerSelAi = async () => {
+    const r = await rpc("supervisor.toggleSelectionAi");
+    if (r && r.ok) {
+      flashCtrl("Selection Mini-AI kapsulasi yoqildi/o'chirildi (matn belgilang).");
+    } else {
+      flashCtrl((r && r.error && r.error.message) || "Selection AI kapsulasini ulab bo'lmadi");
+    }
+  };
+  if ($("btnSelAi")) $("btnSelAi").onclick = triggerSelAi;
+  if ($("btnCtrlSelAi")) $("btnCtrlSelAi").onclick = triggerSelAi;
+  if ($("btnCtrlCloudPush")) {
+    $("btnCtrlCloudPush").onclick = async () => {
+      flashCtrl("GitHub Gist ga sinxronlanmoqda…");
+      const r = await rpc("cloud.push");
+      if (r && r.ok) flashCtrl("Bulutga muvaffaqiyatli saqlandi!");
+      else flashCtrl((r && r.error && r.error.message) || "Avval Sozlamalarda GitHub token kiriting");
+    };
+  }
   $("btnSpeed").onclick = triggerSpeed;
   $("btnCtrlSpeed").onclick = triggerSpeed;
   $("btnOpts").onclick = () => rpc("supervisor.openOptions");
@@ -672,11 +690,50 @@
     };
   }
 
+  // ---- 16-Theme (D01–D16) Live Synchronization ----
+  const STYLE_ALIASES = {
+    minimal: "modern-minimalism",
+    soft: "neumorphism",
+    bento: "bento-grid",
+    hud: "futuristic-hud",
+    fluent: "fluent-2",
+    spatial: "spatial-glass",
+    cad: "cad-engineering",
+    telemetry: "scientific-telemetry",
+    aurora: "aurora-gradient",
+  };
+  function applySyncedTheme(s = {}) {
+    const rawStyle = (s.appearance && s.appearance.presetId) || s.uiStyle || "fluent-2";
+    const styleId = STYLE_ALIASES[rawStyle] || rawStyle;
+    const rawTheme = s.theme || "auto";
+    const sysDark = typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const mode = rawTheme === "light" || rawTheme === "dark" ? rawTheme : (sysDark ? "dark" : "light");
+    document.documentElement.dataset.style = styleId;
+    document.documentElement.dataset.mode = mode;
+    if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) {
+      document.documentElement.style.setProperty("--accent", s.accent);
+    } else {
+      document.documentElement.style.removeProperty("--accent");
+    }
+  }
+  if (chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== "local") return;
+      if (ch.uiStyle || ch.appearance || ch.theme || ch.accent || ch.uiLang) {
+        chrome.storage.local.get(["uiLang", "uiStyle", "appearance", "theme", "accent"]).then((s) => {
+          if (s && s.uiLang) uiLang = s.uiLang;
+          applySyncedTheme(s || {});
+        }).catch(() => {});
+      }
+    });
+  }
+
   // ---- Boot ----
   (async () => {
     try {
-      const s = await chrome.storage.local.get("uiLang");
+      const s = await chrome.storage.local.get(["uiLang", "uiStyle", "appearance", "theme", "accent"]);
       if (s && s.uiLang) uiLang = s.uiLang;
+      applySyncedTheme(s || {});
     } catch (_) {}
     connectPort();
     renderChat();

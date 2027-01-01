@@ -155,13 +155,13 @@
   }
 
   // ---- Secret Scrubber (keeps API keys, tokens, cookies out of logs & diagnostics) ----
-  const SECRET_KEY_RE = /^(api[_-]?key|alt[_-]?key|provider[_-]?key|x-goog-api-key|authorization|auth|token|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|set-cookie|private[_-]?key)$/i;
+  const SECRET_KEY_RE = /^(api[_-]?key|alt[_-]?key|provider[_-]?key|cloud[_-]?sync[_-]?token|x-goog-api-key|authorization|auth|token|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|set-cookie|private[_-]?key)$/i;
   const SECRET_VALUE_PATTERNS = [
     /\bAIza[0-9A-Za-z_-]{20,}\b/g,
     /\bsk-(?:proj-|ant-|or-v1-)?[0-9A-Za-z_-]{16,}\b/g,
     /\bgsk_[0-9A-Za-z_-]{16,}\b/g,
     /\bnvapi-[0-9A-Za-z_-]{16,}\b/g,
-    /\bgh[pousr]_[0-9A-Za-z]{20,}\b/g,
+    /\b(?:gh[pousr]_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,})\b/g,
     /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
     /([?&](?:key|api_key|token|auth)=)[^&\s]+/gi,
   ];

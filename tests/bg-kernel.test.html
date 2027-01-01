@@ -144,9 +144,11 @@
   const tabsOnReplaced = makeEvent();
   const alarmsOnAlarm = makeEvent();
   const menusOnClicked = makeEvent();
+  const commandsOnCommand = makeEvent();
 
   window.chrome = {
     action: { onClicked: makeEvent() },
+    commands: { onCommand: commandsOnCommand },
     sidePanel: {
       async setPanelBehavior() {},
       async open(opts) { sidePanelOpened.push(opts); },
@@ -185,6 +187,7 @@
     storage: {
       local: makeArea(storageChanged, "local"),
       session: makeArea(storageChanged, "session"),
+      sync: makeArea(storageChanged, "sync"),
       onChanged: storageChanged,
     },
     permissions: {
@@ -285,6 +288,7 @@
 <script src="/YT-Assistant/src/bg/08-module-youtube.js"></script>
 <script src="/YT-Assistant/src/bg/09-module-updater.js"></script>
 <script src="/YT-Assistant/src/bg/11-module-supervisor.js"></script>
+<script src="/YT-Assistant/src/bg/12-module-cloudsync.js"></script>
 <script src="/YT-Assistant/src/bg/10-bootstrap.js"></script>
 <script src="/YT-Assistant/background.js"></script>
 
@@ -1029,6 +1033,86 @@
     assert(r && r.text === "fast-recovered!", `expected fast recovery, got ${JSON.stringify(r)}`);
     assert(lvls[0] === "medium" && lvls[1] === "low", `expected medium->low downgrade, got ${JSON.stringify(lvls)}`);
     assert(statuses.includes("thinking") && statuses.includes("fast-retry"), `expected thinking+fast-retry status callbacks, got ${JSON.stringify(statuses)}`);
+  });
+
+  // ---- TEST 22: Cloud Sync (Private GitHub Gist Push/Pull, Zero Secret Leak, Chrome Sync Prefs) ----
+  await test("22. Cloud Sync pushes secret-free Backup v2 to private Gist, pulls & merges, and scrubs github_pat_", async () => {
+    await chrome.storage.local.set({
+      apiKey: "AIzaSyKeepLocalOnly000000000000000",
+      uiStyle: "blueprint",
+      vocab: [{ id: "vc1", key: "resilient", word: "resilient", translation: "chidamli", reps: 2, lastReviewedAt: 1000 }],
+    });
+    const fakePat = "github_pat_11ABCDEFG_1234567890abcdef1234567890";
+    const cfg = await chrome.runtime._send({ v: 2, op: "cloud.configure", payload: { token: fakePat } }, EXT_SENDER);
+    assert(cfg.ok && cfg.data.configured === true && !JSON.stringify(cfg.data).includes(fakePat), "cloud.status never exposes raw token");
+
+    let pushedPayload = null;
+    ENV.resetFetch(async (url, init) => {
+      if (url === "https://api.github.com/gists" && init.method === "POST") {
+        const body = JSON.parse(init.body);
+        assert(body.public === false, "Gist must be private");
+        pushedPayload = JSON.parse(body.files["yt-assistant-backup-v2.json"].content);
+        return makeJsonResp({ id: "abc123def456", html_url: "https://gist.github.com/abc123def456" }, 201);
+      }
+      if (url === "https://api.github.com/gists/abc123def456" && init.method === "GET") {
+        const remote = {
+          _yta: "backup",
+          formatVersion: 2,
+          settings: { uiStyle: "ios", apiKey: "EVIL_INJECT" },
+          library: {
+            vocab: [{ id: "vc2", key: "serendipity", word: "serendipity", translation: "kutilmagan baxt", reps: 1, lastReviewedAt: 2000 }],
+          },
+        };
+        return makeJsonResp({
+          id: "abc123def456",
+          files: { "yt-assistant-backup-v2.json": { filename: "yt-assistant-backup-v2.json", content: JSON.stringify(remote) } },
+        });
+      }
+      return makeJsonResp({});
+    });
+
+    const pushRes = await chrome.runtime._send({ v: 2, op: "cloud.push" }, EXT_SENDER);
+    assert(pushRes.ok && pushRes.data.gistId === "abc123def456", "cloud.push created private Gist");
+    assert(!("apiKey" in pushedPayload.settings) && !("cloudSyncToken" in pushedPayload.settings), "pushed backup contains zero secrets");
+    assert(Array.isArray(pushedPayload.library.vocab) && pushedPayload.library.vocab.length === 1, "vocab included in cloud backup");
+
+    const pullRes = await chrome.runtime._send({ v: 2, op: "cloud.pull", payload: { mode: "merge" } }, EXT_SENDER);
+    assert(pullRes.ok && pullRes.data.importedKeys >= 2, "cloud.pull merged backup cleanly");
+    const afterPull = await chrome.storage.local.get(["apiKey", "uiStyle", "vocab"]);
+    assert(afterPull.apiKey === "AIzaSyKeepLocalOnly000000000000000", "local apiKey untouched by cloud pull");
+    assert(afterPull.uiStyle === "ios" && afterPull.vocab.length === 2, "vocab merged non-destructively to 2 words");
+
+    // Chrome sync prefs push & pull
+    const spPush = await chrome.runtime._send({ v: 2, op: "cloud.syncPrefs", payload: { direction: "push" } }, EXT_SENDER);
+    assert(spPush.ok && spPush.data.count >= 1, "chrome.storage.sync push ok");
+    await chrome.storage.local.set({ uiStyle: "monochrome" });
+    const spPull = await chrome.runtime._send({ v: 2, op: "cloud.syncPrefs", payload: { direction: "pull" } }, EXT_SENDER);
+    assert(spPull.ok && (await BG.storage.getOne("uiStyle")) === "ios", "chrome.storage.sync pull restored uiStyle");
+
+    // Fine-grained GitHub PAT scrubbed from logs/diagnostics
+    BG.kernel.logger.warn("test", `Leak attempt ${fakePat}`);
+    const diag = await chrome.runtime._send({ v: 2, op: "core.diagnostics" }, EXT_SENDER);
+    assert(!JSON.stringify(diag.data).includes(fakePat), "github_pat_ must be scrubbed from diagnostics");
+  });
+
+  // ---- TEST 23: Global Commands & Cross-Site Selection AI Capsule Routing ----
+  await test("23. Global commands & Selection AI capsule route cleanly to Side Panel and adapters", async () => {
+    ENV.mockTabs.set(201, { id: 201, windowId: 1, url: "https://developer.mozilla.org/en-US/", title: "MDN", active: true });
+    const beforeOpen = ENV.sidePanelOpened.length;
+    chrome.commands.onCommand._emit("open-sidepanel", ENV.mockTabs.get(201));
+    await new Promise((r) => setTimeout(r, 15));
+    assert(ENV.sidePanelOpened.length > beforeOpen, "open-sidepanel command opened Side Panel");
+
+    const togSel = await chrome.runtime._send({ v: 2, op: "supervisor.toggleSelectionAi", payload: { tabId: 201 } }, EXT_SENDER);
+    assert(togSel.ok && togSel.data.injected === true, "toggleSelectionAi injected selection-ai.js");
+
+    const selAct = await chrome.runtime._send(
+      { v: 2, op: "supervisor.selectionAction", payload: { action: "factcheck", selectionText: "Quantum supremacy claim" } },
+      { id: "testext123456", tab: { id: 201, url: "https://developer.mozilla.org/en-US/", title: "MDN" }, url: "https://developer.mozilla.org/en-US/" }
+    );
+    assert(selAct.ok && selAct.data.ok === true, "selectionAction accepted");
+    const pend = await chrome.runtime._send({ v: 2, op: "supervisor.consumePendingAction" }, EXT_SENDER);
+    assert(pend.ok && pend.data && pend.data.action === "factcheck" && pend.data.source === "selection-capsule", "pending selection capsule action delivered");
   });
 
   const passed = results.filter((r) => r.ok).length;

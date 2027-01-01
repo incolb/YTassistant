@@ -1,0 +1,244 @@
+/* ==========================================================================
+   YT Assistant v9.0 — 16-Theme (D01–D16) Live Synchronization for Side Panel & Options
+   src/styles/panel-themes.css
+   Reads html[data-style="..."][data-mode="light"|"dark"] so the entire extension
+   (YouTube Floating Panel, Floating Studios, Side Panel, and Options Page) shares
+   one unified architectural design language!
+   ========================================================================== */
+
+/* Explicit Light / Dark mode baseline override (overrides OS media query when user picks theme) */
+:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #f3f5fa;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --surface2: #eef1f8;
+  --fg: #111622;
+  --muted: #5d6a7e;
+  --line: rgba(15, 23, 42, .11);
+  --accent: #5558e6;
+  --accent2: #0ea5e9;
+  --accent-fg: #ffffff;
+  --chip: rgba(85, 88, 230, .11);
+  --chip-fg: #3e40b8;
+  --danger-bg: rgba(220, 38, 38, .11);
+  --danger-fg: #dc2626;
+  --ok: #16a34a;
+  --sh-card: 0 2px 10px rgba(15, 23, 42, .05), 0 1px 2px rgba(15, 23, 42, .04);
+  --sh: 0 4px 20px rgba(15, 23, 42, .06);
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #0c0e14;
+  --surface: #141822;
+  --card: #151924;
+  --surface2: #1c2230;
+  --fg: #eef2fa;
+  --muted: #94a1b8;
+  --line: rgba(255, 255, 255, .11);
+  --accent: #7477ff;
+  --accent2: #38bdf8;
+  --accent-fg: #ffffff;
+  --chip: rgba(116, 119, 255, .18);
+  --chip-fg: #c7c9ff;
+  --danger-bg: rgba(248, 113, 113, .16);
+  --danger-fg: #fca5a5;
+  --ok: #4ade80;
+  --sh-card: 0 4px 18px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .05);
+  --sh: 0 8px 28px rgba(0, 0, 0, .38);
+}
+
+/* D01 — Glassmorphism */
+:root[data-style="glassmorphism"][data-mode="dark"] {
+  --bg: #07101f; --surface: rgba(15, 27, 50, .86); --card: rgba(15, 27, 50, .9); --surface2: rgba(26, 46, 82, .72);
+  --accent: #38bdf8; --accent2: #818cf8; --accent-fg: #041a2b; --line: rgba(148, 210, 255, .24);
+  --chip: rgba(56, 189, 248, .18); --chip-fg: #bae6fd; --r: 16px;
+}
+:root[data-style="glassmorphism"][data-mode="light"] {
+  --bg: #e9f2fe; --surface: rgba(255, 255, 255, .86); --card: rgba(255, 255, 255, .92); --surface2: #dceafc;
+  --accent: #0284c7; --accent2: #38bdf8; --accent-fg: #ffffff; --line: rgba(2, 132, 199, .2);
+  --chip: rgba(2, 132, 199, .12); --chip-fg: #0369a1; --r: 16px;
+}
+
+/* D02 — Modern Minimalism (100% Flat Editorial Print) */
+:root[data-style="modern-minimalism"][data-mode="light"] {
+  --bg: #ffffff; --surface: #f7f7f5; --card: #ffffff; --surface2: #efefeb; --fg: #111111; --muted: #6e6e68;
+  --line: #dfdfd8; --accent: #1d4ed8; --accent2: #1d4ed8; --accent-fg: #ffffff; --chip: #eef2ff; --chip-fg: #1d4ed8;
+  --sh-card: none; --sh: none; --sh-pill: none; --r: 4px;
+}
+:root[data-style="modern-minimalism"][data-mode="dark"] {
+  --bg: #0d0d0d; --surface: #151515; --card: #151515; --surface2: #202020; --fg: #f5f5f0; --muted: #8a8a82;
+  --line: #2a2a2a; --accent: #60a5fa; --accent2: #60a5fa; --accent-fg: #0d0d0d; --chip: #1e293b; --chip-fg: #93c5fd;
+  --sh-card: none; --sh: none; --sh-pill: none; --r: 4px;
+}
+
+/* D03 — Soft UI / Neumorphism */
+:root[data-style="neumorphism"][data-mode="light"] {
+  --bg: #e4ebf2; --surface: #e4ebf2; --card: #e4ebf2; --surface2: #d8e1ec; --fg: #172c43; --muted: #4c6278;
+  --line: rgba(255, 255, 255, .75); --accent: #1853a1; --accent2: #2563eb; --accent-fg: #ffffff;
+  --sh-card: 6px 6px 14px rgba(140, 159, 180, .42), -5px -5px 12px rgba(255, 255, 255, .86);
+  --sh: 8px 8px 18px rgba(140, 159, 180, .42), -6px -6px 14px rgba(255, 255, 255, .86); --r: 18px;
+}
+:root[data-style="neumorphism"][data-mode="dark"] {
+  --bg: #1e242e; --surface: #232a36; --card: #232a36; --surface2: #181d26; --fg: #e8eef6; --muted: #93a3b8;
+  --line: rgba(255, 255, 255, .07); --accent: #60a5fa; --accent2: #38bdf8; --accent-fg: #0b1320;
+  --sh-card: 6px 6px 14px rgba(7, 10, 16, .68), -4px -4px 12px rgba(45, 56, 74, .28); --r: 18px;
+}
+
+/* D04 — Bento Grid */
+:root[data-style="bento-grid"][data-mode="dark"] {
+  --bg: #080a0f; --surface: #121722; --card: #121722; --surface2: #1b2232; --accent: #7ce8c1; --accent2: #34d399;
+  --accent-fg: #062119; --chip: rgba(124, 232, 193, .16); --chip-fg: #7ce8c1; --r: 16px;
+}
+:root[data-style="bento-grid"][data-mode="light"] {
+  --bg: #f1f5f9; --surface: #ffffff; --card: #ffffff; --surface2: #e2e8f0; --accent: #059669; --accent2: #10b981;
+  --accent-fg: #ffffff; --chip: rgba(5, 150, 105, .12); --chip-fg: #047857; --r: 16px;
+}
+
+/* D05 — Futuristic HUD / FUI (0px Tactical Cockpit) */
+:root[data-style="futuristic-hud"][data-mode="dark"] {
+  --bg: #030a0e; --surface: #07131a; --card: #07131a; --surface2: #0b1d28; --fg: #e0f7fa; --muted: #72aeba;
+  --line: rgba(0, 229, 255, .38); --accent: #00e5ff; --accent2: #00e5ff; --accent-fg: #021318;
+  --chip: rgba(0, 229, 255, .14); --chip-fg: #00e5ff; --r: 0px;
+  --ff: "JetBrains Mono", "Cascadia Mono", ui-monospace, Consolas, monospace;
+}
+:root[data-style="futuristic-hud"][data-mode="light"] {
+  --bg: #e8f4f6; --surface: #f2f9fa; --card: #f2f9fa; --surface2: #dceef1; --fg: #052c33; --muted: #3a6d77;
+  --line: rgba(0, 122, 140, .42); --accent: #007a8c; --accent2: #007a8c; --accent-fg: #ffffff;
+  --chip: rgba(0, 122, 140, .14); --chip-fg: #005b69; --r: 0px;
+  --ff: "JetBrains Mono", "Cascadia Mono", ui-monospace, Consolas, monospace;
+}
+
+/* D06 — Industrial UI (Machined Aluminum & Safety Orange) */
+:root[data-style="industrial"][data-mode="light"] {
+  --bg: #cfd4da; --surface: #e4e7eb; --card: #e4e7eb; --surface2: #d8dce0; --fg: #1a1d21; --muted: #4d5560;
+  --line: rgba(26, 29, 33, .22); --accent: #ff4f00; --accent2: #ff6a26; --accent-fg: #ffffff;
+  --chip: rgba(255, 79, 0, .14); --chip-fg: #c23c00; --r: 5px;
+}
+:root[data-style="industrial"][data-mode="dark"] {
+  --bg: #14171b; --surface: #1d2127; --card: #1d2127; --surface2: #272c34; --fg: #eef1f5; --muted: #9aa3b0;
+  --line: rgba(255, 255, 255, .15); --accent: #ff5c1a; --accent2: #ff7a45; --accent-fg: #120905;
+  --chip: rgba(255, 92, 26, .18); --chip-fg: #ff8c5a; --r: 5px;
+}
+
+/* D07 — Monochrome Swiss Brutalism (0px + Hard Offset Shadow) */
+:root[data-style="monochrome"][data-mode="light"] {
+  --bg: #ffffff; --surface: #ffffff; --card: #ffffff; --surface2: #f0f0f0; --fg: #000000; --muted: #333333;
+  --line: #000000; --accent: #000000; --accent2: #000000; --accent-fg: #ffffff; --chip: #000000; --chip-fg: #ffffff;
+  --sh-card: 3px 3px 0 #000000; --sh: 4px 4px 0 #000000; --sh-pill: 2px 2px 0 #000000; --r: 0px;
+}
+:root[data-style="monochrome"][data-mode="dark"] {
+  --bg: #000000; --surface: #0a0a0a; --card: #0a0a0a; --surface2: #1a1a1a; --fg: #ffffff; --muted: #cccccc;
+  --line: #ffffff; --accent: #ffffff; --accent2: #ffffff; --accent-fg: #000000; --chip: #ffffff; --chip-fg: #000000;
+  --sh-card: 3px 3px 0 #ffffff; --sh: 4px 4px 0 #ffffff; --sh-pill: 2px 2px 0 #ffffff; --r: 0px;
+}
+
+/* D08 — Linear Precision */
+:root[data-style="linear"][data-mode="dark"] {
+  --bg: #090a0d; --surface: #111318; --card: #111318; --surface2: #191c24; --accent: #5e6ad2; --accent2: #7c86f0;
+  --accent-fg: #ffffff; --line: rgba(255, 255, 255, .1); --chip: rgba(94, 106, 210, .2); --chip-fg: #a5b4fc; --r: 10px;
+}
+:root[data-style="linear"][data-mode="light"] {
+  --bg: #f9f9fb; --surface: #ffffff; --card: #ffffff; --surface2: #f1f2f6; --accent: #5e6ad2; --accent2: #4f5bd5;
+  --accent-fg: #ffffff; --line: rgba(15, 23, 42, .09); --r: 10px;
+}
+
+/* D09 — Fluent Design 2 */
+:root[data-style="fluent-2"][data-mode="dark"] {
+  --bg: #202020; --surface: #2b2b2b; --card: #2b2b2b; --surface2: #363636; --accent: #60cdff; --accent2: #4cc2ff;
+  --accent-fg: #071926; --chip: rgba(96, 205, 255, .18); --chip-fg: #60cdff; --r: 8px;
+}
+:root[data-style="fluent-2"][data-mode="light"] {
+  --bg: #f3f3f3; --surface: #ffffff; --card: #ffffff; --surface2: #eaeaea; --accent: #0067c0; --accent2: #0078d4;
+  --accent-fg: #ffffff; --chip: rgba(0, 103, 192, .12); --chip-fg: #005a9e; --r: 8px;
+}
+
+/* D10 — Spatial Glass (visionOS) */
+:root[data-style="spatial-glass"][data-mode="dark"] {
+  --bg: #161820; --surface: rgba(44, 48, 60, .82); --card: rgba(44, 48, 60, .86); --surface2: rgba(66, 72, 88, .7);
+  --accent: #ffffff; --accent2: #e2e8f0; --accent-fg: #1c1c1e; --line: rgba(255, 255, 255, .24);
+  --chip: rgba(255, 255, 255, .18); --chip-fg: #ffffff; --r: 20px;
+}
+:root[data-style="spatial-glass"][data-mode="light"] {
+  --bg: #e7ebf2; --surface: rgba(255, 255, 255, .86); --card: rgba(255, 255, 255, .92); --surface2: #dce2ec;
+  --accent: #1c1c1e; --accent2: #3a3a3c; --accent-fg: #ffffff; --r: 20px;
+}
+
+/* D11 — CAD Engineering */
+:root[data-style="cad-engineering"][data-mode="dark"] {
+  --bg: #14171b; --surface: #1c2026; --card: #1c2026; --surface2: #242a32; --accent: #00d2ff; --accent2: #38bdf8;
+  --accent-fg: #071921; --line: rgba(0, 210, 255, .3); --chip: rgba(0, 210, 255, .15); --chip-fg: #67e8f9; --r: 2px;
+  --ff: "JetBrains Mono", "Cascadia Mono", ui-monospace, Consolas, monospace;
+}
+:root[data-style="cad-engineering"][data-mode="light"] {
+  --bg: #e2e8f0; --surface: #f8fafc; --card: #f8fafc; --surface2: #cbd5e1; --accent: #0284c7; --accent2: #0369a1;
+  --accent-fg: #ffffff; --line: rgba(2, 132, 199, .32); --r: 2px;
+  --ff: "JetBrains Mono", "Cascadia Mono", ui-monospace, Consolas, monospace;
+}
+
+/* D12 — Scientific Telemetry */
+:root[data-style="scientific-telemetry"][data-mode="dark"] {
+  --bg: #0b0c10; --surface: #13151b; --card: #13151b; --surface2: #1c2028; --accent: #73bf69; --accent2: #52a447;
+  --accent-fg: #08170a; --line: rgba(115, 191, 105, .28); --chip: rgba(115, 191, 105, .16); --chip-fg: #9ae690; --r: 4px;
+}
+:root[data-style="scientific-telemetry"][data-mode="light"] {
+  --bg: #f1f5f9; --surface: #ffffff; --card: #ffffff; --surface2: #e2e8f0; --accent: #16a34a; --accent2: #15803d;
+  --accent-fg: #ffffff; --line: rgba(22, 163, 74, .28); --r: 4px;
+}
+
+/* D13 — Shadcn Zinc */
+:root[data-style="shadcn"][data-mode="dark"] {
+  --bg: #09090b; --surface: #111114; --card: #111114; --surface2: #1c1c20; --fg: #fafafa; --muted: #a1a1aa;
+  --line: #27272a; --accent: #fafafa; --accent2: #d4d4d8; --accent-fg: #09090b; --chip: #27272a; --chip-fg: #fafafa; --r: 8px;
+}
+:root[data-style="shadcn"][data-mode="light"] {
+  --bg: #ffffff; --surface: #ffffff; --card: #ffffff; --surface2: #f4f4f5; --fg: #09090b; --muted: #71717a;
+  --line: #e4e4e7; --accent: #18181b; --accent2: #27272a; --accent-fg: #fafafa; --chip: #f4f4f5; --chip-fg: #18181b; --r: 8px;
+}
+
+/* D14 — Blueprint UI (Cyanotype Drafting Sheet) */
+:root[data-style="blueprint"][data-mode="dark"] {
+  --bg: #09203d; --surface: #0d2b52; --card: #0d2b52; --surface2: #113563; --fg: #e8f1f8; --muted: #9ac6ec;
+  --line: rgba(100, 181, 246, .48); --accent: #64b5f6; --accent2: #90caf9; --accent-fg: #071930;
+  --chip: rgba(100, 181, 246, .2); --chip-fg: #e8f1f8; --r: 0px;
+  --ff: "Space Mono", "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+:root[data-style="blueprint"][data-mode="light"] {
+  --bg: #dceaf7; --surface: #e8f2fc; --card: #e8f2fc; --surface2: #cfe2f5; --fg: #0a2e5c; --muted: #3a608f;
+  --line: rgba(10, 46, 92, .42); --accent: #2563eb; --accent2: #1d4ed8; --accent-fg: #ffffff;
+  --chip: rgba(37, 99, 235, .14); --chip-fg: #0a2e5c; --r: 0px;
+  --ff: "Space Mono", "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+:root[data-style="blueprint"] body {
+  background-image:
+    linear-gradient(rgba(100, 181, 246, .09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(100, 181, 246, .09) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* D15 — Aurora Gradient */
+:root[data-style="aurora-gradient"][data-mode="dark"] {
+  --bg: #080914; --surface: #121327; --card: #121327; --surface2: #1c1d38; --accent: #a78bfa; --accent2: #f472b6;
+  --accent-fg: #090714; --line: rgba(167, 139, 250, .3); --chip: rgba(167, 139, 250, .18); --chip-fg: #ddd6fe; --r: 15px;
+}
+:root[data-style="aurora-gradient"][data-mode="light"] {
+  --bg: #f5f3ff; --surface: #ffffff; --card: #ffffff; --surface2: #ede9fe; --accent: #7c3aed; --accent2: #ec4899;
+  --accent-fg: #ffffff; --line: rgba(124, 58, 237, .22); --chip: rgba(124, 58, 237, .12); --chip-fg: #6d28d9; --r: 15px;
+}
+
+/* D16 — Apple iOS HIG */
+:root[data-style="ios"][data-mode="light"] {
+  --bg: #f2f2f7; --surface: #ffffff; --card: #ffffff; --surface2: #e5e5ea; --fg: #000000; --muted: #6e6e73;
+  --line: rgba(60, 60, 67, .16); --accent: #007aff; --accent2: #34c759; --accent-fg: #ffffff;
+  --chip: rgba(0, 122, 255, .12); --chip-fg: #007aff; --r: 16px;
+}
+:root[data-style="ios"][data-mode="dark"] {
+  --bg: #000000; --surface: #1c1c1e; --card: #1c1c1e; --surface2: #2c2c2e; --fg: #ffffff; --muted: #98989f;
+  --line: rgba(84, 84, 88, .55); --accent: #0a84ff; --accent2: #30d158; --accent-fg: #ffffff;
+  --chip: rgba(10, 132, 255, .2); --chip-fg: #64d2ff; --r: 16px;
+}
+
+/* Strict 0px geometry enforcement for HUD / Monochrome / Blueprint */
+:root:is([data-style="futuristic-hud"], [data-style="monochrome"], [data-style="blueprint"]) :is(.sp-pagecard, .sp-card, .sp-stat, .sp-btn, .sp-ib, .sp-tab, .sp-chip, .sp-titem, .sp-msg, .stat-card, .perm-item, .cache-row, .rule-row, button, input, select, textarea, pre) {
+  border-radius: 0px !important;
+}

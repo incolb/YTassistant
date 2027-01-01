@@ -1,34 +1,31 @@
-# YT Assistant v8.5.0 — Browser-Wide AI Supervisor, Pro Loop & Shadowing Studio
+# YT Assistant v9.0.0 — Browser-Wide AI Supervisor, Shadowing 2.0, Pro Audio & Knowledge Studio
 
-YouTube va **butun brauzer** uchun modulli AI nazoratchi (**UZ / RU / EN**) — **100% bepul Smart Brain Engine (Gemini 4 + NVIDIA NIM / Groq / OpenRouter / Ollama)**, **Shadowing til o'rganish studiyasi**, **Pro Loop Studio**, **Subtitr Studiyasi**, **Universal ekran Auto-Fit**, **Chrome Side Panel Command Center**, **Backend Kernel v2.3.0** va **16 ta fizik UI/UX arxitekturasi (`D01`–`D16`)**.
+YouTube va **butun brauzer** uchun modulli AI nazoratchi (**UZ / RU / EN**) — **Shadowing 2.0 (Mikrofon + Talaffuz aniqligi %) + SM-2 Lug'at/Anki Flashcards**, **Pro Audio Studio (5-polosali EQ, 300% Boost, Silence Skipper, AI Auto-Dubbing + Bilingual Document PiP)**, **Interaktiv SVG Mind-Map + Most Replayed Heatmap + PDF Study Sheet + Playlist/Live Chat tahlili**, **100% bepul Smart Brain Engine (Gemini 4 + NVIDIA NIM / Groq / OpenRouter / Ollama)**, **16 ta mavzu bilan jonli sinxronlangan Side Panel & Options**, **Selection Mini-AI kapsulasi** va **shaxsiy GitHub Gist Cloud Sync**.
 
 ---
 
-## Asosiy imkoniyatlar (`v8.0` → `v8.5`)
+## Yangi va Asosiy imkoniyatlar (`v8.5` → `v9.0`)
 
-### 1. Shadowing Til O'rganish Studiyasi (`Alt+S` · `v8.5`)
-- **Subtitr + Loop integratsiyasi:** Video subtitrlarini tabiiy gapirish iboralariga ajratib, har bir ibora bo'yicha **`Tinglash` → `Takrorlash pauzasi` (Avto / `1.5s` / `2.5s` / `4s`) → `Qaytarish` (`1× / 2× / 3× / ∞`) → `Avto-keyingi`** siklini boshqaradi.
-- **Suzuvchi murabbiy kartasi (`#yta-shadow`):** Video ustida asl matn (so'zga bosib AI lug'at) + tarjima, jonli audio to'lqin va taymer chizig'i, `⏮ / ↺ / ⏯ / ⏭` va mashq tezligi (`0.75× / 0.85× / 1×`).
-- **Tezkor kirish:** `Alt+S` tugmasi, Loop Studio'dagi **Shadow** yorlig'i yoki video ustidagi subtitr kapsulasidagi mikrofon tugmasi orqali.
+### 1. Shadowing 2.0 + Shaxsiy SM-2 Lug'at & Anki Studiyasi (`Alt+S`)
+- **Mikrofon yozuvi va talaffuz bahosi:** Shadowing kartasida (`#yta-shadow`) ovozingizni yozib oling (`MediaRecorder`), darhol qayta tinglang va **SpeechRecognition** orqali so'zma-so'z aniqlik farqini (yashil = to'g'ri, sariq = yaqin, qizil = tushib qolgan, `%` ball) ko'ring.
+- **1-bosishda lug'atga saqlash va SM-2 Flashcards:** Subtitr so'z tarjimasidan (`#yta-wpop`) **`+`** tugmasi bilan so'zlarni kontekst va `[mm:ss]` vaqti bilan saqlang; Kutubxonadagi **`Lug'at (SRS)`** bo'limida SM-2 interval takrorlash (`Qayta / Qiyin / Yaxshi / Oson`), kunlik **`🔥 Streak`** tahlili va **Anki (`.tsv`)** eksportidan foydalaning.
 
-### 2. Universal Screen Auto-Fit + Pro Loop Studio (`Alt+R` / `Alt+L` / `Alt+Shift+L`)
-- **Har qanday monitor va DPI ga mos panel:** Kichik noutbuk, 24"–34" QHD/4K yoki portret ekranda `#yta-panel` ekrandan chiqib ketmaydi; sarlavhadan surish, 4 chetdan resize va **`⊡`** (Ekranga moslash) tugmasi mavjud.
-- **Pro Loop Studio (`#yta-looppop`):** O'lchami erkin o'zgaruvchi, suriluvchi, keng oynada (`>=540px`) 2-ustunli oyna; **5 ta yorliq** (`Hammasi / A–B / Treklar / Shadow / Saqlangan`), bob chiziqli interaktiv `A–B` slayder, konsert treklari qidiruvi, `⏮/⏭`, `−5/−1/+1/+5s`, `B−3s`, nomlab saqlash, mashq tezligi (`0.5×–1.5×`) va pauza (`0s–3s`).
+### 2. Pro Audio Studio + AI Auto-Dubbing + Bilingual Document PiP
+- **Web Audio Pro Engine (Loop Studio → `Audio`):** **300% Volume Boost** (kompressor bilan tiniq), **5-polosali EQ** (`60Hz–14kHz`, tayyor `Flat / Nutq / Vokal / Bass / Podkast` profillari), **Smart Silence Skipper** (sukunat pauzalarini `2.5×–4×` tezlashtirib vaqtni tejaydi) va **Pitch** nazorati.
+- **Sinxron AI Auto-Dubbing (Auto-Ducking):** Tarjima subtitrlarini video bilan sinxron ovozda o'qiydi va gapirayotganda asl video ovozini avtomatik pasaytirib (~20%), tugagach qaytaradi.
+- **2-tilli Document Picture-in-Picture (`⧉`):** Video + 2 qatorli jonli subtitr + tezkor boshqaruv tugmalarini alohida suzuvchi oynaga chiqaradi (yopilganda video asl joyiga qaytadi).
 
-### 3. 16 ta Mavzuga Uyg'unlashgan Vizual Tizim (`D01`–`D16`)
-- Barcha 16 ta arxitekturaviy mavzu (`Glassmorphism`, `Modern Minimalism`, `Neumorphism`, `Bento`, `Futuristic HUD`, `Industrial`, `Monochrome`, `Linear`, `Fluent 2`, `Spatial Glass`, `CAD`, `Telemetry`, `Shadcn`, `Blueprint`, `Aurora`, `iOS HIG`) nafaqat asosiy panelda, balki **Loop Studio**, **Subtitr kapsulasi (`#yta-capbar`)**, **Shadowing kartasi (`#yta-shadow`)** va **So'z lug'ati (`#yta-wpop`)** da ham yorug' va to'q rejimlarda to'liq moslashadi.
+### 3. Bilim, Tahlil va Eksport Suite (Mind-Map · Heatmap · PDF · Playlist · Live Chat)
+- **Interaktiv oflayn SVG Mind-Map (`🧠`):** Xulosa/Tahlil va boblardan daraxt sxema quradi — istalgan `[mm:ss]` tugunni bosib videoning aynan shu soniyasiga o'ting yoki **SVG / PNG** yuklab oling.
+- **Mini-Timeline `Most Replayed` Heatmap:** Videoning eng ko'p qayta ko'rilgan qismlarini `.yta-minitl` chizig'ida jonli to'lqin sifatida ko'rsatadi.
+- **PDF / Print Study Sheet (`PDF`):** Xulosa, Tahlil, Mind-Map SVG, Belgilar, Saqlangan lug'at va Savol-Javobni chop etish/PDF saqlashga tayyor sahifaga yig'adi.
+- **Playlist Kurs Yo'l Xaritasi & Live Stream Chat Tahlili:** Playlist sahifasida butun kurs rejasi va jonli efirda chat savollari/kayfiyati AI tahlilini 1-bosishda yaratadi.
 
-### 4. 100% Bepul Smart Brain Engine & Tezkor AI Streaming
-- **`gemini-4-hydrogen` standart** + zaxira Gemini modellari + **Multi-Provider Bepul Havza** (**NVIDIA NIM**, **Groq**, **OpenRouter Free**, lokal **Ollama**).
-- Qotmaydigan timeout/fallback (`MAX_THINK_SILENCE_MS`, `FIRST_BYTE_MS`, `TOTAL_ASK_DEADLINE_MS`), `<think>` oqim tozalagichi, 429/TPM avtomatik tiklash va har javob ostida **Chuqurroq / Qisqaroq / Jadval qil / Boshqa modelda** tugmalari.
-
-### 5. Subtitr Studiyasi (`Alt+C`) & To'liq Zaxira Nusxa (`Backup v2`)
-- **Subtitr Studiyasi:** 2-qatorli subtitr, video ustidagi yarimshaffof til kapsulasi (`#yta-capbar`), AI subtitr yaratish, LRCLIB sinxron qo'shiq matni, `.LRC`/`.SRT` eksport.
-- **To'liq Zaxira Nusxa (JSON):** Sozlamalar, saqlangan looplar, belgilar va kutubxonani **API kalitlarisiz** eksport qilish va **Birlashtirish (`Merge`) / Almashtirish (`Replace`)** rejimida import qilish (ham YouTube paneli sozlamalarida, ham `options.html` da).
-
-### 6. Butun Brauzer Bo'ylab AI Nazoratchi (`Browser-Wide Supervisor`)
-- **Chrome Side Panel Command Center:** Istalgan saytda Sahifa AI, barcha tablar nazorati, dublikatlarni 1-bosishda yopish, **2–5 ta tabni AI bilan taqqoslash** va domen siyosati (`Policy Guard`).
-- **Context Menu AI & Universal HTML5 Video Speed:** Istalgan saytda o'ng tugma AI menyusi va Shadow-DOM ichidagi video tezlik + `∞` / `A–B` loop pulti (`src/adapters/universal-speed.js`).
+### 4. Brauzer-Keng Nazoratchi (`Browser-Wide Supervisor v9.0`)
+- **16 ta Mavzuga Jonli Sinxronlash (`D01`–`D16`):** YouTube'da tanlangan mavzu va yorug'/to'q rejim bir zumda **Side Panel** va **Options** sahifasiga ham qo'llanadi.
+- **Global Klaviatura Tugmalari:** `Alt+Shift+Y` (Yon Panel), `Alt+Shift+V` (Universal Video Tezlik & Loop pulti), `Alt+Shift+A` (Cross-Site Selection Mini-AI kapsulasi).
+- **Selection Mini-AI Kapsulasi (`src/adapters/selection-ai.js`):** Istalgan saytda matn belgilanganda Shadow-DOM kapsula chiqadi (*Tarjima / Tushuntir / Fakt-chek / Xulosa* → Yon Panel).
+- **Shaxsiy GitHub Gist Cloud Sync + Chrome Sync:** Backup v2 (sozlamalar, looplar, belgilar, kutubxona, SM-2 lug'at — **API kalitlarisiz**) shaxsiy yopiq Gist orqali qurilmalar o'rtasida Push/Pull (Merge) qilinadi.
 
 Batafsil arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -55,7 +52,7 @@ Windows PowerShell 5.1 (Python 3.11 + Chrome, `node`/`npm` talab qilinmaydi):
 python build.py; if ($LASTEXITCODE -eq 0) { python tests/run_tests.py }
 ```
 Avtomatik Chrome V8 tekshiruvi quyidagilarni o'z ichiga oladi:
-- `tests/bg-kernel.test.html` — Backend Kernel `v2.3.0` (`21/21`)
-- `tests/controls.test.html` — YouTube HUD, Auto-Fit, Subtitle, Loop Studio, Shadowing, 16-mavzu kontrasti va Backup v2 (`22/22`)
-- `tests/ui-suites.test.html` — Backup/Shadowing unit testlari, Side Panel va Options integratsiyasi (`8/8`)
-- Userscript E2E smoke + Universal HTML5 Video Speed & Loop E2E smoke + barcha `22` ta JS fayl V8 sintaksis tekshiruvi.
+- `tests/bg-kernel.test.html` — Backend Kernel `v2.3.0`, Cloud Sync, Global Commands va Selection AI (`23/23`)
+- `tests/controls.test.html` — YouTube HUD, Auto-Fit, Subtitle, Loop/Audio Studio, Shadowing 2.0, Vocab SRS, Heatmap, 16-mavzu kontrasti va Backup v2 (`24/24`)
+- `tests/ui-suites.test.html` — Backup v2, Shadowing 2.0, SM-2 Vocab/Anki, Pro Audio DSP, Mind-Map SVG, PDF Export, Heatmap/Playlist/Live unit testlari hamda 16-mavzuli Side Panel & Options integratsiyasi (`13/13`)
+- Userscript E2E + Universal Video Speed/Loop E2E + Selection Mini-AI Capsule E2E + Zero-`innerHTML` CSP + I18N (`537×3`) parity + barcha `29` ta JS fayl V8 sintaksis tekshiruvi.

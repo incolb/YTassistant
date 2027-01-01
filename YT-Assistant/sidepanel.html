@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>YT Assistant — Browser Command Center</title>
   <link rel="stylesheet" href="sidepanel.css">
+  <link rel="stylesheet" href="src/styles/panel-themes.css">
 </head>
 <body>
   <div id="app" class="sp-shell">
@@ -15,11 +16,12 @@
         </span>
         <div class="sp-brandtxt">
           <strong class="sp-title">YT Assistant</strong>
-          <span class="sp-sub" id="spSub">Browser Supervisor v8.5</span>
+          <span class="sp-sub" id="spSub">Browser Supervisor v9.0</span>
         </div>
       </div>
       <div class="sp-headacts">
-        <button type="button" id="btnSpeed" class="sp-ib" title="Ushbu saytda video tezlik pultini yoqish">🎬</button>
+        <button type="button" id="btnSelAi" class="sp-ib" title="Ushbu saytda Selection Mini-AI kapsulasini yoqish (Alt+Shift+A)">✨</button>
+        <button type="button" id="btnSpeed" class="sp-ib" title="Ushbu saytda video tezlik pultini yoqish (Alt+Shift+V)">🎬</button>
         <button type="button" id="btnOpts" class="sp-ib" title="API va kengaytma sozlamalari">⚙</button>
       </div>
     </header>
@@ -119,7 +121,9 @@
         <div class="sp-card">
           <div class="sp-cardh">Tezkor amallar</div>
           <div class="sp-actstack">
-            <button type="button" id="btnCtrlSpeed" class="sp-btn ghost sm">Ushbu saytda video tezlik pultini yoqish</button>
+            <button type="button" id="btnCtrlSelAi" class="sp-btn ghost sm">Selection Mini-AI kapsulasini yoqish (Alt+Shift+A)</button>
+            <button type="button" id="btnCtrlSpeed" class="sp-btn ghost sm">Ushbu saytda video tezlik pultini yoqish (Alt+Shift+V)</button>
+            <button type="button" id="btnCtrlCloudPush" class="sp-btn ghost sm">☁ Bulutga sinxronlash (GitHub Gist Push)</button>
             <button type="button" id="btnCtrlResetCd" class="sp-btn ghost sm">AI limit bloklarini tozalash</button>
             <button type="button" id="btnCtrlHealth" class="sp-btn ghost sm">Holatni yangilash</button>
             <button type="button" id="btnCtrlOptions" class="sp-btn pri sm">To'liq API va sozlamalar oynasi</button>

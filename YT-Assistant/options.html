@@ -70,6 +70,7 @@
     .bk-pill { font: 600 11.5px/1 ui-monospace, Consolas, monospace; padding: 5px 9px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-variant-numeric: tabular-nums; }
     @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }
   </style>
+  <link rel="stylesheet" href="src/styles/panel-themes.css">
 </head>
 <body>
 <main>
@@ -175,6 +176,25 @@
     </div>
   </div>
   <pre id="updNotes"></pre>
+
+  <h2>Bulut Sinxronlash (GitHub Gist + Chrome Sync)</h2>
+  <p class="lead">Sozlamalar, saqlangan looplar, belgilar, kutubxona va SM-2 lug'atni qurilmalar orasida xavfsiz sinxronlang. API kalitlar va GitHub token hech qachon bulutga chiqarilmaydi.</p>
+  <label for="cloudToken">GitHub Personal Access Token (faqat <code>gist</code> ruxsati)</label>
+  <input id="cloudToken" type="password" autocomplete="off" placeholder="ghp_... yoki github_pat_...">
+  <label for="cloudGistId">Shaxsiy Gist ID (bo'sh qoldirsangiz birinchi Push'da avtomatik yaratiladi)</label>
+  <input id="cloudGistId" type="text" placeholder="masalan: 8f3a9d2e...">
+  <div class="cache-row">
+    <span id="cloudStatus">Bulut sinxronlash sozlanmagan</span>
+    <a id="cloudGistLink" href="#" target="_blank" rel="noopener" style="display:none;color:var(--accent);font-weight:600;text-decoration:none">Gistni ochish ↗</a>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button type="button" id="cloudSave" class="ghost sm">Token/ID saqlash</button>
+    <button type="button" id="cloudPush" class="sm">☁ Bulutga yuklash (Push)</button>
+    <button type="button" id="cloudPull" class="ghost sm">⬇ Bulutdan yuklash (Merge)</button>
+    <button type="button" id="chromeSyncPush" class="ghost sm">Chrome Sync ↑</button>
+    <button type="button" id="chromeSyncPull" class="ghost sm">Chrome Sync ↓</button>
+  </div>
+  <small>Global klaviatura tugmalari: <code>Alt+Shift+Y</code> (Yon Panel), <code>Alt+Shift+V</code> (Universal Video Tezlik), <code>Alt+Shift+A</code> (Selection Mini-AI).</small>
 
   <h2>Mahalliy kesh va to'liq zaxira nusxa (Backup v2)</h2>
   <div class="cache-row">

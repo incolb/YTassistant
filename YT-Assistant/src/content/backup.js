@@ -10,6 +10,7 @@
     "apiKey",
     "altKey",
     "altProviders",
+    "cloudSyncToken",
     "blocked",
     "_cacheIdx",
     "cachedModels",
@@ -97,11 +98,27 @@
     return out;
   }
 
-  function countStats({ settings, savedLoops, bookmarks, videoIndex, pinnedVideos }) {
+  function sanitizeVocabList(raw) {
+    if (globalThis.__YTA_VOCAB && typeof globalThis.__YTA_VOCAB.sanitizeVocab === "function") {
+      return globalThis.__YTA_VOCAB.sanitizeVocab(raw);
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((x) => isPlainObj(x) && typeof x.word === "string" && x.word.trim()).slice(0, 600);
+  }
+
+  function sanitizeStudy(raw) {
+    if (globalThis.__YTA_VOCAB && typeof globalThis.__YTA_VOCAB.sanitizeStudyStats === "function") {
+      return globalThis.__YTA_VOCAB.sanitizeStudyStats(raw);
+    }
+    return isPlainObj(raw) ? raw : { days: {}, scoreSum: 0, scoreCount: 0 };
+  }
+
+  function countStats({ settings, savedLoops, bookmarks, videoIndex, pinnedVideos, vocab, studyStats }) {
     const loops = sanitizeSavedLoops(savedLoops);
     const bms = sanitizeBookmarks(bookmarks);
     const vidx = sanitizeVideoIndex(videoIndex);
     const pins = sanitizePinnedVideos(pinnedVideos);
+    const vc = sanitizeVocabList(vocab);
     let loopsCount = 0;
     Object.values(loops).forEach((arr) => { loopsCount += arr.length; });
     let bookmarksCount = 0;
@@ -113,10 +130,12 @@
       bookmarksCount,
       videosCount: Object.keys(vidx).length,
       pinnedCount: pins.length,
+      vocabCount: vc.length,
+      studyDaysCount: isPlainObj(studyStats) && isPlainObj(studyStats.days) ? Object.keys(studyStats.days).length : 0,
     };
   }
 
-  function buildBackupPayload({ version = "8.5.0", settings = {}, savedLoops = {}, bookmarks = {}, videoIndex = {}, pinnedVideos = [] } = {}) {
+  function buildBackupPayload({ version = "9.0.0", settings = {}, savedLoops = {}, bookmarks = {}, videoIndex = {}, pinnedVideos = [], vocab = [], studyStats = null } = {}) {
     const cleanSettings = {};
     if (isPlainObj(settings)) {
       for (const [k, v] of Object.entries(settings)) {
@@ -128,17 +147,21 @@
     const cleanBms = sanitizeBookmarks(bookmarks);
     const cleanVidx = sanitizeVideoIndex(videoIndex);
     const cleanPins = sanitizePinnedVideos(pinnedVideos);
+    const cleanVocab = sanitizeVocabList(vocab);
+    const cleanStudy = sanitizeStudy(studyStats);
     const summary = countStats({
       settings: cleanSettings,
       savedLoops: cleanLoops,
       bookmarks: cleanBms,
       videoIndex: cleanVidx,
       pinnedVideos: cleanPins,
+      vocab: cleanVocab,
+      studyStats: cleanStudy,
     });
     return {
       _yta: "backup",
       formatVersion: FORMAT_VERSION,
-      version: String(version || "8.5.0"),
+      version: String(version || "9.0.0"),
       exportedAt: new Date().toISOString(),
       summary,
       settings: cleanSettings,
@@ -147,6 +170,8 @@
         bookmarks: cleanBms,
         videoIndex: cleanVidx,
         pinnedVideos: cleanPins,
+        vocab: cleanVocab,
+        studyStats: cleanStudy,
       },
     };
   }
@@ -170,7 +195,7 @@
 
     for (const [k, v] of Object.entries(srcSettings)) {
       if (!k || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
-      if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos" || k === "library") continue;
+      if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos" || k === "library" || k === "vocab" || k === "studyStats") continue;
       if (allowSet && !allowSet.has(k)) continue;
       cleanSettings[k] = v;
     }
@@ -204,17 +229,32 @@
       ? srcSettings.pinnedVideos
       : null;
 
+    const rawVocab = Array.isArray(lib.vocab)
+      ? lib.vocab
+      : Array.isArray(parsed.vocab)
+      ? parsed.vocab
+      : null;
+    const rawStudy = isPlainObj(lib.studyStats)
+      ? lib.studyStats
+      : isPlainObj(parsed.studyStats)
+      ? parsed.studyStats
+      : null;
+
     const savedLoops = rawLoops ? sanitizeSavedLoops(rawLoops) : null;
     const bookmarks = rawBms ? sanitizeBookmarks(rawBms) : null;
     const videoIndex = rawVidx ? sanitizeVideoIndex(rawVidx) : null;
     const pinnedVideos = rawPins ? sanitizePinnedVideos(rawPins) : null;
+    const vocab = rawVocab ? sanitizeVocabList(rawVocab) : null;
+    const studyStats = rawStudy ? sanitizeStudy(rawStudy) : null;
 
     const hasAnything =
       Object.keys(cleanSettings).length > 0 ||
       (savedLoops && Object.keys(savedLoops).length > 0) ||
       (bookmarks && Object.keys(bookmarks).length > 0) ||
       (videoIndex && Object.keys(videoIndex).length > 0) ||
-      (pinnedVideos && pinnedVideos.length > 0);
+      (pinnedVideos && pinnedVideos.length > 0) ||
+      (vocab && vocab.length > 0) ||
+      (studyStats && isPlainObj(studyStats.days) && Object.keys(studyStats.days).length > 0);
 
     if (!hasAnything) {
       throw new Error("No valid YT Assistant backup data found");
@@ -227,6 +267,8 @@
       bookmarks,
       videoIndex,
       pinnedVideos,
+      vocab,
+      studyStats,
     };
   }
 
@@ -302,12 +344,26 @@
           ? sanitizePinnedVideos(incoming.pinnedVideos)
           : sanitizePinnedVideos([...(currentState.pinnedVideos || []), ...incoming.pinnedVideos]))
       : currentState.pinnedVideos || [];
+    const nextVocab = incoming.vocab
+      ? (globalThis.__YTA_VOCAB && typeof globalThis.__YTA_VOCAB.mergeVocab === "function"
+          ? globalThis.__YTA_VOCAB.mergeVocab(currentState.vocab, incoming.vocab, safeMode)
+          : safeMode === "replace"
+          ? sanitizeVocabList(incoming.vocab)
+          : sanitizeVocabList([...(currentState.vocab || []), ...incoming.vocab]))
+      : currentState.vocab || [];
+    const nextStudyStats = incoming.studyStats
+      ? (globalThis.__YTA_VOCAB && typeof globalThis.__YTA_VOCAB.mergeStudyStats === "function"
+          ? globalThis.__YTA_VOCAB.mergeStudyStats(currentState.studyStats, incoming.studyStats, safeMode)
+          : sanitizeStudy(incoming.studyStats))
+      : currentState.studyStats || { days: {}, scoreSum: 0, scoreCount: 0 };
 
     const storagePatch = { ...nextSettings };
     if (incoming.savedLoops) storagePatch.savedLoops = nextSavedLoops;
     if (incoming.bookmarks) storagePatch.bookmarks = nextBookmarks;
     if (incoming.videoIndex) storagePatch.videoIndex = nextVideoIndex;
     if (incoming.pinnedVideos) storagePatch.pinnedVideos = nextPinnedVideos;
+    if (incoming.vocab) storagePatch.vocab = nextVocab;
+    if (incoming.studyStats) storagePatch.studyStats = nextStudyStats;
 
     const stats = countStats({
       settings: nextSettings,
@@ -315,6 +371,8 @@
       bookmarks: incoming.bookmarks || {},
       videoIndex: incoming.videoIndex || {},
       pinnedVideos: incoming.pinnedVideos || [],
+      vocab: incoming.vocab || [],
+      studyStats: incoming.studyStats || null,
     });
 
     return {
@@ -324,6 +382,8 @@
       bookmarks: nextBookmarks,
       videoIndex: nextVideoIndex,
       pinnedVideos: nextPinnedVideos,
+      vocab: nextVocab,
+      studyStats: nextStudyStats,
       storagePatch,
       stats,
     };

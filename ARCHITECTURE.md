@@ -1,4 +1,4 @@
-# YT Assistant — Modular Architecture (`v8.5.0` / Kernel `v2.3.0`)
+# YT Assistant — Modular Architecture (`v9.0.0` / Kernel `v2.3.0`)
 
 This document describes the modular backend kernel (`YT-Assistant/src/bg/`) and modular frontend foundation (`YT-Assistant/src/content/`, `YT-Assistant/src/styles/`, `YT-Assistant/src/adapters/`) powering both the Chrome/Yandex MV3 extension and the standalone Tampermonkey userscript.
 
@@ -7,8 +7,8 @@ This document describes the modular backend kernel (`YT-Assistant/src/bg/`) and 
 The codebase runs from a single source of truth across two runtimes without Node.js or external bundlers:
 
 1. **Chrome / Edge / Yandex / Brave MV3 Extension:**
-   - Service Worker (`YT-Assistant/background.js`) loads `src/bg/00..11` synchronously via `importScripts(...)`, hooks all Chrome event listeners synchronously on wake-up, and boots the kernel.
-   - Content script pipeline (`manifest.json`) loads `styles_catalog.js` → `src/utils/themePointerTracker.js` → `src/content/backup.js` → `src/content/shadowing.js` → `content.js`, paired with `content.css` + `styles_15.css` + `src/styles/themes/*.css` + `src/styles/floating-studios.css`.
+   - Service Worker (`YT-Assistant/background.js`) loads `src/bg/00..12` synchronously via `importScripts(...)`, hooks all Chrome event listeners (`onMessage`, `onConnect`, `onAlarm`, `tabs`, `contextMenus`, `commands`, `permissions`, `storage`, `sidePanel`/`action`) synchronously on wake-up, and boots the kernel.
+   - Content script pipeline (`manifest.json`) loads `styles_catalog.js` → `src/utils/themePointerTracker.js` → `src/content/vocab-srs.js` → `src/content/backup.js` → `src/content/shadowing.js` → `src/content/audio-engine.js` → `src/content/mindmap.js` → `src/content/playlist-live.js` → `src/content/study-export.js` → `content.js`, paired with `content.css` + `styles_15.css` + `src/styles/themes/*.css` + `src/styles/floating-studios.css`.
 2. **Tampermonkey / Violentmonkey Userscript (`YT-Assistant.user.js`):**
    - `python build.py` embeds the exact same ordered backend modules inside an isolated IIFE (`__YTA_BG_SCOPE`, `__YTA_BG_BUNDLED = true`) backed by `bgChrome` and lazy-streaming `gmFetch`, followed by the exact same frontend modules and combined CSS.
 
@@ -26,8 +26,9 @@ The codebase runs from a single source of truth across two runtimes without Node
 | 07 | `src/bg/07-router.js` | Versioned v2 RPC Router + 100% backward-compatible v1 legacy bridge + streaming port multiplexer (`ask-stream` + `supervisor-stream`) |
 | 08 | `src/bg/08-module-youtube.js` | Decoupled YouTube Domain Module (`yt.sponsorblock`, `yt.lrclib`) backed by session cache and HTTP dedup |
 | 09 | `src/bg/09-module-updater.js` | GitHub self-updater (`version.json` + Releases fallback) and secret-scrubbed diagnostics builder |
-| 11 | `src/bg/11-module-supervisor.js` | Browser-Wide Supervisor Module: Context Menus, Side Panel bridge, cross-site readable page extractor, multi-tab parallel extraction, duplicate tab cleaner, Universal HTML5 Video Speed & Loop HUD injector (`src/adapters/universal-speed.js`) |
-| 10 | `src/bg/10-bootstrap.js` | Registers all v2 + v1 routes, hooks MV3 listeners synchronously (`onMessage`, `onConnect`, `onAlarm`, `tabs`, `contextMenus`, `permissions`, `storage`, `sidePanel`/`action`), boots kernel |
+| 11 | `src/bg/11-module-supervisor.js` | Browser-Wide Supervisor Module: Context Menus, Side Panel bridge, cross-site readable page extractor, multi-tab parallel extraction, duplicate tab cleaner, Universal HTML5 Video Speed & Loop HUD (`src/adapters/universal-speed.js`) and Cross-Site Selection Mini-AI Capsule (`src/adapters/selection-ai.js`) injectors |
+| 12 | `src/bg/12-module-cloudsync.js` | Private GitHub Gist Cloud Sync (`cloud.status/configure/push/pull`, 100% secret-free Backup v2 JSON) + lightweight `chrome.storage.sync` preference mirror (`cloud.syncPrefs`) |
+| 10 | `src/bg/10-bootstrap.js` | Registers all v2 + v1 routes, hooks MV3 listeners synchronously (`onMessage`, `onConnect`, `onAlarm`, `tabs`, `contextMenus`, `commands`, `permissions`, `storage`, `sidePanel`/`action`), boots kernel |
 
 ## 3. Modular Frontend & Design System Layer
 
@@ -35,14 +36,21 @@ The codebase runs from a single source of truth across two runtimes without Node
 | --- | --- |
 | `styles_catalog.js` | Metadata and live thumbnails for all 16 physical UI/UX design architectures (`D01`–`D16`) |
 | `src/utils/themePointerTracker.js` | `requestAnimationFrame`-throttled pointer specular highlight tracker |
-| `src/content/backup.js` | Pure Backup v2 payload builder, strict validator, secret-stripper, and deduplicating `merge`/`replace` engine (`__YTA_BACKUP`) |
-| `src/content/shadowing.js` | Pure Shadowing language practice engine: natural phrase grouping, bilingual translation alignment, adaptive speak-pause calculation, and repeat/auto-next state transitions (`__YTA_SHADOWING`) |
+| `src/content/vocab-srs.js` | Personal Vocabulary Deck, SuperMemo SM-2 spaced repetition flashcards, Anki (`.tsv`) exporter, and Daily Study Streak/Analytics engine (`__YTA_VOCAB`) |
+| `src/content/backup.js` | Pure Backup v2 payload builder (settings, loops, bookmarks, library, vocab, study stats), strict validator, secret-stripper, and deduplicating `merge`/`replace` engine (`__YTA_BACKUP`) |
+| `src/content/shadowing.js` | Shadowing 2.0 & Pronunciation Coach engine: phrase grouping, bilingual alignment, word-level Levenshtein pronunciation diff (`scorePronunciation`), and `MediaRecorder` + `SpeechRecognition` voice coach (`__YTA_SHADOWING`) |
+| `src/content/audio-engine.js` | Pro Audio & Video Studio: lazy single-attach Web Audio 5-band EQ + 300% Volume Boost + Compressor + Smart Silence Skipper (`createSilenceTracker`), Synced AI Auto-Dubbing with Auto-Ducking (`createAutoDubber`), and Document PiP with live bilingual subtitles (`__YTA_AUDIO`) |
+| `src/content/mindmap.js` | Offline Markdown/Chapters → Interactive SVG Mind-Map with clickable `[mm:ss]` jump nodes and SVG/PNG export (`__YTA_MINDMAP`) |
+| `src/content/playlist-live.js` | Mini-Timeline `Most Replayed` Heatmap SVG parser/renderer, YouTube Playlist Course extractor, and Live Stream Chat collector (`__YTA_PLAYLIST_LIVE`) |
+| `src/content/study-export.js` | Printable / Save-as-PDF Study Sheet HTML5 exporter (Summary, Analysis, Mind-Map SVG, Bookmarks, Saved Vocab, Q&A) with strict HTML escaping (`__YTA_STUDY_EXPORT`) |
 | `src/styles/themes/base-tokens.css` & `d01..d16.css` | 16 distinct architectural UI themes with dark + light modes and reduced-motion/reduced-effects guardrails |
-| `src/styles/floating-studios.css` | Theme-synchronized visual craft layer harmonizing `#yta-looppop`, `#yta-capbar`, `#yta-shadow`, and `#yta-wpop` across all 16 themes and light/dark modes |
-| `content.js` & `content.css` | Main YouTube controller: 4-tab AI panel, Auto-Fit viewport clamp, Speed HUD, Subtitle Studio, Pro Loop Studio, Shadowing coach card (`#yta-shadow`), Command Palette (`Alt+K`), and Settings drawer |
-| `sidepanel.html/css/js` | Browser Command Center (Page AI, Tabs Supervisor, Multi-Tab Compare, Policy Control) |
-| `options.html/js` | API keys, Multi-Provider Free Pool, Kernel Health, Optional Permissions, Policy Rules, and Backup v2 UI |
+| `src/styles/floating-studios.css` | Theme-synchronized visual craft layer harmonizing `#yta-looppop`, `#yta-capbar`, `#yta-shadow`, `#yta-wpop`, `#yta-mindmap`, Audio Studio, Vocab SRS & Heatmap across all 16 themes |
+| `src/styles/panel-themes.css` | Live 16-theme (`D01`–`D16`) synchronization stylesheet shared by Side Panel (`sidepanel.html`) and Options (`options.html`) |
+| `content.js` & `content.css` | Main YouTube controller integrating all modular engines cleanly with zero `.innerHTML =` (strict Trusted Types CSP) |
+| `sidepanel.html/css/js` | 16-theme synced Browser Command Center (Page AI, Tabs Supervisor, Multi-Tab Compare, Policy Control, Selection AI & Cloud Push) |
+| `options.html/js` | 16-theme synced API keys, Multi-Provider Free Pool, Kernel Health, Optional Permissions, Policy Rules, GitHub Gist Cloud Sync & Backup v2 UI |
 | `src/adapters/universal-speed.js` | Shadow-DOM isolated HTML5 video speed + `∞` / `A–B` loop controller for any non-YouTube site |
+| `src/adapters/selection-ai.js` | Shadow-DOM isolated Cross-Site Floating Selection Mini-AI Capsule (`Tarjima / Tushuntir / Fakt-chek / Xulosa` → Side Panel) |
 
 ## 4. Protocol Contract (`v2` RPC & `v1` Compatibility)
 
@@ -77,7 +85,7 @@ All v7 messages (`ask`, `key-status`, `validate-key`, `list-models`, `check-upda
 
 ## 6. Automated Verification Matrix (`tests/run_tests.py`)
 
-- `tests/bg-kernel.test.html` — Backend Kernel v2.3.0 unit + integration tests (`21/21`)
-- `tests/controls.test.html` — YouTube DOM, Speed HUD, Auto-Fit, Subtitle Studio, Loop Studio, Shadowing Studio, 16-theme contrast & Backup v2 regression tests (`22/22`)
-- `tests/ui-suites.test.html` — Pure Backup/Shadowing unit tests + Side Panel & Options page V8 integration suites (`8/8`)
-- Inline V8 syntax verification (`22` JS files including built `YT-Assistant.user.js`), Userscript E2E smoke test, and Universal HTML5 Video Speed & Loop E2E smoke test.
+- `tests/bg-kernel.test.html` — Backend Kernel v2.3.0 + Cloud Sync + Global Commands + Selection AI routing tests (`23/23`)
+- `tests/controls.test.html` — YouTube DOM, Speed HUD, Auto-Fit, Subtitle Studio, Loop/Audio Studio, Shadowing 2.0, Vocab SRS, Mini-Timeline Heatmap, 16-theme contrast & Backup v2 regression tests (`24/24`)
+- `tests/ui-suites.test.html` — Pure unit tests (Backup v2, Shadowing 2.0 pronunciation diff, Vocab SM-2 SRS + Anki TSV + Streaks, Pro Audio DSP/Silence/Dub, Mind-Map SVG, PDF Study Sheet, Heatmap/Playlist/Live) + Side Panel & Options 16-theme sync integration suites (`13/13`)
+- Strict static invariants: zero `.innerHTML =` Trusted Types CSP check across all extension JS + Userscript, 537×3 I18N (`uz === ru === en`) key parity check, `29` JS files V8 syntax verification, Userscript E2E smoke, Universal Speed/Loop E2E smoke, and Cross-Site Selection Mini-AI Capsule E2E smoke.

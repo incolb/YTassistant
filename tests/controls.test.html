@@ -137,8 +137,13 @@
 </script>
 <script src="/YT-Assistant/styles_catalog.js"></script>
 <script src="/YT-Assistant/src/utils/themePointerTracker.js"></script>
+<script src="/YT-Assistant/src/content/vocab-srs.js"></script>
 <script src="/YT-Assistant/src/content/backup.js"></script>
 <script src="/YT-Assistant/src/content/shadowing.js"></script>
+<script src="/YT-Assistant/src/content/audio-engine.js"></script>
+<script src="/YT-Assistant/src/content/mindmap.js"></script>
+<script src="/YT-Assistant/src/content/playlist-live.js"></script>
+<script src="/YT-Assistant/src/content/study-export.js"></script>
 <script src="/YT-Assistant/content.js"></script>
 <script>
 (async () => {
@@ -791,6 +796,59 @@
     document.dispatchEvent(new Event("yt-navigate-finish"));
     await sleep(40);
     assert(!sh.classList.contains("show") && sh.dataset.phase === "idle", "Shadowing cleaned up on YouTube SPA navigation");
+  });
+
+  // 23. Pro Audio Studio tab in Loop Studio + Shadowing 2.0 Mic Controls + Library Vocab SRS tab
+  await test("C23. Loop Studio exposes Audio Studio (EQ/Boost/Silence/Dub/PiP), Shadowing 2.0 Mic & Library Vocab SRS tab", async () => {
+    assert(!!window.__YTA_VOCAB && !!window.__YTA_AUDIO && !!window.__YTA_MINDMAP && !!window.__YTA_PLAYLIST_LIVE && !!window.__YTA_STUDY_EXPORT,
+      "All 5 v9.0 modular content engines loaded");
+    // Open Loop Studio -> click Audio tab
+    press(window, { code: "KeyR", key: "r", altKey: true });
+    await sleep(40);
+    const lp = document.getElementById("yta-looppop");
+    const audTab = lp.querySelector('button[data-lptab="audio"]');
+    assert(!!audTab, "Audio tab present in Loop Studio");
+    audTab.click();
+    await sleep(30);
+    assert(lp.querySelectorAll(".yta-aud-band").length === 5, "5-band EQ sliders rendered");
+    assert(lp.textContent.includes("300%"), "300% Volume Boost preset present");
+    press(window, { code: "KeyR", key: "r", altKey: true });
+
+    // Shadowing 2.0 Mic & Replay buttons mounted inside #yta-shadow
+    const sh = document.getElementById("yta-shadow");
+    assert(!!sh.querySelector(".yta-sh-diff"), "Pronunciation diff container mounted in #yta-shadow");
+    assert([...sh.querySelectorAll(".yta-sh-btn")].some((b) => b.textContent === "🎙"), "Mic record button mounted in #yta-shadow");
+
+    // Library drawer has 3 tabs including Vocab (SRS)
+    panel.classList.add("open");
+    const libBtn = panel.querySelector('.yta-ib[title*="Kutubxona"], .yta-ib[title*="Library"], .yta-ib[title*="Библиотека"]');
+    if (libBtn) libBtn.click();
+    await sleep(30);
+    const libTabs = [...panel.querySelectorAll(".yta-libtab")];
+    assert(libTabs.length === 3, `Expected 3 Library tabs (All, Bookmarks, Vocab SRS), got ${libTabs.length}`);
+    libTabs[2].click();
+    await sleep(20);
+    assert(!!panel.querySelector(".yta-vc-stats"), "Study streak/analytics strip rendered in Vocab SRS tab");
+  });
+
+  // 24. Mini-Timeline Most Replayed Heatmap SVG Overlay
+  await test("C24. Mini-Timeline renders Most Replayed Heatmap SVG when .ytp-heat-map-path is present", async () => {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const hmHost = document.createElementNS(svgNS, "svg");
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("class", "ytp-heat-map-path");
+    p.setAttribute("d", "M 0,100 L 100,80 L 250,20 L 500,60 L 750,15 L 1000,95");
+    hmHost.append(p);
+    document.getElementById("movie_player").append(hmHost);
+
+    // Navigate to fresh vid so mini-timeline re-extracts heatmap
+    history.pushState(null, "", "/watch?v=HeAtMaP0001");
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+    real.dispatchEvent(new Event("timeupdate"));
+    await sleep(40);
+    const heatEl = panel.querySelector(".yta-mtlheat");
+    assert(!!heatEl && !!heatEl.querySelector(".yta-mtlheat-line"), "Heatmap SVG sparkline rendered inside .yta-minitl");
+    hmHost.remove();
   });
 
   const passed = results.filter((r) => r.ok).length;

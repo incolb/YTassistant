@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "8.5.0",
-  "description": "YouTube va butun brauzer uchun AI nazoratchi: Gemini 4 + Bepul Multi-Provider AI havzasi (NVIDIA NIM/Groq/OpenRouter/Ollama), Yon Panel, ko'p-tab taqqoslash, universal video tezlik va 16 ta UI/UX tizimi (UZ/RU/EN).",
+  "version": "9.0.0",
+  "description": "YouTube va butun brauzer uchun AI nazoratchi v9.0: Shadowing 2.0 + SM-2 Lug'at/Anki, Pro Audio EQ + Silence Skip + Auto-Dubbing + Bilingual PiP, Interaktiv Mind-Map + Heatmap + PDF, 16-mavzuli Yon Panel, Selection AI va GitHub Gist Cloud Sync.",
   "permissions": [
     "storage",
     "alarms",
@@ -39,8 +39,13 @@
       "js": [
         "styles_catalog.js",
         "src/utils/themePointerTracker.js",
+        "src/content/vocab-srs.js",
         "src/content/backup.js",
         "src/content/shadowing.js",
+        "src/content/audio-engine.js",
+        "src/content/mindmap.js",
+        "src/content/playlist-live.js",
+        "src/content/study-export.js",
         "content.js"
       ],
       "css": [
@@ -82,6 +87,26 @@
       "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
+    }
+  },
+  "commands": {
+    "open-sidepanel": {
+      "suggested_key": {
+        "default": "Alt+Shift+Y"
+      },
+      "description": "YT Assistant Yon Panel (Browser Command Center) ni ochish"
+    },
+    "toggle-universal-speed": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Faol sahifada Universal Video Tezlik & Loop pultini yoqish/o'chirish"
+    },
+    "toggle-selection-ai": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Faol sahifada Selection Mini-AI kapsulasini yoqish/o'chirish"
     }
   },
   "optional_host_permissions": [

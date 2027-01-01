@@ -24,6 +24,7 @@ BG_MODULES = [
     "src/bg/08-module-youtube.js",
     "src/bg/09-module-updater.js",
     "src/bg/11-module-supervisor.js",
+    "src/bg/12-module-cloudsync.js",
     "src/bg/10-bootstrap.js",
 ]
 
@@ -32,14 +33,17 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- Shadowing Til O'rganish Studiyasi (Alt+S · Loop Studio + 2-qatorli subtitr integratsiyasi):\n"
-    "  * Subtitr iboralari bo'yicha avtomatik Tinglash -> Gapirish pauzasi (Avto / 1.5s / 2.5s / 4s) -> Takrorlash (1x/2x/3x/∞) -> Avto-Keyingi oqimi\n"
-    "  * Video ustida suzuvchi Shadowing kartasi (jonli taymer, audio to'lqin indikatori, asl + tarjima, bosiladigan so'z lug'ati, Oldingi/Qaytarish/Keyingi)\n"
-    "- 16 ta mavzuga (D01–D16) to'liq uyg'unlashtirilgan vizual tizim:\n"
-    "  * Loop Studio, Subtitr kapsulasi, Shadowing kartasi va So'z lug'ati endi barcha yorug'/to'q va arxitekturaviy mavzularga (Glass, Minimalism, Neumorphism, HUD, Blueprint, iOS va b.) moslashadi\n"
-    "  * Loop Studio taymlaynida bob chiziqlari, faol aksent nuri, tabular-nums taymerlar hamda Side Panel, Options va Universal Speed pultida vizual sayqallash\n"
-    "- To'liq Zaxira Nusxa (Backup v2 — Eksport / Merge Import): Sozlamalar + Saqlangan looplar + Belgilar + Kutubxona (API kalitlarisiz, ma'lumot yo'qotmasdan birlashtirish)\n"
-    "- Kengaytirilgan Chrome V8 avtomatik testlar to'plami (Kernel, YouTube Controls, Shadowing, Backup, Side Panel, Options, Universal Speed Loop)"
+    "- Shadowing 2.0 & SM-2 Lug'at Studiyasi:\n"
+    "  * Mikrofon yozuvi (MediaRecorder) + qayta tinglash + so'zma-so'z talaffuz aniqligi (SpeechRecognition diff %)\n"
+    "  * Subtitr so'z lug'atidan 1-bosishda shaxsiy lug'atga saqlash, SM-2 Flashcards takrorlash, Anki (.tsv) eksport va kunlik streak tahlili\n"
+    "- Pro Audio Studio + AI Auto-Dubbing + Bilingual Document PiP:\n"
+    "  * Web Audio 5-polosali EQ (Flat/Voice/Vocal/Bass/Podcast), 300% Volume Boost + kompressor, Smart Silence Skipper (sukunatni avto-tezlatish) va Pitch nazorati\n"
+    "  * Tarjima subtitrlarini video bilan sinxron ovozli dublyaj qilish (Auto-Ducking bilan asl ovozni avtomatik pasaytiradi)\n"
+    "  * Document Picture-in-Picture: video + 2-tilli jonli subtitr + tezkor boshqaruv pulti alohida suzuvchi oynada\n"
+    "- Bilim, Tahlil va Eksport Suite:\n"
+    "  * Interaktiv oflayn SVG Mind-Map ([mm:ss] ga sakrash + SVG/PNG yuklash), Mini-Timeline 'Most Replayed' Heatmap, PDF/Print Study Sheet, Playlist kurs yo'l xaritasi va Live Stream Chat AI tahlili\n"
+    "- Brauzer-Keng Nazoratchi v9.0:\n"
+    "  * Side Panel va Options 16 ta mavzu (D01–D16) bilan jonli sinxronlash, Global klaviatura tugmalari (Alt+Shift+Y / V / A), Shadow-DOM Selection Mini-AI kapsulasi va shaxsiy GitHub Gist Cloud Sync + Chrome Sync"
 )
 
 # 1. Remove old versioned zip files if present
@@ -81,10 +85,22 @@ bg_src = "\n\n".join(bg_parts)
 cat_src = (EXT / "styles_catalog.js").read_text(encoding="utf-8")
 ptr_path = EXT / "src" / "utils" / "themePointerTracker.js"
 ptr_src = ptr_path.read_text(encoding="utf-8") if ptr_path.exists() else ""
-backup_path = EXT / "src" / "content" / "backup.js"
-backup_src = backup_path.read_text(encoding="utf-8") if backup_path.exists() else ""
-shadow_path = EXT / "src" / "content" / "shadowing.js"
-shadow_src = shadow_path.read_text(encoding="utf-8") if shadow_path.exists() else ""
+CONTENT_MODULES = [
+    "src/content/vocab-srs.js",
+    "src/content/backup.js",
+    "src/content/shadowing.js",
+    "src/content/audio-engine.js",
+    "src/content/mindmap.js",
+    "src/content/playlist-live.js",
+    "src/content/study-export.js",
+]
+content_mod_parts = []
+for rel in CONTENT_MODULES:
+    mp = EXT / rel
+    if not mp.exists():
+        raise FileNotFoundError(f"Missing content module: {mp}")
+    content_mod_parts.append(mp.read_text(encoding="utf-8"))
+content_mods_src = "\n\n".join(content_mod_parts)
 cs_src = (EXT / "content.js").read_text(encoding="utf-8")
 themes_dir = EXT / "src" / "styles" / "themes"
 theme_css_parts = []
@@ -630,10 +646,8 @@ userscript = f"""// ==UserScript==
   // ---- Load Pointer-Tracking Specular Engine ----
 {ptr_src}
 
-  // ---- Load Modular Backup & Shadowing Engines ----
-{backup_src}
-
-{shadow_src}
+  // ---- Load Modular Content Engines (v9.0) ----
+{content_mods_src}
 
   // ---- Start content UI ----
   (function (chrome) {{

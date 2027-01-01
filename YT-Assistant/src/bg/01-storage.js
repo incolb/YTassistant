@@ -15,6 +15,7 @@
     "apiKey",
     "altKey",
     "altProviders",
+    "cloudSyncToken",
     "blocked",
     "_cacheIdx",
     "cachedModels",
@@ -387,13 +388,15 @@
       const settings = {};
       for (const k of Object.keys(all)) {
         if (CACHE_PREFIX.test(k) || SECRET_KEYS.has(k) || k.startsWith("_")) continue;
-        if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos") continue;
+        if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos" || k === "vocab" || k === "studyStats") continue;
         settings[k] = all[k];
       }
       const savedLoops = all.savedLoops && typeof all.savedLoops === "object" && !Array.isArray(all.savedLoops) ? all.savedLoops : {};
       const bookmarks = all.bookmarks && typeof all.bookmarks === "object" && !Array.isArray(all.bookmarks) ? all.bookmarks : {};
       const videoIndex = all.videoIndex && typeof all.videoIndex === "object" && !Array.isArray(all.videoIndex) ? all.videoIndex : {};
       const pinnedVideos = Array.isArray(all.pinnedVideos) ? all.pinnedVideos.slice(0, 3) : [];
+      const vocab = Array.isArray(all.vocab) ? all.vocab.slice(0, 600) : [];
+      const studyStats = all.studyStats && typeof all.studyStats === "object" && !Array.isArray(all.studyStats) ? all.studyStats : { days: {}, scoreSum: 0, scoreCount: 0 };
       let loopsCount = 0;
       Object.values(savedLoops).forEach((arr) => { if (Array.isArray(arr)) loopsCount += arr.length; });
       let bookmarksCount = 0;
@@ -409,10 +412,11 @@
           loopsCount,
           bookmarksCount,
           videosCount: Object.keys(videoIndex).length,
+          vocabCount: vocab.length,
         },
         settings,
         savedLoops,
-        library: { bookmarks, videoIndex, pinnedVideos },
+        library: { bookmarks, videoIndex, pinnedVideos, vocab, studyStats },
       };
     }
 
@@ -433,9 +437,11 @@
       const rawBms = lib.bookmarks && typeof lib.bookmarks === "object" && !Array.isArray(lib.bookmarks) ? lib.bookmarks : null;
       const rawVidx = lib.videoIndex && typeof lib.videoIndex === "object" && !Array.isArray(lib.videoIndex) ? lib.videoIndex : null;
       const rawPins = Array.isArray(lib.pinnedVideos) ? lib.pinnedVideos : null;
+      const rawVocab = Array.isArray(lib.vocab) ? lib.vocab : Array.isArray(parsed && parsed.vocab) ? parsed.vocab : null;
+      const rawStudy = lib.studyStats && typeof lib.studyStats === "object" && !Array.isArray(lib.studyStats) ? lib.studyStats : null;
 
       if (mode === "merge") {
-        const cur = (await get(["savedLoops", "bookmarks", "videoIndex", "pinnedVideos"], "local")) || {};
+        const cur = (await get(["savedLoops", "bookmarks", "videoIndex", "pinnedVideos", "vocab", "studyStats"], "local")) || {};
         if (rawLoops) {
           const mergedLoops = { ...(cur.savedLoops && typeof cur.savedLoops === "object" ? cur.savedLoops : {}) };
           for (const [vid, list] of Object.entries(rawLoops)) {
@@ -472,11 +478,44 @@
           const setPins = new Set([...(Array.isArray(cur.pinnedVideos) ? cur.pinnedVideos : []), ...rawPins.filter((x) => typeof x === "string")]);
           clean.pinnedVideos = [...setPins].slice(0, 3);
         }
+        if (rawVocab) {
+          const map = new Map();
+          const curArr = Array.isArray(cur.vocab) ? cur.vocab : [];
+          for (const c of [...curArr, ...rawVocab]) {
+            if (!c || typeof c !== "object" || typeof c.word !== "string" || !c.word.trim()) continue;
+            const k = (c.key || c.word).toLowerCase().trim();
+            const prev = map.get(k);
+            if (!prev || (Number(c.lastReviewedAt) || 0) >= (Number(prev.lastReviewedAt) || 0)) map.set(k, { ...prev, ...c, key: k });
+          }
+          clean.vocab = [...map.values()].slice(0, 600);
+        }
+        if (rawStudy) {
+          const baseDays = (cur.studyStats && cur.studyStats.days && typeof cur.studyStats.days === "object") ? { ...cur.studyStats.days } : {};
+          const incDays = (rawStudy.days && typeof rawStudy.days === "object") ? rawStudy.days : {};
+          for (const [dk, row] of Object.entries(incDays)) {
+            if (!row || typeof row !== "object") continue;
+            if (!baseDays[dk]) baseDays[dk] = { ...row };
+            else {
+              baseDays[dk] = {
+                phrases: Math.max(Number(baseDays[dk].phrases) || 0, Number(row.phrases) || 0),
+                reviews: Math.max(Number(baseDays[dk].reviews) || 0, Number(row.reviews) || 0),
+                savedWords: Math.max(Number(baseDays[dk].savedWords) || 0, Number(row.savedWords) || 0),
+              };
+            }
+          }
+          clean.studyStats = {
+            days: baseDays,
+            scoreSum: Math.max(Number(cur.studyStats && cur.studyStats.scoreSum) || 0, Number(rawStudy.scoreSum) || 0),
+            scoreCount: Math.max(Number(cur.studyStats && cur.studyStats.scoreCount) || 0, Number(rawStudy.scoreCount) || 0),
+          };
+        }
       } else {
         if (rawLoops) clean.savedLoops = rawLoops;
         if (rawBms) clean.bookmarks = rawBms;
         if (rawVidx) clean.videoIndex = rawVidx;
         if (rawPins) clean.pinnedVideos = rawPins.slice(0, 3);
+        if (rawVocab) clean.vocab = rawVocab.slice(0, 600);
+        if (rawStudy) clean.studyStats = rawStudy;
       }
 
       const count = Object.keys(clean).length;

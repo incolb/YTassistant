@@ -42,6 +42,7 @@ def check_manifest_and_zip():
     assert set(manifest["permissions"]) >= {"storage", "alarms", "sidePanel", "contextMenus", "activeTab", "scripting"}, "core perms missing"
     assert manifest.get("side_panel", {}).get("default_path") == "sidepanel.html", "side_panel default_path missing"
     assert set(manifest.get("optional_permissions", [])) >= {"tabs", "webNavigation"}, "optional_permissions missing"
+    assert set(manifest.get("commands", {}).keys()) >= {"open-sidepanel", "toggle-universal-speed", "toggle-selection-ai"}, "global commands missing"
 
     with zipfile.ZipFile(ROOT / "YT-Assistant.zip") as zf:
         names = set(zf.namelist())
@@ -52,19 +53,53 @@ def check_manifest_and_zip():
             "sidepanel.css",
             "sidepanel.js",
             "src/adapters/universal-speed.js",
+            "src/adapters/selection-ai.js",
+            "src/content/vocab-srs.js",
             "src/content/backup.js",
             "src/content/shadowing.js",
+            "src/content/audio-engine.js",
+            "src/content/mindmap.js",
+            "src/content/playlist-live.js",
+            "src/content/study-export.js",
             "src/styles/floating-studios.css",
+            "src/styles/panel-themes.css",
         ]:
             assert req in names, f"zip missing {req}"
-        for i in range(12):
+        for i in range(13):
             matches = [n for n in names if n.startswith(f"src/bg/{i:02d}-") and n.endswith(".js")]
             assert len(matches) == 1, f"zip missing src/bg/{i:02d}-*.js"
-    print("[PASS] manifest.json v8 schema + YT-Assistant.zip structure verified")
+
+    # Strict Trusted Types CSP audit: zero `.innerHTML =` assignments anywhere in extension JS or userscript
+    for p in list(EXT.rglob("*.js")) + [ROOT / "YT-Assistant.user.js"]:
+        txt = p.read_text(encoding="utf-8")
+        assert not re.search(r"\.innerHTML\s*=", txt), f"Forbidden .innerHTML assignment in {p}"
+
+    # Strict I18N uz === ru === en key parity audit
+    cs = (EXT / "content.js").read_text(encoding="utf-8")
+    m_i18n = re.search(r"const I18N\s*=\s*\{([\s\S]*?)\n  \};", cs)
+    assert m_i18n, "I18N block not found in content.js"
+    block = m_i18n.group(1)
+    m_uz = re.search(r"\buz:\s*\{([\s\S]*?)\n    \},", block)
+    m_ru = re.search(r"\bru:\s*\{([\s\S]*?)\n    \},", block)
+    m_en = re.search(r"\ben:\s*\{([\s\S]*?)\n    \},?\s*$", block)
+    assert m_uz and m_ru and m_en, "I18N uz/ru/en sections not found"
+    key_rx = re.compile(r"(?:^|[,\{\n]\s*)([A-Za-z0-9_]+)\s*:")
+    k_uz = set(key_rx.findall(m_uz.group(1)))
+    k_ru = set(key_rx.findall(m_ru.group(1)))
+    k_en = set(key_rx.findall(m_en.group(1)))
+    assert k_uz == k_ru == k_en, f"I18N mismatch: uz-ru={k_uz-k_ru} ru-uz={k_ru-k_uz} uz-en={k_uz-k_en} en-uz={k_en-k_uz}"
+
+    print(f"[PASS] manifest.json v9 schema + YT-Assistant.zip + zero-innerHTML CSP + I18N parity ({len(k_uz)} keys x 3 langs) verified")
+
+
+class ThreadedServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 128
 
 
 def run_v8_suite(browser):
-    with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as httpd:
+    with ThreadedServer(("127.0.0.1", 0), QuietHandler) as httpd:
         port = httpd.server_address[1]
         t = threading.Thread(target=httpd.serve_forever, daemon=True)
         t.start()
@@ -107,9 +142,15 @@ def run_v8_suite(browser):
                 "YT-Assistant/content.js",
                 "YT-Assistant/styles_catalog.js",
                 "YT-Assistant/src/utils/themePointerTracker.js",
+                "YT-Assistant/src/content/vocab-srs.js",
                 "YT-Assistant/src/content/backup.js",
                 "YT-Assistant/src/content/shadowing.js",
+                "YT-Assistant/src/content/audio-engine.js",
+                "YT-Assistant/src/content/mindmap.js",
+                "YT-Assistant/src/content/playlist-live.js",
+                "YT-Assistant/src/content/study-export.js",
                 "YT-Assistant/src/adapters/universal-speed.js",
+                "YT-Assistant/src/adapters/selection-ai.js",
                 "YT-Assistant.user.js",
             ] + sorted(p.relative_to(ROOT).as_posix() for p in (EXT / "src" / "bg").glob("*.js"))
 
@@ -335,6 +376,54 @@ document.getElementById("unires").textContent = JSON.stringify({ ok, afterUp, af
             finally:
                 if uni_html.exists():
                     uni_html.unlink()
+
+            # 5b. Cross-Site Selection Mini-AI Capsule E2E Smoke (Shadow DOM isolated)
+            sel_html = ROOT / "tests" / "_selai_smoke.html"
+            try:
+                sel_html.write_text(
+                    """<!doctype html>
+<html><body><p id="p">Artificial intelligence advances rapidly.</p><pre id="selres">RUNNING</pre>
+<script>
+const sent = [];
+window.chrome = { runtime: { sendMessage: (m) => { sent.push(m); return Promise.resolve({ ok: true }); } } };
+</script>
+<script src="/YT-Assistant/src/adapters/selection-ai.js"></script>
+<script>
+const host = document.getElementById("yta-sel-ai-host");
+window.__ytaSelectionAi.showForText("Artificial intelligence advances rapidly.", 280, 140);
+const visBefore = window.__ytaSelectionAi.isVisible();
+const trBtn = host.shadowRoot.querySelector('button[data-act="translate"]');
+trBtn.click();
+const visAfter = window.__ytaSelectionAi.isVisible();
+const dispatched = sent.length === 1 && sent[0].op === "supervisor.selectionAction" && sent[0].payload.action === "translate";
+const off = window.__ytaSelectionAi.toggle() === false;
+const ok = !!host && !!host.shadowRoot && visBefore && !visAfter && dispatched && off;
+document.getElementById("selres").textContent = JSON.stringify({ ok, visBefore, visAfter, dispatched, off });
+</script></body></html>""",
+                    encoding="utf-8",
+                )
+                with tempfile.TemporaryDirectory() as profile5b:
+                    cmd5b = [
+                        browser,
+                        "--headless=new",
+                        "--disable-gpu",
+                        "--no-first-run",
+                        f"--user-data-dir={profile5b}",
+                        "--virtual-time-budget=5000",
+                        "--dump-dom",
+                        f"http://127.0.0.1:{port}/tests/_selai_smoke.html",
+                    ]
+                    proc5b = subprocess.run(cmd5b, capture_output=True, text=True, timeout=30)
+                    m5b = re.search(r'<pre id="selres">([\s\S]*?)</pre>', proc5b.stdout)
+                    assert m5b, "Selection AI smoke output missing"
+                    seld = json.loads(m5b.group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+                    tag = "PASS" if seld["ok"] else "FAIL"
+                    print(f"[{tag}] Cross-Site Selection Mini-AI Capsule E2E smoke: vis={seld['visBefore']}->{seld['visAfter']} dispatched={seld['dispatched']} toggleOff={seld['off']}")
+                    if not seld["ok"]:
+                        raise SystemExit(1)
+            finally:
+                if sel_html.exists():
+                    sel_html.unlink()
 
             # 6. Backup/Shadowing Unit Tests + Side Panel + Options Page V8 Suites
             with tempfile.TemporaryDirectory() as profile6:

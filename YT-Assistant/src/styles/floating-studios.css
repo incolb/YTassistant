@@ -990,6 +990,255 @@
   color: var(--muted);
 }
 
+/* ---- 8. v9.0.0 Shadowing 2.0 Diff, Vocab SRS, Pro Audio Studio, Mind-Map & Heatmap ---- */
+.yta-sh-diff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--fl-rad-sm);
+  background: var(--fl-well);
+  border: 1px solid var(--fl-line);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.yta-sh-diff:empty { display: none; }
+.yta-sh-score {
+  font: 700 11px/1 ui-monospace, Consolas, monospace;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fl-speak) 20%, transparent);
+  color: var(--fl-speak);
+  margin-right: 4px;
+}
+.yta-sh-score.mid {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fbbf24;
+}
+.yta-sh-score.low {
+  background: var(--fl-danger-bg);
+  color: var(--fl-danger-fg);
+}
+.yta-sh-w {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-weight: 600;
+}
+.yta-sh-w.match { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.yta-sh-w.close { background: rgba(251, 191, 36, 0.22); color: #fbbf24; }
+.yta-sh-w.miss { background: rgba(239, 68, 68, 0.2); color: #f87171; text-decoration: line-through; }
+#yta-shadow[data-mode="light"] .yta-sh-w.match { color: #047857; }
+#yta-shadow[data-mode="light"] .yta-sh-w.close { color: #b45309; }
+#yta-shadow[data-mode="light"] .yta-sh-w.miss { color: #b91c1c; }
+.yta-sh-btn.rec-on {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
+}
+
+/* Audio Studio controls inside Loop Studio */
+.yta-aud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.yta-aud-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent, #60cdff);
+}
+.yta-aud-eqgrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+.yta-aud-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 3px;
+  border-radius: var(--fl-rad-sm);
+  background: var(--fl-well);
+  border: 1px solid var(--fl-line);
+  font: 600 9.5px/1 ui-monospace, Consolas, monospace;
+  color: var(--fl-muted);
+}
+.yta-aud-band input[type="range"] {
+  width: 100%;
+  height: 14px;
+  margin: 1px 0;
+  accent-color: var(--accent, #60cdff);
+}
+.yta-aud-val {
+  color: var(--fl-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mini-Timeline Most Replayed Heatmap Overlay */
+.yta-mtlheat {
+  position: absolute;
+  inset: -6px 0 0 0;
+  width: 100%;
+  height: calc(100% + 6px);
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+.yta-mtlheat-area {
+  fill: var(--accent, #60cdff);
+  opacity: 0.2;
+}
+.yta-mtlheat-line {
+  fill: none;
+  stroke: var(--accent, #60cdff);
+  stroke-width: 1.4;
+  opacity: 0.72;
+}
+
+/* Vocab SRS & Study Analytics inside Library Drawer */
+.yta-vc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.yta-vc-stat {
+  padding: 7px 8px;
+  border-radius: var(--rbtn, 9px);
+  background: var(--surface2, rgba(128, 128, 128, 0.1));
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+  text-align: center;
+}
+.yta-vc-sk { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.yta-vc-sv { font: 700 14px/1.2 ui-monospace, Consolas, monospace; color: var(--fg); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.yta-vc-card {
+  padding: 14px 12px;
+  border-radius: var(--rcard, 12px);
+  background: var(--surface2, rgba(128, 128, 128, 0.1));
+  border: 1px solid var(--accent, #60cdff);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.yta-vc-word { font-size: 18px; font-weight: 800; color: var(--fg); }
+.yta-vc-ctx { font-size: 12px; color: var(--muted); font-style: italic; line-height: 1.4; }
+.yta-vc-ans {
+  padding: 9px 10px;
+  border-radius: var(--rbtn, 8px);
+  background: var(--bg, rgba(0, 0, 0, 0.2));
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+  font-size: 13px;
+  color: var(--fg);
+  line-height: 1.45;
+}
+.yta-vc-rates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.yta-vc-rates button {
+  padding: 7px 4px;
+  border-radius: var(--rbtn, 8px);
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+  background: var(--surface, transparent);
+  color: var(--fg);
+  font: 700 11.5px/1 inherit;
+  cursor: pointer;
+}
+.yta-vc-rates button.r-again { border-color: rgba(239, 68, 68, 0.5); color: #f87171; }
+.yta-vc-rates button.r-hard { border-color: rgba(251, 191, 36, 0.5); color: #fbbf24; }
+.yta-vc-rates button.r-good { border-color: rgba(52, 211, 153, 0.5); color: #34d399; }
+.yta-vc-rates button.r-easy { border-color: var(--accent, #60cdff); color: var(--accent, #60cdff); }
+
+/* Interactive Mind-Map Modal Overlay (#yta-mindmap) */
+#yta-mindmap {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483490;
+  display: none;
+  place-items: center;
+  padding: 18px;
+  background: rgba(6, 10, 18, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font: 13px/1.45 var(--ff, Roboto, "Segoe UI", system-ui, sans-serif);
+}
+#yta-mindmap.show { display: grid; }
+.yta-mm-box {
+  width: min(980px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--bg, #111622);
+  color: var(--fg, #f1f5f9);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+.yta-mm-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  background: var(--surface, rgba(255, 255, 255, 0.04));
+}
+.yta-mm-head strong { font-size: 14px; margin-right: auto; }
+.yta-mm-head button {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fg, #f1f5f9);
+  font: 600 12px/1 inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.yta-mm-head button:hover {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+}
+#yta-mindmap[data-mode="light"] .yta-mm-box {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+#yta-mindmap[data-mode="light"] .yta-mm-head {
+  background: #f8fafc;
+  border-bottom-color: rgba(15, 23, 42, 0.12);
+}
+#yta-mindmap[data-mode="light"] .yta-mm-head button {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.18);
+}
+.yta-mm-stage {
+  flex: 1;
+  min-height: 220px;
+  overflow: auto;
+  padding: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.yta-mm-svg { display: block; max-width: none; }
+.yta-mm-node.click:hover rect:first-of-type { filter: brightness(1.18); }
+
+/* Quick context pills bar in Summary/Analysis (Playlist / Live Chat) */
+.yta-ctxbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
 /* ---- 7. Hover Gating & Reduced Motion Compliance ---- */
 @media (hover: hover) and (pointer: fine) {
   #yta-looppop .yta-lp-thumb:hover,

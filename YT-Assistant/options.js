@@ -3,6 +3,40 @@ const DEFAULT_MODEL = "gemini-4-hydrogen";
 const DEFAULT_FALLBACKS = "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite";
 let altProviders = [];
 
+const STYLE_ALIASES = {
+  minimal: "modern-minimalism",
+  soft: "neumorphism",
+  bento: "bento-grid",
+  hud: "futuristic-hud",
+  fluent: "fluent-2",
+  spatial: "spatial-glass",
+  cad: "cad-engineering",
+  telemetry: "scientific-telemetry",
+  aurora: "aurora-gradient",
+};
+function applySyncedTheme(s = {}) {
+  const rawStyle = (s.appearance && s.appearance.presetId) || s.uiStyle || "fluent-2";
+  const styleId = STYLE_ALIASES[rawStyle] || rawStyle;
+  const rawTheme = s.theme || "auto";
+  const sysDark = typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const mode = rawTheme === "light" || rawTheme === "dark" ? rawTheme : (sysDark ? "dark" : "light");
+  document.documentElement.dataset.style = styleId;
+  document.documentElement.dataset.mode = mode;
+  if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) {
+    document.documentElement.style.setProperty("--accent", s.accent);
+  } else {
+    document.documentElement.style.removeProperty("--accent");
+  }
+}
+chrome.storage.local.get(["uiStyle", "appearance", "theme", "accent"]).then((s) => applySyncedTheme(s || {})).catch(() => {});
+if (chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area === "local" && (ch.uiStyle || ch.appearance || ch.theme || ch.accent)) {
+      chrome.storage.local.get(["uiStyle", "appearance", "theme", "accent"]).then((s) => applySyncedTheme(s || {})).catch(() => {});
+    }
+  });
+}
+
 function rpc(op, payload = {}) {
   return chrome.runtime.sendMessage({ v: 2, op, payload });
 }
@@ -552,9 +586,95 @@ $("importFile").addEventListener("change", async (e) => {
   }
 });
 
+// ---- Bulut Sinxronlash (GitHub Gist + Chrome Sync) ----
+async function refreshCloudSync() {
+  if (!$("cloudStatus")) return;
+  try {
+    const r = await rpc("cloud.status");
+    if (!r || !r.ok || !r.data) return;
+    const st = r.data;
+    if ($("cloudGistId") && !$("cloudGistId").value && st.gistId) $("cloudGistId").value = st.gistId;
+    const parts = [];
+    parts.push(st.configured ? "Token ulangan" : "Token kiritilmagan");
+    if (st.gistId) parts.push(`Gist: ${st.gistId.slice(0, 10)}…`);
+    if (st.lastPushAt) parts.push(`Push: ${new Date(st.lastPushAt).toLocaleString()}`);
+    if (st.lastPullAt) parts.push(`Pull: ${new Date(st.lastPullAt).toLocaleString()}`);
+    $("cloudStatus").textContent = parts.join(" · ");
+    const lnk = $("cloudGistLink");
+    if (lnk) {
+      if (st.gistUrl) { lnk.href = st.gistUrl; lnk.style.display = ""; }
+      else lnk.style.display = "none";
+    }
+  } catch (_) {}
+}
+if ($("cloudSave")) {
+  $("cloudSave").addEventListener("click", async () => {
+    const payload = { gistId: $("cloudGistId").value.trim() };
+    const tok = $("cloudToken").value.trim();
+    if (tok) payload.token = tok;
+    const r = await rpc("cloud.configure", payload);
+    if (r && r.ok) {
+      $("cloudToken").value = "";
+      flashStatus("Bulut sozlamalari saqlandi");
+      refreshCloudSync();
+    } else {
+      $("out").textContent = "Cloud Sync xatosi: " + ((r && r.error && r.error.message) || "xato");
+    }
+  });
+}
+if ($("cloudPush")) {
+  $("cloudPush").addEventListener("click", async () => {
+    const tok = $("cloudToken").value.trim();
+    const gid = $("cloudGistId").value.trim();
+    if (tok || gid) await rpc("cloud.configure", { ...(tok ? { token: tok } : {}), gistId: gid });
+    $("cloudToken").value = "";
+    $("out").textContent = "GitHub Gist ga yuklanmoqda…";
+    const r = await rpc("cloud.push");
+    if (r && r.ok && r.data) {
+      if ($("cloudGistId") && r.data.gistId) $("cloudGistId").value = r.data.gistId;
+      $("out").textContent = `OK — Shaxsiy Gist yangilandi (${r.data.gistId}). API kalitlar kiritilmadi.`;
+      flashStatus("Bulutga yuklandi!");
+      refreshCloudSync();
+    } else {
+      $("out").textContent = "Push xatosi: " + ((r && r.error && r.error.message) || "xato");
+    }
+  });
+}
+if ($("cloudPull")) {
+  $("cloudPull").addEventListener("click", async () => {
+    const tok = $("cloudToken").value.trim();
+    const gid = $("cloudGistId").value.trim();
+    if (tok || gid) await rpc("cloud.configure", { ...(tok ? { token: tok } : {}), gistId: gid });
+    $("cloudToken").value = "";
+    const mode = $("importMode") ? $("importMode").value : "merge";
+    $("out").textContent = "GitHub Gist dan yuklanmoqda…";
+    const r = await rpc("cloud.pull", { mode, gistId: gid || undefined });
+    if (r && r.ok && r.data) {
+      $("out").textContent = `OK — ${r.data.importedKeys} ta kalit birlashtirildi (${r.data.mode}).`;
+      flashStatus("Bulutdan yuklandi!");
+      refreshCloudSync();
+      refreshSupervisor();
+    } else {
+      $("out").textContent = "Pull xatosi: " + ((r && r.error && r.error.message) || "xato");
+    }
+  });
+}
+if ($("chromeSyncPush")) {
+  $("chromeSyncPush").addEventListener("click", async () => {
+    const r = await rpc("cloud.syncPrefs", { direction: "push" });
+    flashStatus(r && r.ok ? `Chrome Sync yuklandi (${r.data.count})` : ((r && r.error && r.error.message) || "Xato"));
+  });
+}
+if ($("chromeSyncPull")) {
+  $("chromeSyncPull").addEventListener("click", async () => {
+    const r = await rpc("cloud.syncPrefs", { direction: "pull" });
+    flashStatus(r && r.ok ? `Chrome Sync olindi (${r.data.count})` : ((r && r.error && r.error.message) || "Xato"));
+  });
+}
+
 // ---- Versiyani GitHub'dan tekshirish ----
 let latestUpdInfo = null;
-const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "8.5.0";
+const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "9.0.0";
 $("updInfo").textContent = `Joriy versiya: v${curVer}`;
 $("doUpd").addEventListener("click", () => {
   if (latestUpdInfo && latestUpdInfo.zipUrl) window.open(latestUpdInfo.zipUrl, "_blank", "noopener");
@@ -586,3 +706,4 @@ $("checkUpd").addEventListener("click", async () => {
 });
 
 refreshSupervisor();
+refreshCloudSync();

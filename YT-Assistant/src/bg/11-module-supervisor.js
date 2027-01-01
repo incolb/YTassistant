@@ -325,6 +325,63 @@
       }
     }
 
+    async function toggleSelectionAi({ tabId = null } = {}) {
+      const target = await resolveTargetTab(tabId);
+      if (!target || typeof target.id !== "number") {
+        throw new KernelError(ERR.NOT_FOUND, "Faol tab topilmadi.");
+      }
+      const url = target.url || "";
+      const cls = tabs.classifySite(url);
+      if (url) {
+        const verdict = policy.evaluateUrl(url, "page:script");
+        if (!verdict.allowed) {
+          throw new KernelError(ERR.POLICY_DENIED, `Bu sahifada Selection AI kapsulasini ishga tushirish cheklangan (${verdict.reason}).`, {
+            reason: verdict.reason,
+          });
+        }
+      }
+      if (!hasScriptingApi()) {
+        throw new KernelError(ERR.PERMISSION_MISSING, "'scripting' ruxsati kerak.", { missingPermissions: ["scripting"] });
+      }
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: target.id },
+          files: ["src/adapters/selection-ai.js"],
+        });
+        return { ok: true, tabId: target.id, injected: true, siteType: cls.siteType };
+      } catch (e) {
+        const msg = String((e && e.message) || e);
+        const info = policy.classifyUrl(url);
+        throw new KernelError(ERR.PERMISSION_MISSING, "Selection AI kapsulasi uchun ushbu saytga ruxsat kerak.", {
+          missingOrigins: info.origin ? [info.origin + "/*"] : ["https://*/*"],
+          raw: msg,
+        });
+      }
+    }
+
+    async function handleSelectionAction(payload = {}, sender = null) {
+      const tabId = (sender && sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : null) ?? payload.tabId ?? null;
+      const action = String(payload.action || "explain");
+      const selectionText = String(payload.selectionText || "").trim().slice(0, 6000);
+      if (!selectionText) {
+        throw new KernelError(ERR.VALIDATION, "Belgilangan matn bo'sh.");
+      }
+      if (hasSidePanelApi() && tabId != null) {
+        try {
+          chrome.sidePanel.open({ tabId }).catch(() => {});
+        } catch (_) {}
+      }
+      const saved = await setPendingAction({
+        action,
+        selectionText,
+        pageUrl: payload.pageUrl || (sender && sender.tab && sender.tab.url) || "",
+        pageTitle: payload.pageTitle || (sender && sender.tab && sender.tab.title) || "",
+        tabId,
+        source: "selection-capsule",
+      });
+      return { ok: true, actionId: saved.id };
+    }
+
     // ---- Context Menus (Synchronous Click Hook + Idempotent Registration) ----
     function hookContextMenuListener() {
       if (menuListenerHooked || !hasContextMenusApi()) return;
@@ -417,6 +474,8 @@
       findDuplicates,
       closeDuplicates,
       toggleUniversalSpeed,
+      toggleSelectionAi,
+      handleSelectionAction,
       async init() {
         configureSidePanelBehavior();
         setupContextMenus();
