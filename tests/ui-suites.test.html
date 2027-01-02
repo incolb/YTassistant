@@ -284,6 +284,92 @@
       `Music sets missing: ${JSON.stringify(musRec.sets.map((s) => s.id))}`);
   });
 
+  await test("U14. v10.2 Audio Engine & Analyzer: zero width/duck, energetic RMS, podcast precedence & passive readLiveFrame", async () => {
+    const A = window.__YTA_AUDIO;
+    const AN = window.__YTA_AUDIO_ANALYZER;
+    const st = A.createAudioStudio({ getVideo: () => null });
+    st.setStereoWidth(0);
+    st.setDuck(0);
+    assert(st.getState().stereoWidth === 0, `setStereoWidth(0) must keep 0, got ${st.getState().stereoWidth}`);
+    assert(st.getState().duckMult === 0.08, `setDuck(0) must clamp to 0.08 instead of falling back to 1.0, got ${st.getState().duckMult}`);
+    assert(st.readLiveFrame(false) === null, "passive readLiveFrame(false) returns null without attaching context");
+
+    // PODCAST_RX takes precedence over weak MUSIC_RX ("Music Theory Podcast")
+    const cls = AN.classifyContent({ title: "Music Theory Podcast Episode 12", channel: "AudioTalk" });
+    assert(cls === "podcast", `expected podcast for 'Music Theory Podcast', got ${cls}`);
+
+    // Energetic RMS averaging + paused/muted frames filtered out
+    const binsLoud = new Float32Array(1024).fill(-25);
+    const binsQuiet = new Float32Array(1024).fill(-85);
+    const sig = AN.aggregateFrames([
+      { sampleRate: 48000, fftSize: 2048, freqBins: binsQuiet, isFloat: true, rmsDb: -90, peakDb: -90, leftDb: -90, rightDb: -90, paused: true },
+      { sampleRate: 48000, fftSize: 2048, freqBins: binsLoud, isFloat: true, rmsDb: -6, peakDb: -0.5, leftDb: -6, rightDb: -6, paused: false },
+    ]);
+    assert(sig.framesCount === 1 && sig.avgRmsDb > -10, `paused frame must be skipped and energetic RMS kept loud: ${JSON.stringify(sig)}`);
+
+    // too_loud + weak_voice must NOT downgrade limiter protection or boost above 95%
+    const hotBins = new Float32Array(1024).fill(-20);
+    const binHz = 48000 / 2048;
+    for (let i = 1; i < 1024; i++) {
+      const hz = i * binHz;
+      if (hz >= 1000 && hz <= 4200) hotBins[i] = -36; // weak voice inside hot mix
+    }
+    const hotSig = AN.aggregateFrames([{ sampleRate: 48000, fftSize: 2048, freqBins: hotBins, isFloat: true, rmsDb: -8, peakDb: -0.4, leftDb: -8, rightDb: -8 }]);
+    const hotRec = AN.buildRecommendations(hotSig, { title: "Loud Podcast", duration: 1800 });
+    assert(hotRec.sets[0].recipe.comp === "limiter" && hotRec.sets[0].recipe.boost <= 95, `too_loud limiter must not be overridden by weak_voice: ${JSON.stringify(hotRec.sets[0].recipe)}`);
+  });
+
+  await test("U15. v10.2 Content Modules: CSP-safe Study Sheet, Anki TSV escaping, Mind-Map 16:9/code skip & Backup object pins", async () => {
+    const E = window.__YTA_STUDY_EXPORT;
+    const V = window.__YTA_VOCAB;
+    const M = window.__YTA_MINDMAP;
+    const P = window.__YTA_PLAYLIST_LIVE;
+    const B = window.__YTA_BACKUP;
+
+    // 1. Study Export: zero inline onclick, blocks javascript: URL, strips <script>/onload from SVG
+    const svgXss = '<svg viewBox="0 0 10 10" onload="alert(1)"><scr' + 'ipt>alert(2)</scr' + 'ipt><rect width="10" height="10"/></svg>';
+    const html = E.buildStudySheetHtml({
+      title: "CSP Audit",
+      videoUrl: "javascript:alert(1)",
+      summaryText: "## Code\n- Use `**raw**` and **bold**",
+      mindMapSvg: svgXss,
+      lang: "en",
+    });
+    assert(!html.includes("onclick="), "Study sheet must have zero inline onclick handlers (YouTube CSP)");
+    assert(!html.includes("javascript:alert"), "Study sheet must reject javascript: videoUrl");
+    assert(!html.includes("onload=") && !html.includes("alert(2)"), "Study sheet must sanitize SVG strictly");
+    assert(html.includes("<code>**raw**</code>"), "Inline code spans must not be corrupted by bold regex");
+
+    // 2. Vocab SRS: NaN quality guard, Anki TSV escapes HTML & leading #, mergeStudyStats pair consistency
+    const c0 = V.upsertCard([], { word: "#hashtag <b>tag</b>", translation: "meaning" }).cards[0];
+    const cNan = V.reviewCard(c0, NaN);
+    assert(Number.isFinite(cNan.ease) && cNan.reps === 0, "NaN quality must safely default to 0");
+    const tsv = V.toAnkiTsv([c0]);
+    assert(tsv.includes("&lt;b&gt;") && !tsv.split("\n").some((l) => l.startsWith("#hashtag")), "Anki TSV escapes HTML & leading #");
+    const stM = V.mergeStudyStats(
+      { totalPhrases: 2, scoreSum: 160, scoreCount: 2, days: {} },
+      { totalPhrases: 4, scoreSum: 270, scoreCount: 3, days: {} }
+    );
+    assert(stM.scoreSum === 270 && stM.scoreCount === 3, `mergeStudyStats must keep sum/count pair consistent: ${JSON.stringify(stM)}`);
+
+    // 3. Mind-Map: skips fenced code blocks and 16:9 aspect ratio, links [01:15]
+    const tree = M.parseOutlineToTree("Video", "## Intro [01:15]\n- Screen is 16:9 ratio\n```js\n## NotAHeading\n```\n- Real point [02:30]", []);
+    assert(tree.children.length === 1 && tree.children[0].timeSec === 75, "Parsed heading timestamp [01:15]");
+    assert(tree.children[0].children.length === 2 && tree.children[0].children[0].timeSec === null && tree.children[0].children[1].timeSec === 150, "16:9 must NOT become a timestamp link while [02:30] does");
+
+    // 4. Heatmap relative path parser
+    const relPts = P.parseSvgHeatPath("M 0 100 l 100 -20 c 50 -40 100 -60 150 -60 l 250 80");
+    assert(relPts.length >= 3 && Math.max(...relPts.map((x) => x.y)) > 0.7, `relative SVG heatmap path failed: ${JSON.stringify(relPts)}`);
+
+    // 5. Backup preserves object pinnedVideos & merges audioChModes
+    const bk = B.buildBackupPayload({
+      settings: { audioChModes: { ChanA: { id: "podcast", scope: "channel" } } },
+      pinnedVideos: [{ vid: "vid12345678", title: "Saved Talk", channel: "ChanA", summary: "Summary", savedAt: 100 }],
+    });
+    assert(bk.library.pinnedVideos.length === 1 && bk.library.pinnedVideos[0].vid === "vid12345678", "Backup preserves object pinnedVideos");
+    assert(bk.settings.audioChModes && bk.settings.audioChModes.ChanA.id === "podcast", "Backup preserves audioChModes");
+  });
+
   // Helper to mount an HTML page inside a sandboxed iframe with injected chrome.* mock before its script executes
   async function mountPageWithChrome(htmlPath, scriptPath, chromeFactory) {
     const rawHtml = await (await fetch(htmlPath)).text();
@@ -434,9 +520,10 @@
     const policy = { globalMode: "standard", protectSensitiveSites: true, rules: {} };
     const rpcCalls = [];
 
+    const requestedOrigins = [];
     const ctx = await mountPageWithChrome("/YT-Assistant/options.html", "/YT-Assistant/options.js", () => ({
       chrome: {
-        permissions: { async request() { return true; }, async remove() { return true; } },
+        permissions: { async request(req) { if (req && req.origins) requestedOrigins.push(...req.origins); return true; }, async remove() { return true; } },
         storage: {
           local: {
             async get(keys) {
@@ -449,7 +536,7 @@
           },
         },
         runtime: {
-          getManifest: () => ({ version: "10.1.0" }),
+          getManifest: () => ({ version: "10.2.0" }),
           async sendMessage(msg) {
             rpcCalls.push(msg);
             const op = msg && msg.op;
@@ -489,12 +576,14 @@
       assert(doc.getElementById("altBase").value.includes("nvidia.com"), "O2: NVIDIA preset filled Base URL");
       assert(doc.getElementById("altQuickChips").querySelectorAll(".mchip").length >= 3, "O2: NVIDIA quick model chips rendered");
 
-      // O3: Adding Ollama local provider to multi-provider pool (no API key needed)
+      // O3: Adding Ollama local provider to multi-provider pool (no API key needed, strips port from match pattern, clears Slot-0)
       doc.getElementById("presetOllama").click();
       doc.getElementById("addPoolBtn").click();
       await sleep(40);
       assert(doc.getElementById("poolList").querySelectorAll(".rule-row").length === 1, "O3: Provider added to #poolList");
       assert(Array.isArray(store.get("altProviders")) && store.get("altProviders").length === 1, "O3: altProviders persisted");
+      assert(requestedOrigins.includes("http://localhost/*") && !requestedOrigins.some((o) => o.includes(":11434")), `O3: Ollama origin must strip port, got ${JSON.stringify(requestedOrigins)}`);
+      assert(doc.getElementById("altBase").value === "", "O3: Slot-0 altBase cleared after adding to pool (zero duplication)");
 
       // O4: Adding & deleting a policy domain rule
       doc.getElementById("ruleHost").value = "example.com";
@@ -503,11 +592,11 @@
       await sleep(30);
       assert(doc.getElementById("ruleList").textContent.includes("example.com — deny"), "O4: Policy rule rendered");
 
-      // O5: Backup import mode selector present, 16-theme synced, Cloud Sync UI mounted & version shows 9.0.0
+      // O5: Backup import mode selector present, 16-theme synced, Cloud Sync UI + AutoSync + ClearToken mounted & version shows 10.2.0
       assert(doc.documentElement.dataset.style === "futuristic-hud" && doc.documentElement.dataset.mode === "dark", "O5: Options synced 16-theme (futuristic-hud/dark)");
-      assert(!!doc.getElementById("cloudPush") && !!doc.getElementById("cloudPull"), "O5: Cloud Sync controls mounted");
+      assert(!!doc.getElementById("cloudPush") && !!doc.getElementById("cloudPull") && !!doc.getElementById("cloudAutoSync") && !!doc.getElementById("cloudClearToken"), "O5: Cloud Sync controls + AutoSync + ClearToken mounted");
       assert(doc.getElementById("importMode").value === "merge", "O5: Import mode defaults to merge");
-      assert(doc.getElementById("updInfo").textContent.includes("10.1.0"), "O5: Version label shows 10.1.0");
+      assert(doc.getElementById("updInfo").textContent.includes("10.2.0"), "O5: Version label shows 10.2.0");
     } finally {
       ctx.cleanup();
     }

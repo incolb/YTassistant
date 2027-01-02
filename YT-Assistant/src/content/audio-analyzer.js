@@ -8,6 +8,7 @@
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const round1 = (v) => Math.round(v * 10) / 10;
 
+  const STRONG_MUSIC_RX = /\b(official\s*(music\s*)?video|mv|lyrics?|remix|concert|live\s*session|instrumental|lo-?fi|soundtrack|ost|ft\.|feat\.|qo'shiq|klip|песня|клип|концерт|альбом|музыка|dj\s*set)\b/i;
   const MUSIC_RX = /\b(official\s*(music\s*)?video|mv|lyrics?|audio|remix|cover|acoustic|concert|live\s*session|beat|instrumental|lo-?fi|soundtrack|ost|ft\.|feat\.|qo'shiq|klip|песня|клип|концерт|альбом|музыка|bass|dj\s*set)\b/i;
   const PODCAST_RX = /\b(podcast|podkast|подкаст|interview|intervyu|интервью|lecture|ma'ruza|лекция|dars|kurs|course|tutorial|review|obzor|обзор|talk|suhbat|tedx?|audiobook|kitob|news|yangilik|tahlil|разбор|эфир)\b/i;
 
@@ -18,8 +19,10 @@
   function classifyContent(meta = {}, metrics = null) {
     if (meta.isMusicVid) return "music";
     const hay = `${meta.title || ""} ${meta.channel || ""} ${meta.category || ""}`;
-    if (MUSIC_RX.test(hay)) return "music";
+    if (STRONG_MUSIC_RX.test(hay)) return "music";
+    // Check podcast/review/tutorial BEFORE weak generic words like "audio"/"bass" ("Podcast Audio Setup Review" => podcast!)
     if (PODCAST_RX.test(hay)) return "podcast";
+    if (MUSIC_RX.test(hay)) return "music";
     if (metrics && metrics.hasSignal) {
       // Strong sub-bass + rich air sparkle typically signals music; concentrated midband signals speech
       if (metrics.bands.sub > 0.22 && metrics.bands.air > 0.09) return "music";
@@ -30,29 +33,46 @@
   }
 
   /**
-   * Compute normalized frequency band ratios from a Web Audio FFT byte magnitude array (0..255).
+   * Compute normalized frequency band ratios from a Web Audio FFT byte (0..255) or Float32 dB array.
+   * Uses contiguous bands across 20Hz..17.5kHz (zero frequency blind gaps).
    */
-  function computeSpectralBands(freqBins, sampleRate = 48000, fftSize = 2048) {
+  function computeSpectralBands(freqBins, sampleRate = 48000, fftSize = 2048, isFloatOverride = null) {
     if (!freqBins || !freqBins.length) {
       return { sub: 0, mud: 0, body: 0, speech: 0, harsh: 0, hiss: 0, air: 0, energy: 0 };
     }
+    let isFloatDb = false;
+    if (typeof isFloatOverride === "boolean") {
+      isFloatDb = isFloatOverride;
+    } else if (freqBins instanceof Float32Array) {
+      for (let k = 0; k < Math.min(32, freqBins.length); k++) {
+        if (freqBins[k] < 0) { isFloatDb = true; break; }
+        if (freqBins[k] > 1) { isFloatDb = false; break; }
+      }
+    }
     const binHz = sampleRate / Math.max(256, fftSize);
     const avgBand = (loHz, hiHz) => {
-      const i0 = Math.max(1, Math.floor(loHz / binHz));
-      const i1 = Math.min(freqBins.length - 1, Math.ceil(hiHz / binHz));
+      const i0 = Math.max(1, Math.round(loHz / binHz));
+      const i1 = Math.min(freqBins.length - 1, Math.max(i0, Math.round(hiHz / binHz)));
       if (i1 < i0) return 0;
       let sum = 0;
-      for (let i = i0; i <= i1; i++) sum += Number(freqBins[i]) || 0;
-      return sum / ((i1 - i0 + 1) * 255);
+      for (let i = i0; i <= i1; i++) {
+        const rawV = Number(freqBins[i]);
+        if (isFloatDb) {
+          sum += clamp((Number.isFinite(rawV) ? rawV + 95 : 0) / 85, 0, 1);
+        } else {
+          sum += clamp((Number.isFinite(rawV) ? rawV : 0) / 255, 0, 1);
+        }
+      }
+      return sum / (i1 - i0 + 1);
     };
 
     const raw = {
       sub: avgBand(20, 100),
-      mud: avgBand(140, 380),
-      body: avgBand(400, 1000),
-      speech: avgBand(1100, 4400),
-      harsh: avgBand(5200, 8800),
-      hiss: avgBand(9500, 17500),
+      mud: avgBand(100, 380),
+      body: avgBand(380, 1050),
+      speech: avgBand(1050, 4500),
+      harsh: avgBand(4500, 9200),
+      hiss: avgBand(9200, 17500),
       air: avgBand(10000, 16500),
     };
     const total = raw.sub + raw.mud + raw.body + raw.speech + raw.harsh + raw.hiss;
@@ -72,10 +92,10 @@
   }
 
   /**
-   * Aggregate multiple live Web Audio frames into one clean acoustic signature.
+   * Aggregate multiple live Web Audio frames into one clean acoustic signature using true energetic RMS averaging.
    */
   function aggregateFrames(frames = []) {
-    const valid = (Array.isArray(frames) ? frames : []).filter((f) => f && f.freqBins && f.freqBins.length);
+    const valid = (Array.isArray(frames) ? frames : []).filter((f) => f && !f.paused && !f.muted && f.freqBins && f.freqBins.length);
     if (!valid.length) {
       return {
         hasSignal: false,
@@ -92,20 +112,23 @@
 
     const binLen = valid[0].freqBins.length;
     const avgBins = new Float32Array(binLen);
-    let rmsSum = 0;
+    let rmsPowSum = 0;
     let peakMax = -100;
-    let leftSum = 0;
-    let rightSum = 0;
+    let leftPowSum = 0;
+    let rightPowSum = 0;
     let activeFrames = 0;
 
     for (const f of valid) {
       const rDb = Number.isFinite(f.rmsDb) ? f.rmsDb : -100;
       if (rDb > -65) {
         activeFrames++;
-        rmsSum += rDb;
-        if ((Number.isFinite(f.peakDb) ? f.peakDb : rDb) > peakMax) peakMax = Number.isFinite(f.peakDb) ? f.peakDb : rDb;
-        leftSum += Number.isFinite(f.leftDb) ? f.leftDb : rDb;
-        rightSum += Number.isFinite(f.rightDb) ? f.rightDb : rDb;
+        rmsPowSum += Math.pow(10, clamp(rDb, -100, 0) / 10);
+        const pDb = Number.isFinite(f.peakDb) ? f.peakDb : rDb;
+        if (pDb > peakMax) peakMax = pDb;
+        const lDb = Number.isFinite(f.leftDb) ? f.leftDb : rDb;
+        const rtDb = Number.isFinite(f.rightDb) ? f.rightDb : rDb;
+        leftPowSum += Math.pow(10, clamp(lDb, -100, 0) / 10);
+        rightPowSum += Math.pow(10, clamp(rtDb, -100, 0) / 10);
         for (let i = 0; i < binLen; i++) avgBins[i] += Number(f.freqBins[i]) || 0;
       }
     }
@@ -125,15 +148,17 @@
     }
 
     for (let i = 0; i < binLen; i++) avgBins[i] /= activeFrames;
-    const avgRmsDb = round1(rmsSum / activeFrames);
+    // True energetic RMS mean prevents brief inter-word pauses from artificially dragging avgRmsDb down by 10-18 dB!
+    const avgRmsDb = round1(clamp(10 * Math.log10(Math.max(1e-10, rmsPowSum / activeFrames)), -100, 0));
     const peakDb = round1(Math.max(avgRmsDb, peakMax));
     const crestDb = round1(Math.max(0, peakDb - avgRmsDb));
-    const avgL = leftSum / activeFrames;
-    const avgR = rightSum / activeFrames;
+    const avgL = 10 * Math.log10(Math.max(1e-10, leftPowSum / activeFrames));
+    const avgR = 10 * Math.log10(Math.max(1e-10, rightPowSum / activeFrames));
     const lrDiff = avgL - avgR;
     const lrImbalanceDb = round1(Math.abs(lrDiff));
     const dominantEar = lrImbalanceDb >= 5 ? (lrDiff > 0 ? "left" : "right") : "center";
-    const bands = computeSpectralBands(avgBins, valid[0].sampleRate || 48000, valid[0].fftSize || 2048);
+    const isFloat = valid.some((f) => f.isFloat === true || (f.freqBins instanceof Float32Array && f.freqBins.some((v) => v < 0)));
+    const bands = computeSpectralBands(avgBins, valid[0].sampleRate || 48000, valid[0].fftSize || 2048, isFloat);
 
     return {
       hasSignal: bands.energy > 0.02,
@@ -236,8 +261,11 @@
       eq[3] += 1.5;
       eq[4] += 3.0;
       eq[5] += 2.5;
-      boost = Math.max(boost, 125);
-      comp = "voice";
+      // Never override too_loud limiter protection with extra boost!
+      if (!has("too_loud")) {
+        boost = Math.max(boost, 125);
+        comp = "voice";
+      }
     }
     if (has("harsh_sibilance")) {
       eq[5] -= 2.5;
@@ -333,12 +361,14 @@
     const stepMs = 75;
     const totalSteps = Math.max(4, Math.round(durationMs / stepMs));
     const onProgress = typeof opts.onProgress === "function" ? opts.onProgress : () => {};
+    const shouldAbort = typeof opts.shouldAbort === "function" ? opts.shouldAbort : () => false;
     const frames = [];
 
     if (studio && typeof studio.readLiveFrame === "function") {
       for (let i = 0; i < totalSteps; i++) {
+        if (shouldAbort()) return null;
         const f = studio.readLiveFrame(true);
-        if (f) {
+        if (f && !f.paused && !f.muted) {
           // Copy typed array snapshot so subsequent analyser calls don't overwrite earlier frames
           frames.push({
             sampleRate: f.sampleRate,
@@ -356,6 +386,7 @@
     } else {
       onProgress(100);
     }
+    if (shouldAbort()) return null;
 
     const metrics = aggregateFrames(frames);
     return buildRecommendations(metrics, meta);

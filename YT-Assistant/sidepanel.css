@@ -76,6 +76,13 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); f
 .sp-btxt { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; min-width: 0; }
 .sp-btxt strong { color: var(--chip-fg); font-size: 12px; }
 .sp-btxt span { color: var(--fg); opacity: .88; }
+.sp-bacts { display: flex; align-items: center; gap: 5px; flex: none; }
+.sp-toast {
+  flex: none; padding: 7px 12px; font-size: 12px; font-weight: 600;
+  background: var(--chip); color: var(--chip-fg);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+.sp-toast.err { background: var(--danger-bg); color: var(--danger-fg); border-bottom-color: color-mix(in srgb, var(--danger-fg) 28%, var(--line)); }
 
 /* Tabs */
 .sp-tabs {

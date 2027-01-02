@@ -43,7 +43,8 @@
     /^login\.live\.com$/i,
     /^appleid\.apple\.com$/i,
     /^id\.apple\.com$/i,
-    /(^|\.)(1password|bitwarden|lastpass|dashlane|keepersecurity|proton\.me)\./i,
+    /(^|\.)(1password|bitwarden|lastpass|dashlane|keepersecurity)\./i,
+    /(^|\.)proton\.me$/i,
     /(^|\.)(paypal|stripe|wise|revolut|chase|bankofamerica|wellsfargo|citibank|hsbc|sberbank|tbank|tinkoff|click\.uz|payme\.uz|uzum\.bank)\b/i,
     /^(vault|auth|sso|oauth|signin|checkout|billing|pay|onlinebank)\./i,
   ];
@@ -54,7 +55,7 @@
     "core:write": { permissions: [], trust: "extension" },
     "ai:invoke": { permissions: [], trust: "any" },
     "site:read": { permissions: [], trust: "any" },
-    "tab:observe": { permissions: [], optionalPermissions: ["tabs"], trust: "any" },
+    "tab:observe": { permissions: [], optionalPermissions: ["tabs"], trust: "extension" },
     "tab:control": { permissions: ["tabs"], trust: "extension" },
     "page:script": { permissions: ["scripting"], requiresHost: true, trust: "extension" },
     "system:update": { permissions: [], trust: "any" },

@@ -110,8 +110,11 @@
   padding: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
-  gap: 18px;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+#yta-panel[data-style="modern-minimalism"] .yta-tabs::-webkit-scrollbar { display: none; }
 #yta-panel[data-style="modern-minimalism"] .yta-tabs .yta-thumb { display: none !important; }
 #yta-panel[data-style="modern-minimalism"] .yta-tabs button {
   position: relative;

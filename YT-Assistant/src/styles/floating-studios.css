@@ -335,8 +335,8 @@
   --fl-border: rgba(22, 163, 74, 0.32);
 }
 
-/* D13 — Shadcn Zinc */
-:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style="shadcn"] {
+/* D13 — Shadcn Zinc (matches both shadcn-ui and legacy shadcn alias) */
+:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop):is([data-style="shadcn-ui"], [data-style="shadcn"]) {
   --accent: #fafafa; --accent-fg: #09090b;
   --fl-bg: rgba(9, 9, 11, 0.94);
   --fl-bg-strong: #09090b;
@@ -346,7 +346,7 @@
   --fl-rad: 10px;
   --fl-rad-sm: 6px;
 }
-:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style="shadcn"][data-mode="light"] {
+:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop):is([data-style="shadcn-ui"], [data-style="shadcn"])[data-mode="light"] {
   --accent: #18181b; --accent-fg: #fafafa;
   --fl-bg: rgba(255, 255, 255, 0.97);
   --fl-bg-strong: #ffffff;
@@ -741,7 +741,7 @@
   }
 }
 
-/* Theme-Synced Word Lookup Popover (#yta-wpop) */
+/* Theme-Synced Word Lookup Popover (#yta-wpop) — WCAG AA in both Dark & Light */
 #yta-wpop {
   background: var(--fl-bg-strong);
   color: var(--fl-fg);
@@ -751,6 +751,11 @@
   -webkit-backdrop-filter: var(--fl-blur);
   backdrop-filter: var(--fl-blur);
 }
+#yta-wpop .yta-wpw { color: var(--accent, #6d5ce8); }
+#yta-wpop .yta-wpb { background: var(--fl-surface-hi); color: var(--fl-fg); }
+#yta-wpop .yta-wpb:hover { background: color-mix(in srgb, var(--accent, #6d5ce8) 28%, var(--fl-surface-hi)); }
+#yta-wpop .yta-wpbdy { color: var(--fl-fg); }
+#yta-wpop .yta-wpbdy.mut { color: var(--fl-muted); }
 
 /* ---- 5. Floating Shadowing Language Coach Card (#yta-shadow) ---- */
 #yta-shadow {
@@ -1029,8 +1034,9 @@
 .yta-sh-w.close { background: rgba(251, 191, 36, 0.22); color: #fbbf24; }
 .yta-sh-w.miss { background: rgba(239, 68, 68, 0.2); color: #f87171; text-decoration: line-through; }
 #yta-shadow[data-mode="light"] .yta-sh-w.match { color: #047857; }
-#yta-shadow[data-mode="light"] .yta-sh-w.close { color: #b45309; }
+#yta-shadow[data-mode="light"] .yta-sh-w.close { color: #92400e; }
 #yta-shadow[data-mode="light"] .yta-sh-w.miss { color: #b91c1c; }
+#yta-shadow[data-mode="light"] .yta-sh-score.mid { background: rgba(217, 119, 6, 0.16); color: #92400e; }
 .yta-sh-btn.rec-on {
   background: #ef4444;
   color: #ffffff;
@@ -1155,6 +1161,9 @@
 .yta-vc-rates button.r-hard { border-color: rgba(251, 191, 36, 0.5); color: #fbbf24; }
 .yta-vc-rates button.r-good { border-color: rgba(52, 211, 153, 0.5); color: #34d399; }
 .yta-vc-rates button.r-easy { border-color: var(--accent, #60cdff); color: var(--accent, #60cdff); }
+#yta-panel[data-mode="light"] .yta-vc-rates button.r-again { color: #b91c1c; }
+#yta-panel[data-mode="light"] .yta-vc-rates button.r-hard { color: #92400e; }
+#yta-panel[data-mode="light"] .yta-vc-rates button.r-good { color: #047857; }
 
 /* Interactive Mind-Map Modal Overlay (#yta-mindmap) */
 #yta-mindmap {
@@ -1218,6 +1227,14 @@
   background: #f1f5f9;
   color: #0f172a;
   border-color: rgba(15, 23, 42, 0.18);
+}
+#yta-mindmap:is([data-style="futuristic-hud"], [data-style="monochrome"], [data-style="blueprint"]) .yta-mm-box,
+#yta-mindmap:is([data-style="futuristic-hud"], [data-style="monochrome"], [data-style="blueprint"]) .yta-mm-head button {
+  border-radius: 0px !important;
+}
+#yta-mindmap[data-style="cad-engineering"] .yta-mm-box,
+#yta-mindmap[data-style="cad-engineering"] .yta-mm-head button {
+  border-radius: 2px;
 }
 .yta-mm-stage {
   flex: 1;
@@ -1373,7 +1390,7 @@
 .yta-ao-mrow { display: flex; align-items: center; gap: 4px; }
 .yta-ao-mlbl { font: 700 8.5px/1 ui-monospace, Consolas, monospace; color: var(--muted); width: 8px; }
 .yta-ao-mbar { flex: 1; height: 4px; border-radius: 99px; background: var(--surface, rgba(128, 128, 128, 0.22)); overflow: hidden; }
-.yta-ao-mfill { height: 100%; width: 10%; border-radius: inherit; background: var(--accent, #38bdf8); transition: width 70ms linear; }
+.yta-ao-mfill { height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0.08); border-radius: inherit; background: var(--accent, #38bdf8); transition: transform 70ms linear; will-change: transform; }
 .yta-ao-scanbtn {
   display: inline-flex;
   align-items: center;
@@ -1647,9 +1664,14 @@
 .yta-ao-eqv { font: 700 10px/1 ui-monospace, Consolas, monospace; color: var(--fg); font-variant-numeric: tabular-nums; }
 .yta-ao-eqcell input[type="range"] { width: 100%; height: 14px; accent-color: var(--accent, #38bdf8); }
 .yta-ao-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+.yta-ao-scopefoot {
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.16));
+}
 
-/* Active audio dot on Ovoz tab */
-#yta-panel .yta-tabs button[data-tab="audio"].ao-live::after {
+/* Active audio dot on Ovoz tab (avoids colliding with D02 underline, D05 data-short ::after, and D11 ::before) */
+#yta-panel:not([data-style="futuristic-hud"]) .yta-tabs button[data-tab="audio"].ao-live .yta-tlbl::after {
   content: "";
   display: inline-block;
   width: 6px;
@@ -1657,7 +1679,21 @@
   border-radius: 50%;
   background: #10b981;
   margin-left: 4px;
+  vertical-align: middle;
   box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
+}
+#yta-panel[data-style="futuristic-hud"] .yta-tabs button[data-tab="audio"].ao-live .yta-tico {
+  position: relative;
+}
+#yta-panel[data-style="futuristic-hud"] .yta-tabs button[data-tab="audio"].ao-live .yta-tico::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 5px;
+  height: 5px;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.9);
 }
 
 /* ---- 7. Hover Gating & Reduced Motion Compliance ---- */

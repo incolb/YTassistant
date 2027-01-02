@@ -321,10 +321,9 @@
 .yta-primary .yta-spin { color: inherit; margin-right: 8px; vertical-align: -3px; }
 .yta-send .yta-spin { color: inherit; }
 
-.yta-bubble.yta-enter { animation: yta-pop .26s var(--ios) both; }
+.yta-bubble.yta-enter { animation: yta-pop .31s var(--ease) both; }
 .yta-bubble.user.yta-enter { transform-origin: bottom right; }
 .yta-bubble.bot.yta-enter { transform-origin: bottom left; }
-@keyframes yta-pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 .yta-body.swap > * { animation: yta-fade .28s var(--ios) both; }
 @keyframes yta-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
@@ -343,10 +342,10 @@
 .yta-sub .yta-seg { display: flex; }
 .yta-sub .yta-seg button { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---- iOS segmentli boshqaruv: sirpanuvchi thumb ---- */
-.has-thumb { position: relative; }
-.has-thumb > button { position: relative; z-index: 1; }
-.has-thumb > button.on { background: none !important; box-shadow: none !important; }
+/* ---- iOS segmentli boshqaruv: sirpanuvchi thumb (scoped strictly to #yta-panel) ---- */
+#yta-panel .has-thumb { position: relative; }
+#yta-panel .has-thumb > button { position: relative; z-index: 1; }
+#yta-panel .has-thumb > button.on { background: none !important; box-shadow: none !important; }
 .yta-thumb {
   position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; z-index: 0; pointer-events: none;
   border-radius: var(--rc); background: var(--bg); box-shadow: var(--sh-on);
@@ -363,9 +362,6 @@
 .yta-body.swap-fwd > :not(.yta-settings), .yta-body.swap-fwd .yta-settings > .yta-sec { animation: yta-in-fwd .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms); }
 .yta-body.swap-back > :not(.yta-settings), .yta-body.swap-back .yta-settings > .yta-sec { animation: yta-in-back .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 22ms); }
 .yta-body.swap-open > :not(.yta-settings), .yta-body.swap-open .yta-settings > .yta-sec { animation: yta-rise .38s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms + 90ms); }
-@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
-@keyframes yta-in-back { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
-@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
 .yta-chips .yta-chipq { animation: yta-rise .34s var(--ios) both; animation-delay: calc(var(--i, 0) * 60ms + 160ms); }
 
 /* ---- Tugmalar: bosilganda cho'kadi, qo'yib yuborilganda prujina kabi qaytadi ---- */
@@ -431,21 +427,21 @@
 
 /* ---- Podsvetka (tashqi yumshoq yorug'lik) ---- */
 @property --glow-now { syntax: "<color>"; inherits: true; initial-value: #8b7cff; }
-@property --gk { syntax: "<number>"; inherits: false; initial-value: 1; }
-@property --ox { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --oy { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --yta-gk { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --yta-ox { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --yta-oy { syntax: "<length>"; inherits: false; initial-value: 0px; }
 #yta-panel { transition: --glow-now 1.6s linear; }
 #yta-panel[data-glow="on"]::after {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;
   box-shadow:
-    0 0 calc(24px * var(--gk)) calc(1px * var(--gk)) color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 70%), transparent),
-    var(--ox) var(--oy) calc(64px * var(--gk)) 3px color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 44%), transparent);
+    0 0 calc(24px * var(--yta-gk)) calc(1px * var(--yta-gk)) color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--yta-gk) * 70%), transparent),
+    var(--yta-ox) var(--yta-oy) calc(64px * var(--yta-gk)) 3px color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--yta-gk) * 44%), transparent);
   animation: yta-breathe var(--gper, 7s) ease-in-out infinite;
 }
 /* Tinch holatdagi dinamik rejim: nafas olish + yorug'lik panel atrofida sekin aylanadi */
 #yta-panel[data-glow="on"][data-glow-mode="dynamic"][data-busy="0"][data-gstyle="drift"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-drift 22s linear infinite; }
-@keyframes yta-breathe { 0%, 100% { --gk: calc(1 - var(--gamp, .1)); } 50% { --gk: calc(1 + var(--gamp, .1) * .7); } }
-@keyframes yta-drift { 0%, 100% { --ox: 0px; --oy: -9px; } 25% { --ox: 11px; --oy: 0px; } 50% { --ox: 0px; --oy: 9px; } 75% { --ox: -11px; --oy: 0px; } }
+@keyframes yta-breathe { 0%, 100% { --yta-gk: calc(1 - var(--gamp, .1)); } 50% { --yta-gk: calc(1 + var(--gamp, .1) * .7); } }
+@keyframes yta-drift { 0%, 100% { --yta-ox: 0px; --yta-oy: -9px; } 25% { --yta-ox: 11px; --yta-oy: 0px; } 50% { --yta-ox: 0px; --yta-oy: 9px; } 75% { --yta-ox: -11px; --yta-oy: 0px; } }
 
 /* ---- Mavzu/uslub almashganda ranglar silliq o'tadi ---- */
 #yta-panel.yta-tswap, #yta-panel.yta-tswap *:not(.yta-thumb):not(svg):not(svg *) {
@@ -497,10 +493,11 @@
 .yta-sheethead { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 8px var(--padx); transition: box-shadow .35s ease; position: relative; z-index: 2; }
 .yta-sheet.scrolled .yta-sheethead { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }
 .yta-sheettitle { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
-.yta-sheettitle svg { color: var(--accent); animation: yta-spin360 10s linear infinite; }
+.yta-sheettitle svg { color: var(--accent); animation: none; }
+.yta-clip.drawer-open .yta-sheettitle svg { animation: yta-spin360 10s linear infinite; }
+#yta-panel:not(.open) .yta-gring svg, #yta-panel:not(.open) .yta-gdot { animation-play-state: paused; }
 .yta-sheetbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px var(--padx) 16px; scrollbar-width: thin; }
 .yta-sheetfoot { padding: 10px var(--padx) 14px; border-top: 1px solid var(--line); }
-@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
 
 .yta-x svg { transition: transform .34s var(--spring); }
 .yta-x:hover svg { transform: rotate(90deg); }
@@ -563,8 +560,8 @@
 .yta-hud-val:active { transform: scale(.96); }
 .yta-n { display: inline-block; }
 .yta-xm { display: inline-block; margin-left: .05em; font-size: .8em; font-weight: 700; line-height: 1; transform: translateY(calc(var(--xdy, 0) * -1em)); }
-.yta-hud-val.tick .yta-n, #yta-toast.tick .yta-n { animation: yta-tick .34s var(--ease); }
-@keyframes yta-tick { from { transform: translateY(-.16em); opacity: .5; } to { transform: none; opacity: 1; } }
+.yta-hud-val.tick .yta-n, #yta-toast.tick .yta-n { animation: yta-rate-tick .34s var(--ease); }
+@keyframes yta-rate-tick { from { transform: translateY(-.16em); opacity: .5; } to { transform: none; opacity: 1; } }
 .yta-hud-in { width: 5.2em; height: 1.8em; padding: 0 8px; border: 1px solid var(--accent, #8b7cff); border-radius: 8px; background: var(--hbtn); color: var(--hfg); font: 700 18px/1 var(--hf, system-ui); outline: none; }
 .yta-grow { flex: 1; }
 .yta-hib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--hmuted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease, opacity .3s ease; }
@@ -623,12 +620,12 @@
 #yta-panel[data-glow="on"][data-glow-mode="dynamic"][data-busy="0"][data-gstyle="spectrum"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-spectrum 22s linear infinite; }
 #yta-panel[data-glow="on"][data-glow-mode="dynamic"][data-gstyle="wave"]::before {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;
-  box-shadow: 0 0 calc(54px * var(--gk)) 3px color-mix(in srgb, var(--glow-alt, #8b7cff) calc(var(--glow-lvl, .6) * var(--gk) * 48%), transparent);
+  box-shadow: 0 0 calc(54px * var(--yta-gk)) 3px color-mix(in srgb, var(--glow-alt, #8b7cff) calc(var(--glow-lvl, .6) * var(--yta-gk) * 48%), transparent);
   animation: yta-breathe var(--gper, 7s) ease-in-out calc(var(--gper, 7s) / -2) infinite;
 }
 @keyframes yta-orbit {
-  0%, 100% { --ox: 0px; --oy: -17px; } 12.5% { --ox: 12px; --oy: -12px; } 25% { --ox: 17px; --oy: 0px; } 37.5% { --ox: 12px; --oy: 12px; }
-  50% { --ox: 0px; --oy: 17px; } 62.5% { --ox: -12px; --oy: 12px; } 75% { --ox: -17px; --oy: 0px; } 87.5% { --ox: -12px; --oy: -12px; }
+  0%, 100% { --yta-ox: 0px; --yta-oy: -17px; } 12.5% { --yta-ox: 12px; --yta-oy: -12px; } 25% { --yta-ox: 17px; --yta-oy: 0px; } 37.5% { --yta-ox: 12px; --yta-oy: 12px; }
+  50% { --yta-ox: 0px; --yta-oy: 17px; } 62.5% { --yta-ox: -12px; --yta-oy: 12px; } 75% { --yta-ox: -17px; --yta-oy: 0px; } 87.5% { --yta-ox: -12px; --yta-oy: -12px; }
 }
 @keyframes yta-spectrum { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
 

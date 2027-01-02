@@ -1,4 +1,4 @@
-// YT Assistant v5.0 — 15 ta noyob arxitekturaviy UI/UX uslubi katalogi (DiagnoComp D01–D15).
+// YT Assistant v10.2 — 16 ta noyob arxitekturaviy UI/UX uslubi katalogi (DiagnoComp D01–D16).
 // Har bir uslub o'ziga xos kompozitsiya, material, navigatsiya shakli, tipografiya va noyob SVG miniatyurasiga ega.
 (() => {
   "use strict";

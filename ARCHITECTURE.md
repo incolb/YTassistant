@@ -1,4 +1,4 @@
-# YT Assistant — Modular Architecture (`v10.0.0` / Kernel `v2.3.0`)
+# YT Assistant — Modular Architecture (`v10.2.0` / Kernel `v2.3.0`)
 
 This document describes the modular backend kernel (`YT-Assistant/src/bg/`) and modular frontend foundation (`YT-Assistant/src/content/`, `YT-Assistant/src/styles/`, `YT-Assistant/src/adapters/`) powering both the Chrome/Yandex MV3 extension and the standalone Tampermonkey userscript.
 
@@ -39,9 +39,9 @@ The codebase runs from a single source of truth across two runtimes without Node
 | `src/content/vocab-srs.js` | Personal Vocabulary Deck, SuperMemo SM-2 spaced repetition flashcards, Anki (`.tsv`) exporter, and Daily Study Streak/Analytics engine (`__YTA_VOCAB`) |
 | `src/content/backup.js` | Pure Backup v2 payload builder (settings, loops, bookmarks, library, vocab, study stats), strict validator, secret-stripper, and deduplicating `merge`/`replace` engine (`__YTA_BACKUP`) |
 | `src/content/shadowing.js` | Shadowing 2.0 & Pronunciation Coach engine: phrase grouping, bilingual alignment, word-level Levenshtein pronunciation diff (`scorePronunciation`), and `MediaRecorder` + `SpeechRecognition` voice coach (`__YTA_SHADOWING`) |
-| `src/content/audio-engine.js` | Pro Headphone Mastering DSP: lazy single-attach Web Audio HPF/LPF + 8-band Mastering EQ + Stereo Width/Mono-Fix/Crossfeed 2×2 Matrix + 300% Boost + Voice/Night/Limiter Compressor + Brickwall Ear-Safe Limiter + A/B Bypass + 10 Permanent Headphone Modes + Silence Skipper + Synced AI Auto-Dubbing + Bilingual PiP (`__YTA_AUDIO`) |
-| `src/content/audio-analyzer.js` | Real-Time Live FFT Acoustic Analyzer & Adaptive Recommender: captures spectral bands, RMS/peak/crest loudness & L/R imbalance, diagnoses audible defects, classifies Podcast/Music/Cinema, and synthesizes custom Auto-Master DSP sets (`__YTA_AUDIO_ANALYZER`) |
-| `src/content/audio-ui.js` | Dedicated 5th Panel Tab (`Ovoz`) Headphone Audio Studio UI: live 24-bar FFT spectrum canvas, L/R ear meters, instant A/B compare, diagnostic pills, 1-click tailored sets with inline mini-EQ SVGs, 10 permanent modes, per-channel persistence & expandable 8-band Pro fine-tune (`__YTA_AUDIO_UI`) |
+| `src/content/audio-engine.js` | Pro Headphone Mastering DSP: single shared autoplay-safe & DRM-guarded `AudioContext`, 2-ch speaker upmix, parallel true dry/wet A/B bypass, HPF/LPF + 8-band Mastering EQ + Stereo Width/Mono-Fix/Crossfeed 2×2 Matrix + Comp → Boost → Brickwall Limiter → Duck chain + volume-compensated Float32 FFT + 10 Permanent Headphone Modes + pre-DSP Silence Skipper + Synced AI Auto-Dubbing + Bilingual PiP (`__YTA_AUDIO`) |
+| `src/content/audio-analyzer.js` | Real-Time Live FFT Acoustic Analyzer & Adaptive Recommender: zero-gap 20Hz–17.5kHz spectral bands, energetic RMS/peak/crest loudness & L/R imbalance, audible defect diagnostics, Podcast/Music/Cinema classification, and custom Auto-Master DSP synthesis (`__YTA_AUDIO_ANALYZER`) |
+| `src/content/audio-ui.js` | Dedicated 5th Panel Tab (`Ovoz`) 3-View Audio Console (`Smart` / `Modes` / `Pro EQ`): HiDPI 20-bar log FFT canvas (30fps), GPU L/R meters, instant A/B compare, diagnostic pills, 1-click tailored sets with inline mini-EQ SVGs, 10 permanent modes, shared Save Scope footer & 8-band Pro fine-tune (`__YTA_AUDIO_UI`) |
 | `src/content/mindmap.js` | Offline Markdown/Chapters → Interactive SVG Mind-Map with clickable `[mm:ss]` jump nodes and SVG/PNG export (`__YTA_MINDMAP`) |
 | `src/content/playlist-live.js` | Mini-Timeline `Most Replayed` Heatmap SVG parser/renderer, YouTube Playlist Course extractor, and Live Stream Chat collector (`__YTA_PLAYLIST_LIVE`) |
 | `src/content/study-export.js` | Printable / Save-as-PDF Study Sheet HTML5 exporter (Summary, Analysis, Mind-Map SVG, Bookmarks, Saved Vocab, Q&A) with strict HTML escaping (`__YTA_STUDY_EXPORT`) |
@@ -87,7 +87,7 @@ All v7 messages (`ask`, `key-status`, `validate-key`, `list-models`, `check-upda
 
 ## 6. Automated Verification Matrix (`tests/run_tests.py`)
 
-- `tests/bg-kernel.test.html` — Backend Kernel v2.3.0 + Cloud Sync + Global Commands + Selection AI routing tests (`23/23`)
-- `tests/controls.test.html` — YouTube DOM, Speed HUD, Auto-Fit, Subtitle Studio, Loop/Audio Studio, Shadowing 2.0, Vocab SRS, Mini-Timeline Heatmap, 16-theme contrast & Backup v2 regression tests (`24/24`)
-- `tests/ui-suites.test.html` — Pure unit tests (Backup v2, Shadowing 2.0 pronunciation diff, Vocab SM-2 SRS + Anki TSV + Streaks, Pro Audio DSP/Silence/Dub, Mind-Map SVG, PDF Study Sheet, Heatmap/Playlist/Live) + Side Panel & Options 16-theme sync integration suites (`13/13`)
-- Strict static invariants: zero `.innerHTML =` Trusted Types CSP check across all extension JS + Userscript, 537×3 I18N (`uz === ru === en`) key parity check, `29` JS files V8 syntax verification, Userscript E2E smoke, Universal Speed/Loop E2E smoke, and Cross-Site Selection Mini-AI Capsule E2E smoke.
+- `tests/bg-kernel.test.html` — Backend Kernel v2.3.0 + Cloud Sync (incl. truncated Gist `raw_url` & UTF-8 quota) + Global Commands + Selection AI + strict trust boundaries (`25/25`)
+- `tests/controls.test.html` — YouTube DOM, Speed HUD, Auto-Fit, Subtitle Studio, Loop/Audio Studio, Shadowing 2.0, Vocab SRS, Mini-Timeline Heatmap, 16-theme contrast (`D05`/`D13`/`#yta-wpop`) & Backup v2 regression tests (`26/26`)
+- `tests/ui-suites.test.html` — Pure unit tests (Backup v2, Shadowing 2.0 pronunciation diff, Vocab SM-2 SRS + Anki TSV + Streaks, Pro Audio DSP/Silence/Dub/FFT, Mind-Map SVG, CSP-safe PDF Study Sheet, Heatmap/Playlist/Live) + Side Panel & Options 16-theme sync integration suites (`17/17`)
+- Strict static invariants: zero `.innerHTML =` Trusted Types CSP check across all extension JS + Userscript, `608×3` I18N (`uz === ru === en`) key parity check, `31` JS files V8 syntax verification, Userscript E2E smoke, Universal Speed/Loop E2E smoke, and Cross-Site Selection Mini-AI Capsule E2E smoke.

@@ -389,6 +389,19 @@
       for (const k of Object.keys(all)) {
         if (CACHE_PREFIX.test(k) || SECRET_KEYS.has(k) || k.startsWith("_")) continue;
         if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos" || k === "vocab" || k === "studyStats") continue;
+        if (k === "altBase" && typeof all[k] === "string" && all[k].trim()) {
+          try {
+            const u = new URL(all[k].trim());
+            u.username = "";
+            u.password = "";
+            u.search = "";
+            u.hash = "";
+            settings[k] = u.href.replace(/\/+$/, "");
+          } catch (_) {
+            settings[k] = all[k];
+          }
+          continue;
+        }
         settings[k] = all[k];
       }
       const savedLoops = all.savedLoops && typeof all.savedLoops === "object" && !Array.isArray(all.savedLoops) ? all.savedLoops : {};
@@ -426,10 +439,36 @@
       if (!data || typeof data !== "object" || Array.isArray(data)) {
         throw new KernelError(ERR.VALIDATION, "Noto'g'ri sozlamalar JSON formati.");
       }
+      const BLOCKED_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+      const stripProtoKeys = (obj) => {
+        if (!obj || typeof obj !== "object" || Array.isArray(obj)) return obj;
+        const out = {};
+        for (const key of Object.keys(obj)) {
+          if (BLOCKED_PROTO_KEYS.has(key)) continue;
+          out[key] = obj[key];
+        }
+        return out;
+      };
+      const normalizePinEntry = (item) => {
+        if (typeof item === "string" && item.trim()) return item.trim();
+        if (item && typeof item === "object" && typeof item.vid === "string" && item.vid.trim()) {
+          return {
+            vid: item.vid.trim().slice(0, 32),
+            title: String(item.title || "").slice(0, 240),
+            channel: String(item.channel || "").slice(0, 120),
+            summary: String(item.summary || "").slice(0, 4000),
+            savedAt: Number(item.savedAt) || Date.now(),
+          };
+        }
+        return null;
+      };
+      const pinKeyOf = (item) => (typeof item === "string" ? item : item && item.vid ? item.vid : "");
+
       const clean = {};
       for (const k of Object.keys(data)) {
+        if (BLOCKED_PROTO_KEYS.has(k)) continue;
         if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k) && !k.startsWith("_") && k !== "library") {
-          clean[k] = data[k];
+          clean[k] = data[k] && typeof data[k] === "object" && !Array.isArray(data[k]) ? stripProtoKeys(data[k]) : data[k];
         }
       }
       const rawLoops = parsed && parsed.savedLoops && typeof parsed.savedLoops === "object" && !Array.isArray(parsed.savedLoops) ? parsed.savedLoops : null;
@@ -441,17 +480,54 @@
       const rawStudy = lib.studyStats && typeof lib.studyStats === "object" && !Array.isArray(lib.studyStats) ? lib.studyStats : null;
 
       if (mode === "merge") {
-        const cur = (await get(["savedLoops", "bookmarks", "videoIndex", "pinnedVideos", "vocab", "studyStats"], "local")) || {};
+        const cur = (await get(["savedLoops", "bookmarks", "videoIndex", "pinnedVideos", "vocab", "studyStats", "customPrompts", "chSpeeds", "audioChModes", "corePolicy"], "local")) || {};
+        if (clean.customPrompts && Array.isArray(clean.customPrompts) && Array.isArray(cur.customPrompts)) {
+          const map = new Map();
+          for (const p of [...cur.customPrompts, ...clean.customPrompts]) {
+            if (!p || typeof p !== "object") continue;
+            const k = String(p.id || p.title || p.label || "").trim().toLowerCase();
+            if (k) map.set(k, p);
+          }
+          clean.customPrompts = [...map.values()].slice(0, 40);
+        }
+        if (clean.chSpeeds && typeof clean.chSpeeds === "object" && !Array.isArray(clean.chSpeeds)) {
+          const mergedSpeeds = { ...(cur.chSpeeds && typeof cur.chSpeeds === "object" ? cur.chSpeeds : {}), ...clean.chSpeeds };
+          const entries = Object.entries(mergedSpeeds).slice(-100);
+          clean.chSpeeds = Object.fromEntries(entries);
+        }
+        if (clean.audioChModes && typeof clean.audioChModes === "object" && !Array.isArray(clean.audioChModes)) {
+          const mergedChAudio = { ...(cur.audioChModes && typeof cur.audioChModes === "object" ? cur.audioChModes : {}), ...clean.audioChModes };
+          const entries = Object.entries(mergedChAudio).slice(-80);
+          clean.audioChModes = Object.fromEntries(entries);
+        }
+        if (clean.corePolicy && typeof clean.corePolicy === "object" && cur.corePolicy && typeof cur.corePolicy === "object") {
+          // Never allow an imported backup in merge mode to silently weaken local security protections
+          const rank = { strict: 2, standard: 1, permissive: 0 };
+          const curMode = cur.corePolicy.globalMode || "standard";
+          const incMode = clean.corePolicy.globalMode || curMode;
+          clean.corePolicy = {
+            schemaVersion: 1,
+            globalMode: (rank[curMode] ?? 1) >= (rank[incMode] ?? 1) ? curMode : incMode,
+            protectSensitiveSites: cur.corePolicy.protectSensitiveSites !== false || clean.corePolicy.protectSensitiveSites !== false,
+            rules: {
+              ...stripProtoKeys(clean.corePolicy.rules || {}),
+              ...stripProtoKeys(cur.corePolicy.rules || {}),
+            },
+          };
+        }
         if (rawLoops) {
           const mergedLoops = { ...(cur.savedLoops && typeof cur.savedLoops === "object" ? cur.savedLoops : {}) };
           for (const [vid, list] of Object.entries(rawLoops)) {
-            if (!Array.isArray(list)) continue;
+            if (BLOCKED_PROTO_KEYS.has(vid) || !Array.isArray(list)) continue;
             const base = Array.isArray(mergedLoops[vid]) ? mergedLoops[vid].slice() : [];
             for (const it of list) {
               if (!it || typeof it !== "object" || !isFinite(Number(it.a)) || !isFinite(Number(it.b))) continue;
               const dup = base.findIndex((x) => Math.abs(x.a - it.a) < 0.5 && Math.abs(x.b - it.b) < 0.5);
-              if (dup >= 0) base[dup] = { ...base[dup], ...it };
-              else base.push(it);
+              if (dup >= 0) {
+                const prevTs = Number(base[dup].createdAt) || 0;
+                const incTs = Number(it.createdAt) || 0;
+                if (incTs >= prevTs) base[dup] = { ...base[dup], ...it };
+              } else base.push(it);
             }
             mergedLoops[vid] = base.slice(0, 20);
           }
@@ -460,7 +536,7 @@
         if (rawBms) {
           const mergedBms = { ...(cur.bookmarks && typeof cur.bookmarks === "object" ? cur.bookmarks : {}) };
           for (const [vid, list] of Object.entries(rawBms)) {
-            if (!Array.isArray(list)) continue;
+            if (BLOCKED_PROTO_KEYS.has(vid) || !Array.isArray(list)) continue;
             const base = Array.isArray(mergedBms[vid]) ? mergedBms[vid].slice() : [];
             for (const bm of list) {
               if (!bm || typeof bm !== "object") continue;
@@ -472,11 +548,18 @@
           clean.bookmarks = mergedBms;
         }
         if (rawVidx) {
-          clean.videoIndex = { ...(cur.videoIndex && typeof cur.videoIndex === "object" ? cur.videoIndex : {}), ...rawVidx };
+          clean.videoIndex = { ...(cur.videoIndex && typeof cur.videoIndex === "object" ? cur.videoIndex : {}), ...stripProtoKeys(rawVidx) };
         }
         if (rawPins) {
-          const setPins = new Set([...(Array.isArray(cur.pinnedVideos) ? cur.pinnedVideos : []), ...rawPins.filter((x) => typeof x === "string")]);
-          clean.pinnedVideos = [...setPins].slice(0, 3);
+          const pinMap = new Map();
+          for (const item of [...(Array.isArray(cur.pinnedVideos) ? cur.pinnedVideos : []), ...rawPins]) {
+            const norm = normalizePinEntry(item);
+            if (!norm) continue;
+            const pk = pinKeyOf(norm);
+            if (!pk) continue;
+            if (!pinMap.has(pk) || typeof pinMap.get(pk) === "string") pinMap.set(pk, norm);
+          }
+          clean.pinnedVideos = [...pinMap.values()].slice(0, 3);
         }
         if (rawVocab) {
           const map = new Map();
@@ -493,7 +576,7 @@
           const baseDays = (cur.studyStats && cur.studyStats.days && typeof cur.studyStats.days === "object") ? { ...cur.studyStats.days } : {};
           const incDays = (rawStudy.days && typeof rawStudy.days === "object") ? rawStudy.days : {};
           for (const [dk, row] of Object.entries(incDays)) {
-            if (!row || typeof row !== "object") continue;
+            if (BLOCKED_PROTO_KEYS.has(dk) || !row || typeof row !== "object") continue;
             if (!baseDays[dk]) baseDays[dk] = { ...row };
             else {
               baseDays[dk] = {
@@ -503,17 +586,23 @@
               };
             }
           }
+          const curCount = Number(cur.studyStats && cur.studyStats.scoreCount) || 0;
+          const incCount = Number(rawStudy.scoreCount) || 0;
+          const curSum = Number(cur.studyStats && cur.studyStats.scoreSum) || 0;
+          const incSum = Number(rawStudy.scoreSum) || 0;
+          // Keep consistent (scoreSum, scoreCount) pair so avgScore = scoreSum / scoreCount stays valid
+          const useInc = incCount > curCount || (incCount === curCount && incSum > curSum);
           clean.studyStats = {
             days: baseDays,
-            scoreSum: Math.max(Number(cur.studyStats && cur.studyStats.scoreSum) || 0, Number(rawStudy.scoreSum) || 0),
-            scoreCount: Math.max(Number(cur.studyStats && cur.studyStats.scoreCount) || 0, Number(rawStudy.scoreCount) || 0),
+            scoreSum: useInc ? incSum : curSum,
+            scoreCount: useInc ? incCount : curCount,
           };
         }
       } else {
-        if (rawLoops) clean.savedLoops = rawLoops;
-        if (rawBms) clean.bookmarks = rawBms;
-        if (rawVidx) clean.videoIndex = rawVidx;
-        if (rawPins) clean.pinnedVideos = rawPins.slice(0, 3);
+        if (rawLoops) clean.savedLoops = stripProtoKeys(rawLoops);
+        if (rawBms) clean.bookmarks = stripProtoKeys(rawBms);
+        if (rawVidx) clean.videoIndex = stripProtoKeys(rawVidx);
+        if (rawPins) clean.pinnedVideos = rawPins.map(normalizePinEntry).filter(Boolean).slice(0, 3);
         if (rawVocab) clean.vocab = rawVocab.slice(0, 600);
         if (rawStudy) clean.studyStats = rawStudy;
       }

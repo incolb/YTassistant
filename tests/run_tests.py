@@ -91,7 +91,7 @@ def check_manifest_and_zip():
     k_en = set(key_rx.findall(m_en.group(1)))
     assert k_uz == k_ru == k_en, f"I18N mismatch: uz-ru={k_uz-k_ru} ru-uz={k_ru-k_uz} uz-en={k_uz-k_en} en-uz={k_en-k_uz}"
 
-    print(f"[PASS] manifest.json v9 schema + YT-Assistant.zip + zero-innerHTML CSP + I18N parity ({len(k_uz)} keys x 3 langs) verified")
+    print(f"[PASS] manifest.json v10.2 schema + YT-Assistant.zip + zero-innerHTML CSP + I18N parity ({len(k_uz)} keys x 3 langs) verified")
 
 
 class ThreadedServer(socketserver.ThreadingTCPServer):

@@ -99,7 +99,8 @@
    * quality: 0 (Again), 3 (Hard), 4 (Good), 5 (Easy).
    */
   function reviewCard(card, quality, nowMs = Date.now()) {
-    const q = clamp(Math.round(Number(quality)), 0, 5);
+    const rawQ = Number(quality);
+    const q = clamp(Math.round(Number.isFinite(rawQ) ? rawQ : 0), 0, 5);
     const cur = createCard(card, nowMs);
     if (!cur) return null;
 
@@ -141,10 +142,12 @@
     };
   }
 
-  function getDueCards(cards, nowMs = Date.now()) {
+  function getDueCards(cards, nowMs = Date.now(), opts = {}) {
     if (!Array.isArray(cards)) return [];
+    // Include recently lapsed cards (due within 15 min) when `includeLapsed` is requested so "Again" stays in the active study queue!
+    const graceMs = opts && opts.includeLapsed ? 15 * 60 * 1000 : 0;
     return cards
-      .filter((c) => c && (Number(c.dueAt) || 0) <= nowMs)
+      .filter((c) => c && (Number(c.dueAt) || 0) <= nowMs + graceMs)
       .sort((a, b) => (Number(a.dueAt) || 0) - (Number(b.dueAt) || 0));
   }
 
@@ -155,8 +158,19 @@
     return `${m}:${String(r).padStart(2, "0")}`;
   }
 
-  function escTsv(s) {
-    return String(s || "").replace(/\t/g, " ").replace(/\r?\n/g, "<br>").trim();
+  function escTsv(s, isFirstCol = false) {
+    // Escape HTML entities (since #html:true is declared) & quotes so Anki never strips <T>/<div> or misparses CSV quotes
+    let out = String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/\t/g, " ")
+      .replace(/\r?\n/g, "<br>")
+      .trim();
+    // Prevent Anki importer from treating lines starting with '#' (e.g. '#include') as comment directives
+    if (isFirstCol && out.startsWith("#")) out = "&#35;" + out.slice(1);
+    return out;
   }
 
   /**
@@ -170,14 +184,15 @@
       "#columns:Front\tBack\tTags",
     ];
     for (const c of list) {
-      const front = escTsv(c.word);
+      const front = escTsv(c.word, true);
       const backParts = [escTsv(c.translation || "—")];
       if (c.context) backParts.push(`<i>${escTsv(c.context)}</i>`);
       if (c.videoId) {
-        const link = `https://www.youtube.com/watch?v=${c.videoId}&t=${Math.floor(c.t || 0)}s`;
+        const safeVid = encodeURIComponent(c.videoId);
+        const link = `https://www.youtube.com/watch?v=${safeVid}&amp;t=${Math.floor(c.t || 0)}s`;
         backParts.push(`<small>[${fmtSec(c.t)}] ${escTsv(c.title || c.videoId)} — ${link}</small>`);
       }
-      const tags = ["YT-Assistant", c.lang ? `lang_${c.lang}` : ""].filter(Boolean).join(" ");
+      const tags = ["YT-Assistant", c.lang ? `lang_${c.lang.replace(/\s+/g, "_")}` : ""].filter(Boolean).join(" ");
       lines.push(`${front}\t${backParts.join("<br>")}\t${tags}`);
     }
     return lines.join("\n") + "\n";
@@ -204,7 +219,10 @@
         });
       }
     }
-    return [...byKey.values()].slice(0, MAX_CARDS);
+    // Preserve actively reviewed / newest cards if combined deck exceeds MAX_CARDS
+    return [...byKey.values()]
+      .sort((a, b) => (b.lastReviewedAt || b.createdAt || 0) - (a.lastReviewedAt || a.createdAt || 0))
+      .slice(0, MAX_CARDS);
   }
 
   // ---- Daily Study Analytics & Streak Tracker ----
@@ -281,7 +299,12 @@
     if (mode === "replace") return sanitizeStudyStats(inc);
     const a = sanitizeStudyStats(cur);
     const b = sanitizeStudyStats(inc);
-    const out = { days: { ...a.days }, scoreSum: Math.max(a.scoreSum, b.scoreSum), scoreCount: Math.max(a.scoreCount, b.scoreCount) };
+    const useB = b.scoreCount > a.scoreCount || (b.scoreCount === a.scoreCount && b.scoreSum > a.scoreSum);
+    const out = {
+      days: { ...a.days },
+      scoreSum: useB ? b.scoreSum : a.scoreSum,
+      scoreCount: useB ? b.scoreCount : a.scoreCount,
+    };
     for (const [k, d] of Object.entries(b.days)) {
       if (!out.days[k]) out.days[k] = { ...d };
       else {

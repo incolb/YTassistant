@@ -9,7 +9,7 @@
       ? __YTA_BG_SCOPE
       : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
 
-  const { ERR, KernelError, kernel, storage, policy, tabs } = BG;
+  const { ERR, KernelError, kernel, storage, policy, tabs, router } = BG;
 
   const PENDING_ACTION_KEY = "_bgPendingSupervisorAction";
   const MENU_IDS = Object.freeze({
@@ -20,6 +20,35 @@
     FACTCHECK: "yta_factcheck",
     OPEN_PANEL: "yta_open_panel",
     TOGGLE_SPEED: "yta_toggle_speed",
+  });
+  const MENU_LABELS = Object.freeze({
+    uz: {
+      root: "YT Assistant AI",
+      explain: "Tushuntir (Explain)",
+      translate: "O'zbekchaga tarjima qil",
+      summarize: "Sahifani xulosa qil",
+      factcheck: "Fakt-chek / Tahlil",
+      speed: "Video tezlik pultini yoqish",
+      panel: "Brauzer Yon Panelini ochish",
+    },
+    ru: {
+      root: "YT Assistant AI",
+      explain: "Объяснить",
+      translate: "Перевести на русский",
+      summarize: "Краткое содержание страницы",
+      factcheck: "Факт-чек / Анализ",
+      speed: "Включить пульт скорости видео",
+      panel: "Открыть боковую панель",
+    },
+    en: {
+      root: "YT Assistant AI",
+      explain: "Explain selection",
+      translate: "Translate selection",
+      summarize: "Summarize page",
+      factcheck: "Fact-check / Analyze",
+      speed: "Toggle Universal Video Speed HUD",
+      panel: "Open Browser Command Center",
+    },
   });
 
   // Injected into target webpage via chrome.scripting.executeScript (must be 100% self-contained!)
@@ -124,6 +153,43 @@
   function createSupervisorModule() {
     let menuListenerHooked = false;
     let menusBuilt = false;
+    let sidePanelFallbackActive = false;
+
+    async function openSidePanelPopupFallback() {
+      if (router && typeof router.hasSupervisorClients === "function" && router.hasSupervisorClients()) {
+        return { opened: "existing" };
+      }
+      const url =
+        chrome && chrome.runtime && typeof chrome.runtime.getURL === "function"
+          ? chrome.runtime.getURL("sidepanel.html")
+          : "sidepanel.html";
+      if (chrome && chrome.windows && typeof chrome.windows.create === "function") {
+        try {
+          await chrome.windows.create({ url, type: "popup", width: 440, height: 760, focused: true });
+          return { opened: "popup" };
+        } catch (_) {}
+      }
+      if (chrome && chrome.tabs && typeof chrome.tabs.create === "function") {
+        try {
+          await chrome.tabs.create({ url, active: true });
+          return { opened: "tab" };
+        } catch (_) {}
+      }
+      return { opened: "none" };
+    }
+
+    async function openSidePanelOrFallback(tabId, { allowPopupFallback = true } = {}) {
+      if (hasSidePanelApi() && tabId != null) {
+        try {
+          await chrome.sidePanel.open({ tabId });
+          return { opened: "sidePanel" };
+        } catch (_) {
+          // MV3 rejects sidePanel.open() without browser user gesture or on Yandex/forks without full sidePanel
+        }
+      }
+      if (allowPopupFallback) return openSidePanelPopupFallback();
+      return { opened: "none" };
+    }
 
     async function setPendingAction(act) {
       const payload = { ...act, id: BG.uid("act"), createdAt: Date.now() };
@@ -168,7 +234,7 @@
       if (!target || typeof target.id !== "number") {
         throw new KernelError(ERR.NOT_FOUND, "Faol tab topilmadi.");
       }
-      const url = target.url || "";
+      const url = target.url || target.pendingUrl || "";
       if (url) {
         const verdict = policy.evaluateUrl(url, "site:read");
         if (!verdict.allowed) {
@@ -196,6 +262,16 @@
         });
         const snap = res && res[0] && res[0].result;
         if (!snap) throw new KernelError(ERR.INTERNAL, "Sahifa matnini o'qib bo'lmadi.");
+        // Always enforce policy on the actual extracted URL (covers missing `tabs` permission where target.url was empty!)
+        if (snap.url) {
+          const postVerdict = policy.evaluateUrl(snap.url, "site:read");
+          if (!postVerdict.allowed || postVerdict.info.category === "restricted") {
+            throw new KernelError(ERR.POLICY_DENIED, `Bu sahifani o'qish taqiqlangan (${postVerdict.reason}).`, {
+              reason: postVerdict.reason,
+              host: postVerdict.info.host,
+            });
+          }
+        }
         tabs.upsertTab(
           target.id,
           {
@@ -281,11 +357,36 @@
       }
       const found = await findDuplicates();
       const toClose = [];
+      let skippedProtected = 0;
       for (const g of found.groups) {
+        const verdict = g.url ? policy.evaluateUrl(g.url, "tab:control") : { allowed: true };
+        if (!verdict.allowed) {
+          skippedProtected += g.duplicateTabIds.length;
+          continue;
+        }
         for (const id of g.duplicateTabIds) toClose.push(id);
       }
       if (toClose.length) await chrome.tabs.remove(toClose);
-      return { closed: toClose.length, closedTabIds: toClose };
+      return { closed: toClose.length, closedTabIds: toClose, skippedProtected };
+    }
+
+    async function resolveTabUrlForMutation(target) {
+      let url = (target && (target.url || target.pendingUrl)) || "";
+      if (!url && target && typeof target.id === "number") {
+        const cached = tabs.getTab(target.id);
+        if (cached && cached.url) url = cached.url;
+      }
+      if (!url && hasScriptingApi() && target && typeof target.id === "number") {
+        // Probe location.href read-only before injecting mutating scripts so PolicyEngine cannot be bypassed when `tabs` is ungranted
+        try {
+          const probe = await chrome.scripting.executeScript({
+            target: { tabId: target.id },
+            func: () => location.href,
+          });
+          if (probe && probe[0] && typeof probe[0].result === "string") url = probe[0].result;
+        } catch (_) {}
+      }
+      return url;
     }
 
     async function toggleUniversalSpeed({ tabId = null } = {}) {
@@ -293,7 +394,7 @@
       if (!target || typeof target.id !== "number") {
         throw new KernelError(ERR.NOT_FOUND, "Faol tab topilmadi.");
       }
-      const url = target.url || "";
+      const url = await resolveTabUrlForMutation(target);
       const cls = tabs.classifySite(url);
       if (cls.siteType === "youtube") {
         return { ok: true, tabId: target.id, alreadyNative: true, siteType: "youtube" };
@@ -305,13 +406,17 @@
             reason: verdict.reason,
           });
         }
+      } else if (policy.getPolicy().globalMode === "strict") {
+        throw new KernelError(ERR.POLICY_DENIED, "Strict rejimda noma'lum sahifada skript ishga tushirish taqiqlangan.", {
+          reason: "strict_mode_unknown_url",
+        });
       }
       if (!hasScriptingApi()) {
         throw new KernelError(ERR.PERMISSION_MISSING, "'scripting' ruxsati kerak.", { missingPermissions: ["scripting"] });
       }
       try {
         await chrome.scripting.executeScript({
-          target: { tabId: target.id },
+          target: { tabId: target.id, allFrames: true },
           files: ["src/adapters/universal-speed.js"],
         });
         return { ok: true, tabId: target.id, injected: true, siteType: cls.siteType };
@@ -330,7 +435,7 @@
       if (!target || typeof target.id !== "number") {
         throw new KernelError(ERR.NOT_FOUND, "Faol tab topilmadi.");
       }
-      const url = target.url || "";
+      const url = await resolveTabUrlForMutation(target);
       const cls = tabs.classifySite(url);
       if (url) {
         const verdict = policy.evaluateUrl(url, "page:script");
@@ -339,6 +444,10 @@
             reason: verdict.reason,
           });
         }
+      } else if (policy.getPolicy().globalMode === "strict") {
+        throw new KernelError(ERR.POLICY_DENIED, "Strict rejimda noma'lum sahifada skript ishga tushirish taqiqlangan.", {
+          reason: "strict_mode_unknown_url",
+        });
       }
       if (!hasScriptingApi()) {
         throw new KernelError(ERR.PERMISSION_MISSING, "'scripting' ruxsati kerak.", { missingPermissions: ["scripting"] });
@@ -352,10 +461,17 @@
       } catch (e) {
         const msg = String((e && e.message) || e);
         const info = policy.classifyUrl(url);
-        throw new KernelError(ERR.PERMISSION_MISSING, "Selection AI kapsulasi uchun ushbu saytga ruxsat kerak.", {
-          missingOrigins: info.origin ? [info.origin + "/*"] : ["https://*/*"],
-          raw: msg,
-        });
+        const isPdfOrRestricted = /cannot access|extensions gallery|chrome-extension|pdf/i.test(msg);
+        throw new KernelError(
+          isPdfOrRestricted ? ERR.POLICY_DENIED : ERR.PERMISSION_MISSING,
+          isPdfOrRestricted
+            ? "Brauzerning himoyalangan yoki PDF sahifalariga skript kiritib bo'lmaydi."
+            : "Selection AI kapsulasi uchun ushbu saytga ruxsat kerak.",
+          {
+            missingOrigins: info.origin ? [info.origin + "/*"] : ["https://*/*"],
+            raw: msg,
+          }
+        );
       }
     }
 
@@ -366,11 +482,6 @@
       if (!selectionText) {
         throw new KernelError(ERR.VALIDATION, "Belgilangan matn bo'sh.");
       }
-      if (hasSidePanelApi() && tabId != null) {
-        try {
-          chrome.sidePanel.open({ tabId }).catch(() => {});
-        } catch (_) {}
-      }
       const saved = await setPendingAction({
         action,
         selectionText,
@@ -379,7 +490,10 @@
         tabId,
         source: "selection-capsule",
       });
-      return { ok: true, actionId: saved.id };
+      // In MV3, sidePanel.open() from content-script runtime.onMessage lacks a browser user gesture.
+      // Try sidePanel.open first, and if rejected while no Side Panel is connected, open sidepanel.html popup fallback!
+      const openRes = await openSidePanelOrFallback(tabId, { allowPopupFallback: true });
+      return { ok: true, actionId: saved.id, opened: openRes.opened };
     }
 
     // ---- Context Menus (Synchronous Click Hook + Idempotent Registration) ----
@@ -403,11 +517,15 @@
         };
         const action = map[id];
         if (!action) return;
-        // Open Chrome Side Panel synchronously inside user-gesture context!
+        // Open Chrome Side Panel synchronously inside user-gesture context (with Yandex/fork popup fallback)
         if (hasSidePanelApi() && tabId != null) {
           try {
-            chrome.sidePanel.open({ tabId }).catch(() => {});
-          } catch (_) {}
+            chrome.sidePanel.open({ tabId }).catch(() => openSidePanelPopupFallback().catch(() => {}));
+          } catch (_) {
+            openSidePanelPopupFallback().catch(() => {});
+          }
+        } else {
+          openSidePanelPopupFallback().catch(() => {});
         }
         kernel
           .boot()
@@ -424,26 +542,36 @@
       });
     }
 
-    function setupContextMenus() {
+    async function setupContextMenus(forceRebuild = false) {
       if (!hasContextMenusApi()) return false;
       hookContextMenuListener();
       try {
-        chrome.contextMenus.removeAll(() => {
-          void (chrome.runtime && chrome.runtime.lastError);
+        const uiLang = await storage.getOne("uiLang", "uz", "local").catch(() => "uz");
+        const L = MENU_LABELS[uiLang] || MENU_LABELS.uz;
+        const buildAll = () => {
           const safeCreate = (opts) => {
             try {
               chrome.contextMenus.create(opts, () => void (chrome.runtime && chrome.runtime.lastError));
             } catch (_) {}
           };
-          safeCreate({ id: MENU_IDS.ROOT, title: "YT Assistant AI", contexts: ["page", "selection", "video"] });
-          safeCreate({ id: MENU_IDS.EXPLAIN, parentId: MENU_IDS.ROOT, title: "Tushuntir (Explain)", contexts: ["selection"] });
-          safeCreate({ id: MENU_IDS.TRANSLATE, parentId: MENU_IDS.ROOT, title: "O'zbekchaga tarjima qil", contexts: ["selection"] });
-          safeCreate({ id: MENU_IDS.SUMMARIZE, parentId: MENU_IDS.ROOT, title: "Sahifani xulosa qil", contexts: ["page", "selection"] });
-          safeCreate({ id: MENU_IDS.FACTCHECK, parentId: MENU_IDS.ROOT, title: "Fakt-chek / Tahlil", contexts: ["page", "selection"] });
-          safeCreate({ id: MENU_IDS.TOGGLE_SPEED, parentId: MENU_IDS.ROOT, title: "Video tezlik pultini yoqish", contexts: ["page", "video"] });
-          safeCreate({ id: MENU_IDS.OPEN_PANEL, parentId: MENU_IDS.ROOT, title: "Brauzer Yon Panelini ochish", contexts: ["page", "selection", "video"] });
+          safeCreate({ id: MENU_IDS.ROOT, title: L.root, contexts: ["page", "selection", "video"] });
+          safeCreate({ id: MENU_IDS.EXPLAIN, parentId: MENU_IDS.ROOT, title: L.explain, contexts: ["selection"] });
+          safeCreate({ id: MENU_IDS.TRANSLATE, parentId: MENU_IDS.ROOT, title: L.translate, contexts: ["selection"] });
+          safeCreate({ id: MENU_IDS.SUMMARIZE, parentId: MENU_IDS.ROOT, title: L.summarize, contexts: ["page", "selection"] });
+          safeCreate({ id: MENU_IDS.FACTCHECK, parentId: MENU_IDS.ROOT, title: L.factcheck, contexts: ["page", "selection"] });
+          safeCreate({ id: MENU_IDS.TOGGLE_SPEED, parentId: MENU_IDS.ROOT, title: L.speed, contexts: ["page", "video"] });
+          safeCreate({ id: MENU_IDS.OPEN_PANEL, parentId: MENU_IDS.ROOT, title: L.panel, contexts: ["page", "selection", "video"] });
           menusBuilt = true;
-        });
+        };
+        if (forceRebuild) {
+          chrome.contextMenus.removeAll(() => {
+            void (chrome.runtime && chrome.runtime.lastError);
+            buildAll();
+          });
+        } else {
+          // Idempotent creation without wiping persistent MV3 menus on every Service Worker wake-up
+          buildAll();
+        }
         return true;
       } catch (e) {
         kernel.logger.warn("supervisor", "Context menu setup failed", e);
@@ -451,10 +579,18 @@
       }
     }
 
-    function configureSidePanelBehavior() {
+    function configureSidePanelBehavior(onFailure) {
       if (!hasSidePanelApi() || typeof chrome.sidePanel.setPanelBehavior !== "function") return false;
       try {
-        chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+        const p = chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            if (!sidePanelFallbackActive) {
+              sidePanelFallbackActive = true;
+              if (typeof onFailure === "function") onFailure();
+            }
+          });
+        }
         return true;
       } catch (_) {
         return false;
@@ -467,6 +603,7 @@
       hookContextMenuListener,
       setupContextMenus,
       configureSidePanelBehavior,
+      openSidePanelOrFallback,
       setPendingAction,
       consumePendingAction,
       extractPage,
@@ -478,7 +615,7 @@
       handleSelectionAction,
       async init() {
         configureSidePanelBehavior();
-        setupContextMenus();
+        await setupContextMenus(false);
       },
       async health() {
         return {

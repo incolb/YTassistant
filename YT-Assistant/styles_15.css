@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YT Assistant v6.0 — 15 GENUINELY DISTINCT UI/UX ARCHITECTURES (D01–D15)
+   YT Assistant v10.2 — 16 GENUINELY DISTINCT UI/UX ARCHITECTURES (D01–D16)
    Har bir uslub o'zining HAQIQIY fazoviy topologiyasi, navigatsiya joylashuvi,
    komponent anatomiyasi, materiali, tipografiyasi va interaktiv fizikasiga ega!
    ========================================================================== */
@@ -232,8 +232,12 @@
 #yta-panel[data-style="fluent-2"] .yta-tabrow,
 #yta-panel[data-style="cad-engineering"] .yta-tabrow {
   grid-area: rail; flex-direction: column; justify-content: space-between; align-items: stretch;
-  gap: 8px; margin: 0; padding: 8px 6px 10px; min-height: 0; overflow: hidden;
+  gap: 8px; margin: 0; padding: 8px 6px 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
 }
+#yta-panel[data-style="futuristic-hud"] .yta-tabrow::-webkit-scrollbar,
+#yta-panel[data-style="linear"] .yta-tabrow::-webkit-scrollbar,
+#yta-panel[data-style="fluent-2"] .yta-tabrow::-webkit-scrollbar,
+#yta-panel[data-style="cad-engineering"] .yta-tabrow::-webkit-scrollbar { display: none; }
 #yta-panel[data-style="futuristic-hud"] .yta-tabs,
 #yta-panel[data-style="linear"] .yta-tabs,
 #yta-panel[data-style="fluent-2"] .yta-tabs,
@@ -270,7 +274,7 @@
 #yta-panel[data-style="cad-engineering"] .yta-cib { width: 24px; height: 24px; }
 
 /* ==========================================================================
-   15 TA NOYOB ARXITEKTURAVIY UI/UX USLUBI (D01–D15)
+   16 TA NOYOB ARXITEKTURAVIY UI/UX USLUBI (D01–D16)
    ========================================================================== */
 
 /* D01–D16 live in modular src/styles/themes/d01..d16.css (Chapters 1, 2 & 3) */
@@ -284,6 +288,7 @@
   box-shadow: 0 18px 46px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .14);
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
 }
+#yta-panel[data-style="spatial-glass"] .yta-studio { bottom: 64px; }
 .yta-studio.open { display: flex; }
 .yta-clip.studio-open .yta-foot { padding-bottom: 118px !important; }
 .yta-sttop { display: flex; align-items: center; gap: 6px; }
@@ -341,7 +346,7 @@
 }
 #yta-panel .yta-compbox textarea:focus-visible { outline: none; }
 
-/* ===================== 15-Uslub Studio Galereyasi (Nomlar 100% to'liq o'qiladi!) ===================== */
+/* ===================== 16-Uslub Studio Galereyasi (Nomlar 100% to'liq o'qiladi!) ===================== */
 .yta-galgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; margin-top: 8px; }
 .yta-gcard {
   display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;

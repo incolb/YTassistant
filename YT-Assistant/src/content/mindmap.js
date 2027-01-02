@@ -7,10 +7,39 @@
   const BRANCH_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb7185", "#22d3ee", "#818cf8"];
 
   function parseTimestampSec(str) {
-    const m = String(str || "").match(/\[?(\d{1,2}):(\d{2})(?::(\d{2}))?\]?/);
+    // Only match explicit bracketed timestamps like [01:15] or [1:23:45] so ratios like 16:9 / 10:00 never become bogus jump links
+    const m = String(str || "").match(/\[(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\]/);
     if (!m) return null;
     if (m[3] != null) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
     return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  function hexLuminance(hex) {
+    const m = String(hex || "").trim().match(/^#?([0-9a-f]{6})$/i);
+    if (!m) return 0.3;
+    const n = parseInt(m[1], 16);
+    const toLin = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * toLin((n >> 16) & 255) + 0.7152 * toLin((n >> 8) & 255) + 0.0722 * toLin(n & 255);
+  }
+
+  function truncByPx(text, maxPx, fontSize = 12) {
+    const s = String(text || "").trim();
+    if (!s) return "";
+    let acc = 0;
+    let out = "";
+    for (const ch of s) {
+      const w = /[\u3040-\u9fff\uac00-\ud7af]/.test(ch)
+        ? fontSize * 1.02
+        : /[A-ZА-ЯЁMW]/.test(ch)
+        ? fontSize * 0.72
+        : fontSize * 0.58;
+      if (acc + w > maxPx - fontSize * 0.8) {
+        return out.trimEnd() + "…";
+      }
+      acc += w;
+      out += ch;
+    }
+    return out;
   }
 
   function fmtSec(sec) {
@@ -50,10 +79,15 @@
 
     const lines = String(markdown || "").replace(/\r/g, "").split("\n");
     let curBranch = null;
+    let inCode = false;
 
     for (const rawLine of lines) {
       const line = rawLine.trim();
-      if (!line || /^```/.test(line) || /^---+$/.test(line)) continue;
+      if (/^```/.test(line)) {
+        inCode = !inCode;
+        continue;
+      }
+      if (inCode || !line || /^---+$/.test(line)) continue;
 
       const tSec = parseTimestampSec(line);
       const hMatch = line.match(/^(#{1,4})\s+(.+)/);
@@ -180,12 +214,15 @@
       "aria-label": (tree && tree.fullLabel) || "Mind-Map",
     });
 
-    // Background rect
+    // Background rect + defs for per-node text clipPaths (prevents Cyrillic/CJK overflow)
+    const defs = svgEl("defs");
+    svg.append(defs);
     svg.append(svgEl("rect", { x: 0, y: 0, width: totalW, height: totalH, rx: 12, fill: bg }));
 
     const linksG = svgEl("g", { fill: "none", "stroke-linecap": "round" });
     const nodesG = svgEl("g", { "font-family": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" });
     svg.append(linksG, nodesG);
+    let clipSeq = 0;
 
     const drawNode = ({ x, y, w, h, label, fullLabel, timeSec, stroke, fill, textFill, bold, clickable }) => {
       const g = svgEl("g", { class: clickable ? "yta-mm-node click" : "yta-mm-node" });
@@ -205,9 +242,15 @@
         })
       );
       const hasTs = timeSec != null && timeSec >= 0;
-      const maxTxtW = hasTs ? w - 62 : w - 20;
-      const approxChars = Math.max(12, Math.floor(maxTxtW / 6.8));
-      const shown = trunc(label, approxChars);
+      const tsTxt = hasTs ? fmtSec(timeSec) : "";
+      const bw = hasTs ? Math.max(38, tsTxt.length * 7.2 + 12) : 0;
+      const maxTxtW = Math.max(60, hasTs ? w - bw - 22 : w - 20);
+      const fs = bold ? 12.5 : 11.5;
+      const shown = truncByPx(label, maxTxtW, fs);
+      const clipId = `yta-mm-clip-${++clipSeq}`;
+      const cp = svgEl("clipPath", { id: clipId });
+      cp.append(svgEl("rect", { x: x + 8, y, width: maxTxtW + 4, height: h }));
+      defs.append(cp);
       g.append(
         svgEl(
           "text",
@@ -215,15 +258,14 @@
             x: x + 11,
             y: y + h / 2 + 4,
             fill: textFill,
-            "font-size": bold ? 12.5 : 11.5,
+            "font-size": fs,
             "font-weight": bold ? 700 : 500,
+            "clip-path": `url(#${clipId})`,
           },
           shown
         )
       );
       if (hasTs) {
-        const tsTxt = fmtSec(timeSec);
-        const bw = Math.max(36, tsTxt.length * 6.8 + 10);
         const bx = x + w - bw - 7;
         const by = y + (h - 18) / 2;
         g.append(
@@ -274,9 +316,10 @@
       );
     };
 
-    // Root node centered vertically
+    // Root node centered vertically (auto-contrast textFill against any user accent!)
     const rootH = 48;
     const rootY = Math.round((totalH - rootH) / 2);
+    const rootFg = hexLuminance(accent) > 0.36 ? "#07131e" : "#ffffff";
     drawNode({
       x: col1X,
       y: rootY,
@@ -287,7 +330,7 @@
       timeSec: null,
       stroke: accent,
       fill: accent,
-      textFill: dark ? "#07131e" : "#ffffff",
+      textFill: rootFg,
       bold: true,
       clickable: false,
     });
@@ -380,11 +423,29 @@
           ctx.scale(scale, scale);
           ctx.drawImage(img, 0, 0, w, h);
           URL.revokeObjectURL(url);
-          const a = document.createElement("a");
-          a.href = canvas.toDataURL("image/png");
-          a.download = filename;
-          a.click();
-          resolve(true);
+          const finishBlob = (pngBlob) => {
+            canvas.width = 0;
+            canvas.height = 0;
+            if (!pngBlob) return resolve(false);
+            const pngUrl = URL.createObjectURL(pngBlob);
+            const a = document.createElement("a");
+            a.href = pngUrl;
+            a.download = filename;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(pngUrl), 5000);
+            resolve(true);
+          };
+          if (typeof canvas.toBlob === "function") {
+            canvas.toBlob(finishBlob, "image/png");
+          } else {
+            const a = document.createElement("a");
+            a.href = canvas.toDataURL("image/png");
+            a.download = filename;
+            a.click();
+            canvas.width = 0;
+            canvas.height = 0;
+            resolve(true);
+          }
         } catch (_) {
           URL.revokeObjectURL(url);
           resolve(false);

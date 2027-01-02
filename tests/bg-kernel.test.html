@@ -1115,6 +1115,95 @@
     assert(pend.ok && pend.data && pend.data.action === "factcheck" && pend.data.source === "selection-capsule", "pending selection capsule action delivered");
   });
 
+  // ---- TEST 24: v10.2 Security Boundaries, listAltModels Error Guard & Sensitive Host Policy ----
+  await test("24. v10.2 enforces extension-only trust on tabs/supervisor-stream, proton.me guard, and safe listAltModels errors", async () => {
+    // 1. listAltModels network failure must NOT throw ReferenceError (friendlyError destructuring fix)
+    ENV.resetFetch(async () => { throw new Error("Failed to fetch"); });
+    const lmErr = await chrome.runtime._send(
+      { v: 2, op: "ai.listAltModels", payload: { base: "https://integrate.api.nvidia.com/v1", key: "nvapi-test" } },
+      EXT_SENDER
+    );
+    assert(lmErr.ok && lmErr.data && typeof lmErr.data.error === "string" && lmErr.data.error.length > 0, `listAltModels should return friendly error, got ${JSON.stringify(lmErr)}`);
+
+    // 2. Content script (YT_SENDER) cannot call tabs.list (trust="extension")
+    const tabDenied = await chrome.runtime._send({ v: 2, op: "tabs.list" }, YT_SENDER);
+    assert(tabDenied && tabDenied.ok === false && tabDenied.error && tabDenied.error.code === "ERR_UNAUTHORIZED", `YT_SENDER must be unauthorized for tabs.list: ${JSON.stringify(tabDenied)}`);
+
+    // 3. Content script (YT_SENDER) cannot connect to supervisor-stream (rejected & disconnected immediately)
+    let gotAnyMsg = false;
+    const ytPort = chrome.runtime._connect("supervisor-stream", YT_SENDER);
+    ytPort.onMessage.addListener(() => { gotAnyMsg = true; });
+    ytPort.postMessage({ id: "badsub", kind: "subscribe", events: ["*"] });
+    await new Promise((r) => setTimeout(r, 25));
+    assert(gotAnyMsg === false && !BG.router.hasSupervisorClients(), "supervisor-stream must reject and disconnect untrusted content-script senders");
+
+    // 4. proton.me sensitive host regex & closeDuplicates policy guard
+    const pr = BG.policy.evaluateUrl("https://mail.proton.me/u/0/inbox", "page:script");
+    assert(pr.allowed === false && pr.reason === "sensitive_site_protected", `mail.proton.me must be denied as sensitive host: ${JSON.stringify(pr)}`);
+
+    ENV.mockTabs.clear();
+    ENV.mockTabs.set(301, { id: 301, windowId: 1, url: "https://mail.proton.me/u/0/inbox", title: "Proton 1", active: false, pinned: false });
+    ENV.mockTabs.set(302, { id: 302, windowId: 1, url: "https://mail.proton.me/u/0/inbox", title: "Proton 2", active: false, pinned: false });
+    await BG.tabs.syncFromChromeTabs();
+    const cl = await chrome.runtime._send({ v: 2, op: "supervisor.closeDuplicates" }, EXT_SENDER);
+    assert(cl.ok && cl.data.closed === 0 && ENV.mockTabs.has(302), "closeDuplicates must not close policy-denied sensitive tabs");
+  });
+
+  // ---- TEST 25: v10.2 Truncated Gist Pull, UTF-8 Chrome Sync Quota, Object pinnedVideos & Proto-Safety ----
+  await test("25. v10.2 handles truncated Gist raw_url pull, >8KB UTF-8 sync prefs, object pinnedVideos & proto-safe merge", async () => {
+    // 1. Storage import preserves object pinnedVideos, strips __proto__, strips altBase query, never weakens policy in merge mode
+    await chrome.runtime._send({ v: 2, op: "policy.setGlobalMode", payload: { mode: "strict" } }, EXT_SENDER);
+    await chrome.runtime._send({ v: 2, op: "policy.setProtectSensitive", payload: { enabled: true } }, EXT_SENDER);
+    const badBackup = JSON.parse('{"_yta":"backup","formatVersion":2,"settings":{"altBase":"https://user:pass@api.groq.com/openai/v1?key=leak","__proto__":{"polluted":true},"audioProfile":"podcast","audioChModes":{"Tech":{"id":"podcast","scope":"channel"}}},"library":{"pinnedVideos":[{"vid":"abc12345678","title":"Keep Me","channel":"Dev","summary":"Short","savedAt":12345}]},"policy":{"globalMode":"permissive","protectSensitiveSites":false,"rules":{"example.com":{"access":"allow"}}}}');
+    const imp = await chrome.runtime._send({ v: 2, op: "storage.import", payload: { data: badBackup, mode: "merge" } }, EXT_SENDER);
+    assert(imp.ok && imp.data.importedKeys >= 2, `storage.import failed: ${JSON.stringify(imp)}`);
+    assert(({}).polluted === undefined, "__proto__ pollution must be blocked");
+    const stAfter = await chrome.storage.local.get(["pinnedVideos", "audioChModes", "corePolicy"]);
+    assert(Array.isArray(stAfter.pinnedVideos) && stAfter.pinnedVideos[0].vid === "abc12345678" && stAfter.pinnedVideos[0].title === "Keep Me", `object pinnedVideos lost: ${JSON.stringify(stAfter.pinnedVideos)}`);
+    assert(stAfter.audioChModes && stAfter.audioChModes.Tech && stAfter.audioChModes.Tech.id === "podcast", "audioChModes imported cleanly");
+    assert(stAfter.corePolicy.globalMode === "strict" && stAfter.corePolicy.protectSensitiveSites === true, "merge import must NOT weaken local strict security policy");
+
+    const exp = await chrome.runtime._send({ v: 2, op: "storage.export" }, EXT_SENDER);
+    assert(exp.ok && !String(exp.data.settings.altBase || "").includes("pass") && !String(exp.data.settings.altBase || "").includes("leak"), `altBase query/userinfo leaked: ${exp.data.settings.altBase}`);
+    await BG.policy.setGlobalMode("standard");
+
+    // 2. Chrome Sync UTF-8 byte safety + v10 audio keys
+    await chrome.storage.local.set({ audioPermMode: "night", audioKeepPerm: true, userStyle: "Ў".repeat(4500) });
+    const syPush = await chrome.runtime._send({ v: 2, op: "cloud.syncPrefs", payload: { direction: "push" } }, EXT_SENDER);
+    const syncRaw = await chrome.storage.sync.get(["ytaPrefsV1"]);
+    const syncBytes = new TextEncoder().encode("ytaPrefsV1" + JSON.stringify(syncRaw.ytaPrefsV1 || {})).length;
+    assert(syPush.ok && syncBytes <= 7800, `UTF-8 sync push must stay <= 7800 bytes, got ${syncBytes} (${JSON.stringify(syPush)})`);
+    await chrome.storage.local.set({ audioPermMode: "flat" });
+    const syPull = await chrome.runtime._send({ v: 2, op: "cloud.syncPrefs", payload: { direction: "pull" } }, EXT_SENDER);
+    assert(syPull.ok && (await BG.storage.getOne("audioPermMode")) === "night", "Chrome Sync restored v10 audioPermMode after trimming heavy userStyle");
+
+    // 3. Truncated GitHub Gist fetches raw_url safely
+    await chrome.runtime._send({ v: 2, op: "cloud.configure", payload: { token: "ghp_TestTruncatedToken1234567890", gistId: "deadbeef1234" } }, EXT_SENDER);
+    let rawFetched = false;
+    ENV.resetFetch(async (url) => {
+      if (url === "https://api.github.com/gists/deadbeef1234") {
+        return makeJsonResp({
+          id: "deadbeef1234",
+          files: {
+            "yt-assistant-backup-v2.json": {
+              filename: "yt-assistant-backup-v2.json",
+              truncated: true,
+              raw_url: "https://gist.githubusercontent.com/user/deadbeef1234/raw/yt-assistant-backup-v2.json",
+              content: "{truncated...",
+            },
+          },
+        });
+      }
+      if (url.startsWith("https://gist.githubusercontent.com/")) {
+        rawFetched = true;
+        return makeJsonResp({ _yta: "backup", formatVersion: 2, settings: { audioPermMode: "voice_clarity" } });
+      }
+      return makeJsonResp({});
+    });
+    const trPull = await chrome.runtime._send({ v: 2, op: "cloud.pull", payload: { mode: "merge" } }, EXT_SENDER);
+    assert(trPull.ok && rawFetched && (await BG.storage.getOne("audioPermMode")) === "voice_clarity", `truncated Gist raw_url pull failed: ${JSON.stringify(trPull)}`);
+  });
+
   const passed = results.filter((r) => r.ok).length;
   const failed = results.length - passed;
   document.getElementById("results").textContent = JSON.stringify({ ok: failed === 0, passed, failed, results }, null, 2);

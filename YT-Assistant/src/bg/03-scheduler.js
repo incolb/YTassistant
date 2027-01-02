@@ -111,10 +111,28 @@
         const info = {};
         if (entry.periodInMinutes > 0) info.periodInMinutes = Math.max(1, entry.periodInMinutes);
         if (entry.delayInMinutes > 0) info.delayInMinutes = Math.max(0.5, entry.delayInMinutes);
-        try {
-          chrome.alarms.create(alarmName, info);
-        } catch (e) {
-          kernel.logger.warn("scheduler", `Failed to schedule alarm ${entry.name}`, e);
+        const createSafe = () => {
+          try {
+            chrome.alarms.create(alarmName, info);
+          } catch (e) {
+            kernel.logger.warn("scheduler", `Failed to schedule alarm ${entry.name}`, e);
+          }
+        };
+        // Never reset an active periodic MV3 alarm timer on every Service Worker wake-up
+        if (typeof chrome.alarms.get === "function") {
+          try {
+            Promise.resolve(chrome.alarms.get(alarmName))
+              .then((existing) => {
+                if (!existing || (info.periodInMinutes && existing.periodInMinutes !== info.periodInMinutes)) {
+                  createSafe();
+                }
+              })
+              .catch(createSafe);
+          } catch (_) {
+            createSafe();
+          }
+        } else {
+          createSafe();
         }
       } else if (entry.periodInMinutes > 0) {
         // Userscript fallback: bounded interval

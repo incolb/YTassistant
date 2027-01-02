@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/base-tokens.css">
   <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d01-glassmorphism.css">
   <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d02-minimalism.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d05-hud.css">
+  <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d13-shadcn.css">
   <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d14-blueprint.css">
   <link rel="stylesheet" href="/YT-Assistant/src/styles/themes/d16-ios.css">
   <link rel="stylesheet" href="/YT-Assistant/src/styles/floating-studios.css">
@@ -896,6 +898,43 @@
     abBtn.click();
     await sleep(20);
     assert(panel.querySelector(".yta-ao-hero").classList.contains("is-bypass"), "A/B bypass toggled cleanly");
+  });
+
+  // 26. v10.2 CSS Contrast, D13 shadcn-ui, D05 HUD ao-live, Save Scope Footer & Chrome Bar Regression
+  await test("C26. v10.2 fixes D13 shadcn-ui selector, Light #yta-wpop contrast, D05 HUD ao-live ::after & Audio Save Scope footer", async () => {
+    // 1. Save Scope footer visible in Pro EQ sub-tab too (shared footer across all 3 sub-tabs)
+    assert(!!panel.querySelector(".yta-ao-scopefoot .yta-ao-seg"), "Audio Save Scope footer visible on Pro EQ sub-tab");
+
+    // 2. D05 HUD keeps button::after content='AUD' even when ao-live is active!
+    panel.dataset.style = "futuristic-hud";
+    panel.dataset.mode = "dark";
+    const audTabBtn = panel.querySelector('.yta-tabs button[data-tab="audio"]');
+    audTabBtn.classList.add("ao-live");
+    const hudAfter = getComputedStyle(audTabBtn, "::after").content;
+    assert(hudAfter.includes("AUD"), `D05 HUD ao-live must preserve ::after data-short 'AUD', got ${hudAfter}`);
+
+    // 3. D13 shadcn-ui selector matches floating-studios.css & Light #yta-wpop body text is dark WCAG AA!
+    const wpop = document.getElementById("yta-wpop");
+    assert(!!wpop, "#yta-wpop exists");
+    wpop.dataset.style = "shadcn-ui";
+    wpop.dataset.mode = "light";
+    let wpbdy = wpop.querySelector(".yta-wpbdy");
+    if (!wpbdy) {
+      wpbdy = document.createElement("div");
+      wpbdy.className = "yta-wpbdy";
+      wpbdy.textContent = "Test word definition";
+      wpop.append(wpbdy);
+    }
+    const col = getComputedStyle(wpbdy).color; // rgb(r, g, b)
+    const m = col.match(/\d+/g).map(Number);
+    const lum = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255;
+    assert(lum < 0.25, `Light #yta-wpop .yta-wpbdy text must be dark high-contrast, got ${col} (lum=${lum.toFixed(2)})`);
+    const wpBg = getComputedStyle(wpop).backgroundColor;
+    assert(wpBg.includes("255, 255, 255"), `D13 shadcn-ui light #yta-wpop bg expected white, got ${wpBg}`);
+
+    // 4. Chrome bar never shows hardcoded 42MS or stale REV 6.0
+    const cbTxt = panel.querySelector(".yta-chromebar").textContent || "";
+    assert(!cbTxt.includes("42MS") && !cbTxt.includes("REV 6.0"), `Chrome bar must not contain fake 42MS or stale REV 6.0: ${cbTxt}`);
   });
 
   const passed = results.filter((r) => r.ok).length;

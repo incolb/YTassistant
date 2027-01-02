@@ -1,6 +1,7 @@
 import datetime
 import json
 import pathlib
+import re
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -33,11 +34,17 @@ VERSION = manifest["version"]
 
 RELEASE_NOTES = (
     f"v{VERSION}:\n"
-    "- Ovoz / Audio Bo'limi To'liq Tartiblandi (Executive 3-View Audio Console):\n"
-    "  * Chalkash uzun ro'yxat o'rniga 3 ta ozoda ichki bo'lim: «Tavsiya» (Jonli FFT + Avto-Master), «Rejimlar» (10 ta ixcham 2×5 naushnik rejimi) va «Pro EQ» (8-polosali Mastering EQ + Filtrlar + Smart Vositalar)\n"
-    "  * Rang-barang emojilar o'rniga 100% tiniq monoxrom vektor SVG ikonkalar, dublikat kartalar olib tashlandi va barcha ma'lumotlar bir ekranga sig'adigan tartibga keltirildi\n"
-    "  * D10 Spatial Glass pastki suzuvchi paneli bilan ustma-ust tushish muammosi butunlay tuzatildi; «Saqlash: Doimiy / Kanal / 1 video» bitta ixcham segment qatoriga jamlandi\n"
-    "- v10.0 Naushnik Ovoz Optimizatsiyasi + v9.0 imkoniyatlari to'liq saqlangan (Jonli FFT tahlil, Avto-Master, 8-polosali EQ/Crossfeed/Mono Fix, A/B Taqqoslash, Zero-Loss 3-qavatli saqlash)"
+    "- Audio DSP & FFT Engine (P0–P1):\n"
+    "  * Yagona umumiy AudioContext, autoplay-safe unlock va DRM himoyasi; mono 1-kanalli videolarda chap quloq xatosi tuzatildi\n"
+    "  * Parallel dry/wet bypass, to'g'ri DSP tartibi (Comp → Boost → Limiter → Duck), hajmga kompensatsiyalangan Float32 FFT va energetik RMS tahlil\n"
+    "  * Silence Skipper tezlik qotib qolish xatosi, Stereo Width=0 (Mono) va Duck=0 xatolari, Auto-Dubber nutq poygasi hamda HiDPI 30fps spektr vizualizatori tuzatildi\n"
+    "- Backend Kernel, Xavfsizlik, Sinxronlash & Yandex MV3:\n"
+    "  * listAltModels ReferenceError, OpenAI-compat SSE streaming timeout / reasoning_content, supervisor-stream va tab:observe ruxsat chegaralari tuzatildi\n"
+    "  * Ollama localhost ruxsat xatosi, Multi-Provider havza dublikati, GitHub Gist truncated yuklash, UTF-8 Chrome Sync kvota himoyasi va soatlik avto-sinxronlash qo'shildi\n"
+    "  * Yandex Browser sidePanel fallback oynasi, 3-tilli (UZ/RU/EN) kontekst menyular va Side Panel / Options lokalizatsiyasi\n"
+    "- 16-Tema UI, Kontrast & Content Modullar:\n"
+    "  * D13 shadcn-ui selektori, Options primary tugma kontrasti, Light rejimda #yta-wpop / Vocab / Shadowing kontrasti, D05 HUD & D02 Minimalism tab kolliziyasi tuzatildi\n"
+    "  * Study Sheet CSP-safe chop etish (inline onclick olib tashlandi), ko'p bobli heatmap, Shadowing mikrofon tozalash, Userscript Cloud Sync + Multi-Provider Pool pariteti"
 )
 
 # 1. Remove old versioned zip files if present
@@ -67,8 +74,9 @@ version_path.write_text(json.dumps(version_info, ensure_ascii=False, indent=2) +
 print("Created:", version_path.name)
 
 # 4. Build standalone Tampermonkey/Violentmonkey userscript (YT-Assistant.user.js)
+US_BG_MODULES = [m for m in BG_MODULES if m != "src/bg/11-module-supervisor.js"]
 bg_parts = []
-for rel in BG_MODULES:
+for rel in US_BG_MODULES:
     mod_path = EXT / rel
     if not mod_path.exists():
         raise FileNotFoundError(f"Missing backend module: {mod_path}")
@@ -112,13 +120,15 @@ css_src = "\n\n".join(
     [(EXT / "content.css").read_text(encoding="utf-8"), (EXT / "styles_15.css").read_text(encoding="utf-8")]
     + theme_css_parts
 )
+css_src = re.sub(r"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/", "", css_src)
+css_src = re.sub(r"\n{3,}", "\n\n", css_src)
 css_json = json.dumps(css_src)
 
 userscript = f"""// ==UserScript==
 // @name         YT Assistant
 // @namespace    {GH_URL}
 // @version      {VERSION}
-// @description  YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi, izohlar tahlili va tezlik boshqaruvi (UZ/RU/EN).
+// @description  YouTube uchun aqlli AI yordamchi + Naushnik Ovoz Optimizatsiyasi (v{VERSION}): xulosa, kadr tahlili, savol-javob, tarjima, 8-polosali Audio EQ, Shadowing, Mind-Map va Cloud Sync (UZ/RU/EN).
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @updateURL    {USERSCRIPT_URL}
@@ -132,10 +142,16 @@ userscript = f"""// ==UserScript==
 // @grant        GM_addStyle
 // @grant        GM_registerMenuCommand
 // @connect      generativelanguage.googleapis.com
+// @connect      integrate.api.nvidia.com
+// @connect      api.groq.com
+// @connect      openrouter.ai
 // @connect      raw.githubusercontent.com
 // @connect      api.github.com
+// @connect      gist.githubusercontent.com
 // @connect      sponsor.ajay.app
 // @connect      lrclib.net
+// @connect      localhost
+// @connect      127.0.0.1
 // @connect      *
 // @run-at       document-idle
 // ==/UserScript==
@@ -395,6 +411,15 @@ userscript = f"""// ==UserScript==
   function openSettingsModal() {{
     const existing = document.getElementById("yta-umodal");
     if (existing) {{ existing.remove(); return; }}
+    const isLight = (() => {{
+      const t = GM_getValue("theme");
+      if (t === "light") return true;
+      if (t === "dark") return false;
+      return !document.documentElement.hasAttribute("dark") && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    }})();
+    const C = isLight
+      ? {{ bg: "#ffffff", fg: "#121722", mut: "#5e6a7e", inp: "#f4f6fb", bdr: "rgba(15,23,42,.15)", gBg: "#eef1f7", gFg: "#121722", preBg: "#f4f6fb", preFg: "#121722", dBg: "rgba(220,38,38,.12)", dFg: "#b91c1c" }}
+      : {{ bg: "#1c1d22", fg: "#f1f1f5", mut: "#9a9aa6", inp: "#262830", bdr: "rgba(255,255,255,.16)", gBg: "#2d2f39", gFg: "#ffffff", preBg: "#131418", preFg: "#e5e7eb", dBg: "rgba(248,113,113,.18)", dFg: "#fca5a5" }};
     const mk = (tag, css, text) => {{
       const n = document.createElement(tag);
       if (css) n.style.cssText = css;
@@ -403,17 +428,17 @@ userscript = f"""// ==UserScript==
     }};
     const ov = mk("div", "position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.55);display:grid;place-items:center;font:14px/1.45 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(4px);");
     ov.id = "yta-umodal";
-    const card = mk("div", "width:min(510px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);");
-    const inpCss = "width:100%;margin-top:5px;padding:9px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#262830;color:#fff;font:inherit;box-sizing:border-box;";
-    const lblCss = "display:block;margin-top:13px;font-weight:600;font-size:13px;";
-    const btnCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
-    const ghostCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#2d2f39;color:#fff;";
-    const dangerCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:rgba(248,113,113,.18);color:#fca5a5;";
+    const card = mk("div", `width:min(540px,94vw);max-height:88vh;overflow:auto;background:${{C.bg}};color:${{C.fg}};border:1px solid ${{C.bdr}};border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.55);`);
+    const inpCss = `width:100%;margin-top:5px;padding:9px 11px;border:1px solid ${{C.bdr}};border-radius:9px;background:${{C.inp}};color:${{C.fg}};font:inherit;box-sizing:border-box;`;
+    const lblCss = "display:block;margin-top:12px;font-weight:600;font-size:13px;";
+    const btnCss = "padding:8px 13px;border:0;border-radius:9px;font:600 12.5px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
+    const ghostCss = `padding:8px 12px;border:1px solid ${{C.bdr}};border-radius:9px;font:600 12.5px/1 inherit;cursor:pointer;background:${{C.gBg}};color:${{C.gFg}};`;
+    const dangerCss = `padding:8px 12px;border:0;border-radius:9px;font:600 12.5px/1 inherit;cursor:pointer;background:${{C.dBg}};color:${{C.dFg}};`;
 
     const hdr = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;");
-    const closeBtn = mk("button", "background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;", "×");
+    const closeBtn = mk("button", `background:none;border:0;color:${{C.mut}};font-size:20px;cursor:pointer;`, "×");
     closeBtn.id = "ytau-close";
-    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v{VERSION})"), closeBtn);
+    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API & Sync (v{VERSION})"), closeBtn);
 
     const addField = (label, id, type, ph, hintNode) => {{
       card.append(mk("label", lblCss, label));
@@ -425,8 +450,8 @@ userscript = f"""// ==UserScript==
     }};
 
     card.append(hdr);
-    const keyHint = mk("small", "color:#9a9aa6;display:block;margin-top:4px;", "Kalit: ");
-    const keyLink = mk("a", "color:#8b7cff;", "aistudio.google.com/apikey");
+    const keyHint = mk("small", `color:${{C.mut}};display:block;margin-top:4px;`, "Kalit: ");
+    const keyLink = mk("a", "color:#6d5ce8;", "aistudio.google.com/apikey");
     keyLink.href = "https://aistudio.google.com/apikey"; keyLink.target = "_blank"; keyLink.rel = "noopener";
     keyHint.append(keyLink);
 
@@ -434,9 +459,17 @@ userscript = f"""// ==UserScript==
     const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-4-hydrogen");
     const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite");
 
+    card.append(mk("label", lblCss, "Asosiy AI ustuvorligi"));
+    const selEng = mk("select", inpCss);
+    selEng.id = "ytau-eng";
+    [["gemini", "Avval Gemini 4 → Bepul tashqi havza"], ["alt", "Avval Bepul tashqi havza → Gemini"]].forEach(([v, txt]) => {{
+      const o = document.createElement("option"); o.value = v; o.textContent = txt; selEng.append(o);
+    }});
+    card.append(selEng);
+
     const preRow = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;");
     const addPre = (lbl, base, mod, note) => {{
-      const b = mk("button", "padding:6px 9px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#23252b;color:#ececf1;font:600 11.5px/1 inherit;cursor:pointer;", lbl);
+      const b = mk("button", `padding:6px 9px;border:1px solid ${{C.bdr}};border-radius:8px;background:${{C.gBg}};color:${{C.gFg}};font:600 11.5px/1 inherit;cursor:pointer;`, lbl);
       b.onclick = () => {{ inAb.value = base; inAm.value = mod; stEl.textContent = note; setTimeout(() => {{ if (stEl.textContent === note) stEl.textContent = ""; }}, 3800); }};
       preRow.append(b);
     }};
@@ -450,25 +483,48 @@ userscript = f"""// ==UserScript==
     addPre("OpenRouter Free", "https://openrouter.ai/api/v1", "openrouter/free", "OpenRouter Free tanlandi");
     addPre("Ollama Lokal", "http://localhost:11434/v1", "qwen3:8b", "Lokal Ollama tanlandi (kalit shart emas)");
 
-    const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;");
+    const poolActs = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;");
+    const btnAddPool = mk("button", ghostCss, "+ Havzaga qo'shish");
+    const btnAltMods = mk("button", ghostCss, "Provayder modellari");
+    const btnResetCd = mk("button", ghostCss, "Limit blokini tozalash");
+    poolActs.append(btnAddPool, btnAltMods, btnResetCd);
+    const poolBox = mk("div", "display:flex;flex-direction:column;gap:5px;margin-top:8px;");
+    card.append(poolActs, poolBox);
+
+    const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;");
     const btnSave = mk("button", btnCss, "Saqlash"); btnSave.id = "ytau-save";
     const btnTest = mk("button", ghostCss, "Tekshirish"); btnTest.id = "ytau-test";
-    const btnModels = mk("button", ghostCss, "Mavjud modellar"); btnModels.id = "ytau-models";
+    const btnModels = mk("button", ghostCss, "Gemini modellari"); btnModels.id = "ytau-models";
     const btnUpd = mk("button", ghostCss, "Yangilanish"); btnUpd.id = "ytau-upd";
-    const stEl = mk("span", "color:#4ade80;font-size:12.5px;"); stEl.id = "ytau-st";
+    const stEl = mk("span", "color:#22c55e;font-size:12.5px;font-weight:600;"); stEl.id = "ytau-st";
     row.append(btnSave, btnTest, btnModels, btnUpd, stEl);
 
-    const row2 = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;");
+    card.append(mk("div", `margin-top:14px;padding-top:10px;border-top:1px solid ${{C.bdr}};font-weight:700;font-size:13px;`, "Bulut Sinxronlash (GitHub Gist)"));
+    const inGhTok = addField("GitHub Token (gist ruxsati)", "ytau-ghtok", "password", "ghp_... / github_pat_...");
+    const inGist = addField("Shaxsiy Gist ID (ixtiyoriy)", "ytau-gist", "text", "bo'sh = avtomatik yaratiladi");
+    const cloudRow = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;");
+    const btnCSave = mk("button", ghostCss, "Token saqlash");
+    const btnCClear = mk("button", dangerCss, "Token o'chirish");
+    const btnCPush = mk("button", btnCss, "☁ Push");
+    const btnCPull = mk("button", ghostCss, "⬇ Pull (Merge)");
+    cloudRow.append(btnCSave, btnCClear, btnCPush, btnCPull);
+    card.append(cloudRow);
+
+    const row2 = mk("div", `display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid ${{C.bdr}};align-items:center;`);
     const btnClear = mk("button", dangerCss, "Keshni tozalash");
     const btnExp = mk("button", ghostCss, "Eksport (.json)");
+    const selImpMode = mk("select", `padding:7px 8px;border:1px solid ${{C.bdr}};border-radius:8px;background:${{C.inp}};color:${{C.fg}};font:12px inherit;`);
+    [["merge", "Merge"], ["replace", "Replace"]].forEach(([v, txt]) => {{
+      const o = document.createElement("option"); o.value = v; o.textContent = txt; selImpMode.append(o);
+    }});
     const btnImp = mk("button", ghostCss, "Import (.json)");
     const btnDiag = mk("button", ghostCss, "Diagnostika");
     const impFile = mk("input", "display:none;");
     impFile.type = "file"; impFile.accept = "application/json,.json";
-    row2.append(btnClear, btnExp, btnImp, btnDiag, impFile);
+    row2.append(btnClear, btnExp, selImpMode, btnImp, btnDiag, impFile);
 
     const chips = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"); chips.id = "ytau-chips";
-    const out = mk("pre", "white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;max-height:220px;overflow:auto;"); out.id = "ytau-out";
+    const out = mk("pre", `white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:${{C.preBg}};color:${{C.preFg}};border:1px solid ${{C.bdr}};font:12px/1.45 ui-monospace,Consolas,monospace;display:none;max-height:220px;overflow:auto;`); out.id = "ytau-out";
     card.append(row, row2, chips, out);
 
     ov.append(card);
@@ -476,24 +532,78 @@ userscript = f"""// ==UserScript==
     ov.addEventListener("mousedown", (e) => {{ if (e.target === ov) ov.remove(); }});
     document.documentElement.append(ov);
 
+    let usPool = [];
+    const renderUsPool = () => {{
+      poolBox.replaceChildren();
+      usPool.forEach((p, idx) => {{
+        const r = mk("div", `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:${{C.inp}};border:1px solid ${{C.bdr}};font-size:12px;`);
+        r.append(mk("span", "", `#${{idx + 1}} [${{p.label || "Alt"}}] ${{p.model}}`));
+        const del = mk("button", dangerCss, "×");
+        del.style.padding = "4px 8px";
+        del.onclick = async () => {{ usPool.splice(idx, 1); renderUsPool(); await doSave(); }};
+        r.append(del);
+        poolBox.append(r);
+      }});
+    }};
+
     closeBtn.onclick = () => ov.remove();
-    storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {{
+    storage.get(["apiKey", "model", "fallbacks", "primaryEngine", "altBase", "altKey", "altModel", "altProviders", "cloudSyncGistId"]).then((s) => {{
       inKey.value = s.apiKey || "";
       inModel.value = s.model || "gemini-4-hydrogen";
       inFb.value = s.fallbacks == null ? "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite" : s.fallbacks;
+      selEng.value = s.primaryEngine === "alt" ? "alt" : "gemini";
       inAb.value = s.altBase || "";
       inAk.value = s.altKey || "";
       inAm.value = s.altModel || "";
+      inGist.value = s.cloudSyncGistId || "";
+      usPool = Array.isArray(s.altProviders) ? s.altProviders.slice(0, 5) : [];
+      renderUsPool();
     }});
     const doSave = () => storage.set({{
       apiKey: inKey.value.trim(),
       model: inModel.value.trim() || "gemini-4-hydrogen",
       fallbacks: inFb.value.trim(),
+      primaryEngine: selEng.value === "alt" ? "alt" : "gemini",
       altBase: inAb.value.trim(),
       altKey: inAk.value.trim(),
       altModel: inAm.value.trim(),
+      altProviders: usPool,
       blocked: {{}},
     }});
+    btnAddPool.onclick = async () => {{
+      const base = inAb.value.trim().replace(/\\/+$/, "");
+      const key = inAk.value.trim();
+      const model = inAm.value.trim();
+      const isLocal = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?(\\/|$)/i.test(base);
+      if (!base || !model || (!key && !isLocal)) {{ stEl.textContent = "Base URL, kalit va model kiriting"; return; }}
+      if (usPool.length >= 5) {{ stEl.textContent = "Maksimum 5 ta"; return; }}
+      let lbl = "Alt";
+      try {{ lbl = new URL(base).hostname.replace(/^www\\./, "").split(".")[0]; }} catch (_) {{}}
+      usPool.push({{ id: "p" + Date.now().toString(36), label: lbl, base, key, model, enabled: true }});
+      inAb.value = ""; inAk.value = ""; inAm.value = "";
+      renderUsPool();
+      await doSave();
+      stEl.textContent = "Havzaga qo'shildi";
+    }};
+    btnAltMods.onclick = async () => {{
+      const base = inAb.value.trim(), key = inAk.value.trim();
+      if (!base) {{ stEl.textContent = "Base URL kiriting"; return; }}
+      chips.replaceChildren(); out.style.display = "block"; out.textContent = "Yuklanmoqda…";
+      const r = await sendInternalMessage({{ v: 2, op: "ai.listAltModels", payload: {{ base, key }} }}, true);
+      const data = r && r.ok ? r.data : null;
+      if (data && Array.isArray(data.models) && data.models.length) {{
+        out.textContent = `${{data.models.length}} ta model:`;
+        data.models.forEach((m) => {{
+          const b = mk("button", `padding:5px 9px;border:1px solid ${{C.bdr}};border-radius:7px;background:${{C.inp}};color:${{C.fg}};font:11.5px ui-monospace,monospace;cursor:pointer;`, m);
+          b.onclick = () => {{ inAm.value = m; stEl.textContent = m; }};
+          chips.append(b);
+        }});
+      }} else out.textContent = "XATO: " + ((data && data.error) || (r && r.error && r.error.message) || "topilmadi");
+    }};
+    btnResetCd.onclick = async () => {{
+      await sendInternalMessage({{ v: 2, op: "ai.resetCooldowns" }}, true);
+      stEl.textContent = "Limit bloklari tozalandi";
+    }};
     btnSave.onclick = async () => {{
       await doSave();
       stEl.textContent = "Saqlandi";
@@ -514,7 +624,7 @@ userscript = f"""// ==UserScript==
       if (r && r.models) {{
         out.textContent = `${{r.models.length}} ta model (bosish: asosiy, Shift+bosish: zaxira):`;
         r.models.forEach((m) => {{
-          const b = mk("button", "padding:5px 9px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:#262830;color:#fff;font:11.5px ui-monospace,monospace;cursor:pointer;", m);
+          const b = mk("button", `padding:5px 9px;border:1px solid ${{C.bdr}};border-radius:7px;background:${{C.inp}};color:${{C.fg}};font:11.5px ui-monospace,monospace;cursor:pointer;`, m);
           b.onclick = (e) => {{
             if (e.shiftKey) {{
               const list = inFb.value.split(",").map((x) => x.trim()).filter(Boolean);
@@ -527,6 +637,35 @@ userscript = f"""// ==UserScript==
           chips.append(b);
         }});
       }} else out.textContent = "XATO: " + ((r && r.error) || "javob yo'q");
+    }};
+    btnCSave.onclick = async () => {{
+      const p = {{ gistId: inGist.value.trim() }};
+      if (inGhTok.value.trim()) p.token = inGhTok.value.trim();
+      const r = await sendInternalMessage({{ v: 2, op: "cloud.configure", payload: p }}, true);
+      inGhTok.value = "";
+      stEl.textContent = r && r.ok ? "Cloud saqlandi" : "Xato";
+    }};
+    btnCClear.onclick = async () => {{
+      await sendInternalMessage({{ v: 2, op: "cloud.configure", payload: {{ token: "" }} }}, true);
+      inGhTok.value = "";
+      stEl.textContent = "Token o'chirildi";
+    }};
+    btnCPush.onclick = async () => {{
+      const tok = inGhTok.value.trim(), gid = inGist.value.trim();
+      if (tok || gid) await sendInternalMessage({{ v: 2, op: "cloud.configure", payload: {{ ...(tok ? {{ token: tok }} : {{}}), gistId: gid }} }}, true);
+      inGhTok.value = "";
+      out.style.display = "block"; out.textContent = "Gist ga yuklanmoqda…";
+      const r = await sendInternalMessage({{ v: 2, op: "cloud.push" }}, true);
+      if (r && r.ok && r.data) {{ inGist.value = r.data.gistId || inGist.value; out.textContent = `OK — Gist: ${{r.data.gistId}}`; stEl.textContent = "Push OK"; }}
+      else out.textContent = "Push xatosi: " + ((r && r.error && r.error.message) || "xato");
+    }};
+    btnCPull.onclick = async () => {{
+      const tok = inGhTok.value.trim(), gid = inGist.value.trim();
+      if (tok || gid) await sendInternalMessage({{ v: 2, op: "cloud.configure", payload: {{ ...(tok ? {{ token: tok }} : {{}}), gistId: gid }} }}, true);
+      inGhTok.value = "";
+      out.style.display = "block"; out.textContent = "Gist dan yuklanmoqda…";
+      const r = await sendInternalMessage({{ v: 2, op: "cloud.pull", payload: {{ mode: selImpMode.value, gistId: gid || undefined }} }}, true);
+      out.textContent = r && r.ok && r.data ? `OK — ${{r.data.importedKeys}} kalit (${{r.data.mode}})` : "Pull xatosi: " + ((r && r.error && r.error.message) || "xato");
     }};
     btnUpd.onclick = async () => {{
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
@@ -555,7 +694,7 @@ userscript = f"""// ==UserScript==
       const blob = new Blob([JSON.stringify(r.data, null, 2)], {{ type: "application/json" }});
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "yt-assistant-settings.json";
+      a.download = "yt-assistant-backup-v{VERSION}.json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       stEl.textContent = "Eksport qilindi";
@@ -568,7 +707,7 @@ userscript = f"""// ==UserScript==
       if (!f) return;
       try {{
         const parsed = JSON.parse(await f.text());
-        const r = await sendInternalMessage({{ v: 2, op: "storage.import", payload: {{ data: parsed }} }}, true);
+        const r = await sendInternalMessage({{ v: 2, op: "storage.import", payload: {{ data: parsed, mode: selImpMode.value }} }}, true);
         if (!r || !r.ok) throw new Error((r && r.error && r.error.message) || "Import xatosi");
         stEl.textContent = `Import (${{r.data.importedKeys}})`;
         setTimeout(() => (stEl.textContent = ""), 3000);

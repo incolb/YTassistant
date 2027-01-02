@@ -185,25 +185,45 @@
     const topRow = el("div", "yta-ao-htop");
     const statusBox = el("div", "yta-ao-stbox");
     const led = el("i", "yta-ao-led" + (st.active ? " on" : st.bypass ? " warn" : ""));
-    const activeName = st.bypass
-      ? t("aoBypassOn")
-      : !st.enabled
-      ? t("aoOffState")
-      : profileTitle(st.activeProfile);
+    const stNameEl = el("span", "yta-ao-stname");
     const dbSpan = el("span", "yta-ao-dbpill", `${st.rmsDb > -60 ? st.rmsDb : "—"} dB`);
-    statusBox.append(led, el("span", "yta-ao-stname", activeName), dbSpan);
+    statusBox.append(led, stNameEl, dbSpan);
 
     const hActs = el("div", "yta-ao-hacts");
-    const abBtn = el("button", "yta-ao-pill" + (st.bypass ? " warn" : ""), st.bypass ? t("aoOrigShort") : t("aoAbBtn"));
+    const abBtn = el("button", "yta-ao-pill");
     abBtn.type = "button";
     abBtn.title = t("aoAbTip");
-    abBtn.disabled = !st.enabled || st.activeProfile === "flat";
-    abBtn.onclick = () => onToggleBypass(!st.bypass);
+    abBtn.setAttribute("aria-label", t("aoAbTip"));
+    abBtn.onclick = () => onToggleBypass(!((studio ? studio.getState() : st).bypass));
 
-    const pwrBtn = el("button", "yta-ao-pill" + (st.enabled ? " on" : ""), st.enabled ? "ON" : "OFF");
+    const pwrBtn = el("button", "yta-ao-pill");
     pwrBtn.type = "button";
     pwrBtn.title = t("aoPowerTip");
-    pwrBtn.onclick = () => onToggleEnabled(!st.enabled);
+    pwrBtn.setAttribute("aria-label", t("aoPowerTip"));
+    pwrBtn.onclick = () => onToggleEnabled(!((studio ? studio.getState() : st).enabled));
+
+    const syncDeckHeader = () => {
+      const cur = studio ? studio.getState() : st;
+      deck.className = "yta-ao-hero" + (cur.active ? " is-on" : "") + (cur.bypass ? " is-bypass" : "");
+      led.className = "yta-ao-led" + (cur.active ? " on" : cur.bypass ? " warn" : "");
+      stNameEl.textContent = cur.bypass
+        ? t("aoBypassOn")
+        : !cur.enabled
+        ? t("aoOffState")
+        : cur.activeProfile === "auto_master"
+        ? t("aoSetAuto")
+        : cur.activeProfile === "custom"
+        ? cur.customLabel || t("aoCustom")
+        : t("aoP_" + cur.activeProfile) || cur.activeProfile;
+      abBtn.className = "yta-ao-pill" + (cur.bypass ? " warn" : "");
+      abBtn.textContent = cur.bypass ? t("aoOrigShort") : t("aoAbBtn");
+      abBtn.disabled = !cur.enabled || cur.activeProfile === "flat";
+      abBtn.setAttribute("aria-pressed", String(!!cur.bypass));
+      pwrBtn.className = "yta-ao-pill" + (cur.enabled ? " on" : "");
+      pwrBtn.textContent = cur.enabled ? "ON" : "OFF";
+      pwrBtn.setAttribute("aria-pressed", String(!!cur.enabled));
+    };
+    syncDeckHeader();
 
     hActs.append(abBtn, pwrBtn);
     topRow.append(statusBox, hActs);
@@ -213,13 +233,18 @@
     const visBox = el("div", "yta-ao-vis");
     const canvas = document.createElement("canvas");
     canvas.className = "yta-ao-canvas";
-    canvas.width = 210;
-    canvas.height = 28;
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const CSS_W = 210, CSS_H = 28;
+    canvas.width = Math.round(CSS_W * dpr);
+    canvas.height = Math.round(CSS_H * dpr);
     const lrCol = el("div", "yta-ao-lr");
     const mkBar = (lbl) => {
       const r = el("div", "yta-ao-mrow");
       const tr = el("div", "yta-ao-mbar");
       const fl = el("div", "yta-ao-mfill");
+      fl.style.width = "100%";
+      fl.style.transformOrigin = "left center";
+      fl.style.transform = "scaleX(0.1)";
       tr.append(fl);
       r.append(el("span", "yta-ao-mlbl", lbl), tr);
       return { r, fl };
@@ -232,6 +257,7 @@
     const scanBtn = el("button", "yta-ao-scanbtn" + (scanning ? " busy" : ""));
     scanBtn.type = "button";
     scanBtn.disabled = scanning;
+    scanBtn.setAttribute("aria-label", t("aoScanBtn"));
     scanBtn.append(svgIcon("scan", 13), el("span", null, scanning ? `${scanProgress}%` : t("aoScanShort")));
     scanBtn.title = t("aoScanBtn");
     scanBtn.onclick = () => onScan();
@@ -250,6 +276,7 @@
 
     // ==== 2. CLEAN 3-SEGMENT SUB-NAVIGATION (Eliminates vertical chaos!) ====
     const subNav = el("div", "yta-ao-subnav");
+    subNav.setAttribute("role", "tablist");
     [
       ["smart", t("aoSubSmart")],
       ["modes", t("aoSubModes")],
@@ -258,6 +285,8 @@
       const b = el("button", "yta-ao-subbtn" + (subTab === sk ? " on" : ""), lbl);
       b.type = "button";
       b.dataset.sub = sk;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(subTab === sk));
       b.onclick = () => onSetSubTab(sk);
       subNav.append(b);
     });
@@ -361,51 +390,58 @@
         grid.append(card);
       });
       sec.append(grid);
-
-      // Clean Single-Line Mutually Exclusive Save Scope Control
-      const scopeRow = el("div", "yta-ao-scoperow");
-      scopeRow.append(el("span", "yta-ao-slbl", t("aoSaveLbl")));
-      const scopeSeg = el("div", "yta-ao-seg");
-      [
-        ["global", t("aoKeepPerm"), t("aoKeepPerm")],
-        ["channel", cleanCh || t("aoKeepCh"), cleanCh ? `${t("aoKeepCh")}: ${cleanCh}` : t("aoKeepCh")],
-        ["once", t("aoSaveOnce"), t("aoSaveOnce")],
-      ].forEach(([sc, lbl, tip]) => {
-        const sb = el("button", "yta-ao-segb" + (saveScope === sc ? " on" : ""), lbl);
-        sb.type = "button";
-        sb.title = tip;
-        sb.onclick = () => onSetSaveScope(sc);
-        scopeSeg.append(sb);
-      });
-      scopeRow.append(scopeSeg);
-      sec.append(scopeRow);
       wrap.append(sec);
     }
 
     // ==== VIEW C: PRO 8-BAND EQ, FILTERS, HEADPHONE STAGE & SMART TOOLS ====
     if (subTab === "pro") {
       const sec = el("div", "yta-ao-pane");
+      let persistDebounce = 0;
+      const notifySliderMutated = () => {
+        syncDeckHeader();
+        clearTimeout(persistDebounce);
+        persistDebounce = setTimeout(() => onMutated(false), 180);
+      };
+      const stopArrowLeak = (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) {
+          e.stopPropagation();
+        }
+      };
 
       // Sliders Card
       const sCard = el("div", "yta-ao-procard");
-      const addSlider = (label, min, max, step, val, fmtFn, onChange) => {
+      const addSlider = (label, min, max, step, val, fmtFn, onChange, resetVal) => {
         const r = el("div", "yta-ao-srow");
         const vSpan = el("span", "yta-ao-sval", fmtFn(val));
         const inp = document.createElement("input");
         inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(val);
+        inp.setAttribute("aria-label", label);
+        inp.addEventListener("keydown", stopArrowLeak);
+        inp.ondblclick = () => {
+          if (resetVal == null) return;
+          inp.value = String(resetVal);
+          vSpan.textContent = fmtFn(resetVal);
+          onChange(resetVal);
+          notifySliderMutated();
+        };
         inp.oninput = () => {
           const nv = Number(inp.value);
           vSpan.textContent = fmtFn(nv);
           onChange(nv);
+          notifySliderMutated();
+        };
+        inp.onchange = () => {
+          clearTimeout(persistDebounce);
+          syncDeckHeader();
           onMutated(false);
         };
         r.append(el("span", "yta-ao-slbl", label), inp, vSpan);
         sCard.append(r);
       };
-      addSlider(t("audBoost"), 50, 300, 5, st.boostPct, (v) => `${v}%`, (v) => studio && studio.setBoost(v));
-      addSlider(t("aoHpf"), 20, 180, 5, st.hpfHz, (v) => `${v} Hz`, (v) => studio && studio.setHpf(v));
-      addSlider(t("aoLpf"), 4000, 20000, 500, st.lpfHz, (v) => `${(v / 1000).toFixed(1)} kHz`, (v) => studio && studio.setLpf(v));
-      addSlider(t("aoWidth"), 0, 150, 5, st.stereoWidth, (v) => (v === 0 ? "MONO" : `${v}%`), (v) => studio && studio.setStereoWidth(v));
+      addSlider(t("audBoost"), 50, 300, 5, st.boostPct, (v) => `${v}%`, (v) => studio && studio.setBoost(v), 100);
+      addSlider(t("aoHpf"), 20, 220, 5, st.hpfHz, (v) => `${v} Hz`, (v) => studio && studio.setHpf(v), 20);
+      addSlider(t("aoLpf"), 3500, 20000, 500, st.lpfHz, (v) => `${(v / 1000).toFixed(1)} kHz`, (v) => studio && studio.setLpf(v), 20000);
+      addSlider(t("aoWidth"), 0, 150, 5, st.stereoWidth, (v) => (v === 0 ? "MONO" : `${v}%`), (v) => studio && studio.setStereoWidth(v), 100);
 
       // Dynamics & Crossfeed Row
       const dynRow = el("div", "yta-ao-scoperow");
@@ -419,6 +455,7 @@
       ].forEach(([cm, lbl]) => {
         const b = el("button", "yta-ao-segb" + (st.compMode === cm ? " on" : ""), lbl);
         b.type = "button";
+        b.setAttribute("aria-pressed", String(st.compMode === cm));
         b.onclick = () => { if (studio) studio.setCompMode(cm); onMutated(true); };
         dynSeg.append(b);
       });
@@ -433,6 +470,7 @@
       const eqActs = el("div", "yta-ao-hacts");
       const cfBtn = el("button", "yta-ao-pill" + (st.crossfeed ? " on" : ""), t("aoCrossfeed"));
       cfBtn.type = "button";
+      cfBtn.setAttribute("aria-pressed", String(!!st.crossfeed));
       cfBtn.onclick = () => { if (studio) studio.setCrossfeed(!st.crossfeed); onMutated(true); };
       const rstBtn = el("button", "yta-ao-pill danger");
       rstBtn.type = "button";
@@ -445,13 +483,27 @@
       bands.forEach((bd, idx) => {
         const cell = el("div", "yta-ao-eqcell");
         const curG = Number(st.eqGains[idx]) || 0;
-        const gTxt = el("span", "yta-ao-eqv", `${curG > 0 ? "+" : ""}${curG}`);
+        const gTxt = el("span", "yta-ao-eqv", `${curG > 0 ? "+" : ""}${curG} dB`);
         const sl = document.createElement("input");
         sl.type = "range"; sl.min = "-12"; sl.max = "12"; sl.step = "0.5"; sl.value = String(curG);
+        sl.setAttribute("aria-label", `EQ ${bd.label}`);
+        sl.title = `${bd.label} (2× click = 0 dB)`;
+        sl.addEventListener("keydown", stopArrowLeak);
+        sl.ondblclick = () => {
+          sl.value = "0";
+          gTxt.textContent = "0 dB";
+          if (studio) studio.setEqBand(idx, 0);
+          notifySliderMutated();
+        };
         sl.oninput = () => {
           const val = Number(sl.value);
-          gTxt.textContent = `${val > 0 ? "+" : ""}${val}`;
+          gTxt.textContent = `${val > 0 ? "+" : ""}${val} dB`;
           if (studio) studio.setEqBand(idx, val);
+          notifySliderMutated();
+        };
+        sl.onchange = () => {
+          clearTimeout(persistDebounce);
+          syncDeckHeader();
           onMutated(false);
         };
         cell.append(el("span", "yta-ao-eqf", bd.label), sl, gTxt);
@@ -465,6 +517,7 @@
       const addTool = (icoName, label, active, onClick) => {
         const b = el("button", "yta-ao-pill" + (active ? " on" : ""));
         b.type = "button";
+        b.setAttribute("aria-pressed", String(!!active));
         b.append(svgIcon(icoName, 12), el("span", null, label));
         b.onclick = onClick;
         utilRow.append(b);
@@ -484,60 +537,102 @@
       wrap.append(sec);
     }
 
+    // ==== SHARED COMPACT SAVE-SCOPE FOOTER (Visible on Smart, Modes & Pro so scope is always clear!) ====
+    const scopeRow = el("div", "yta-ao-scoperow yta-ao-scopefoot");
+    scopeRow.append(el("span", "yta-ao-slbl", t("aoSaveLbl")));
+    const scopeSeg = el("div", "yta-ao-seg");
+    [
+      ["global", t("aoKeepPerm"), t("aoKeepPerm")],
+      ["channel", cleanCh || t("aoKeepCh"), cleanCh ? `${t("aoKeepCh")}: ${cleanCh}` : t("aoKeepCh")],
+      ["once", t("aoSaveOnce"), t("aoSaveOnce")],
+    ].forEach(([sc, lbl, tip]) => {
+      const sb = el("button", "yta-ao-segb" + (saveScope === sc ? " on" : ""), lbl);
+      sb.type = "button";
+      sb.title = tip;
+      sb.setAttribute("aria-pressed", String(saveScope === sc));
+      sb.onclick = () => onSetSaveScope(sc);
+      scopeSeg.append(sb);
+    });
+    scopeRow.append(scopeSeg);
+    wrap.append(scopeRow);
+
     container.append(wrap);
 
-    // ==== Lightweight Live Spectrum Canvas Loop ====
+    // ==== Lightweight HiDPI Live Spectrum Canvas Loop (Zero 60fps getComputedStyle / layout thrash) ====
     let rafId = 0;
     let stopped = false;
+    let cachedAcc = "#38bdf8";
+    let lastStyleRead = 0;
+    let lastDrawAt = 0;
     const g2d = canvas.getContext ? canvas.getContext("2d") : null;
+    if (g2d && dpr !== 1) g2d.scale(dpr, dpr);
 
-    function drawFrame() {
+    function drawFrame(nowTs) {
       if (stopped || !canvas.isConnected) {
         stopped = true;
         return;
       }
+      if (document.hidden) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+      // Throttle to ~30fps (33ms) for smooth visual metering at half CPU cost
+      if (nowTs && lastDrawAt && nowTs - lastDrawAt < 32) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastDrawAt = nowTs || performance.now();
+
       if (g2d) {
-        const W = canvas.width;
-        const H = canvas.height;
-        g2d.clearRect(0, 0, W, H);
-        const cs = getComputedStyle(wrap);
-        const acc = (cs.getPropertyValue("--accent") || "#38bdf8").trim() || "#38bdf8";
+        if (!lastStyleRead || lastDrawAt - lastStyleRead > 1000) {
+          lastStyleRead = lastDrawAt;
+          const cs = getComputedStyle(wrap);
+          cachedAcc = (cs.getPropertyValue("--accent") || "#38bdf8").trim() || "#38bdf8";
+        }
+        g2d.clearRect(0, 0, CSS_W, CSS_H);
         const frame = studio && typeof studio.readLiveFrame === "function" ? studio.readLiveFrame(false) : null;
         const bars = 20;
-        const bw = (W - (bars - 1) * 3) / bars;
+        const bw = (CSS_W - (bars - 1) * 3) / bars;
 
         if (frame && frame.freqBins && frame.rmsDb > -62) {
-          const step = Math.max(1, Math.floor(frame.freqBins.length / (bars * 2)));
+          // Logarithmic bin spacing covers full 40Hz..16kHz spectrum smoothly
+          const maxBin = frame.freqBins.length - 1;
           for (let i = 0; i < bars; i++) {
-            const rawV = frame.freqBins[Math.min(frame.freqBins.length - 1, i * step + 1)] || 0;
-            const norm = Math.max(0.1, rawV / 255);
-            const bh = Math.max(3, norm * (H - 3));
-            g2d.fillStyle = acc;
+            const b0 = Math.max(1, Math.floor(Math.pow(maxBin, i / bars)));
+            const b1 = Math.max(b0, Math.min(maxBin, Math.floor(Math.pow(maxBin, (i + 1) / bars))));
+            let peak = 0;
+            for (let b = b0; b <= b1; b++) if (frame.freqBins[b] > peak) peak = frame.freqBins[b];
+            const norm = Math.max(0.1, peak / 255);
+            const bh = Math.max(3, norm * (CSS_H - 3));
+            g2d.fillStyle = cachedAcc;
             g2d.globalAlpha = 0.28 + norm * 0.72;
-            g2d.fillRect(i * (bw + 3), H - bh, bw, bh);
+            g2d.fillRect(i * (bw + 3), CSS_H - bh, bw, bh);
           }
           g2d.globalAlpha = 1;
-          mL.fl.style.width = `${Math.max(4, Math.min(100, ((frame.leftDb + 60) / 60) * 100)).toFixed(0)}%`;
-          mR.fl.style.width = `${Math.max(4, Math.min(100, ((frame.rightDb + 60) / 60) * 100)).toFixed(0)}%`;
+          const scL = Math.max(0.04, Math.min(1, (frame.leftDb + 60) / 60));
+          const scR = Math.max(0.04, Math.min(1, (frame.rightDb + 60) / 60));
+          mL.fl.style.transform = `scaleX(${scL.toFixed(3)})`;
+          mR.fl.style.transform = `scaleX(${scR.toFixed(3)})`;
           dbSpan.textContent = `${Math.round(frame.rmsDb)} dB`;
         } else {
+          const liveSt = studio ? studio.getState() : st;
           for (let i = 0; i < bars; i++) {
             const eqIdx = Math.min(7, Math.floor((i / bars) * 8));
-            const db = Number(st.eqGains[eqIdx]) || 0;
+            const db = Number(liveSt.eqGains[eqIdx]) || 0;
             const norm = Math.max(0.16, Math.min(0.92, 0.36 + db / 22));
-            const bh = norm * (H - 4);
-            g2d.fillStyle = acc;
-            g2d.globalAlpha = 0.22 + (st.active ? 0.34 : 0);
-            g2d.fillRect(i * (bw + 3), H - bh, bw, bh);
+            const bh = norm * (CSS_H - 4);
+            g2d.fillStyle = cachedAcc;
+            g2d.globalAlpha = 0.22 + (liveSt.active ? 0.34 : 0);
+            g2d.fillRect(i * (bw + 3), CSS_H - bh, bw, bh);
           }
           g2d.globalAlpha = 1;
-          mL.fl.style.width = "10%";
-          mR.fl.style.width = "10%";
+          mL.fl.style.transform = "scaleX(0.1)";
+          mR.fl.style.transform = "scaleX(0.1)";
         }
       }
       rafId = requestAnimationFrame(drawFrame);
     }
-    drawFrame();
+    drawFrame(0);
 
     return {
       stop() {

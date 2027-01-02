@@ -32,6 +32,7 @@
     "backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);" +
     "font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
     "pointer-events:auto;user-select:none;transform:translate(-50%,-100%);transition:opacity 140ms ease,transform 140ms ease}" +
+    ".cap.below{transform:translate(-50%,0)}" +
     ".cap.show{display:inline-flex;opacity:1}" +
     ".tag{display:inline-flex;align-items:center;padding:0 5px;color:#38bdf8;font-size:11px;font-weight:800;letter-spacing:.03em}" +
     ".sep{width:1px;height:14px;background:rgba(255,255,255,.14);margin:0 2px}" +
@@ -54,16 +55,17 @@
   sep.className = "sep";
   cap.append(tag, sep);
 
-  const ACTIONS = [
-    { id: "translate", label: "Tarjima" },
-    { id: "explain", label: "Tushuntir" },
-    { id: "factcheck", label: "Fakt-chek" },
-    { id: "summarize", label: "Xulosa" },
-  ];
+  const LABELS = {
+    uz: { translate: "Tarjima", explain: "Tushuntir", factcheck: "Fakt-chek", summarize: "Xulosa", close: "Yopish" },
+    ru: { translate: "Перевести", explain: "Объяснить", factcheck: "Фактчек", summarize: "Резюме", close: "Закрыть" },
+    en: { translate: "Translate", explain: "Explain", factcheck: "Fact-check", summarize: "Summarize", close: "Close" },
+  };
+  const ACTIONS = ["translate", "explain", "factcheck", "summarize"];
+  const actionBtns = new Map();
 
   function hide() {
     visible = false;
-    cap.classList.remove("show");
+    cap.classList.remove("show", "below");
   }
 
   function dispatchAction(actionId) {
@@ -72,7 +74,7 @@
     if (!text) return;
     try {
       if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
-        chrome.runtime.sendMessage({
+        const res = chrome.runtime.sendMessage({
           v: 2,
           op: "supervisor.selectionAction",
           payload: {
@@ -82,15 +84,16 @@
             pageTitle: document.title || "",
           },
         });
+        if (res && typeof res.catch === "function") res.catch(() => {});
       }
     } catch (_) {}
   }
 
-  ACTIONS.forEach((act) => {
+  ACTIONS.forEach((actId) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.dataset.act = act.id;
-    b.textContent = act.label;
+    b.dataset.act = actId;
+    b.textContent = LABELS.uz[actId];
     b.addEventListener("mousedown", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -98,8 +101,9 @@
     b.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      dispatchAction(act.id);
+      dispatchAction(actId);
     });
+    actionBtns.set(actId, b);
     cap.append(b);
   });
 
@@ -107,7 +111,7 @@
   clsBtn.type = "button";
   clsBtn.className = "cls";
   clsBtn.textContent = "×";
-  clsBtn.title = "Yopish";
+  clsBtn.title = LABELS.uz.close;
   clsBtn.addEventListener("mousedown", (e) => e.preventDefault());
   clsBtn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -115,21 +119,39 @@
   });
   cap.append(clsBtn);
 
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.get(["uiLang"]).then((s) => {
+        const dict = LABELS[s && s.uiLang] || LABELS.uz;
+        actionBtns.forEach((b, id) => { if (dict[id]) b.textContent = dict[id]; });
+        clsBtn.title = dict.close;
+      }).catch(() => {});
+    }
+  } catch (_) {}
+
   shadow.append(style, cap);
   document.documentElement.append(host);
 
   function isEditableTarget(node) {
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable)) return true;
     if (!node) return false;
     const el = node.nodeType === 1 ? node : node.parentElement;
-    if (!el || !el.closest) return false;
-    return !!el.closest("input, textarea, [contenteditable='true'], [contenteditable='']");
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    if (!el.closest) return false;
+    return !!el.closest("input, textarea, [role='textbox'], [contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']");
   }
 
-  function showAt(x, y, text) {
+  function showAt(x, y, text, bottomY) {
     currentText = text;
     const vw = window.innerWidth || 1024;
-    const px = clamp(x, 155, Math.max(160, vw - 155));
-    const py = clamp(y - 10, 48, Math.max(52, (window.innerHeight || 720) - 16));
+    const vh = window.innerHeight || 720;
+    const pad = Math.min(155, Math.max(24, Math.floor(vw / 2) - 8));
+    const px = clamp(x, pad, Math.max(pad, vw - pad));
+    const flipBelow = y < 56 && typeof bottomY === "number" && bottomY + 46 < vh;
+    const py = flipBelow ? clamp(bottomY + 10, 12, Math.max(16, vh - 46)) : clamp(y - 10, 48, Math.max(52, vh - 16));
+    cap.classList.toggle("below", flipBelow);
     cap.style.left = `${Math.round(px)}px`;
     cap.style.top = `${Math.round(py)}px`;
     cap.classList.add("show");
@@ -160,7 +182,7 @@
       hide();
       return;
     }
-    showAt(rect.left + rect.width / 2, rect.top, text);
+    showAt(rect.left + rect.width / 2, rect.top, text, rect.bottom);
   }
 
   const onMouseUp = (e) => {
@@ -189,7 +211,7 @@
   document.addEventListener("mouseup", onMouseUp, true);
   document.addEventListener("keyup", onKeyUp, true);
   document.addEventListener("mousedown", onMouseDown, true);
-  window.addEventListener("scroll", onScroll, { passive: true });
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   window.__ytaSelectionAi = {
     toggle(force) {
@@ -199,9 +221,9 @@
     },
     isEnabled: () => enabled,
     isVisible: () => visible,
-    showForText: (text, x = 300, y = 200) => {
+    showForText: (text, x = 300, y = 200, bottomY) => {
       if (!enabled) return false;
-      showAt(x, y, String(text || ""));
+      showAt(x, y, String(text || ""), bottomY);
       return true;
     },
     getState: () => ({ enabled, visible, text: currentText }),
@@ -210,7 +232,7 @@
       document.removeEventListener("mouseup", onMouseUp, true);
       document.removeEventListener("keyup", onKeyUp, true);
       document.removeEventListener("mousedown", onMouseDown, true);
-      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       host.remove();
       delete window.__ytaSelectionAi;
     },

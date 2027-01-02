@@ -192,13 +192,14 @@
    * width = 140 => widened concert stereo stage
    */
   function computeStereoMatrix(widthPct = 100, crossfeed = false) {
-    const w = clamp(Number(widthPct), 0, 150) / 100;
+    const rawW = Number.isFinite(Number(widthPct)) ? Number(widthPct) : 100;
+    const w = clamp(rawW, 0, 150) / 100;
     // Standard M/S matrix: outL = (1+w)/2 * L + (1-w)/2 * R
     let ll = 0.5 * (1 + w);
     let rl = 0.5 * (1 - w);
-    if (crossfeed && w > 0.25) {
-      // Blend 14% opposite channel into each ear to relieve hard-panned headphone fatigue
-      const cf = 0.14;
+    if (crossfeed && w > 0.01) {
+      // Smooth continuous crossfeed taper so there is zero jump around w=0.25 (at w=1.0: cf=0.14 => ll=0.86, rl=0.14)
+      const cf = 0.14 * Math.min(1, w / 0.35);
       const nll = ll * (1 - cf) + rl * cf;
       const nrl = rl * (1 - cf) + ll * cf;
       ll = nll;
@@ -271,7 +272,7 @@
     return Math.round(clamp(target, 0.85, 1.85) * 100) / 100;
   }
 
-  // ---- Web Audio Mastering Studio Controller (Single-Attach WeakMap Graph) ----
+  // ---- Web Audio Mastering Studio Controller (Single-Attach WeakMap Graph, Shared AudioContext) ----
   function createAudioStudio(opts = {}) {
     const videoGraphs = new WeakMap();
     const tracker = createSilenceTracker();
@@ -279,6 +280,12 @@
     const getBaseRate = typeof opts.getBaseRate === "function" ? opts.getBaseRate : () => 1;
     const applyRate = typeof opts.applyRate === "function" ? opts.applyRate : (v, r) => { try { v.playbackRate = r; } catch (_) {} };
     const onState = typeof opts.onState === "function" ? opts.onState : () => {};
+
+    let sharedCtx = null;
+    let gestureUnlockHooked = false;
+    let pendingAttachVideo = null;
+    let drmProtected = false;
+    let savedBaseRate = null;
 
     let enabled = true;
     let bypass = false; // Instant A/B comparison (true = hear raw unprocessed sound!)
@@ -315,34 +322,101 @@
       return (enabled && !bypass && isNonFlat()) || silenceSkip || duckMult < 0.99;
     }
 
-    function ensureGraph(video) {
+    function hookGestureUnlock() {
+      if (gestureUnlockHooked || typeof window === "undefined") return;
+      gestureUnlockHooked = true;
+      const unlock = () => {
+        if (sharedCtx && sharedCtx.state === "suspended") {
+          sharedCtx.resume().catch(() => {});
+        }
+        if (pendingAttachVideo && needsAudioGraph()) {
+          const pv = pendingAttachVideo;
+          pendingAttachVideo = null;
+          ensureGraph(pv, { fromUserGesture: true });
+          syncGraph();
+        }
+        if ((!sharedCtx || sharedCtx.state === "running") && !pendingAttachVideo) {
+          gestureUnlockHooked = false;
+          ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.removeEventListener(ev, unlock, true));
+        }
+      };
+      ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+    }
+
+    function isUserActiveNow() {
+      try {
+        if (navigator.userActivation && (navigator.userActivation.hasBeenActive || navigator.userActivation.isActive)) {
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function ensureGraph(video, optsG = {}) {
       if (!video) return null;
+      // Never hijack DRM/EME encrypted streams (Web Audio outputs pure silence on protected media!)
+      try {
+        if (video.mediaKeys) {
+          drmProtected = true;
+          return null;
+        }
+        drmProtected = false;
+      } catch (_) {}
+
       const existing = videoGraphs.get(video);
       if (existing) {
         if (existing.ctx && existing.ctx.state === "suspended") {
           existing.ctx.resume().catch(() => {});
+          hookGestureUnlock();
         }
         return existing;
       }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
+
+      // Avoid muting YouTube on cold page load before Chromium autoplay gesture unlocks AudioContext
+      if (!optsG.fromUserGesture && !sharedCtx && !isUserActiveNow()) {
+        pendingAttachVideo = video;
+        hookGestureUnlock();
+        return null;
+      }
+
       try {
-        const ctx = new AC();
+        // Reuse a single AudioContext across YouTube SPA/Shorts video swaps (prevents OS audio thread leak!)
+        if (!sharedCtx || sharedCtx.state === "closed") {
+          sharedCtx = new AC();
+        }
+        const ctx = sharedCtx;
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+          hookGestureUnlock();
+        }
         const source = ctx.createMediaElementSource(video);
 
-        // Pre-DSP raw L/R analyser taps (measures true incoming YouTube audio BEFORE our EQ fixes it!)
+        // Explicit 2-channel speaker upmix so 1-channel mono YouTube tracks play in BOTH ears instead of Left-only!
+        const stereoUpmix = ctx.createGain();
+        stereoUpmix.channelCount = 2;
+        stereoUpmix.channelCountMode = "explicit";
+        stereoUpmix.channelInterpretation = "speakers";
+        source.connect(stereoUpmix);
+
+        // Pre-DSP raw L/R analyser taps (measures true incoming YouTube audio BEFORE our DSP!)
         const rawSplitter = ctx.createChannelSplitter(2);
         const rawAnalyser = ctx.createAnalyser();
         rawAnalyser.fftSize = 2048;
-        rawAnalyser.smoothingTimeConstant = 0.72;
+        rawAnalyser.smoothingTimeConstant = 0.55;
         const rawLeftAnalyser = ctx.createAnalyser();
-        rawLeftAnalyser.fftSize = 512;
+        rawLeftAnalyser.fftSize = 1024;
         const rawRightAnalyser = ctx.createAnalyser();
-        rawRightAnalyser.fftSize = 512;
-        source.connect(rawAnalyser);
-        source.connect(rawSplitter);
+        rawRightAnalyser.fftSize = 1024;
+        stereoUpmix.connect(rawAnalyser);
+        stereoUpmix.connect(rawSplitter);
         rawSplitter.connect(rawLeftAnalyser, 0);
         rawSplitter.connect(rawRightAnalyser, 1);
+
+        // True Dry Bypass branch (bit-clean unprocessed audio when bypass=true, disabled, or flat!)
+        const dryGain = ctx.createGain();
+        dryGain.gain.value = 0;
 
         // High-pass (rumble/hum cut) + Low-pass (hiss cut)
         const hpf = ctx.createBiquadFilter();
@@ -382,10 +456,7 @@
         gLR.connect(stMerge, 0, 1);
         gRR.connect(stMerge, 0, 1);
 
-        // Volume Boost Gain -> Adaptive Compressor -> Brickwall Ear-Safe Limiter -> Post Analyser -> Destination
-        const gainNode = ctx.createGain();
-        gainNode.gain.value = 1;
-
+        // Adaptive Compressor -> Volume Boost -> Ear-Safe Limiter -> Wet Gain -> Post Ducking -> Destination
         const compressor = ctx.createDynamicsCompressor();
         compressor.threshold.value = -2;
         compressor.knee.value = 6;
@@ -393,12 +464,22 @@
         compressor.attack.value = 0.005;
         compressor.release.value = 0.12;
 
+        const gainNode = ctx.createGain();
+        gainNode.gain.value = 1;
+
         const limiter = ctx.createDynamicsCompressor();
         limiter.threshold.value = -1.2;
         limiter.knee.value = 2;
         limiter.ratio.value = 18;
         limiter.attack.value = 0.001;
         limiter.release.value = 0.08;
+
+        const wetGain = ctx.createGain();
+        wetGain.gain.value = 1;
+
+        // Post-DSP Auto-Dubbing ducking node (after compressor/limiter so ducking never fights compression!)
+        const duckNode = ctx.createGain();
+        duckNode.gain.value = 1;
 
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
@@ -409,7 +490,12 @@
         const postRight = ctx.createAnalyser();
         postRight.fftSize = 512;
 
-        source.connect(hpf);
+        // Dry branch
+        stereoUpmix.connect(dryGain);
+        dryGain.connect(duckNode);
+
+        // Wet DSP branch
+        stereoUpmix.connect(hpf);
         hpf.connect(lpf);
         let prev = lpf;
         for (const f of filters) {
@@ -417,18 +503,31 @@
           prev = f;
         }
         prev.connect(stSplit);
-        stMerge.connect(gainNode);
-        gainNode.connect(compressor);
-        compressor.connect(limiter);
-        limiter.connect(analyser);
+        stMerge.connect(compressor);
+        compressor.connect(gainNode);
+        gainNode.connect(limiter);
+        limiter.connect(wetGain);
+        wetGain.connect(duckNode);
+
+        duckNode.connect(analyser);
         analyser.connect(postSplit);
         postSplit.connect(postLeft, 0);
         postSplit.connect(postRight, 1);
         analyser.connect(ctx.destination);
 
+        // Restore any fallback v.volume ducking once Web Audio takes over cleanly
+        if (video.dataset && video.dataset.ytaOrigVol != null) {
+          try { video.volume = clamp(Number(video.dataset.ytaOrigVol), 0, 1); } catch (_) {}
+          delete video.dataset.ytaOrigVol;
+        }
+
         const g = {
           ctx,
           source,
+          stereoUpmix,
+          dryGain,
+          wetGain,
+          duckNode,
           hpf,
           lpf,
           filters,
@@ -444,9 +543,12 @@
           rawRightAnalyser,
           samples: new Float32Array(analyser.fftSize),
           rawFreq: new Uint8Array(rawAnalyser.frequencyBinCount),
+          rawFreqFloat: new Float32Array(rawAnalyser.frequencyBinCount),
           rawTime: new Float32Array(rawAnalyser.fftSize),
-          lrBufL: new Float32Array(512),
-          lrBufR: new Float32Array(512),
+          lrBufL: new Float32Array(1024),
+          lrBufR: new Float32Array(1024),
+          postLrBufL: new Float32Array(512),
+          postLrBufR: new Float32Array(512),
           visBins: new Uint8Array(analyser.frequencyBinCount),
         };
         videoGraphs.set(video, g);
@@ -456,8 +558,12 @@
       }
     }
 
-    function syncGraph() {
+    function syncGraph(optsSync = {}) {
       const v = getVideo();
+      if (activeVideo && activeVideo !== v && activeVideo.dataset && activeVideo.dataset.ytaOrigVol != null) {
+        try { activeVideo.volume = clamp(Number(activeVideo.dataset.ytaOrigVol), 0, 1); } catch (_) {}
+        delete activeVideo.dataset.ytaOrigVol;
+      }
       activeVideo = v || null;
       if (!v) return false;
       try {
@@ -468,7 +574,7 @@
 
       const existing = videoGraphs.get(v);
       if (!existing && !needsAudioGraph()) return true;
-      const g = existing || ensureGraph(v);
+      const g = existing || ensureGraph(v, { fromUserGesture: !!optsSync.fromUserGesture });
       if (!g) {
         if (duckMult < 0.99) {
           if (v.dataset.ytaOrigVol == null) v.dataset.ytaOrigVol = String(v.volume);
@@ -481,7 +587,12 @@
       }
 
       const now = g.ctx.currentTime;
-      const active = enabled && !bypass;
+      const active = enabled && !bypass && isNonFlat();
+      // True A/B crossfade: when bypassed/disabled/flat, route 100% through clean dryGain (zero compressor/limiter!)
+      g.dryGain.gain.setTargetAtTime(active ? 0 : 1, now, 0.015);
+      g.wetGain.gain.setTargetAtTime(active ? 1 : 0, now, 0.015);
+      g.duckNode.gain.setTargetAtTime(clamp(duckMult, 0.08, 1), now, 0.03);
+
       g.hpf.frequency.setTargetAtTime(active ? clamp(hpfHz, 20, 220) : 20, now, 0.03);
       g.lpf.frequency.setTargetAtTime(active ? clamp(lpfHz, 3500, 20000) : 20000, now, 0.03);
       for (let i = 0; i < g.filters.length; i++) {
@@ -494,7 +605,7 @@
       g.matrix.gRR.gain.setTargetAtTime(mx.rr, now, 0.03);
 
       const effBoost = active ? boostPct / 100 : 1;
-      g.gainNode.gain.setTargetAtTime(clamp(effBoost * duckMult, 0.05, 3.0), now, 0.035);
+      g.gainNode.gain.setTargetAtTime(clamp(effBoost, 0.25, 3.0), now, 0.035);
 
       const cm = COMP_MODES[active ? compMode : "off"] || COMP_MODES.off;
       g.compressor.threshold.setTargetAtTime(cm.threshold, now, 0.04);
@@ -505,14 +616,40 @@
       return true;
     }
 
-    // Read real-time spectrum + L/R levels for the live visualizer and acoustic analyzer
+    // Read real-time spectrum + L/R levels for the live visualizer and acoustic analyzer.
+    // Passive visualizer (raw=false) NEVER attaches a new AudioContext on flat/disabled videos.
     function readLiveFrame(raw = false) {
       const v = getVideo();
       if (!v) return null;
-      const g = ensureGraph(v);
+      const g = raw ? ensureGraph(v, { fromUserGesture: true }) : videoGraphs.get(v) || (needsAudioGraph() ? ensureGraph(v) : null);
       if (!g) return null;
       if (raw) {
-        g.rawAnalyser.getByteFrequencyData(g.rawFreq);
+        if (v.paused || v.muted || v.volume < 0.02) {
+          return {
+            sampleRate: g.ctx.sampleRate || 48000,
+            fftSize: g.rawAnalyser.fftSize,
+            freqBins: new Uint8Array(g.rawFreq.length),
+            rmsDb: -100,
+            peakDb: -100,
+            leftDb: -100,
+            rightDb: -100,
+            paused: !!v.paused,
+            muted: !!v.muted || v.volume < 0.02,
+            volume: Number(v.volume) || 0,
+          };
+        }
+        // Compensate HTMLMediaElement.volume (applied pre-WebAudio in Chromium) so YouTube's volume slider never causes false too_quiet!
+        const volOffsetDb = v.volume > 0.02 && v.volume < 0.999 ? -20 * Math.log10(v.volume) : 0;
+        if (typeof g.rawAnalyser.getFloatFrequencyData === "function") {
+          g.rawAnalyser.getFloatFrequencyData(g.rawFreqFloat);
+          // Map volume-compensated [-95 dB .. -10 dB] cleanly into 0..255 (avoids -30 dB hard clipping on loud tracks!)
+          for (let i = 0; i < g.rawFreq.length; i++) {
+            const db = Number.isFinite(g.rawFreqFloat[i]) ? g.rawFreqFloat[i] + volOffsetDb : -100;
+            g.rawFreq[i] = Math.round(clamp(((db + 95) / 85) * 255, 0, 255));
+          }
+        } else {
+          g.rawAnalyser.getByteFrequencyData(g.rawFreq);
+        }
         g.rawAnalyser.getFloatTimeDomainData(g.rawTime);
         g.rawLeftAnalyser.getFloatTimeDomainData(g.lrBufL);
         g.rawRightAnalyser.getFloatTimeDomainData(g.lrBufR);
@@ -520,24 +657,27 @@
           sampleRate: g.ctx.sampleRate || 48000,
           fftSize: g.rawAnalyser.fftSize,
           freqBins: g.rawFreq,
-          rmsDb: computeRmsDb(g.rawTime),
-          peakDb: computePeakDb(g.rawTime),
-          leftDb: computeRmsDb(g.lrBufL),
-          rightDb: computeRmsDb(g.lrBufR),
+          rmsDb: clamp(computeRmsDb(g.rawTime) + volOffsetDb, -100, 0),
+          peakDb: clamp(computePeakDb(g.rawTime) + volOffsetDb, -100, 0),
+          leftDb: clamp(computeRmsDb(g.lrBufL) + volOffsetDb, -100, 0),
+          rightDb: clamp(computeRmsDb(g.lrBufR) + volOffsetDb, -100, 0),
+          paused: false,
+          muted: false,
+          volume: Number(v.volume) || 1,
         };
       }
       g.analyser.getByteFrequencyData(g.visBins);
       g.analyser.getFloatTimeDomainData(g.samples);
-      g.postLeft.getFloatTimeDomainData(g.lrBufL);
-      g.postRight.getFloatTimeDomainData(g.lrBufR);
+      g.postLeft.getFloatTimeDomainData(g.postLrBufL);
+      g.postRight.getFloatTimeDomainData(g.postLrBufR);
       lastRmsDb = computeRmsDb(g.samples);
       return {
         sampleRate: g.ctx.sampleRate || 48000,
         fftSize: g.analyser.fftSize,
         freqBins: g.visBins,
         rmsDb: lastRmsDb,
-        leftDb: computeRmsDb(g.lrBufL),
-        rightDb: computeRmsDb(g.lrBufR),
+        leftDb: computeRmsDb(g.postLrBufL),
+        rightDb: computeRmsDb(g.postLrBufR),
       };
     }
 
@@ -547,10 +687,12 @@
         silenceTimer = 0;
       }
       const wasSkipping = tracker.getStats().skipping;
+      const restore = savedBaseRate != null ? savedBaseRate : getBaseRate();
+      savedBaseRate = null;
       tracker.reset();
       if (wasSkipping) {
         const v = getVideo() || activeVideo;
-        if (v) applyRate(v, getBaseRate());
+        if (v) applyRate(v, clamp(Number(restore) || 1, 0.25, 4));
       }
     }
 
@@ -562,25 +704,36 @@
           return;
         }
         const v = getVideo();
-        if (!v || v.paused || v.ended || v.muted) {
-          if (tracker.getStats().skipping && v) applyRate(v, getBaseRate());
+        const isAd = typeof document !== "undefined" && !!document.querySelector(".ad-showing");
+        if (!v || v.paused || v.ended || v.muted || isAd) {
+          if (tracker.getStats().skipping && v) {
+            const restore = savedBaseRate != null ? savedBaseRate : getBaseRate();
+            applyRate(v, clamp(Number(restore) || 1, 0.25, 4));
+          }
+          savedBaseRate = null;
           tracker.reset();
           return;
         }
-        const g = ensureGraph(v);
+        const g = ensureGraph(v, { fromUserGesture: true });
         if (!g) return;
-        g.analyser.getFloatTimeDomainData(g.samples);
-        const rmsDb = computeRmsDb(g.samples);
+        // Always measure PRE-DSP raw signal (compensated for video.volume) so Auto-Dubbing ducking / Night mode never breaks silence skip!
+        g.rawAnalyser.getFloatTimeDomainData(g.rawTime);
+        const volOffsetDb = v.volume > 0.02 && v.volume < 0.999 ? -20 * Math.log10(v.volume) : 0;
+        const rmsDb = clamp(computeRmsDb(g.rawTime) + volOffsetDb, -100, 0);
         lastRmsDb = rmsDb;
-        const base = clamp(Number(getBaseRate()) || 1, 0.25, 4);
-        const effSkip = Math.max(base + 0.5, silenceRate);
         const wasSkipping = tracker.getStats().skipping;
+        // Lock base rate BEFORE accelerating so skipping at 3x never feeds back as the new base rate!
+        const base = wasSkipping && savedBaseRate != null ? savedBaseRate : clamp(Number(getBaseRate()) || 1, 0.25, 4);
+        const effSkip = Math.max(base + 0.5, silenceRate);
         const st = tracker.step(rmsDb, Date.now(), effSkip, base);
         if (st.skipping && !wasSkipping) {
+          savedBaseRate = base;
           applyRate(v, effSkip);
           onState(getState());
         } else if (!st.skipping && wasSkipping) {
-          applyRate(v, base);
+          const restore = savedBaseRate != null ? savedBaseRate : base;
+          savedBaseRate = null;
+          applyRate(v, restore);
           onState(getState());
         }
       }, 75);
@@ -601,7 +754,7 @@
       customLabel = String(recipe.label || "");
       enabled = true;
       bypass = false;
-      syncGraph();
+      syncGraph({ fromUserGesture: !opts2.silent });
       if (!opts2.silent) onState(getState());
     }
 
@@ -613,20 +766,22 @@
 
     function setEnabled(on) {
       enabled = !!on;
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setBypass(on) {
       bypass = !!on;
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setBoost(pct) {
-      boostPct = Math.round(clamp(Number(pct) || 100, 50, 300));
-      if (activeProfile === "flat") activeProfile = "custom";
-      syncGraph();
+      const raw = Number(pct);
+      boostPct = Math.round(clamp(Number.isFinite(raw) ? raw : 100, 50, 300));
+      activeProfile = "custom";
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
@@ -637,51 +792,61 @@
     function setEqBand(idx, db) {
       if (idx < 0 || idx >= EQ_BANDS.length) return;
       eqGains = eqGains.slice();
-      eqGains[idx] = Math.round(clamp(Number(db) || 0, -12, 12) * 10) / 10;
+      const raw = Number(db);
+      eqGains[idx] = Math.round(clamp(Number.isFinite(raw) ? raw : 0, -12, 12) * 10) / 10;
       activeProfile = "custom";
       customLabel = "";
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setHpf(hz) {
-      hpfHz = Math.round(clamp(Number(hz) || 20, 20, 220));
+      const raw = Number(hz);
+      hpfHz = Math.round(clamp(Number.isFinite(raw) ? raw : 20, 20, 220));
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setLpf(hz) {
-      lpfHz = Math.round(clamp(Number(hz) || 20000, 3500, 20000));
+      const raw = Number(hz);
+      lpfHz = Math.round(clamp(Number.isFinite(raw) ? raw : 20000, 3500, 20000));
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setCompMode(mode) {
       compMode = COMP_MODES[mode] ? mode : "off";
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setStereoWidth(pct) {
-      stereoWidth = Math.round(clamp(Number(pct) || 100, 0, 150));
+      const raw = Number(pct);
+      // Do NOT use `Number(pct) || 100` — 0 is MONO!
+      stereoWidth = Math.round(clamp(Number.isFinite(raw) ? raw : 100, 0, 150));
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setCrossfeed(on) {
       crossfeed = !!on;
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setPreservesPitch(on) {
       preservesPitch = !!on;
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
@@ -689,7 +854,7 @@
       silenceSkip = !!on;
       if (Number.isFinite(Number(rate))) silenceRate = clamp(Number(rate), 1.75, 5.0);
       if (silenceSkip) {
-        syncGraph();
+        syncGraph({ fromUserGesture: true });
         startSilenceLoop();
       } else {
         stopSilenceLoop();
@@ -698,11 +863,12 @@
     }
 
     function setDuck(mult) {
-      duckMult = clamp(Number(mult) || 1, 0.08, 1);
-      syncGraph();
+      const raw = Number(mult);
+      duckMult = clamp(Number.isFinite(raw) ? raw : 1, 0.08, 1);
+      syncGraph({ fromUserGesture: true });
     }
 
-    function resetAll() {
+    function resetAll(optsR = {}) {
       enabled = true;
       bypass = false;
       activeProfile = "flat";
@@ -718,8 +884,8 @@
       silenceSkip = false;
       duckMult = 1.0;
       stopSilenceLoop();
-      syncGraph();
-      onState(getState());
+      syncGraph({ fromUserGesture: !optsR.silent });
+      if (!optsR.silent) onState(getState());
     }
 
     function exportRecipe() {
@@ -742,6 +908,7 @@
         enabled,
         bypass,
         active: enabled && !bypass && isNonFlat(),
+        drmProtected,
         activeProfile,
         eqPreset: activeProfile,
         customLabel,
@@ -751,6 +918,7 @@
         lpfHz,
         compMode,
         stereoWidth,
+        duckMult,
         crossfeed,
         preservesPitch,
         silenceSkip,
@@ -787,11 +955,21 @@
   }
 
   // ---- Synced AI Auto-Dubbing Controller with Auto-Ducking ----
-  const VOICE_LANG_MAP = { uz: "uz", ru: "ru", en: "en" };
+  const VOICE_LANG_MAP = { uz: "uz", ru: "ru", en: "en", tr: "tr", de: "de", fr: "fr", es: "es", ar: "ar", ja: "ja", ko: "ko", zh: "zh" };
+  let cachedVoices = [];
+  if (typeof window !== "undefined" && window.speechSynthesis) {
+    try {
+      cachedVoices = window.speechSynthesis.getVoices() || [];
+      window.speechSynthesis.addEventListener?.("voiceschanged", () => {
+        try { cachedVoices = window.speechSynthesis.getVoices() || []; } catch (_) {}
+      });
+    } catch (_) {}
+  }
 
   function pickVoice(langCode) {
     try {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      const live = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      const voices = live && live.length ? live : cachedVoices;
       if (!voices || !voices.length) return null;
       const pfx = String(langCode || "en").toLowerCase().slice(0, 2);
       return (
@@ -813,8 +991,10 @@
     let lastCueKey = "";
     let speaking = false;
     let safetyTimer = 0;
+    let uttGen = 0; // Guards against stale canceled utterance onerror un-ducking active speech!
 
-    function restoreDuck() {
+    function restoreDuck(gen = null) {
+      if (gen !== null && gen !== uttGen) return;
       clearTimeout(safetyTimer);
       safetyTimer = 0;
       if (speaking) {
@@ -825,6 +1005,7 @@
     }
 
     function cancelSpeech() {
+      uttGen++;
       try {
         if (window.speechSynthesis) window.speechSynthesis.cancel();
       } catch (_) {}
@@ -846,6 +1027,7 @@
     function onCue({ key, text, lang = "uz", windowSec = 4, paused = false } = {}) {
       if (!enabled) return false;
       if (paused) {
+        lastCueKey = ""; // Allow resuming the interrupted cue cleanly on unpause
         cancelSpeech();
         return false;
       }
@@ -854,30 +1036,33 @@
       if (typeof window.speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return false;
 
       lastCueKey = key;
+      const myGen = ++uttGen;
       try {
         window.speechSynthesis.cancel();
         const utt = new SpeechSynthesisUtterance(clean);
-        const lc = VOICE_LANG_MAP[lang] || lang || "en";
-        utt.lang = lc === "uz" ? "uz-UZ" : lc === "ru" ? "ru-RU" : "en-US";
+        const rawLc = String(lang || "en").trim();
+        const lc = VOICE_LANG_MAP[rawLc.toLowerCase()] || rawLc;
+        utt.lang = lc.includes("-") ? lc : lc === "uz" ? "uz-UZ" : lc === "ru" ? "ru-RU" : lc === "en" ? "en-US" : lc;
         const v = pickVoice(lc);
         if (v) utt.voice = v;
         utt.rate = computeDubRate(clean, windowSec, baseRate);
         utt.onstart = () => {
+          if (myGen !== uttGen) return;
           speaking = true;
           onDuck(duckLevel);
-          onStatus({ enabled, speaking: true });
+          onStatus({ enabled, speaking: true, missingVoice: !v });
         };
-        utt.onend = restoreDuck;
-        utt.onerror = restoreDuck;
+        utt.onend = () => restoreDuck(myGen);
+        utt.onerror = () => restoreDuck(myGen);
         speaking = true;
         onDuck(duckLevel);
-        onStatus({ enabled, speaking: true });
+        onStatus({ enabled, speaking: true, missingVoice: !v });
         clearTimeout(safetyTimer);
-        safetyTimer = setTimeout(restoreDuck, Math.max(4000, Math.min(20000, (Number(windowSec) || 5) * 1800)));
+        safetyTimer = setTimeout(() => restoreDuck(myGen), Math.max(4000, Math.min(20000, (Number(windowSec) || 5) * 1800)));
         window.speechSynthesis.speak(utt);
         return true;
       } catch (_) {
-        restoreDuck();
+        restoreDuck(myGen);
         return false;
       }
     }
@@ -977,11 +1162,14 @@
           try {
             if (origStyle) video.setAttribute("style", origStyle);
             else video.removeAttribute("style");
-            if (placeholder.parentNode) {
+            if (placeholder.parentNode && placeholder.parentNode.isConnected) {
               placeholder.parentNode.insertBefore(video, placeholder);
               placeholder.remove();
-            } else if (origParent) {
+            } else if (origParent && origParent.isConnected) {
               origParent.append(video);
+            } else {
+              const host = document.querySelector("#movie_player .html5-video-container, #shorts-player .html5-video-container");
+              if (host) host.append(video);
             }
           } catch (_) {}
           if (typeof onClose === "function") onClose();
@@ -1013,6 +1201,8 @@
         return {
           ok: true,
           mode: "document-pip",
+          video,
+          getVideo: () => (restored ? null : video),
           close() {
             restoreVideo();
             try { pipWin.close(); } catch (_) {}
@@ -1028,7 +1218,20 @@
           return { ok: true, mode: "standard-pip-closed" };
         }
         await video.requestPictureInPicture();
-        return { ok: true, mode: "standard-pip" };
+        const onLeave = () => {
+          video.removeEventListener("leavepictureinpicture", onLeave);
+          if (typeof onClose === "function") onClose();
+        };
+        video.addEventListener("leavepictureinpicture", onLeave, { once: true });
+        return {
+          ok: true,
+          mode: "standard-pip",
+          video,
+          getVideo: () => (document.pictureInPictureElement === video ? video : null),
+          close() {
+            try { if (document.pictureInPictureElement === video) document.exitPictureInPicture(); } catch (_) {}
+          },
+        };
       } catch (e) {
         return { ok: false, reason: String((e && e.message) || e) };
       }

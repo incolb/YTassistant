@@ -419,15 +419,24 @@
   function attachChromeListeners() {
     if (typeof chrome === "undefined" || !chrome) return;
 
-    // 1. Toolbar action opens Side Panel when supported (with Options fallback)
-    if (supervisor && supervisor.configureSidePanelBehavior()) {
-      // Chrome opens sidepanel.html directly on toolbar icon click
-    } else if (chrome.action && chrome.action.onClicked && typeof chrome.action.onClicked.addListener === "function") {
-      chrome.action.onClicked.addListener(() => {
-        try {
-          chrome.runtime.openOptionsPage();
-        } catch (_) {}
-      });
+    // 1. Toolbar action opens Side Panel when supported (with popup/tab Side Panel fallback for Yandex & forks)
+    const hookActionFallback = () => {
+      if (chrome.action && chrome.action.onClicked && typeof chrome.action.onClicked.addListener === "function") {
+        chrome.action.onClicked.addListener((tab) => {
+          const tabId = tab && typeof tab.id === "number" ? tab.id : null;
+          if (supervisor && typeof supervisor.openSidePanelOrFallback === "function") {
+            supervisor.openSidePanelOrFallback(tabId, { allowPopupFallback: true }).catch(() => {});
+          } else {
+            try { chrome.runtime.openOptionsPage(); } catch (_) {}
+          }
+        });
+      }
+    };
+    if (supervisor && typeof supervisor.configureSidePanelBehavior === "function") {
+      const okSync = supervisor.configureSidePanelBehavior(() => hookActionFallback());
+      if (!okSync) hookActionFallback();
+    } else {
+      hookActionFallback();
     }
 
     // 2. Runtime message & port handlers (MUST be registered synchronously in MV3 SW!)
@@ -449,12 +458,18 @@
       chrome.commands.onCommand.addListener((command, tab) => {
         const tabId = tab && typeof tab.id === "number" ? tab.id : null;
         if (command === "open-sidepanel") {
-          if (chrome.sidePanel && typeof chrome.sidePanel.open === "function") {
-            const openFor = (id) => { if (id != null) chrome.sidePanel.open({ tabId: id }).catch(() => {}); };
-            if (tabId != null) openFor(tabId);
-            else if (chrome.tabs && typeof chrome.tabs.query === "function") {
-              chrome.tabs.query({ active: true, currentWindow: true }).then((arr) => arr && arr[0] && openFor(arr[0].id)).catch(() => {});
+          const openFor = (id) => {
+            if (supervisor && typeof supervisor.openSidePanelOrFallback === "function") {
+              supervisor.openSidePanelOrFallback(id, { allowPopupFallback: true }).catch(() => {});
+            } else if (chrome.sidePanel && typeof chrome.sidePanel.open === "function" && id != null) {
+              chrome.sidePanel.open({ tabId: id }).catch(() => {});
             }
+          };
+          if (tabId != null) openFor(tabId);
+          else if (chrome.tabs && typeof chrome.tabs.query === "function") {
+            chrome.tabs.query({ active: true, currentWindow: true }).then((arr) => openFor(arr && arr[0] ? arr[0].id : null)).catch(() => openFor(null));
+          } else {
+            openFor(null);
           }
           return;
         }
@@ -485,11 +500,14 @@
       }
     }
 
-    // 5. Keep in-memory policy synchronized across storage edits
+    // 5. Keep in-memory policy & localized context menus synchronized across storage edits
     if (chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area === "local" && changes && changes.corePolicy) {
           policy.loadPolicy().catch(() => {});
+        }
+        if (area === "local" && changes && changes.uiLang && supervisor && typeof supervisor.setupContextMenus === "function") {
+          supervisor.setupContextMenus(true);
         }
       });
     }
@@ -498,7 +516,10 @@
     if (chrome.runtime && chrome.runtime.onInstalled && typeof chrome.runtime.onInstalled.addListener === "function") {
       chrome.runtime.onInstalled.addListener((details) => {
         kernel.logger.info("kernel", "Extension installed/updated", details);
-        // Auto-recover ALL non-secret user settings, visual styles & hotkeys from chrome.storage.sync if local storage was wiped
+        if (supervisor && typeof supervisor.setupContextMenus === "function") {
+          supervisor.setupContextMenus(true);
+        }
+        // Auto-recover ALL non-secret user settings, visual styles, audio profiles & hotkeys from chrome.storage.sync if local storage was wiped
         if (chrome.storage && chrome.storage.sync && typeof chrome.storage.sync.get === "function") {
           Promise.all([
             storage.get(null, "local"),

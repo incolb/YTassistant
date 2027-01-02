@@ -131,10 +131,15 @@
         const snap = await storage.getOne(SESSION_TABS_KEY, null, "session");
         if (snap && Array.isArray(snap.tabs)) {
           for (const rec of snap.tabs) {
-            if (rec && typeof rec.tabId === "number") tabs.set(rec.tabId, rec);
+            if (!rec || typeof rec.tabId !== "number") continue;
+            const live = tabs.get(rec.tabId);
+            // Never overwrite fresher tab events received during SW wake-up
+            if (!live || (Number(rec.updatedAt) || 0) > (Number(live.updatedAt) || 0)) {
+              tabs.set(rec.tabId, rec);
+            }
           }
-          if (typeof snap.activeTabId === "number") activeTabId = snap.activeTabId;
-          if (typeof snap.activeWindowId === "number") activeWindowId = snap.activeWindowId;
+          if (activeTabId == null && typeof snap.activeTabId === "number") activeTabId = snap.activeTabId;
+          if (activeWindowId == null && typeof snap.activeWindowId === "number") activeWindowId = snap.activeWindowId;
         }
       } catch (_) {}
     }
@@ -428,13 +433,23 @@
         });
       }
       const tabId = params.tabId != null ? Number(params.tabId) : activeTabId;
-      const targetRec = tabId != null ? tabs.get(tabId) : null;
-      if (targetRec && targetRec.url) {
-        const verdict = policy.evaluateUrl(targetRec.url, "tab:control");
+      let targetRec = tabId != null ? tabs.get(tabId) : null;
+      let targetUrl = (targetRec && targetRec.url) || "";
+      if (!targetUrl && tabId != null && chrome && chrome.tabs && typeof chrome.tabs.get === "function") {
+        try {
+          const liveTab = await chrome.tabs.get(tabId);
+          if (liveTab && (liveTab.url || liveTab.pendingUrl)) {
+            targetUrl = liveTab.url || liveTab.pendingUrl || "";
+            targetRec = upsertTab(tabId, { url: targetUrl, title: liveTab.title || "", windowId: liveTab.windowId }, "chrome");
+          }
+        } catch (_) {}
+      }
+      if (targetUrl) {
+        const verdict = policy.evaluateUrl(targetUrl, "tab:control");
         if (!verdict.allowed) {
           throw new KernelError(ERR.POLICY_DENIED, `Bu sahifada tab boshqaruvi cheklangan (${verdict.reason}).`, {
             reason: verdict.reason,
-            host: targetRec.host,
+            host: (targetRec && targetRec.host) || verdict.info.host,
           });
         }
       }
@@ -495,7 +510,13 @@
         throw new KernelError(ERR.VALIDATION, "Noto'g'ri skript fayl yo'li.");
       }
       const rec = tabs.get(tabId);
-      const url = (rec && rec.url) || "";
+      let url = (rec && rec.url) || "";
+      if (!url && chrome && chrome.tabs && typeof chrome.tabs.get === "function") {
+        try {
+          const liveTab = await chrome.tabs.get(tabId);
+          if (liveTab && (liveTab.url || liveTab.pendingUrl)) url = liveTab.url || liveTab.pendingUrl || "";
+        } catch (_) {}
+      }
       if (url) {
         const verdict = policy.evaluateUrl(url, "page:script");
         if (!verdict.allowed) {
@@ -503,6 +524,10 @@
             reason: verdict.reason,
           });
         }
+      } else if (policy.getPolicy().globalMode === "strict") {
+        throw new KernelError(ERR.POLICY_DENIED, "Strict rejimda noma'lum sahifaga skript kiritish taqiqlangan.", {
+          reason: "strict_mode_unknown_url",
+        });
       }
       const permCheck = await policy.hasPermissions(["scripting"], url ? [policy.classifyUrl(url).origin + "/*"] : []);
       if (!permCheck.ok || !hasChromeScriptingApi()) {

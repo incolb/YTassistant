@@ -13,11 +13,12 @@
   function parseSvgHeatPath(d) {
     const raw = String(d || "").trim();
     if (!raw) return [];
-    const tokens = raw.match(/[MLCQZmlcqz]|-?\d*\.?\d+/g);
+    const tokens = raw.match(/[MLCQSHVZmlcqshvz]|-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi);
     if (!tokens || tokens.length < 4) return [];
 
     const pts = [];
     let cmd = "";
+    let cx = 0, cy = 0;
     let i = 0;
     while (i < tokens.length) {
       const tok = tokens[i];
@@ -29,18 +30,48 @@
       if (cmd === "M" || cmd === "L") {
         const x = Number(tokens[i]);
         const y = Number(tokens[i + 1]);
-        if (isFinite(x) && isFinite(y)) pts.push({ x, y });
+        if (isFinite(x) && isFinite(y)) { cx = x; cy = y; pts.push({ x: cx, y: cy }); }
         i += 2;
+      } else if (cmd === "m" || cmd === "l") {
+        const dx = Number(tokens[i]);
+        const dy = Number(tokens[i + 1]);
+        if (isFinite(dx) && isFinite(dy)) { cx += dx; cy += dy; pts.push({ x: cx, y: cy }); }
+        i += 2;
+      } else if (cmd === "H") {
+        const x = Number(tokens[i]);
+        if (isFinite(x)) { cx = x; pts.push({ x: cx, y: cy }); }
+        i += 1;
+      } else if (cmd === "h") {
+        const dx = Number(tokens[i]);
+        if (isFinite(dx)) { cx += dx; pts.push({ x: cx, y: cy }); }
+        i += 1;
+      } else if (cmd === "V") {
+        const y = Number(tokens[i]);
+        if (isFinite(y)) { cy = y; pts.push({ x: cx, y: cy }); }
+        i += 1;
+      } else if (cmd === "v") {
+        const dy = Number(tokens[i]);
+        if (isFinite(dy)) { cy += dy; pts.push({ x: cx, y: cy }); }
+        i += 1;
       } else if (cmd === "C") {
-        // Cubic Bézier: take endpoint (x3, y3)
         const x = Number(tokens[i + 4]);
         const y = Number(tokens[i + 5]);
-        if (isFinite(x) && isFinite(y)) pts.push({ x, y });
+        if (isFinite(x) && isFinite(y)) { cx = x; cy = y; pts.push({ x: cx, y: cy }); }
         i += 6;
-      } else if (cmd === "Q") {
+      } else if (cmd === "c") {
+        const dx = Number(tokens[i + 4]);
+        const dy = Number(tokens[i + 5]);
+        if (isFinite(dx) && isFinite(dy)) { cx += dx; cy += dy; pts.push({ x: cx, y: cy }); }
+        i += 6;
+      } else if (cmd === "Q" || cmd === "S") {
         const x = Number(tokens[i + 2]);
         const y = Number(tokens[i + 3]);
-        if (isFinite(x) && isFinite(y)) pts.push({ x, y });
+        if (isFinite(x) && isFinite(y)) { cx = x; cy = y; pts.push({ x: cx, y: cy }); }
+        i += 4;
+      } else if (cmd === "q" || cmd === "s") {
+        const dx = Number(tokens[i + 2]);
+        const dy = Number(tokens[i + 3]);
+        if (isFinite(dx) && isFinite(dy)) { cx += dx; cy += dy; pts.push({ x: cx, y: cy }); }
         i += 4;
       } else {
         i++;
@@ -48,7 +79,6 @@
     }
     if (pts.length < 3) return [];
 
-    // Filter out baseline closing corners at bottom (x==maxX or x==0 with y==100) only for peak calculation
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const p of pts) {
       if (p.x < minX) minX = p.x;
@@ -59,9 +89,20 @@
     const spanX = Math.max(1, maxX - minX);
     const spanY = Math.max(1, maxY - minY);
 
-    // Deduplicate sorted x buckets
-    const clean = pts
-      .filter((p) => p.x >= minX && p.x <= maxX)
+    // Strip closing polygon return-baseline vertices (e.g., L 1000,100 L 0,100 Z) while keeping real curve endpoints
+    let maxSeenX = -Infinity;
+    const nonClosing = [];
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k];
+      const isReturnCorner = p.y === maxY && p.x < maxSeenX - 1e-6;
+      const isDupCorner = nonClosing.length > 0 && p.y === maxY && p.x === nonClosing[nonClosing.length - 1].x;
+      if (isReturnCorner || isDupCorner) continue;
+      if (p.x > maxSeenX) maxSeenX = p.x;
+      nonClosing.push(p);
+    }
+    const usePts = nonClosing.length >= 3 ? nonClosing : pts;
+
+    const clean = usePts
       .map((p) => ({
         x: clamp((p.x - minX) / spanX, 0, 1),
         y: clamp(1 - (p.y - minY) / spanY, 0, 1), // invert: 1.0 = peak replayed
@@ -79,17 +120,42 @@
   }
 
   /**
-   * Extract Most Replayed heatmap points from the active YouTube watch page DOM.
+   * Extract Most Replayed heatmap points from ALL chapter `.ytp-heat-map-path` elements across the full video!
    */
   function extractHeatmapFromDoc(doc = document) {
     if (!doc) return [];
-    const pathEl = doc.querySelector(".ytp-heat-map-path, path.ytp-heat-map-path");
-    if (pathEl) {
-      const d = pathEl.getAttribute("d");
-      const pts = parseSvgHeatPath(d);
-      if (pts.length >= 4) return pts;
+    const pathEls = [...doc.querySelectorAll(".ytp-heat-map-path, path.ytp-heat-map-path")];
+    if (!pathEls.length) return [];
+    if (pathEls.length === 1) {
+      const pts = parseSvgHeatPath(pathEls[0].getAttribute("d"));
+      return pts.length >= 4 ? pts : [];
     }
-    return [];
+    // Multi-chapter YouTube videos render one SVG path per chapter; stitch them proportionally!
+    const segs = [];
+    let totalW = 0;
+    for (const pe of pathEls) {
+      const pts = parseSvgHeatPath(pe.getAttribute("d"));
+      if (pts.length < 2) continue;
+      const chEl = pe.closest(".ytp-heat-map-chapter, .ytp-chapter-hover-container") || pe.parentElement;
+      const w = (chEl && chEl.getBoundingClientRect ? chEl.getBoundingClientRect().width : 0) || 1;
+      segs.push({ pts, w });
+      totalW += w;
+    }
+    if (!segs.length || totalW <= 0) return [];
+    const combined = [];
+    let offset = 0;
+    for (const s of segs) {
+      const frac = s.w / totalW;
+      for (const p of s.pts) {
+        combined.push({ x: clamp(offset + p.x * frac, 0, 1), y: p.y });
+      }
+      offset += frac;
+    }
+    if (combined.length <= 80) return combined;
+    const out = [];
+    const step = (combined.length - 1) / 79;
+    for (let k = 0; k < 80; k++) out.push(combined[Math.round(k * step)]);
+    return out;
   }
 
   /**
@@ -152,7 +218,9 @@
       listId = u.searchParams.get("list") || "";
     } catch (_) {}
 
-    const panel = doc && (doc.querySelector("ytd-playlist-panel-renderer:not([hidden])") || doc.querySelector("ytd-playlist-video-list-renderer"));
+    const rawPanel = doc && (doc.querySelector("ytd-playlist-panel-renderer:not([hidden])") || doc.querySelector("ytd-playlist-video-list-renderer"));
+    // Ignore stale CSS-hidden playlist panels lingering in DOM after navigating away from a playlist
+    const panel = rawPanel && (rawPanel.offsetParent !== null || listId) ? rawPanel : null;
     if (!panel && !listId) return null;
 
     const titleNode =
@@ -160,30 +228,33 @@
       (doc && doc.querySelector("ytd-playlist-header-renderer h1, .metadata-wrapper h1"));
     const title = ((titleNode && titleNode.textContent) || "YouTube Playlist").replace(/\s+/g, " ").trim();
 
-    const rowSel = "ytd-playlist-panel-video-renderer, ytd-playlist-video-renderer";
+    const rowSel = "ytd-playlist-panel-video-renderer, ytd-playlist-video-renderer, yt-lockup-view-model";
     const rows = panel ? [...panel.querySelectorAll(rowSel)] : [...(doc ? doc.querySelectorAll(rowSel) : [])];
     const items = [];
     const seen = new Set();
 
-    rows.forEach((row, idx) => {
+    rows.forEach((row) => {
       if (items.length >= 60) return;
       const link = row.querySelector("a#wc-endpoint, a#video-title, a[href*='watch?v=']");
       const href = (link && link.getAttribute("href")) || "";
       const vm = href.match(/[?&]v=([A-Za-z0-9_-]{11})/);
       const videoId = vm ? vm[1] : "";
-      const tNode = row.querySelector("#video-title, span#video-title");
+      const tNode = row.querySelector("#video-title, span#video-title, h3");
       const vTitle = ((tNode && tNode.textContent) || (link && link.getAttribute("title")) || "").replace(/\s+/g, " ").trim();
       if (!vTitle) return;
       const dedupKey = videoId || vTitle;
       if (seen.has(dedupKey)) return;
       seen.add(dedupKey);
-      const durNode = row.querySelector("span.ytd-thumbnail-overlay-time-status-renderer, #text.ytd-thumbnail-overlay-time-status-renderer, badge-shape");
+      const durNodes = [...row.querySelectorAll("span.ytd-thumbnail-overlay-time-status-renderer, #text.ytd-thumbnail-overlay-time-status-renderer, badge-shape")];
+      const durTxt = durNodes
+        .map((n) => (n.textContent || "").replace(/\s+/g, " ").trim())
+        .find((txt) => /^\d{1,2}:\d{2}(?::\d{2})?$/.test(txt)) || "";
       const chNode = row.querySelector("#byline, #channel-name");
       items.push({
         index: items.length + 1,
         videoId,
         title: vTitle,
-        duration: ((durNode && durNode.textContent) || "").replace(/\s+/g, " ").trim(),
+        duration: durTxt,
         channel: ((chNode && chNode.textContent) || "").replace(/\s+/g, " ").trim(),
         active: row.hasAttribute("selected") || row.getAttribute("aria-current") === "true",
       });
@@ -211,20 +282,35 @@
     if (!doc) return false;
     const badge = doc.querySelector(".ytp-live-badge");
     if (badge && getComputedStyle(badge).display !== "none" && badge.offsetWidth > 0) return true;
-    const chatFrame = doc.querySelector("iframe#chatframe");
-    return !!chatFrame;
+    const chatHost = doc.querySelector("ytd-live-chat-frame:not([collapsed])");
+    const chatFrame = chatHost && chatHost.querySelector("iframe#chatframe");
+    return !!(chatFrame && chatFrame.offsetWidth > 0 && chatFrame.offsetHeight > 0);
   }
 
   function extractLiveChatMessages(doc = document, limit = 80) {
     const msgs = [];
+    const readMsgText = (msgNode) => {
+      if (!msgNode) return "";
+      const parts = [];
+      msgNode.childNodes.forEach((cn) => {
+        if (cn.nodeType === 3) parts.push(cn.textContent || "");
+        else if (cn.nodeType === 1) {
+          if (cn.tagName === "IMG" && cn.getAttribute("alt")) parts.push(cn.getAttribute("alt"));
+          else parts.push(cn.textContent || "");
+        }
+      });
+      return parts.join("").replace(/\s+/g, " ").trim();
+    };
     const collectFromRoot = (root) => {
       if (!root) return;
-      const nodes = root.querySelectorAll("yt-live-chat-text-message-renderer");
+      const nodes = root.querySelectorAll("yt-live-chat-text-message-renderer, yt-live-chat-paid-message-renderer");
       nodes.forEach((n) => {
         const author = ((n.querySelector("#author-name") || {}).textContent || "").trim();
-        const text = ((n.querySelector("#message") || {}).textContent || "").replace(/\s+/g, " ").trim();
+        const amt = ((n.querySelector("#purchase-amount, #purchase-amount-chip") || {}).textContent || "").trim();
+        const text = readMsgText(n.querySelector("#message"));
         const time = ((n.querySelector("#timestamp") || {}).textContent || "").trim();
-        if (text) msgs.push({ author: author || "Viewer", text: text.slice(0, 260), time });
+        const full = amt ? `[${amt}] ${text}`.trim() : text;
+        if (full) msgs.push({ author: author || "Viewer", text: full.slice(0, 260), time });
       });
     };
 

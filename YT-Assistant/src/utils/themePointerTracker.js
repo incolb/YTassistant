@@ -25,6 +25,10 @@
     ".yta-cppill",
     ".yta-bubble",
     ".yta-studio",
+    ".yta-ao-hero",
+    ".yta-ao-setcard",
+    ".yta-ao-pcard",
+    ".yta-ao-procard",
     ".theme-card",
     ".settings-card",
     ".btn",
@@ -56,31 +60,35 @@
         activeCard.classList.remove("yta-lit");
         activeCard = null;
       }
+      lastTarget = null;
     };
 
     const flush = () => {
       rafId = 0;
+      const target = lastTarget;
+      lastTarget = null;
       if (!isLightingActive()) {
         clearActiveCard();
         return;
       }
+      // Batch ALL geometric reads BEFORE any style writes to prevent forced synchronous layout thrash!
       const pr = panelEl.getBoundingClientRect();
       if (!pr.width || !pr.height) return;
+      const surface = target && target.closest ? target.closest(SURFACE_SELECTOR) : null;
+      const validSurface = !!(surface && panelEl.contains(surface));
+      const sr = validSurface ? surface.getBoundingClientRect() : null;
 
+      // Now perform DOM writes cleanly in one phase
       const px = lastClientX - pr.left;
       const py = lastClientY - pr.top;
       panelEl.style.setProperty("--mouse-x", px.toFixed(1) + "px");
       panelEl.style.setProperty("--mouse-y", py.toFixed(1) + "px");
-      panelEl.style.setProperty("--mx", Math.max(0, Math.min(100, (px / pr.width) * 100)).toFixed(1) + "%");
-      panelEl.style.setProperty("--my", Math.max(0, Math.min(100, (py / pr.height) * 100)).toFixed(1) + "%");
 
-      const surface = lastTarget && lastTarget.closest ? lastTarget.closest(SURFACE_SELECTOR) : null;
-      if (surface && panelEl.contains(surface)) {
+      if (validSurface && sr) {
         if (activeCard && activeCard !== surface) {
           activeCard.classList.remove("yta-lit");
         }
         activeCard = surface;
-        const sr = surface.getBoundingClientRect();
         surface.style.setProperty("--mouse-x", (lastClientX - sr.left).toFixed(1) + "px");
         surface.style.setProperty("--mouse-y", (lastClientY - sr.top).toFixed(1) + "px");
         surface.classList.add("yta-lit");
@@ -90,7 +98,11 @@
     };
 
     const onPointerMove = (e) => {
-      if (!isLightingActive()) return;
+      if (e.pointerType === "touch") return;
+      if (!isLightingActive()) {
+        clearActiveCard();
+        return;
+      }
       lastClientX = e.clientX;
       lastClientY = e.clientY;
       lastTarget = e.target;

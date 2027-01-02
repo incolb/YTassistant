@@ -106,8 +106,11 @@
         const nextStart = round1(rawGroups[idx + 1].start);
         if (end > nextStart && nextStart > start + 0.6) end = nextStart;
       }
-      if (dur > 0) end = Math.min(round1(dur), end);
       if (end - start < 0.7) end = round1(start + 1.2);
+      if (dur > 0) {
+        end = Math.min(round1(dur), end);
+        if (end <= start) start = Math.max(0, round1(end - 0.5));
+      }
       const tr = alignTranslation(start, end, blocks, trLines);
       return {
         index: idx,
@@ -166,7 +169,10 @@
   }
 
   function tokenizeWords(text) {
-    const raw = cleanText(text).split(/\s+/).filter(Boolean);
+    const cleaned = cleanText(text);
+    // Split CJK ideographs/kana individually so Japanese/Chinese pronunciation diff scores character-by-character
+    const cjkSplit = cleaned.replace(/([\u3040-\u30ff\u3400-\u9fff])/g, " $1 ");
+    const raw = cjkSplit.split(/\s+/).filter(Boolean);
     const out = [];
     for (const r of raw) {
       const norm = normalizeWord(r);
@@ -304,7 +310,7 @@
     if (/[ぁ-んァ-ヶ]/.test(s)) return "ja-JP";
     if (/[가-힣]/.test(s)) return "ko-KR";
     if (/[\u4e00-\u9fff]/.test(s)) return "zh-CN";
-    if (/[o'g'shch]/i.test(s) && /\b(va|uchun|bilan|qilish|kerak|bu|siz)\b/i.test(s)) return "uz-UZ";
+    if (/(?:o['ʻ’]|g['ʻ’])/i.test(s) || /\b(va|uchun|bilan|qilish|kerak|bu|siz|men|biz|ham|lekin|yoki|bo'lsa|ekan|qanday)\b/i.test(s)) return "uz-UZ";
     return fallback || "en-US";
   }
 
@@ -323,6 +329,8 @@
     let finalTranscript = "";
     let interimTranscript = "";
     let expectedText = "";
+    let sessionToken = 0; // Prevents async getUserMedia leaks & stale onstop killing a newer stream!
+    let srErrorCode = "";
 
     const onUpdate = typeof opts.onUpdate === "function" ? opts.onUpdate : () => {};
     const onDone = typeof opts.onDone === "function" ? opts.onDone : () => {};
@@ -339,11 +347,14 @@
       }
     }
 
+    function stopStreamTracks(stream) {
+      if (!stream) return;
+      try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+    }
+
     function stopTracks() {
-      if (mediaStream) {
-        try { mediaStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
-        mediaStream = null;
-      }
+      stopStreamTracks(mediaStream);
+      mediaStream = null;
     }
 
     function hasRecording() {
@@ -356,9 +367,11 @@
 
     async function start(expected, langHint) {
       stop(true);
+      const myToken = ++sessionToken;
       expectedText = cleanText(expected);
       finalTranscript = "";
       interimTranscript = "";
+      srErrorCode = "";
       chunks = [];
       revokeAudio();
 
@@ -371,48 +384,67 @@
 
       if (hasMedia) {
         try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const acquiredStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // If stop() or another start() happened while getUserMedia was pending, release the mic immediately!
+          if (myToken !== sessionToken) {
+            stopStreamTracks(acquiredStream);
+            return false;
+          }
+          mediaStream = acquiredStream;
           const mime =
             typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
               ? "audio/webm;codecs=opus"
               : "";
-          recorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
-          recorder.ondataavailable = (ev) => {
+          const myRecorder = mime ? new MediaRecorder(acquiredStream, { mimeType: mime }) : new MediaRecorder(acquiredStream);
+          recorder = myRecorder;
+          myRecorder.ondataavailable = (ev) => {
+            if (myToken !== sessionToken) return;
             if (ev && ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
-          recorder.onstop = () => {
+          myRecorder.onstop = () => {
+            stopStreamTracks(acquiredStream);
+            if (mediaStream === acquiredStream) mediaStream = null;
+            if (myToken !== sessionToken) return;
             if (chunks.length) {
               try {
-                const blob = new Blob(chunks, { type: (recorder && recorder.mimeType) || "audio/webm" });
+                const blob = new Blob(chunks, { type: (myRecorder && myRecorder.mimeType) || "audio/webm" });
                 revokeAudio();
                 audioUrl = URL.createObjectURL(blob);
               } catch (_) {}
             }
-            stopTracks();
-            const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
-            const evalRes = expectedText ? scorePronunciation(expectedText, spoken) : null;
-            onDone({ audioUrl, spoken, eval: evalRes });
+            // Wait briefly for SpeechRecognition's final result chunk before finalizing score
+            setTimeout(() => {
+              if (myToken !== sessionToken) return;
+              const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
+              const evalRes = expectedText ? scorePronunciation(expectedText, spoken) : null;
+              onDone({ audioUrl, spoken, eval: evalRes, srError: srErrorCode || undefined });
+            }, 220);
           };
-          recorder.start(200);
+          myRecorder.start(200);
         } catch (err) {
           stopTracks();
           recorder = null;
           const code = err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") ? "mic_denied" : "mic_error";
-          if (!SR) {
+          // Always surface microphone denial/error instead of silently returning true with 0% score
+          if (code === "mic_denied" || !SR) {
             onError(code);
             return false;
           }
         }
       }
 
+      if (myToken !== sessionToken) return false;
+
       if (SR) {
         try {
-          recognition = new SR();
-          recognition.lang = langHint || inferSpeechLang(expectedText);
-          recognition.continuous = true;
-          recognition.interimResults = true;
-          recognition.maxAlternatives = 1;
-          recognition.onresult = (ev) => {
+          const myRec = new SR();
+          recognition = myRec;
+          myRec.lang = langHint || inferSpeechLang(expectedText);
+          myRec.continuous = true;
+          myRec.interimResults = true;
+          myRec.maxAlternatives = 1;
+          myRec.onresult = (ev) => {
+            if (myToken !== sessionToken) return;
             let fin = "";
             let inter = "";
             for (let i = 0; i < ev.results.length; i++) {
@@ -425,15 +457,25 @@
             const live = cleanText(`${finalTranscript} ${interimTranscript}`);
             onUpdate({ spoken: live, eval: expectedText ? scorePronunciation(expectedText, live) : null });
           };
-          recognition.onerror = () => {};
-          recognition.onend = () => {
+          myRec.onerror = (ev) => {
+            if (myToken !== sessionToken) return;
+            const errName = (ev && ev.error) || "";
+            if (errName && errName !== "aborted" && errName !== "no-speech") {
+              srErrorCode = errName;
+              // Surface SpeechRecognition service errors (common in Yandex Browser / offline) clearly
+              if (errName === "not-allowed" || errName === "service-not-allowed") onError("mic_denied");
+              else if (errName === "network") onError("sr_network");
+            }
+          };
+          myRec.onend = () => {
+            if (myToken !== sessionToken) return;
             if (!recorder && recording) {
               recording = false;
               const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
-              onDone({ audioUrl: "", spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null });
+              onDone({ audioUrl: "", spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null, srError: srErrorCode || undefined });
             }
           };
-          recognition.start();
+          myRec.start();
         } catch (_) {
           recognition = null;
         }
@@ -447,24 +489,31 @@
     function stop(silent = false) {
       const wasRec = recording;
       recording = false;
-      if (recognition) {
-        try { recognition.onend = null; recognition.stop(); } catch (_) {}
-        recognition = null;
+      if (silent) sessionToken++;
+      const prevRec = recognition;
+      recognition = null;
+      if (prevRec) {
+        try { prevRec.onend = null; prevRec.stop(); } catch (_) {}
       }
-      if (recorder) {
+      const prevRecorder = recorder;
+      const prevStream = mediaStream;
+      recorder = null;
+      if (prevRecorder) {
         try {
-          if (silent) recorder.onstop = () => stopTracks();
-          if (recorder.state !== "inactive") recorder.stop();
-          else stopTracks();
+          if (silent) {
+            prevRecorder.onstop = () => stopStreamTracks(prevStream);
+          }
+          if (prevRecorder.state !== "inactive") prevRecorder.stop();
+          else stopStreamTracks(prevStream);
         } catch (_) {
-          stopTracks();
+          stopStreamTracks(prevStream);
         }
-        recorder = null;
+        if (mediaStream === prevStream) mediaStream = null;
       } else {
         stopTracks();
         if (wasRec && !silent) {
           const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
-          onDone({ audioUrl, spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null });
+          onDone({ audioUrl, spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null, srError: srErrorCode || undefined });
         }
       }
     }

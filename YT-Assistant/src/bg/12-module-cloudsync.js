@@ -8,12 +8,13 @@
       ? __YTA_BG_SCOPE
       : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
 
-  const { ERR, KernelError, kernel, storage, http } = BG;
+  const { ERR, KernelError, kernel, storage, http, scheduler } = BG;
 
   const GIST_API = "https://api.github.com/gists";
   const GIST_FILENAME = "yt-assistant-backup-v2.json";
   const TOKEN_KEY = "cloudSyncToken";
   const META_KEY = "_bgCloudSyncMeta";
+  const HOTKEY_SYNC_KEYS = new Set(["keys", "spdStep", "spdPreset", "skipFwd", "skipBack"]);
   const SYNC_PREF_KEYS = [
     "uiLang", "theme", "placement", "iconOpacity",
     "useSearch", "useVision", "useComments",
@@ -31,7 +32,16 @@
     "spdStep", "spdPreset", "skipFwd", "skipBack",
     "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos",
     "keys",
+    "audioPermMode", "audioPermRecipe", "audioKeepPerm", "audioPerChannel", "audioChModes",
   ];
+
+  function utf8Bytes(str) {
+    try {
+      return new TextEncoder().encode(String(str || "")).length;
+    } catch (_) {
+      return String(str || "").length * 2;
+    }
+  }
 
   function hasChromeSync() {
     try {
@@ -93,7 +103,24 @@
         }
         patch.gistId = cleanId;
       }
-      if (typeof autoSync === "boolean") patch.autoSync = autoSync;
+      if (typeof autoSync === "boolean") {
+        patch.autoSync = autoSync;
+        if (scheduler && typeof scheduler.registerJob === "function") {
+          if (autoSync) {
+            scheduler.registerJob("cloud.autoSync", {
+              periodInMinutes: 60,
+              run: async () => {
+                const st = await getStatus();
+                if (st.configured && st.autoSync) {
+                  await pushToGist().catch((e) => kernel.logger.warn("cloudsync", "Auto-sync push failed", e));
+                }
+              },
+            });
+          } else if (typeof scheduler.unregisterJob === "function") {
+            scheduler.unregisterJob("cloud.autoSync");
+          }
+        }
+      }
       if (Object.keys(patch).length) await saveMeta(patch);
       return getStatus();
     }
@@ -205,12 +232,23 @@
       }
       const files = (data && data.files) || {};
       const fileObj = files[GIST_FILENAME] || Object.values(files).find((f) => f && f.filename && f.filename.endsWith(".json"));
-      if (!fileObj || typeof fileObj.content !== "string") {
+      if (!fileObj || (typeof fileObj.content !== "string" && !fileObj.raw_url)) {
         throw new KernelError(ERR.NOT_FOUND, `Gist ichida ${GIST_FILENAME} topilmadi.`);
+      }
+      let rawText = typeof fileObj.content === "string" ? fileObj.content : "";
+      // GitHub Gist API truncates files larger than ~1 MB; fetch complete file from raw_url when truncated
+      if (fileObj.truncated && typeof fileObj.raw_url === "string" && /^https:\/\/gist\.githubusercontent\.com\//i.test(fileObj.raw_url)) {
+        const rawReq = await http.request(fileObj.raw_url, { method: "GET" }, { timeoutMs: 25000 });
+        try {
+          if (!rawReq.res.ok) throw new KernelError(ERR.PROVIDER_ERROR, `Gist raw yuklash xatosi (${rawReq.res.status}).`);
+          rawText = await rawReq.res.text();
+        } finally {
+          rawReq.cleanup();
+        }
       }
       let parsed;
       try {
-        parsed = JSON.parse(fileObj.content);
+        parsed = JSON.parse(rawText);
       } catch (_) {
         throw new KernelError(ERR.VALIDATION, "Gist fayli yaroqli JSON emas.");
       }
@@ -233,25 +271,41 @@
         throw new KernelError(ERR.PERMISSION_MISSING, "chrome.storage.sync bu muhitda mavjud emas.");
       }
       if (direction === "pull") {
-        const synced = (await chrome.storage.sync.get("ytaPrefsV1")) || {};
-        const prefs = synced.ytaPrefsV1;
-        if (!prefs || typeof prefs !== "object") {
-          return { ok: true, direction: "pull", count: 0 };
-        }
+        const synced = (await chrome.storage.sync.get(["ytaPrefsV1", "ytaHotkeysV1"])) || {};
+        const prefs = synced.ytaPrefsV1 && typeof synced.ytaPrefsV1 === "object" ? synced.ytaPrefsV1 : {};
+        const hk = synced.ytaHotkeysV1 && typeof synced.ytaHotkeysV1 === "object" ? synced.ytaHotkeysV1 : {};
+        const merged = { ...prefs, ...hk };
         const clean = {};
         for (const k of SYNC_PREF_KEYS) {
-          if (k in prefs) clean[k] = prefs[k];
+          if (k in merged && merged[k] !== undefined) clean[k] = merged[k];
         }
         if (Object.keys(clean).length) await storage.set(clean, "local");
         return { ok: true, direction: "pull", count: Object.keys(clean).length };
       }
       const cur = (await storage.get(SYNC_PREF_KEYS, "local")) || {};
-      const clean = {};
+      const now = Date.now();
+      const hk = { updatedAt: now };
+      const prefs = { updatedAt: now };
       for (const k of SYNC_PREF_KEYS) {
-        if (cur[k] !== undefined) clean[k] = cur[k];
+        if (cur[k] === undefined) continue;
+        if (HOTKEY_SYNC_KEYS.has(k)) hk[k] = cur[k];
+        prefs[k] = cur[k];
       }
-      await chrome.storage.sync.set({ ytaPrefsV1: clean, ytaPrefsAt: Date.now() });
-      return { ok: true, direction: "push", count: Object.keys(clean).length };
+      // Enforce Chrome's 8,192 UTF-8 byte per-item sync quota cleanly (progressive trim of heavy maps only when needed)
+      const MAX_ITEM_BYTES = 7800;
+      const trimOrder = ["audioChModes", "chSpeeds", "customPrompts", "userStyle", "audioPermRecipe"];
+      for (const field of trimOrder) {
+        if (utf8Bytes("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_ITEM_BYTES) break;
+        delete prefs[field];
+      }
+      const payload = {};
+      if (utf8Bytes("ytaHotkeysV1" + JSON.stringify(hk)) <= MAX_ITEM_BYTES) payload.ytaHotkeysV1 = hk;
+      if (utf8Bytes("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_ITEM_BYTES) {
+        payload.ytaPrefsV1 = prefs;
+        payload.ytaPrefsAt = now;
+      }
+      if (Object.keys(payload).length) await chrome.storage.sync.set(payload);
+      return { ok: true, direction: "push", count: Math.max(0, Object.keys(prefs).length - 1) };
     }
 
     return {
@@ -262,9 +316,23 @@
       pushToGist,
       pullFromGist,
       syncChromePrefs,
+      async init() {
+        const st = await getStatus();
+        if (st.configured && st.autoSync && scheduler && typeof scheduler.registerJob === "function") {
+          scheduler.registerJob("cloud.autoSync", {
+            periodInMinutes: 60,
+            run: async () => {
+              const cur = await getStatus();
+              if (cur.configured && cur.autoSync) {
+                await pushToGist().catch((e) => kernel.logger.warn("cloudsync", "Auto-sync push failed", e));
+              }
+            },
+          });
+        }
+      },
       async health() {
         const st = await getStatus();
-        return { ok: true, configured: st.configured, hasGist: !!st.gistId, chromeSync: st.chromeSyncAvailable };
+        return { ok: true, configured: st.configured, hasGist: !!st.gistId, autoSync: !!st.autoSync, chromeSync: st.chromeSyncAvailable };
       },
     };
   }

@@ -1,6 +1,8 @@
 (() => {
   "use strict";
   if (window.__ytaLoaded) return;
+  // Do not inject floating HUD/panel/update checks into third-party embedded YouTube iframes
+  if (window.top !== window.self && /^\/embed\//.test(location.pathname)) return;
   window.__ytaLoaded = true;
 
   const VERSION = chrome.runtime.getManifest().version;
@@ -227,7 +229,7 @@
       shMicRec: "Yozish (Mic)", shMicStop: "To'xtatish", shMicPlay: "Ovozni tinglash", shMicScore: "Talaffuz", shMicDenied: "Mikrofon ruxsati berilmadi", shMicUnsup: "Mikrofon bu brauzerda qo'llab-quvvatlanmaydi",
       vcTab: "Lug'at (SRS)", vcSaveWord: "+ Lug'at", vcSavedOk: "Lug'atga saqlandi", vcEmpty: "Hali saqlangan so'zlar yo'q. Subtitrda istalgan so'zni bosib «+ Lug'at» tugmasini bosing.",
       vcDue: "Takrorlashga tayyor", vcReviewStart: "Flashcards mashqi", vcShowAns: "Tarjimani ko'rish", vcAgain: "Qayta", vcHard: "Qiyin", vcGood: "Yaxshi", vcEasy: "Oson", vcAnki: "Anki (.tsv)", vcDone: "Bugungi barcha kartalar takrorlandi!", vcStreak: "Streak", vcToday: "Bugun",
-      audTab: "Audio", audBoost: "Ovoz kuchaytirish", audEq: "5-polosali EQ", audFlat: "Tekis", audVoice: "Nutq", audVocal: "Vokal", audBass: "Bass", audPod: "Podkast", audPitch: "Tonni saqlash (Pitch)", audSilence: "Sukunatni o'tkazish", audSilSaved: "Tejaldi", audDub: "AI Dublyaj (Auto-Duck)", audDubOn: "AI Dublyaj yoqildi", audDubOff: "AI Dublyaj o'chirildi", audPip: "2-tilli PiP oyna", audReset: "Audioni tiklash",
+      audTab: "Audio", audBoost: "Ovoz kuchaytirish", audEq: "8-polosali EQ", audFlat: "Tekis", audVoice: "Nutq", audVocal: "Vokal", audBass: "Bass", audPod: "Podkast", audPitch: "Tonni saqlash (Pitch)", audSilence: "Sukunatni o'tkazish", audSilSaved: "Tejaldi", audDub: "AI Dublyaj (Auto-Duck)", audDubOn: "AI Dublyaj yoqildi", audDubOff: "AI Dublyaj o'chirildi", audPip: "2-tilli PiP oyna", audReset: "Audioni tiklash",
       mmTitle: "Interaktiv Mind-Map", mmBtn: "Mind-Map", mmSvg: "SVG yuklash", mmPng: "PNG yuklash", mmEmpty: "Mind-Map uchun avval Xulosa yoki Tahlil yarating.", mmJumpHint: "Vaqtli tugunni bossangiz video shu joyga o'tadi",
       pdfBtn: "PDF / Chop etish", plBtn: "Kurs xulosasi", plNone: "Bu sahifada YouTube Playlist topilmadi.", liveBtn: "Jonli chat tahlili", liveNone: "Jonli efir chati xabarlari topilmadi.", bkStatVocab: "Lug'at",
       tabAudio: "Ovoz",
@@ -420,7 +422,7 @@
       shMicRec: "Запись (Mic)", shMicStop: "Стоп", shMicPlay: "Прослушать", shMicScore: "Точность", shMicDenied: "Нет доступа к микрофону", shMicUnsup: "Микрофон не поддерживается в браузере",
       vcTab: "Словарь (SRS)", vcSaveWord: "+ Словарь", vcSavedOk: "Сохранено в словарь", vcEmpty: "Словарь пока пуст. Нажмите любое слово в субтитрах и выберите «+ Словарь».",
       vcDue: "К повторению", vcReviewStart: "Учить карточки", vcShowAns: "Показать перевод", vcAgain: "Снова", vcHard: "Трудно", vcGood: "Хорошо", vcEasy: "Легко", vcAnki: "Anki (.tsv)", vcDone: "Все карточки на сегодня повторены!", vcStreak: "Серия", vcToday: "Сегодня",
-      audTab: "Аудио", audBoost: "Усиление громкости", audEq: "5-полосный EQ", audFlat: "Ровный", audVoice: "Речь", audVocal: "Вокал", audBass: "Бас", audPod: "Подкаст", audPitch: "Сохранять тон (Pitch)", audSilence: "Пропуск тишины", audSilSaved: "Сэкономлено", audDub: "ИИ-дубляж (Auto-Duck)", audDubOn: "ИИ-дубляж включён", audDubOff: "ИИ-дубляж выключен", audPip: "PiP с 2 субтитрами", audReset: "Сброс аудио",
+      audTab: "Аудио", audBoost: "Усиление громкости", audEq: "8-полосный EQ", audFlat: "Ровный", audVoice: "Речь", audVocal: "Вокал", audBass: "Бас", audPod: "Подкаст", audPitch: "Сохранять тон (Pitch)", audSilence: "Пропуск тишины", audSilSaved: "Сэкономлено", audDub: "ИИ-дубляж (Auto-Duck)", audDubOn: "ИИ-дубляж включён", audDubOff: "ИИ-дубляж выключен", audPip: "PiP с 2 субтитрами", audReset: "Сброс аудио",
       mmTitle: "Интерактивный Mind-Map", mmBtn: "Mind-Map", mmSvg: "Скачать SVG", mmPng: "Скачать PNG", mmEmpty: "Сначала создайте Резюме или Анализ для Mind-Map.", mmJumpHint: "Нажмите узел с временем, чтобы перейти к моменту видео",
       pdfBtn: "PDF / Печать", plBtn: "Обзор курса", plNone: "Плейлист YouTube на странице не найден.", liveBtn: "Анализ лайв-чата", liveNone: "Сообщения лайв-чата не найдены.", bkStatVocab: "Словарь",
       tabAudio: "Звук",
@@ -496,7 +498,7 @@
       errEmptyResp: "Captions failed to load (YouTube returned an empty response)",
       errFail: "Failed to get captions", errDom: "The transcript panel did not help either",
       errEmpty: "Captions are empty",
-      errQuotaDay: "Daily limit reached. It resets at midnight Pacific time (about 12:00–13:00 in Tashkent). Open the API settings to add a backup model.",
+      errQuotaDay: "Daily limit reached. It resets at midnight Pacific Time (PT). Open the API settings to add a free backup provider.",
       errQuotaMin: "Per-minute limit reached. Try again in about {n} s.",
       errQuotaZero: "This model is not available on the free tier. Pick another model in the API settings.",
       sTitle: "Settings", sMode: "Mode", sLang: "Language", sPlace: "Button position",
@@ -613,7 +615,7 @@
       shMicRec: "Record (Mic)", shMicStop: "Stop", shMicPlay: "Play voice", shMicScore: "Accuracy", shMicDenied: "Microphone permission denied", shMicUnsup: "Microphone not supported in this browser",
       vcTab: "Vocab (SRS)", vcSaveWord: "+ Vocab", vcSavedOk: "Saved to vocabulary", vcEmpty: "No saved words yet. Click any word in captions and press “+ Vocab”.",
       vcDue: "Due for review", vcReviewStart: "Practice Flashcards", vcShowAns: "Show translation", vcAgain: "Again", vcHard: "Hard", vcGood: "Good", vcEasy: "Easy", vcAnki: "Anki (.tsv)", vcDone: "All due flashcards reviewed!", vcStreak: "Streak", vcToday: "Today",
-      audTab: "Audio", audBoost: "Volume Boost", audEq: "5-Band EQ", audFlat: "Flat", audVoice: "Voice", audVocal: "Vocal", audBass: "Bass", audPod: "Podcast", audPitch: "Preserve Pitch", audSilence: "Smart Silence Skip", audSilSaved: "Saved", audDub: "AI Auto-Dubbing", audDubOn: "AI Auto-Dubbing ON", audDubOff: "AI Auto-Dubbing OFF", audPip: "Bilingual PiP Window", audReset: "Reset Audio",
+      audTab: "Audio", audBoost: "Volume Boost", audEq: "8-Band EQ", audFlat: "Flat", audVoice: "Voice", audVocal: "Vocal", audBass: "Bass", audPod: "Podcast", audPitch: "Preserve Pitch", audSilence: "Smart Silence Skip", audSilSaved: "Saved", audDub: "AI Auto-Dubbing", audDubOn: "AI Auto-Dubbing ON", audDubOff: "AI Auto-Dubbing OFF", audPip: "Bilingual PiP Window", audReset: "Reset Audio",
       mmTitle: "Interactive Mind-Map", mmBtn: "Mind-Map", mmSvg: "Export SVG", mmPng: "Export PNG", mmEmpty: "Generate a Summary or Analysis first to build a Mind-Map.", mmJumpHint: "Click any timestamped node to jump directly to that moment",
       pdfBtn: "PDF / Print", plBtn: "Course Roadmap", plNone: "No YouTube Playlist detected on this page.", liveBtn: "Live Chat Digest", liveNone: "No live stream chat messages detected.", bkStatVocab: "Vocab",
       tabAudio: "Audio",
@@ -949,8 +951,14 @@
   let audioPermMode = "flat", audioPermRecipe = null, audioKeepPerm = true, audioPerChannel = false, audioChModes = {}, audioUiHandle = null;
   let mindMapModal = null, lastHeatmapVid = "", heatmapPts = [];
   function getAudioChannelName() {
-    if (videoMeta && videoMeta.channel) return String(videoMeta.channel).trim();
-    const n = document.querySelector("ytd-channel-name a, #owner #channel-name a, #upload-info #channel-name a");
+    if (videoMeta && (videoMeta.author || videoMeta.channel)) {
+      return String(videoMeta.author || videoMeta.channel).trim();
+    }
+    const isShorts = /^\/shorts\//.test(location.pathname);
+    const sel = isShorts
+      ? "ytd-reel-video-renderer[is-active] #channel-name a, ytd-reel-player-header-renderer #channel-name a"
+      : "ytd-video-owner-renderer #channel-name a, #owner #channel-name a, #upload-info #channel-name a, ytm-slim-owner-renderer .slim-owner-channel-name";
+    const n = document.querySelector(sel);
     return n ? String(n.textContent || "").trim() : "";
   }
   function syncAudioTabBadge() {
@@ -965,7 +973,12 @@
     const rec = audioStudio.exportRecipe();
     const ch = getAudioChannelName();
     if (audioPerChannel && ch) {
-      audioChModes = { ...audioChModes, [ch.toLowerCase()]: rec };
+      const nextMap = { ...audioChModes };
+      const k = ch.toLowerCase();
+      delete nextMap[k];
+      nextMap[k] = rec;
+      const entries = Object.entries(nextMap);
+      audioChModes = entries.length > 80 ? Object.fromEntries(entries.slice(-80)) : nextMap;
       save({ audioChModes });
     }
     if (audioKeepPerm) {
@@ -979,17 +992,29 @@
     const st = ensureAudioStudio();
     if (!st) return;
     const ch = getAudioChannelName().toLowerCase();
-    if (audioPerChannel && ch && audioChModes && audioChModes[ch]) {
-      st.applyRecipe(audioChModes[ch], { silent: true });
-      syncAudioTabBadge();
-      return;
+    if (audioPerChannel) {
+      if (ch && audioChModes && audioChModes[ch]) {
+        st.applyRecipe(audioChModes[ch], { silent: true });
+        syncAudioTabBadge();
+        return;
+      }
+      if (!audioKeepPerm) {
+        st.resetAll({ silent: true });
+        syncAudioTabBadge();
+        return;
+      }
     }
     if (audioKeepPerm) {
       if (audioPermRecipe && (audioPermMode === "custom" || audioPermMode === "auto_master")) {
         st.applyRecipe(audioPermRecipe, { silent: true });
       } else if (audioPermMode && audioPermMode !== "flat") {
         st.applyProfile(audioPermMode, { silent: true });
+      } else {
+        st.resetAll({ silent: true });
       }
+    } else {
+      // "1 video" ("once") scope: always reset DSP cleanly when navigating to a new video
+      st.resetAll({ silent: true });
     }
     syncAudioTabBadge();
   }
@@ -1021,6 +1046,7 @@
     try {
       const res = await AUDIO_ANALYZER_API.analyzePlayingVideo(st, getAudioMetaContext(), {
         durationMs: 1350,
+        shouldAbort: () => (getVideoId() || "_page") !== vid,
         onProgress: (p) => {
           audioScanProg = p;
           const btnSpan = body.querySelector(".yta-ao-scanbtn span");
@@ -1029,8 +1055,10 @@
           if (pf) pf.style.width = `${Math.max(8, p)}%`;
         },
       });
-      audioAnalysis = res;
-      audioAnalysisVid = vid;
+      if (res && (getVideoId() || "_page") === vid) {
+        audioAnalysis = res;
+        audioAnalysisVid = vid;
+      }
     } finally {
       audioScanning = false;
       audioScanProg = 100;
@@ -1066,12 +1094,20 @@
     if (audioStudio || !AUDIO_API) return audioStudio;
     audioStudio = AUDIO_API.createAudioStudio({
       getVideo: () => getVideoEl(),
-      getBaseRate: () => curRate(),
+      // Return intended user playback rate (NEVER live accelerated silence-skip playbackRate!)
+      getBaseRate: () => (desiredRate != null ? desiredRate : baseRate || curRate()),
       applyRate: (v, r) => {
-        try { v.playbackRate = r; } catch (_) {}
+        try {
+          lastSet = { r, t: Date.now() };
+          v.playbackRate = r;
+        } catch (_) {}
       },
       onState: () => {
-        if (loopPopOpen && loopTab === "audio") renderLoopPop();
+        syncAudioTabBadge();
+        // Do NOT tear down Loop Studio DOM while user is actively dragging a range slider!
+        if (loopPopOpen && loopTab === "audio" && !(loopPop && loopPop.querySelector("input[type='range']:active, input[type='range']:focus"))) {
+          renderLoopPop();
+        }
       },
     });
     return audioStudio;
@@ -1140,7 +1176,7 @@
       },
       onClose: () => { activePip = null; syncCapBar(); },
     });
-    if (res && res.ok && res.mode === "document-pip") activePip = res;
+    if (res && res.ok && (res.mode === "document-pip" || res.mode === "standard-pip")) activePip = res;
     syncCapBar();
     return !!(res && res.ok);
   }
@@ -1237,6 +1273,11 @@
     return true;
   };
   const getVideoEl = () => {
+    // When video is moved into Bilingual Document PiP window, keep returning it so subtitles/speed/audio stay live!
+    if (activePip && typeof activePip.getVideo === "function") {
+      const pv = activePip.getVideo();
+      if (pv) return pv;
+    }
     const all = [...document.querySelectorAll("video")];
     if (!all.length) return null;
     const isShorts = /^\/shorts\//.test(location.pathname);
@@ -1309,6 +1350,7 @@
     "uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments",
     "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup",
     "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds",
+    "audioPermMode", "audioPermRecipe", "audioKeepPerm", "audioPerChannel", "audioChModes",
     "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily",
     "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel",
     "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec",
@@ -1316,33 +1358,38 @@
     "spdStep", "spdPreset", "skipFwd", "skipBack",
     "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys",
   ]);
+  const utf8ByteLen = (s) => {
+    try { return new TextEncoder().encode(String(s || "")).length; } catch (_) { return String(s || "").length * 2; }
+  };
   let syncDebounceT = 0;
   let pendingSyncObj = null;
   const flushSyncMirror = () => {
-    syncDebounceT = 0;
+    if (syncDebounceT) { clearTimeout(syncDebounceT); syncDebounceT = 0; }
     const snap = pendingSyncObj;
     pendingSyncObj = null;
     if (!snap || !chrome || !chrome.storage || !chrome.storage.sync || typeof chrome.storage.sync.set !== "function") return;
     try {
+      const MAX_BYTES = 7800; // Chrome QUOTA_BYTES_PER_ITEM is 8,192 UTF-8 bytes including key name
       const hk = { updatedAt: snap.updatedAt || Date.now() };
       for (const f of HOTKEY_FIELDS) if (snap[f] !== undefined) hk[f] = snap[f];
       const payload = {};
-      if (JSON.stringify(hk).length < 7500) payload.ytaHotkeysV1 = hk;
-      // Full prefs: drop oversized text fields only if over Chrome's 8KB per-item sync limit
-      let prefs = Object.assign({}, snap);
-      if (JSON.stringify(prefs).length >= 7500) {
-        delete prefs.customPrompts;
-        delete prefs.userStyle;
-        delete prefs.chSpeeds;
+      if (utf8ByteLen("ytaHotkeysV1" + JSON.stringify(hk)) <= MAX_BYTES) payload.ytaHotkeysV1 = hk;
+      // Full prefs: progressively drop heavy maps only if UTF-8 bytes exceed Chrome's 8KB per-item sync limit
+      const prefs = Object.assign({}, snap);
+      for (const heavyKey of ["audioChModes", "chSpeeds", "customPrompts", "userStyle", "audioPermRecipe"]) {
+        if (utf8ByteLen("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_BYTES) break;
+        delete prefs[heavyKey];
       }
-      if (JSON.stringify(prefs).length < 7500) {
+      if (utf8ByteLen("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_BYTES) {
         payload.ytaPrefsV1 = prefs;
         payload.ytaPrefsAt = snap.updatedAt || Date.now();
       }
       if (Object.keys(payload).length) chrome.storage.sync.set(payload).catch(() => {});
     } catch (_) {}
   };
-  const writeSettingsMirror = (obj) => {
+  window.addEventListener("pagehide", () => { if (pendingSyncObj) flushSyncMirror(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && pendingSyncObj) flushSyncMirror(); });
+  const writeSettingsMirror = (obj, optsMirror = {}) => {
     if (!obj || typeof obj !== "object") return;
     try {
       const prevRaw = localStorage.getItem(SETTINGS_BACKUP_KEY);
@@ -1357,16 +1404,18 @@
         if (HOTKEY_FIELDS.has(k)) hkTouched = true;
       }
       if (!touched) return;
-      next.updatedAt = Date.now();
+      next.updatedAt = Number(optsMirror.updatedAt) || Date.now();
       localStorage.setItem(SETTINGS_BACKUP_KEY, JSON.stringify(next));
       if (hkTouched) {
         const hk = { updatedAt: next.updatedAt };
         for (const f of HOTKEY_FIELDS) if (next[f] !== undefined) hk[f] = next[f];
         localStorage.setItem(HOTKEY_BACKUP_KEY, JSON.stringify(hk));
       }
-      pendingSyncObj = next;
-      if (syncDebounceT) clearTimeout(syncDebounceT);
-      syncDebounceT = setTimeout(flushSyncMirror, 800);
+      if (!optsMirror.skipSync) {
+        pendingSyncObj = next;
+        if (syncDebounceT) clearTimeout(syncDebounceT);
+        syncDebounceT = setTimeout(flushSyncMirror, 800);
+      }
     } catch (_) {}
   };
   const readSettingsMirror = async () => {
@@ -1393,18 +1442,22 @@
       .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
     if (!layers.length) return null;
     const out = {};
+    let maxUpdatedAt = 0;
     for (const layer of layers) {
+      if ((Number(layer.updatedAt) || 0) > maxUpdatedAt) maxUpdatedAt = Number(layer.updatedAt) || 0;
       for (const k of Object.keys(layer)) {
         if (PERSIST_PREF_KEYS.has(k) && !SECRET_MIRROR_BLOCK.has(k) && layer[k] !== undefined) {
           out[k] = layer[k];
         }
       }
     }
-    return Object.keys(out).length ? out : null;
+    return Object.keys(out).length ? { data: out, updatedAt: maxUpdatedAt, syncUpdatedAt: Math.max(Number(fromSyncPrefs && fromSyncPrefs.updatedAt) || 0, Number(fromSyncHk && fromSyncHk.updatedAt) || 0) } : null;
   };
   const save = (obj) => {
-    chrome.storage.local.set(obj).catch(() => {});
-    if (obj && typeof obj === "object") writeSettingsMirror(obj);
+    if (!obj || typeof obj !== "object") return;
+    const nowTs = Date.now();
+    chrome.storage.local.set({ ...obj, _ytaLocalUpdatedAt: nowTs }).catch(() => {});
+    writeSettingsMirror(obj, { updatedAt: nowTs });
   };
   // Kesh LRU limiti (40 ta yozuv): mahalliy xotira (10 MB) to'lib sozlamalarni buzmasligi uchun
   const MAX_CACHE = 40;
@@ -1568,7 +1621,9 @@
         tc.width = tw; tc.height = th;
         const tctx = tc.getContext("2d");
         if (tctx) { tctx.drawImage(c, 0, 0, tw, th); thumb = tc.toDataURL("image/jpeg", 0.65); }
+        tc.width = 0; tc.height = 0;
       }
+      c.width = 0; c.height = 0;
       return { mimeType: "image/jpeg", data: b64, at: fmt(v.currentTime), thumb };
     } catch (_) {
       return null;
@@ -1576,9 +1631,9 @@
   }
 
   // ---------- Matnni chiroyli ko'rsatish ----------
-  const TIME_SPLIT = /(\b\d{1,2}:\d{2}(?::\d{2})?\b)/;
-  const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?$/;
-  const BRACKET_TIMES = /\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[,;–-]\s*\d{1,2}:\d{2}(?::\d{2})?)*)\]/g;
+  const TIME_SPLIT = /(\b\d{1,2}:[0-5]\d(?::[0-5]\d)?\b)/;
+  const TIME_ONLY = /^\d{1,2}:[0-5]\d(?::[0-5]\d)?$/;
+  const BRACKET_TIMES = /\[(\d{1,2}:[0-5]\d(?::[0-5]\d)?(?:\s*[,;–-]\s*\d{1,2}:[0-5]\d(?::[0-5]\d)?)*)\]/g;
 
   function timeLink(label) {
     const a = el("a", "yta-ts", label);
@@ -1592,21 +1647,26 @@
     return a;
   }
   function addText(parent, text) {
-    text = text.replace(/\*/g, "").replace(BRACKET_TIMES, "$1");
+    // Preserve legitimate single '*' characters (math 2 * 3, globs *.js, C pointers int *p)
+    text = String(text || "").replace(BRACKET_TIMES, "$1");
     text.split(TIME_SPLIT).forEach((p) => {
       if (!p) return;
       parent.append(TIME_ONLY.test(p) ? timeLink(p) : document.createTextNode(p));
     });
   }
   function appendInline(parent, text) {
-    text.split(/(`[^`\n]+`|\*\*[^*]+\*\*)/).forEach((part) => {
+    String(text || "").split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\s\n][^*\n]*?\*)/).forEach((part) => {
       if (!part) return;
       if (/^`[^`\n]+`$/.test(part)) {
         parent.append(el("code", "yta-ic", part.slice(1, -1)));
-      } else if (/^\*\*[^*]+\*\*$/.test(part)) {
+      } else if (/^\*\*[^*\n]+\*\*$/.test(part)) {
         const s = el("strong");
-        addText(s, part.slice(2, -2));
+        appendInline(s, part.slice(2, -2));
         parent.append(s);
+      } else if (/^\*[^*\s\n][^*\n]*\*$/.test(part) && part.length > 2) {
+        const em = el("em");
+        addText(em, part.slice(1, -1));
+        parent.append(em);
       } else addText(parent, part);
     });
   }
@@ -1841,13 +1901,14 @@
     const it = findInnertubeFromDom();
     if (!it || !it.key || !vid) return null;
     try {
-      const r = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(it.key)}`, {
+      const isMob = location.hostname === "m.youtube.com";
+      const r = await fetch(`${location.origin}/youtubei/v1/player?key=${encodeURIComponent(it.key)}`, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           videoId: vid,
-          context: { client: { clientName: "WEB", clientVersion: it.ver || "2.20260101.00.00" } },
+          context: { client: { clientName: isMob ? "MWEB" : "WEB", clientVersion: it.ver || "2.20260101.00.00" } },
         }),
       });
       if (!r.ok) return null;
@@ -1900,10 +1961,15 @@
     return segs;
   }
   async function fetchTrackEvents(track) {
-    const res = await fetch(track.baseUrl + "&fmt=json3", { credentials: "include" });
+    const baseUrl = String((track && track.baseUrl) || "");
+    if (!baseUrl) return null;
+    const url = /[?&]fmt=/.test(baseUrl) ? baseUrl.replace(/([?&]fmt=)[^&]+/, "$1json3") : baseUrl + "&fmt=json3";
+    const res = await fetch(url, { credentials: "include" });
+    if (!res.ok) return null;
     const raw = await res.text();
     if (!raw) return null;
-    const data = JSON.parse(raw);
+    let data;
+    try { data = JSON.parse(raw); } catch (_) { return null; }
     const list = (data.events || [])
       .filter((e) => e.segs)
       .map((e) => ({
@@ -2284,14 +2350,36 @@
   async function loadComments(limit = 35) {
     if (commentsCache && commentsCache.length) return commentsCache;
     let list = readDomComments(limit);
+    const isMob = location.hostname === "m.youtube.com";
+    const clientName = isMob ? "MWEB" : "WEB";
+    // Lazily acquire commentToken via /youtubei/v1/next even when fast player path skipped HTML scrape!
+    if (list.length < 8 && (!pageInnertube || !pageInnertube.commentToken)) {
+      const it = findInnertubeFromDom();
+      const vid = getVideoId();
+      if (it && it.key && vid) {
+        try {
+          const rNext = await fetch(`${location.origin}/youtubei/v1/next?key=${encodeURIComponent(it.key)}`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ videoId: vid, context: { client: { clientName, clientVersion: it.ver || "2.20260101.00.00" } } }),
+          });
+          if (rNext.ok) {
+            const nextData = await rNext.json();
+            const tok = findCommentToken(nextData);
+            if (tok) pageInnertube = { key: it.key, ver: it.ver || "2.20260101.00.00", commentToken: tok };
+          }
+        } catch (_) {}
+      }
+    }
     if (list.length < 8 && pageInnertube && pageInnertube.key && pageInnertube.commentToken) {
       try {
-        const res = await fetch(`https://www.youtube.com/youtubei/v1/next?key=${encodeURIComponent(pageInnertube.key)}`, {
+        const res = await fetch(`${location.origin}/youtubei/v1/next?key=${encodeURIComponent(pageInnertube.key)}`, {
           method: "POST",
           credentials: "include",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            context: { client: { clientName: "WEB", clientVersion: pageInnertube.ver } },
+            context: { client: { clientName, clientVersion: pageInnertube.ver } },
             continuation: pageInnertube.commentToken,
           }),
         });
@@ -3088,7 +3176,9 @@
   }
 
   // Video ustida aniq sohani qirqib olish (Region Crop)
+  let activeCropCleanup = null;
   function startRegionCrop() {
+    if (activeCropCleanup) { activeCropCleanup(false); activeCropCleanup = null; }
     if (attachedFrames.length >= 4) { showToast(t("pinMax"), "back"); return; }
     const v = getVideoEl();
     if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) { showToast(t("pinFail"), "back"); return; }
@@ -3111,8 +3201,10 @@
     const cleanup = (resume) => {
       ov.remove();
       document.removeEventListener("keydown", onKey, true);
+      if (activeCropCleanup === cleanup) activeCropCleanup = null;
       if (resume && wasPlaying && v.paused) v.play().catch(() => {});
     };
+    activeCropCleanup = cleanup;
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cleanup(true); showToast(t("cropCancel"), "back"); }
     };
@@ -3156,15 +3248,28 @@
         const syV = clamp(((ry - offY) / renH) * v.videoHeight, 0, v.videoHeight - 1);
         const swV = clamp((rw / renW) * v.videoWidth, 8, v.videoWidth - sxV);
         const shV = clamp((rh / renH) * v.videoHeight, 8, v.videoHeight - syV);
-        const scale = Math.min(1, 1400 / Math.max(swV, shV));
+        const scale = Math.min(1, 1280 / Math.max(swV, shV));
         const cw = Math.max(16, Math.round(swV * scale)), ch = Math.max(16, Math.round(shV * scale));
         const c = document.createElement("canvas");
         c.width = cw; c.height = ch;
         c.getContext("2d").drawImage(v, sxV, syV, swV, shV, 0, 0, cw, ch);
-        const url = c.toDataURL("image/jpeg", 0.9);
-        const data = url.split(",")[1];
-        if (!data) throw new Error("empty");
-        attachedFrames.push({ mimeType: "image/jpeg", data, at: `${fmt(v.currentTime)} ✂`, thumb: url });
+        let url = c.toDataURL("image/jpeg", 0.85);
+        let data = url.split(",")[1];
+        if (data && data.length > 480000) {
+          url = c.toDataURL("image/jpeg", 0.62);
+          data = url.split(",")[1];
+        }
+        // Build compact 120px thumbnail instead of storing multi-MB data URL in UI strip
+        const tw = 120, th = Math.max(1, Math.round((ch / cw) * tw));
+        const tc = document.createElement("canvas");
+        tc.width = tw; tc.height = th;
+        const tctx = tc.getContext("2d");
+        let thumb = "";
+        if (tctx) { tctx.drawImage(c, 0, 0, tw, th); thumb = tc.toDataURL("image/jpeg", 0.65); }
+        tc.width = 0; tc.height = 0;
+        c.width = 0; c.height = 0;
+        if (!data || data.length > 600000) throw new Error("too_large");
+        attachedFrames.push({ mimeType: "image/jpeg", data, at: `${fmt(v.currentTime)} ✂`, thumb });
         showToast(t("cropDone"), "fwd");
         render();
       } catch (_) {
@@ -3283,6 +3388,8 @@
     const anModes = ["music", "deep", "score"];
     const ks = [...modes.map((m) => sumKey(id, lang, m)), ...anModes.map((m) => anKey(id, lang, m)), `chat:${id}`];
     const o = await chrome.storage.local.get(ks);
+    // Abort stale cache load if user navigated to another video while storage read was in flight
+    if (id !== getVideoId()) return;
     modes.forEach((m) => {
       const v = o[sumKey(id, lang, m)];
       if (v) sumStore[m] = typeof v === "string" ? { text: v, sources: [] } : v;
@@ -3831,7 +3938,7 @@
   cbPoly.setAttribute("stroke-width", "1.5");
   cbPoly.setAttribute("stroke-linecap", "round");
   cbSpark.append(cbPoly);
-  const cbMid = el("span", "yta-cbmid", "REV 6.0");
+  const cbMid = el("span", "yta-cbmid", "REV " + VERSION.split(".").slice(0, 2).join("."));
   const cbRight = el("span", "yta-cbright", "v" + VERSION);
   chromeBar.append(cbLeft, cbSpark, cbMid, cbRight);
   function updateChromeBar() {
@@ -3839,14 +3946,16 @@
     const mName = (quickModelInfo.quickModel || quickModelInfo.mainModel || "gemini").replace(/^gemini-/, "g");
     const tabLbl = tab.toUpperCase();
     const mediaTag = isMusicVid ? "AUDIO/SONG" : "VIDEO";
+    const revShort = VERSION.split(".").slice(0, 2).join(".");
     if (st === "futuristic-hud") { cbTxt.textContent = `SYS.05 // ACTIVE · ${mediaTag}`; cbMid.textContent = tabLbl; cbRight.textContent = `${mName}`; }
     else if (st === "industrial") { cbTxt.textContent = `RUN · UNIT YT-06 // ${mediaTag}`; cbMid.textContent = "CH-01"; cbRight.textContent = `v${VERSION}`; }
     else if (st === "cad-engineering") { cbTxt.textContent = `CAD // X:0.00 Y:0.00 · ${tabLbl}`; cbMid.textContent = "SCALE 1:1"; cbRight.textContent = `NODE: ${getVideoId() || "---"}`; }
-    else if (st === "scientific-telemetry") { cbTxt.textContent = `LIVE · 42ms · ${mediaTag}`; cbMid.textContent = mName; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
-    else if (st === "blueprint") { cbTxt.textContent = `DWG-14 // SCALE 1:1`; cbMid.textContent = `SHEET 01/01 · REV ${VERSION.slice(0, 3)}`; cbRight.textContent = `${mediaTag} · ${tabLbl}`; }
+    else if (st === "scientific-telemetry") { cbTxt.textContent = `LIVE · ${mediaTag} · ${tabLbl}`; cbMid.textContent = mName; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
+    else if (st === "blueprint") { cbTxt.textContent = `DWG-14 // SCALE 1:1`; cbMid.textContent = `SHEET 01/01 · REV ${revShort}`; cbRight.textContent = `${mediaTag} · ${tabLbl}`; }
   }
 
   const tabsBox = el("div", "yta-tabs");
+  tabsBox.setAttribute("role", "tablist");
   const TAB_META = [
     { id: "summary", ico: "fileText", short: "SUM", key: "1" },
     { id: "analyze", ico: "activity", short: "ANL", key: "2" },
@@ -3856,8 +3965,11 @@
   ];
   const tabBtns = TAB_META.map((tm) => {
     const b = el("button");
+    b.type = "button";
     b.dataset.tab = tm.id;
     b.dataset.short = tm.short;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(tm.id === tab));
     const icoSpan = el("span", "yta-tico");
     icoSpan.append(icon(tm.ico, 14));
     const lblSpan = el("span", "yta-tlbl", "");
@@ -4807,7 +4919,8 @@
   }, { passive: true });
   sheetBody.addEventListener("scroll", () => sheet.classList.toggle("scrolled", sheetBody.scrollTop > 4), { passive: true });
 
-  // iOS segmentli boshqaruvlardagi sirpanuvchi "thumb"
+  // iOS segmentli boshqaruvlardagi sirpanuvchi "thumb" (avto-tozalash bilan, ResizeObserver sizishisiz)
+  const thumbObservers = new Set();
   function thumbify(box) {
     const th = el("i", "yta-thumb");
     box.classList.add("has-thumb");
@@ -4823,13 +4936,18 @@
       th.style.width = tw + "px";
       if (instant) { void th.offsetWidth; th.classList.remove("nt"); }
     };
-    // Uslub/shrift almashib tugma o'lchami o'zgarsa, thumb darhol to'g'ri joyga o'tadi (siljish animatsiyasini buzmaydi: faqat >2px farqda)
     const ro = new ResizeObserver(() => {
+      if (!box.isConnected) {
+        ro.disconnect();
+        thumbObservers.delete(ro);
+        return;
+      }
       const on = box.querySelector("button.on");
       if (on && box.offsetWidth && (Math.abs(on.offsetLeft - tx) > 2 || Math.abs(on.offsetWidth - tw) > 2)) place(true);
     });
     ro.observe(box);
     box.querySelectorAll("button").forEach((b) => ro.observe(b));
+    thumbObservers.add(ro);
     return place;
   }
   const placeTabThumb = thumbify(tabsBox);
@@ -4838,22 +4956,23 @@
   // ---------- Mavzu, joylashuv, shaffoflik ----------
   const effTheme = () =>
     theme === "auto" ? (document.documentElement.hasAttribute("dark") ? "dark" : "light") : theme;
-  let loadedFont = "";
+  // Support multiple simultaneous web fonts (Panel, Speed HUD & Subtitles never delete each other's <link>!)
+  const loadedFonts = new Set();
   function ensureWebFont(key) {
     const f = FONTS[key];
-    if (!f || !f.web || loadedFont === key) return;
-    loadedFont = key;
+    if (!f || !f.web || loadedFonts.has(key)) return;
+    loadedFonts.add(key);
     fontFail = false;
-    document.querySelectorAll("link[data-yta-font]").forEach((n) => n.remove());
     const hrefs = [];
     if (f.gf) hrefs.push(`https://fonts.googleapis.com/css2?family=${f.gf}${key === "inter" ? "" : "&family=Inter:wght@400..700"}&display=swap`);
     else hrefs.push("https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap");
     if (f.fs) hrefs.push(`https://api.fontshare.com/v2/css?f[]=${f.fs}&display=swap`);
     hrefs.forEach((h, idx) => {
+      if (document.querySelector(`link[data-yta-font="${key}-${idx}"]`)) return;
       const l = document.createElement("link");
       l.rel = "stylesheet";
       l.href = h;
-      l.dataset.ytaFont = "1";
+      l.dataset.ytaFont = `${key}-${idx}`;
       const check = () =>
         document.fonts
           .load(`500 14px "${f.web}"`)
@@ -5173,6 +5292,9 @@
   document.addEventListener("fullscreenchange", () => {
     const host = document.fullscreenElement || document.documentElement;
     if (panel.parentElement !== host) host.append(panel);
+    if (mindMapModal && mindMapModal.parentElement !== host) host.append(mindMapModal);
+    if (wordPop && wordPop.parentElement !== host) host.append(wordPop);
+    if (sbSkipPill && sbSkipPill.parentElement !== host) host.append(sbSkipPill);
     placeButton();
     placeHud();
     placeCap();
@@ -5430,7 +5552,7 @@
       waitShown = true;
       if (fixing) b.dataset.fix = t("waitFix");
       if (streamText) {
-        paintLive(b, streamText);
+        paintLive(b, stripFollowups(streamText));
       } else if (qaStage === "analysis") {
         const extra = analysisProg && analysisProg.n > 1 ? ` (${analysisProg.i}/${analysisProg.n})` : "";
         b.append(waitEl("waitAnalysis", pending.qa, extra));
@@ -5879,7 +6001,7 @@
         if (BACKUP_API) {
           const parsed = BACKUP_API.parseAndValidateBackup(raw, KEYS);
           const merged = BACKUP_API.mergeBackupData(
-            { savedLoops, bookmarks, videoIndex, pinnedVideos, vocab, studyStats, customPrompts, chSpeeds },
+            { savedLoops, bookmarks, videoIndex, pinnedVideos, vocab, studyStats, customPrompts, chSpeeds, audioChModes },
             parsed,
             backupImportMode
           );
@@ -5889,14 +6011,15 @@
           pinnedVideos = merged.pinnedVideos;
           vocab = merged.vocab || vocab;
           studyStats = merged.studyStats || studyStats;
-          await chrome.storage.local.set(merged.storagePatch);
+          await chrome.storage.local.set({ ...merged.storagePatch, _ytaLocalUpdatedAt: Date.now() });
           writeSettingsMirror(merged.settings || merged.storagePatch);
           applySettings(merged.settings);
+          applyPersistedAudioMode();
           rebuildSettings();
           if (loopPopOpen) renderLoopPop();
           render();
           const st = merged.stats;
-          showToast(`${t("cfgImported")} (${st.settingsCount} · ${st.loopsCount} loop · ${st.bookmarksCount})`, "fwd");
+          showToast(`${t("cfgImported")} (${st.settingsCount} · ${st.loopsCount} · ${st.bookmarksCount})`, "fwd");
         } else {
           const parsed = JSON.parse(raw);
           const src = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
@@ -6300,7 +6423,11 @@
     styleTa.placeholder = t("userStylePh");
     styleTa.value = userStyle;
     styleTa.onkeydown = (e) => e.stopPropagation();
-    styleTa.onchange = () => { userStyle = styleTa.value.trim(); save({ userStyle }); showToast(t("cfgImported").split(" ")[0] || "OK", "fwd"); };
+    styleTa.onchange = () => {
+      userStyle = styleTa.value.trim();
+      save({ userStyle });
+      showToast({ uz: "Saqlandi", ru: "Сохранено", en: "Saved" }[lang] || "OK", "fwd");
+    };
     add({ node: styleTa, sync: () => { if (document.activeElement !== styleTa) styleTa.value = userStyle; } });
     sec(t("userStyleLbl"), styleTa);
 
@@ -6675,15 +6802,18 @@
     if (!mindMapModal) {
       mindMapModal = el("div");
       mindMapModal.id = "yta-mindmap";
+      mindMapModal.setAttribute("role", "dialog");
+      mindMapModal.setAttribute("aria-modal", "true");
+      mindMapModal.setAttribute("aria-label", t("mmTitle"));
       mindMapModal.addEventListener("mousedown", (e) => { if (e.target === mindMapModal) closeMindMap(); });
-      document.documentElement.append(mindMapModal);
+      (document.fullscreenElement || document.documentElement).append(mindMapModal);
     }
     mindMapModal.dataset.mode = isDark ? "dark" : "light";
     mindMapModal.dataset.style = effectiveStyleId();
 
     const box = el("div", "yta-mm-box");
     const hd = el("div", "yta-mm-head");
-    hd.append(el("strong", null, "🧠 " + t("mmTitle")));
+    hd.append(el("strong", null, t("mmTitle")));
     const svgNode = MINDMAP_API.renderMindMapSvg(tree, {
       dark: isDark,
       accent: acc,
@@ -6695,9 +6825,13 @@
     bSvg.onclick = () => MINDMAP_API.downloadSvg(svgNode, `yt-mindmap-${getVideoId() || "video"}.svg`);
     const bPng = el("button", "yta-inlinebtn", t("mmPng"));
     bPng.type = "button";
-    bPng.onclick = () => MINDMAP_API.downloadPng(svgNode, `yt-mindmap-${getVideoId() || "video"}.png`, isDark ? "#0d111a" : "#f8fafc");
+    bPng.onclick = async () => {
+      const okPng = await MINDMAP_API.downloadPng(svgNode, `yt-mindmap-${getVideoId() || "video"}.png`, isDark ? "#0d111a" : "#f8fafc");
+      if (!okPng) showToast(t("pinFail"), "back");
+    };
     const bCls = el("button", "yta-ib", "×");
     bCls.type = "button";
+    bCls.setAttribute("aria-label", t("close"));
     bCls.onclick = closeMindMap;
     hd.append(bSvg, bPng, bCls);
 
@@ -6722,9 +6856,10 @@
       mmSvgStr = MINDMAP_API.serializeSvg(svgEl);
     }
     const vidVocab = vocab.filter((c) => !vid || !c.videoId || c.videoId === vid).slice(0, 60);
-    STUDY_EXP_API.openPrintableStudySheet({
+    const expRes = STUDY_EXP_API.openPrintableStudySheet({
+      lang,
       title: (videoMeta && videoMeta.title) || document.title.replace(/\s*-\s*YouTube\s*$/, ""),
-      channel: (videoMeta && videoMeta.channel) || "",
+      channel: getAudioChannelName(),
       videoUrl: vid ? `https://www.youtube.com/watch?v=${vid}` : location.href,
       summaryText: sumTxt,
       analysisText: anTxt,
@@ -6733,6 +6868,11 @@
       vocab: vidVocab,
       chat: chat.slice(-16),
     });
+    if (expRes && expRes.mode === "download") {
+      showToast(t("pdfBtn") + " (.html)", "fwd");
+    } else if (!expRes || !expRes.ok) {
+      showToast(t("pinFail"), "back");
+    }
   }
 
   async function runPlaylistDigest() {
@@ -6741,7 +6881,7 @@
     if (!pl) { showToast(t("plNone"), "back"); return; }
     tab = "qa"; tabIdx = 2; render();
     const p = PL_LIVE_API.buildPlaylistPrompt(pl, lang);
-    await runQuestion(`${p.system}\n\n${p.user}`);
+    await runQuestion(`${t("plBtn")}: "${pl.title}" (${pl.count})\n\n${p.user}`);
   }
 
   async function runLiveChatDigest() {
@@ -6750,7 +6890,7 @@
     if (!msgs.length) { showToast(t("liveNone"), "back"); return; }
     tab = "qa"; tabIdx = 2; render();
     const p = PL_LIVE_API.buildLiveChatPrompt(msgs, (videoMeta && videoMeta.title) || document.title, lang);
-    await runQuestion(`${p.system}\n\n${p.user}`);
+    await runQuestion(`${t("liveBtn")} (${msgs.length})\n\n${p.user}`);
   }
 
   function getCommandItems() {
@@ -6854,7 +6994,9 @@
       if (lbl) lbl.textContent = t(key);
       else b.textContent = t(key);
       b.title = t(key);
-      b.classList.toggle("on", b.dataset.tab === tab);
+      const isCur = b.dataset.tab === tab;
+      b.classList.toggle("on", isCur);
+      b.setAttribute("aria-selected", String(isCur));
     });
     syncAudioTabBadge();
     placeTabThumb(tabThumbInstant);
@@ -7372,9 +7514,10 @@
           b.onclick = () => { fn(); };
           return b;
         };
+        const commLbl = { uz: "Izohlar", ru: "Комментарии", en: "Comments" }[lang] || "Comments";
         mp.append(
           mkP("eye", t("sVision"), useVision, () => { useVision = !useVision; save({ useVision }); settingsUI && settingsUI.sync(); render(); }),
-          mkP("comment", t("qComments").split(" ")[0], useComments, () => { useComments = !useComments; save({ useComments }); render(); }),
+          mkP("comment", commLbl, useComments, () => { useComments = !useComments; save({ useComments }); render(); }),
           mkP("wand", t("presetsBtn"), presetsMenuOpen, () => { presetsMenuOpen = !presetsMenuOpen; moreMenuOpen = false; render(); }),
           mkP("pin", isPinnedVid(getVideoId()) ? t("unpinVid") : t("pinVid"), isPinnedVid(getVideoId()), () => { moreMenuOpen = false; togglePinVideo(); }),
           mkP("download", t("exportMd"), false, () => { moreMenuOpen = false; exportMarkdown("qa"); }, !chat.length),
@@ -7504,19 +7647,26 @@
         fm.append(el("span", "yta-usagepill", `${t("usageDay")}: ${stU.reqs} ${t("reqShort")} · ${fmtTok(totTok)} ${t("tokShort")}`), el("span", null, "Alt+K"));
         foot.append(fm);
       }
-      if (!pending.qa) setTimeout(() => ta.focus(), 0);
+      if (!pending.qa && !moreMenuOpen && !presetsMenuOpen && lastTab !== "qa") setTimeout(() => ta.focus(), 0);
     }
 
     if (tab === "qa") {
-      const users = body.querySelectorAll(".yta-bubble.user");
-      const lastU = users[users.length - 1];
-      const target = lastU ? Math.max(0, lastU.offsetTop - 14) : 0;
-      // Yangi javob qo'shilganda eski joydan yangi joyga silliq aylanadi (yuborish animatsiyasida esa darhol)
-      if (anim && lastTab === "qa" && !swapAnim && !sendFrom && prevTop > 0 && Math.abs(target - prevTop) > 4) {
-        body.scrollTop = Math.min(prevTop, Math.max(0, body.scrollHeight - body.clientHeight));
-        body.scrollTo({ top: target, behavior: "smooth" });
-      } else body.scrollTop = target;
-    } else body.scrollTop = 0;
+      if (!userScrolledUp || sendFrom || lastTab !== "qa") {
+        const users = body.querySelectorAll(".yta-bubble.user");
+        const lastU = users[users.length - 1];
+        const target = lastU ? Math.max(0, lastU.offsetTop - 14) : 0;
+        if (anim && lastTab === "qa" && !swapAnim && !sendFrom && prevTop > 0 && Math.abs(target - prevTop) > 4) {
+          body.scrollTop = Math.min(prevTop, Math.max(0, body.scrollHeight - body.clientHeight));
+          body.scrollTo({ top: target, behavior: "smooth" });
+        } else body.scrollTop = target;
+      } else {
+        body.scrollTop = prevTop;
+      }
+    } else if (lastTab !== tab) {
+      body.scrollTop = 0;
+    } else {
+      body.scrollTop = prevTop;
+    }
     renderSplitTranscript();
     lastTab = tab;
     playSwap();
@@ -7634,7 +7784,7 @@
     libTitleEl.replaceChildren(icon("book", 17), el("span", null, t("libTitle")));
     libBody.replaceChildren();
     const tabs = el("div", "yta-libtabs");
-    const dueCards = VOCAB_API ? VOCAB_API.getDueCards(vocab) : [];
+    const dueCards = VOCAB_API ? VOCAB_API.getDueCards(vocab, Date.now(), { includeLapsed: vcReviewOn }) : [];
     const bAll = el("button", "yta-libtab" + (libTab === "all" ? " on" : ""), t("libTitle"));
     const bBm = el("button", "yta-libtab" + (libTab === "bm" ? " on" : ""), t("bmTitle"));
     const bVc = el("button", "yta-libtab" + (libTab === "vc" ? " on" : ""), `${t("vcTab")}${dueCards.length ? ` (${dueCards.length})` : ""}`);
@@ -7828,8 +7978,14 @@
           delete bookmarks[it.vid];
           pinnedVideos = pinnedVideos.filter((p) => p.vid !== it.vid);
           persistVideoIndex(); persistBookmarks(); persistPinned();
-          const rmKs = ["summary", "chapters", "factcheck", "study"].flatMap((m) => ["uz", "ru", "en"].map((l) => sumKey(it.vid, l, m)));
-          rmKs.push(`chat:${it.vid}`, `an:${it.vid}`);
+          const rmKs = [
+            ...["summary", "chapters", "factcheck", "study"].flatMap((m) => ["uz", "ru", "en"].map((l) => sumKey(it.vid, l, m))),
+            ...["music", "deep", "score"].flatMap((m) => ["uz", "ru", "en"].map((l) => anKey(it.vid, l, m))),
+            ...["uz", "ru", "en"].map((l) => `tr:${it.vid}:${l}`),
+            ...["orig", "uz", "ru", "en"].map((l) => `aisub:${it.vid}:${l}`),
+            `chat:${it.vid}`,
+            `an:${it.vid}`,
+          ];
           chrome.storage.local.remove(rmKs).catch(() => {});
           paintLibItems();
         };
@@ -7849,6 +8005,12 @@
     libHeadBtn.classList.toggle("on", open);
   }
   libClose.onclick = () => setLibrary(false);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && mindMapModal && mindMapModal.classList.contains("show")) {
+      e.stopPropagation();
+      closeMindMap();
+    }
+  });
   panel.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (mindMapModal && mindMapModal.classList.contains("show")) { e.stopPropagation(); closeMindMap(); }
@@ -9539,13 +9701,16 @@
       const bVal = el("span", "yta-aud-val", `${state.boostPct}%`);
       const bRng = document.createElement("input");
       bRng.type = "range"; bRng.min = "50"; bRng.max = "300"; bRng.step = "10"; bRng.value = String(state.boostPct);
+      bRng.setAttribute("aria-label", t("audBoost"));
+      bRng.addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow")) e.stopPropagation(); });
       bRng.oninput = () => { bVal.textContent = `${bRng.value}%`; if (st) st.setBoost(Number(bRng.value)); };
+      bRng.onchange = () => { persistAudioChoice(); };
       bRow.append(el("span", null, t("audBoost")), bRng, bVal);
       const bPresets = el("div", "yta-lp-lim");
       [100, 150, 200, 300].forEach((pct) => {
         const b = el("button", "yta-lp-btn sm" + (state.boostPct === pct ? " on" : ""), `${pct}%`);
         b.type = "button";
-        b.onclick = () => { if (st) st.setBoost(pct); renderLoopPop(); };
+        b.onclick = () => { if (st) st.setBoost(pct); persistAudioChoice(); renderLoopPop(); };
         bPresets.append(b);
       });
       boostBox.append(bRow, bPresets);
@@ -9560,9 +9725,10 @@
         ["bass", t("audBass")],
         ["podcast", t("audPod")],
       ].forEach(([pk, lbl]) => {
-        const b = el("button", "yta-lp-btn sm" + (state.eqPreset === pk ? " on" : ""), lbl);
+        const isMatch = state.eqPreset === pk || (pk === "voice" && state.eqPreset === "podcast");
+        const b = el("button", "yta-lp-btn sm" + (isMatch ? " on" : ""), lbl);
         b.type = "button";
-        b.onclick = () => { if (st) st.setEqPreset(pk); renderLoopPop(); };
+        b.onclick = () => { if (st) st.setEqPreset(pk); persistAudioChoice(); renderLoopPop(); };
         eqRow.append(b);
       });
       const eqGrid = el("div", "yta-aud-eqgrid");
@@ -9572,11 +9738,14 @@
         const gv = el("span", "yta-aud-val", `${state.eqGains[idx] > 0 ? "+" : ""}${state.eqGains[idx]}dB`);
         const sl = document.createElement("input");
         sl.type = "range"; sl.min = "-12"; sl.max = "12"; sl.step = "1"; sl.value = String(state.eqGains[idx] || 0);
+        sl.setAttribute("aria-label", `EQ ${bdInfo.label}`);
+        sl.addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow")) e.stopPropagation(); });
         sl.oninput = () => {
           const val = Number(sl.value);
           gv.textContent = `${val > 0 ? "+" : ""}${val}dB`;
           if (st) st.setEqBand(idx, val);
         };
+        sl.onchange = () => { persistAudioChoice(); };
         cell.append(el("span", null, bdInfo.label), sl, gv);
         eqGrid.append(cell);
       });
@@ -9612,7 +9781,7 @@
       pipBtn.onclick = () => launchBilingualPip();
       const rstBtn = el("button", "yta-lp-btn danger sm", t("audReset"));
       rstBtn.type = "button";
-      rstBtn.onclick = () => { if (st) st.resetAll(); if (dubEnabled) toggleAutoDubbing(false); renderLoopPop(); };
+      rstBtn.onclick = () => { if (st) st.resetAll(); if (dubEnabled) toggleAutoDubbing(false); persistAudioChoice(); renderLoopPop(); };
       actRow.append(dubBtn, pipBtn, rstBtn);
 
       smartBox.append(silRow, pitchRow, actRow);
@@ -9676,20 +9845,30 @@
   // Tugma birikmalari: e.code bo'yicha (klaviatura tilidan mustaqil) + modifikatorlar
   const MOD_CODES = new Set(["ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight"]);
   const modMask = (e) => (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0);
-  const keyLabel = (e) => ({ " ": "Space", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" }[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key));
+  const keyLabel = (e) => {
+    const special = { " ": "Space", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+    if (special[e.key]) return special[e.key];
+    // Keep layout-independent Latin labels even if user binds keys on Cyrillic keyboard layout
+    if (e.code && /^Key([A-Z])$/.test(e.code)) return e.code.slice(3);
+    if (e.code && /^Digit([0-9])$/.test(e.code)) return e.code.slice(5);
+    return e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  };
   const fmtKey = (b) => (b ? (b.m & 1 ? "Ctrl+" : "") + (b.m & 2 ? "Alt+" : "") + (b.m & 4 ? "Shift+" : "") + (b.m & 8 ? "⌘+" : "") + b.k : "");
   const NON_TEXT_INPUTS = new Set(["range", "checkbox", "radio", "button", "submit", "reset", "color", "file", "image", "hidden"]);
   const isTypingTarget = (e) => {
-    const t0 = (e.composedPath && e.composedPath()[0]) || e.target;
+    const raw = (e.composedPath && e.composedPath()[0]) || e.target;
+    const t0 = raw && raw.nodeType === 3 ? raw.parentElement : raw;
     if (!t0 || t0.nodeType !== 1) return false;
     if (t0.isContentEditable) return true;
+    const role = (t0.getAttribute && t0.getAttribute("role")) || "";
+    if (role === "textbox" || role === "combobox" || role === "searchbox") return true;
     const tag = (t0.tagName || "").toUpperCase();
     if (tag === "TEXTAREA" || tag === "SELECT") return true;
     if (tag === "INPUT") {
       const itype = String(t0.type || "text").toLowerCase();
       return !NON_TEXT_INPUTS.has(itype);
     }
-    return false;
+    return !!(t0.closest && t0.closest("[contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only'], [role='textbox']"));
   };
   function startCapture(name) { capturing = name; settingsUI && settingsUI.sync(); }
   function endCapture() { capturing = null; settingsUI && settingsUI.sync(); updateHud(); }
@@ -9711,8 +9890,10 @@
   }
   // Capture fazasida: YouTube va panel inputlari to'xtatib qo'ymasidan OLDIN ishlaydi
   window.addEventListener("keydown", (e) => {
+    if (capturing) return handleCapture(e);
+    if (e.isComposing) return;
     // Global panel & command palette shortcuts (Alt+Y, Alt+K) — har qanday fokus holatida ishlaydi
-    if (!capturing && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       if (e.code === "KeyY") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -10165,6 +10346,7 @@
   document.addEventListener("timeupdate", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+    if (isAdPlaying()) return;
     if (shadowOn && handleShadowTick(v)) return;
     if (handleLoopTick(v)) return;
     checkSponsorBlock(v);
@@ -10231,27 +10413,40 @@
     if (capMode !== "off") updateCapOverlay();
   }, 1000);
 
-  // YouTube SPA: video almashganda holatni tozalash
+  // YouTube SPA: video almashganda holatni tozalash (barcha taymerlar va oqimlar xavfsiz bekor qilinadi)
+  const navTimers = [];
+  const scheduleNav = (fn, ms) => {
+    const tid = setTimeout(fn, ms);
+    navTimers.push(tid);
+    return tid;
+  };
+  const clearNavTimers = () => {
+    while (navTimers.length) clearTimeout(navTimers.pop());
+  };
   function onNavigate() {
     lastHref = location.href;
+    clearNavTimers();
     if (capturing) endCapture();
+    if (activeCropCleanup) { activeCropCleanup(false); activeCropCleanup = null; }
     const id = getVideoId();
     updateHud();
-    setTimeout(updateHud, 900);
-    setTimeout(placeButton, 700);
-    setTimeout(placeButton, 2500);
+    scheduleNav(updateHud, 900);
+    scheduleNav(placeButton, 700);
+    scheduleNav(placeButton, 2500);
     if (id === videoId) return;
     videoId = id;
     appliedChVid = "";
     desiredRate = null;
     desiredVid = "";
     wasAd = false;
+    statusNote = "";
+    fixing = false;
     loadToken++;
     transcript = null; transcriptError = null; captionTracks = []; activeTrackIdx = -1; userScrolledUp = false; chat = [];
     isAiSub = false; subSource = ""; isMusicVid = false; aiSubBusy = false; aiSubErrMsg = ""; aiSubProgTxt = ""; lrcBusy = false; customLrcQuery = ""; presetsMenuOpen = false; moreMenuOpen = false;
     Object.keys(anStore).forEach((k) => delete anStore[k]);
     anLive = ""; anError = null; pending.analyze = 0; anToken++;
-    if (anCancel) { anCancel.aborted = true; anCancel = null; }
+    if (anCancel) { anCancel.aborted = true; anCancel.cancel && anCancel.cancel(); anCancel = null; }
     stopTts(false); stopVoiceInput(); closeWordPop(false);
     clearSbMarkers(); sbSegments = []; sbSkippedSet = new Set();
     if (id && sbOn) loadSponsorBlock(id);
@@ -10260,11 +10455,13 @@
     attachedFrames = []; commentsCache = null; pageInnertube = null;
     clearLoop(true);
     stopShadowing(true);
+    if (shadowCoach && typeof shadowCoach.destroy === "function") { shadowCoach.destroy(); shadowCoach = null; }
+    if (activePip && typeof activePip.close === "function") { activePip.close(); activePip = null; }
     if (autoDubber) autoDubber.resetCue();
     closeMindMap();
     heatmapPts = []; lastHeatmapVid = "";
     audioAnalysis = null; audioAnalysisVid = "";
-    setTimeout(applyPersistedAudioMode, 750);
+    scheduleNav(applyPersistedAudioMode, 750);
     setLoopPop(false);
     hideSelPop();
     if (capOverlay) capOverlay.classList.remove("show");
@@ -10273,13 +10470,13 @@
     Object.keys(sumStore).forEach((k) => delete sumStore[k]);
     summaryText = null; summaryError = null; draft = "";
     pending.summary = 0; pending.qa = 0; streamText = ""; summaryLive = ""; trStart = 0; qaToken++; sumToken++; trToken++;
-    if (qaCancel) { qaCancel.aborted = true; qaCancel = null; }
-    if (summaryCancel) { summaryCancel.aborted = true; summaryCancel = null; }
+    if (qaCancel) { qaCancel.aborted = true; qaCancel.cancel && qaCancel.cancel(); qaCancel = null; }
+    if (summaryCancel) { summaryCancel.aborted = true; summaryCancel.cancel && summaryCancel.cancel(); summaryCancel = null; }
     activePorts.forEach((p) => { try { p.disconnect(); } catch (_) { /* yopilgan */ } });
     activePorts.clear();
     maybeStopTick();
-    setTimeout(applyChannelSpeed, 900);
-    setTimeout(applyChannelSpeed, 2200);
+    scheduleNav(applyChannelSpeed, 900);
+    scheduleNav(applyChannelSpeed, 2200);
     if (panel.classList.contains("open")) {
       loadCached().then(() => {
         render();
@@ -10375,7 +10572,8 @@
     if (s.hudXSign === "×" || s.hudXSign === "x") hudXSign = s.hudXSign;
     if (s.hudDec === "." || s.hudDec === ",") hudDec = s.hudDec;
     if (s.hudColor === "" || ACCENTS[s.hudColor] || isHex(s.hudColor)) hudColor = s.hudColor;
-    if (s.hudPos && typeof s.hudPos.x === "number" && typeof s.hudPos.y === "number") {
+    if (s.hudPos === null) hudPos = null;
+    else if (s.hudPos && typeof s.hudPos.x === "number" && typeof s.hudPos.y === "number") {
       hudPos = { a: HUD_CORNERS.includes(s.hudPos.a) ? s.hudPos.a : "tl", x: Math.max(0, s.hudPos.x), y: Math.max(0, s.hudPos.y) }; // eski (ekran) koordinatalari ham qabul qilinadi
     }
     if (s.keys && typeof s.keys === "object") {
@@ -10410,24 +10608,38 @@
     updateHud();
   }
   applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize(); applyCapLook();
-  chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos", "savedLoops", "vocab", "studyStats"]).then(async (s) => {
-    // Obnovleniya / qayta o'rnatishdan keyin yo'qolgan BARCHA sozlamalar (stillar, matnlar, shrift, panel, subtitr, HUD, hotkeylar)
-    // chrome.storage.sync va localStorage zaxirasidan avtomatik tiklanadi (hech bir mavjud qiymat ustidan yozilmaydi)
-    const mirror = await readSettingsMirror();
-    if (mirror) {
+  chrome.storage.local.get([...KEYS, "_ytaLocalUpdatedAt", "bookmarks", "videoIndex", "pinnedVideos", "savedLoops", "vocab", "studyStats"]).then(async (s) => {
+    // 3-qavatli Zero-Loss Persistence:
+    // - Agar lokal xotira bo'sh bo'lsa (reinstall/update) -> sync + localStorage dan tiklaydi
+    // - Agar boshqa qurilmadagi chrome.storage.sync bu qurilmaning _ytaLocalUpdatedAt idan YANGIROQ bo'lsa -> yangisini qabul qiladi (eski qurilma yangisini bosib yozmaydi!)
+    const localTs = Number(s._ytaLocalUpdatedAt) || 0;
+    const mirrorRes = await readSettingsMirror();
+    let appliedNewerSync = false;
+    if (mirrorRes && mirrorRes.data) {
+      const mData = mirrorRes.data;
+      const syncIsNewer = mirrorRes.syncUpdatedAt > 0 && localTs > 0 && mirrorRes.syncUpdatedAt > localTs + 2000;
       const restorePatch = {};
       KEYS.forEach((k) => {
-        if (s[k] === undefined && mirror[k] !== undefined) {
-          s[k] = mirror[k];
-          restorePatch[k] = mirror[k];
+        if ((s[k] === undefined || syncIsNewer) && mData[k] !== undefined) {
+          s[k] = mData[k];
+          restorePatch[k] = mData[k];
         }
       });
-      if (Object.keys(restorePatch).length) chrome.storage.local.set(restorePatch).catch(() => {});
+      if (Object.keys(restorePatch).length) {
+        if (syncIsNewer) {
+          restorePatch._ytaLocalUpdatedAt = mirrorRes.syncUpdatedAt;
+          appliedNewerSync = true;
+        }
+        chrome.storage.local.set(restorePatch).catch(() => {});
+      }
     }
-    // Barcha mavjud sozlamalarni zaxira oynaga sinxron saqlab boramiz
+    // Faqat lokalda o'zgarish mavjud va sync dan eski bo'lmagandagina zaxira oynaga sinxronlaymiz (eski qurilma yangi sync ni o'chirib yubormasligi uchun!)
     const curMirror = {};
     KEYS.forEach((k) => { if (s[k] !== undefined) curMirror[k] = s[k]; });
-    if (Object.keys(curMirror).length) writeSettingsMirror(curMirror);
+    if (Object.keys(curMirror).length) {
+      const skipSyncPush = appliedNewerSync || (mirrorRes && mirrorRes.syncUpdatedAt > localTs && localTs > 0);
+      writeSettingsMirror(curMirror, { updatedAt: Math.max(localTs, mirrorRes ? mirrorRes.updatedAt : 0) || Date.now(), skipSync: !!skipSyncPush });
+    }
     if (s.bookmarks && typeof s.bookmarks === "object") bookmarks = s.bookmarks;
     if (s.videoIndex && typeof s.videoIndex === "object") videoIndex = s.videoIndex;
     if (Array.isArray(s.pinnedVideos)) pinnedVideos = s.pinnedVideos.slice(0, 3);
@@ -10445,10 +10657,17 @@
   });
   refreshKeyStatus();
   refreshQuickModels();
-  chrome.storage.onChanged.addListener((ch) => { if (ch.apiKey || ch.altBase || ch.altKey || ch.altModel || ch.model || ch.fallbacks || ch.quickModel) { refreshKeyStatus(); refreshQuickModels(); } });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area && area !== "local") return;
+    if (ch.apiKey || ch.altBase || ch.altKey || ch.altModel || ch.altProviders || ch.primaryEngine || ch.model || ch.fallbacks || ch.quickModel) {
+      refreshKeyStatus();
+      refreshQuickModels();
+    }
+  });
   // Faqat haqiqatan o'zgargan qiymatlar qo'llanadi: shu tabdagi saqlash qayta chizishga olib kelmaydi (sozlamalar joyida qoladi)
   const sameVal = (a, b) => a === b || (typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
-  chrome.storage.onChanged.addListener((ch) => {
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area && area !== "local") return;
     const cur = curVals();
     const s = {};
     KEYS.forEach((k) => { if (ch[k] && !sameVal(ch[k].newValue, cur[k])) s[k] = ch[k].newValue; });

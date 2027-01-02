@@ -17,6 +17,7 @@
     CONSTANTS,
     ERR,
     KernelError,
+    friendlyError,
     kernel,
     storage,
     scheduler,
@@ -580,7 +581,7 @@
               messages: payloadMsgs,
             }),
           },
-          { timeoutMs: 75000, signal: ctx.signal, circuitBreaker: false }
+          { timeoutMs: stream ? ctx.firstByteMs || CONSTANTS.FIRST_BYTE_MS : 75000, signal: ctx.signal, circuitBreaker: false }
         );
 
         const { res, resetTimer } = handle;
@@ -605,7 +606,8 @@
         }
 
         const ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
-        if (!stream || !ct.includes("event-stream") || !res.body) {
+        // Allow null-body buffered SSE (e.g., userscript gmFetch / proxies) to flow through http.readSse
+        if (!stream || (!ct.includes("event-stream") && res.body)) {
           const data = await res.json().catch(() => ({}));
           const msgObj = data.choices && data.choices[0] && data.choices[0].message;
           const rawContent = (msgObj && msgObj.content) || "";
@@ -624,8 +626,16 @@
         }
 
         let usage = null;
-        const stripper = createThinkStripper((piece) => ctx.onDelta(piece));
-        await http.readSse(res, {
+        let emitted = false;
+        let thinkStartedAt = 0;
+        let thoughtNotified = false;
+        const maxThinkMs = Number(ctx.maxThinkMs) || CONSTANTS.MAX_THINK_SILENCE_MS || 32000;
+        const stripper = createThinkStripper((piece) => {
+          thinkStartedAt = 0;
+          emitted = true;
+          ctx.onDelta(piece);
+        });
+        const sseRes = await http.readSse(res, {
           mode: "line",
           idleMs: CONSTANTS.IDLE_MS,
           resetTimer,
@@ -638,6 +648,11 @@
             } catch (_) {
               return;
             }
+            if (data.error) {
+              const e = new Error((data.error && data.error.message) || "Oqim xatosi");
+              e.apiErr = data;
+              throw e;
+            }
             if (data.usage) {
               const u = data.usage;
               usage = {
@@ -647,18 +662,59 @@
               };
             }
             const delta = data.choices && data.choices[0] && data.choices[0].delta;
-            // Ignore separate reasoning_content / reasoning deltas; stream clean content through <think> stripper
             const piece = (delta && delta.content) || "";
-            if (piece) stripper.push(piece);
+            if (piece) {
+              stripper.push(piece);
+            } else if (delta && (delta.reasoning_content || delta.reasoning) && !emitted) {
+              if (!thinkStartedAt) thinkStartedAt = Date.now();
+              if (!thoughtNotified) {
+                thoughtNotified = true;
+                if (typeof ctx.onStatus === "function") ctx.onStatus({ stage: "thinking", model: cfg.model });
+              }
+              if (Date.now() - thinkStartedAt > maxThinkMs) {
+                const e = new Error(`${cfg.model}: fikrlash juda cho'zildi.`);
+                e.thinkTimeout = true;
+                try { handle && handle.abort && handle.abort(); } catch (_) {}
+                throw e;
+              }
+            }
           },
         });
 
+        // Buffered non-SSE JSON fallback when res.body was null
+        if (!sseRes.streamed && sseRes.raw) {
+          try {
+            const data = JSON.parse(sseRes.raw);
+            if (data.error) {
+              return { error: data.error.message || "Zaxira provayder xatosi", model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base) };
+            }
+            const msgObj = data.choices && data.choices[0] && data.choices[0].message;
+            const rawContent = (msgObj && msgObj.content) || "";
+            if (rawContent) stripper.push(rawContent);
+          } catch (_) {}
+        }
+
         const text = stripper.flush();
         if (!text) {
-          return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat" };
+          return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base) };
         }
         return { text, sources: [], model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base), usage };
       } catch (e) {
+        if (e && e.thinkTimeout) {
+          return { error: e.message || `${cfg.model}: fikrlash juda cho'zildi.`, timeout: true, thinkTimeout: true, model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base) };
+        }
+        if (e && e.apiErr) {
+          const msg = (e.apiErr.error && e.apiErr.error.message) || "Zaxira provayder oqim xatosi";
+          const code = Number(e.apiErr.error && e.apiErr.error.code) || 0;
+          return {
+            error: msg,
+            model: cfg.model,
+            provider: "openai-compat",
+            providerLabel: cfg.label || hostLabel(cfg.base),
+            quota: code === 429 || /rate\s*limit|quota/i.test(msg),
+            busy: code === 502 || code === 503 || code === 504,
+          };
+        }
         if (e && e.name === "AbortError" && (e.externalAbort || (ctx.signal && ctx.signal.aborted))) {
           return { error: "Bekor qilindi", cancelled: true };
         }
@@ -667,8 +723,10 @@
             e && e.name === "AbortError"
               ? "Zaxira provayder javob bermadi."
               : "Zaxira provayderga ulanib bo'lmadi: " + (e && e.message ? e.message : String(e)),
+          timeout: !!(e && e.name === "AbortError"),
           model: cfg.model,
           provider: "openai-compat",
+          providerLabel: cfg.label || hostLabel(cfg.base),
         };
       } finally {
         if (handle) handle.cleanup();
@@ -848,6 +906,7 @@
 
     async function resetCooldowns() {
       searchBlockedUntil = 0;
+      await storage.remove("_bgSearchBlockedUntil", "session").catch(() => {});
       await storage.set({ blocked: {} }, "local");
       kernel.logger.info("ai", "Model cooldowns reset");
       return { ok: true, cleared: true };
@@ -1098,15 +1157,21 @@
         }
 
         let altLast = { error: "Zaxira provayder javob bermadi." };
-        for (const cfgItem of activeList) {
+        for (let aiIdx = 0; aiIdx < activeList.length; aiIdx++) {
+          if (aiIdx > 0 && Date.now() >= deadline - 6000) break;
+          const cfgItem = activeList[aiIdx];
+          const remMs = Math.max(10000, deadline - Date.now());
+          cx.firstByteMs = Math.min(aiIdx === 0 ? CONSTANTS.FIRST_BYTE_MS : 22000, remMs);
+          cx.maxThinkMs = Math.min(Number(ctx.maxThinkMs) || CONSTANTS.MAX_THINK_SILENCE_MS || 32000, remMs);
+          emitStatus({ stage: aiIdx > 0 ? "fallback" : "model", model: `${cfgItem.label}:${cfgItem.model}` });
           triedModels.push(`${cfgItem.label}:${cfgItem.model}`);
           reset();
           let a = await prov.invoke({ cfg: cfgItem, system, messages, maxOut, frames: imgInput }, cx);
-          if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content|unsupported/i.test(a.error || "")) {
+          if (!a.text && !a.cancelled && imgInput && Date.now() < deadline - 6000 && /image|vision|multimodal|content|unsupported/i.test(a.error || "")) {
             reset();
             a = await prov.invoke({ cfg: cfgItem, system, messages, maxOut, frames: null }, cx);
           }
-          if (!a.text && !a.cancelled && a.tpm) {
+          if (!a.text && !a.cancelled && a.tpm && Date.now() < deadline - 6000) {
             const comp = compactPayloadForTpm(system, messages, 1);
             reset();
             a = await prov.invoke({ cfg: cfgItem, system: comp.system, messages: comp.messages, maxOut, frames: null }, cx);
@@ -1139,6 +1204,13 @@
         const a = await runAltPool();
         if (a.text || a.cancelled) return a;
         last = a;
+      }
+
+      if (search && !searchBlockedUntil) {
+        try {
+          const persisted = Number(await storage.getOne("_bgSearchBlockedUntil", 0, "session")) || 0;
+          if (persisted > Date.now()) searchBlockedUntil = persisted;
+        } catch (_) {}
       }
 
       const gemProv = registry.get("gemini");
@@ -1217,6 +1289,7 @@
             useSearch = false;
             if (last.searchQuota || (last.quota && last.quotaKind === "zero")) {
               searchBlockedUntil = Date.now() + 30 * 60 * 1000;
+              storage.set({ _bgSearchBlockedUntil: searchBlockedUntil }, "session").catch(() => {});
             }
             kernel.logger.info("ai", `Stripping google_search on ${m} and retrying`, { reason: last.error });
             last = await call();

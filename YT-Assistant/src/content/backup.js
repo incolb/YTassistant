@@ -23,6 +23,16 @@
 
   const isPlainObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const BLOCKED_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+  const stripProto = (obj) => {
+    if (!isPlainObj(obj)) return obj;
+    const out = {};
+    for (const k of Object.keys(obj)) {
+      if (BLOCKED_PROTO_KEYS.has(k)) continue;
+      out[k] = obj[k];
+    }
+    return out;
+  };
 
   function sanitizeSavedLoops(raw) {
     if (!isPlainObj(raw)) return {};
@@ -63,9 +73,11 @@
         const t = Number(bm.t);
         if (!isFinite(t) || t < 0) continue;
         clean.push({
-          ...bm,
           t: Math.round(t * 10) / 10,
           note: String(bm.note || bm.text || "").slice(0, 400),
+          ...(bm.text ? { text: String(bm.text).slice(0, 400) } : {}),
+          ...(bm.id ? { id: String(bm.id).slice(0, 48) } : {}),
+          ...(bm.createdAt ? { createdAt: Number(bm.createdAt) || Date.now() } : {}),
         });
         if (clean.length >= 100) break;
       }
@@ -87,15 +99,24 @@
 
   function sanitizePinnedVideos(raw) {
     if (!Array.isArray(raw)) return [];
-    const seen = new Set();
-    const out = [];
+    const byId = new Map();
     for (const v of raw) {
-      if (typeof v !== "string" || !v || seen.has(v)) continue;
-      seen.add(v);
-      out.push(v);
-      if (out.length >= 3) break;
+      if (typeof v === "string" && v.trim()) {
+        const id = v.trim().slice(0, 32);
+        if (!byId.has(id)) byId.set(id, id);
+      } else if (isPlainObj(v) && typeof v.vid === "string" && v.vid.trim()) {
+        const id = v.vid.trim().slice(0, 32);
+        byId.set(id, {
+          vid: id,
+          title: String(v.title || "").slice(0, 240),
+          channel: String(v.channel || "").slice(0, 120),
+          summary: String(v.summary || "").slice(0, 4000),
+          savedAt: Number(v.savedAt) || Date.now(),
+        });
+      }
+      if (byId.size >= 3) break;
     }
-    return out;
+    return [...byId.values()];
   }
 
   function sanitizeVocabList(raw) {
@@ -135,12 +156,12 @@
     };
   }
 
-  function buildBackupPayload({ version = "9.0.0", settings = {}, savedLoops = {}, bookmarks = {}, videoIndex = {}, pinnedVideos = [], vocab = [], studyStats = null } = {}) {
+  function buildBackupPayload({ version = "10.2.0", settings = {}, savedLoops = {}, bookmarks = {}, videoIndex = {}, pinnedVideos = [], vocab = [], studyStats = null } = {}) {
     const cleanSettings = {};
     if (isPlainObj(settings)) {
       for (const [k, v] of Object.entries(settings)) {
-        if (!k || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
-        cleanSettings[k] = v;
+        if (!k || BLOCKED_PROTO_KEYS.has(k) || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
+        cleanSettings[k] = isPlainObj(v) ? stripProto(v) : v;
       }
     }
     const cleanLoops = sanitizeSavedLoops(savedLoops);
@@ -194,10 +215,10 @@
     const cleanSettings = {};
 
     for (const [k, v] of Object.entries(srcSettings)) {
-      if (!k || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
+      if (!k || BLOCKED_PROTO_KEYS.has(k) || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
       if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos" || k === "library" || k === "vocab" || k === "studyStats") continue;
       if (allowSet && !allowSet.has(k)) continue;
-      cleanSettings[k] = v;
+      cleanSettings[k] = isPlainObj(v) ? stripProto(v) : v;
     }
 
     const rawLoops = isPlainObj(parsed.savedLoops)
@@ -280,8 +301,11 @@
       const base = Array.isArray(merged[vid]) ? merged[vid].slice() : [];
       for (const item of list) {
         const dup = base.findIndex((x) => Math.abs(x.a - item.a) < 0.5 && Math.abs(x.b - item.b) < 0.5);
-        if (dup >= 0) base[dup] = { ...base[dup], ...item };
-        else base.push(item);
+        if (dup >= 0) {
+          const prevTs = Number(base[dup].createdAt) || 0;
+          const incTs = Number(item.createdAt) || 0;
+          if (incTs >= prevTs) base[dup] = { ...base[dup], ...item };
+        } else base.push(item);
       }
       merged[vid] = base.slice(0, 20);
     }
@@ -324,7 +348,17 @@
         nextSettings.customPrompts = mergeCustomPrompts(currentState.customPrompts, nextSettings.customPrompts, "merge");
       }
       if (isPlainObj(nextSettings.chSpeeds) && isPlainObj(currentState.chSpeeds)) {
-        nextSettings.chSpeeds = { ...currentState.chSpeeds, ...nextSettings.chSpeeds };
+        const combined = { ...currentState.chSpeeds, ...nextSettings.chSpeeds };
+        nextSettings.chSpeeds = Object.fromEntries(Object.entries(combined).slice(-100));
+      }
+      if (isPlainObj(nextSettings.audioChModes) || isPlainObj(currentState.audioChModes)) {
+        const combined = {
+          ...(isPlainObj(currentState.audioChModes) ? currentState.audioChModes : {}),
+          ...(isPlainObj(nextSettings.audioChModes) ? nextSettings.audioChModes : {}),
+        };
+        if (Object.keys(combined).length) {
+          nextSettings.audioChModes = Object.fromEntries(Object.entries(combined).slice(-80));
+        }
       }
     }
 

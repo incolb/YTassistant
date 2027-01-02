@@ -12,11 +12,11 @@
     <header class="sp-head">
       <div class="sp-brand">
         <span class="sp-logo" aria-hidden="true">
-          <svg width="22" height="16" viewBox="0 0 28 20"><rect width="28" height="20" rx="6" fill="currentColor"/><polygon points="11.2,5.4 19.2,10 11.2,14.6" fill="#fff"/></svg>
+          <svg width="22" height="16" viewBox="0 0 28 20"><rect width="28" height="20" rx="6" fill="currentColor"/><polygon points="11.2,5.4 19.2,10 11.2,14.6" fill="var(--accent-fg, #fff)"/></svg>
         </span>
         <div class="sp-brandtxt">
           <strong class="sp-title">YT Assistant</strong>
-          <span class="sp-sub" id="spSub">Browser Supervisor v9.0</span>
+          <span class="sp-sub" id="spSub">Browser Supervisor v10.2</span>
         </div>
       </div>
       <div class="sp-headacts">
@@ -28,16 +28,21 @@
 
     <div id="permBanner" class="sp-banner hidden">
       <div class="sp-btxt">
-        <strong>Butun brauzer nazoratini yoqing</strong>
-        <span>Barcha saytlarni o'qish, tablar boshqaruvi va ko'p-tab AI taqqoslash uchun ruxsat bering.</span>
+        <strong id="permTitle">Butun brauzer nazoratini yoqing</strong>
+        <span id="permDesc">Barcha saytlarni o'qish, tablar boshqaruvi va ko'p-tab AI taqqoslash uchun ruxsat bering.</span>
       </div>
-      <button type="button" id="btnGrantAll" class="sp-btn pri sm">Ruxsat berish</button>
+      <div class="sp-bacts">
+        <button type="button" id="btnGrantAll" class="sp-btn pri sm">Ruxsat berish</button>
+        <button type="button" id="btnDismissPerm" class="sp-ib xs" title="Yopish" aria-label="Yopish">×</button>
+      </div>
     </div>
 
+    <div id="spToast" class="sp-toast hidden" role="status" aria-live="polite"></div>
+
     <nav class="sp-tabs" role="tablist">
-      <button type="button" class="sp-tab on" data-tab="page" role="tab">Sahifa AI</button>
-      <button type="button" class="sp-tab" data-tab="tabs" role="tab">Tablar <span id="tabCountBadge" class="sp-pill">0</span></button>
-      <button type="button" class="sp-tab" data-tab="control" role="tab">Nazorat</button>
+      <button type="button" class="sp-tab on" data-tab="page" role="tab" aria-selected="true"><span data-i18n="tabPage">Sahifa AI</span></button>
+      <button type="button" class="sp-tab" data-tab="tabs" role="tab" aria-selected="false"><span data-i18n="tabTabs">Tablar</span> <span id="tabCountBadge" class="sp-pill">0</span></button>
+      <button type="button" class="sp-tab" data-tab="control" role="tab" aria-selected="false"><span data-i18n="tabControl">Nazorat</span></button>
     </nav>
 
     <!-- VIEW 1: SAHIFA AI -->
@@ -51,11 +56,11 @@
         <div id="pageTitle" class="sp-pagetitle">Faol tab</div>
         <div id="pageSelHint" class="sp-selhint hidden"></div>
         <div class="sp-quickrow">
-          <button type="button" class="sp-chip" data-act="summarize">Xulosa</button>
-          <button type="button" class="sp-chip" data-act="translate">Tarjima (UZ)</button>
-          <button type="button" class="sp-chip" data-act="factcheck">Fakt-chek</button>
-          <button type="button" class="sp-chip" data-act="extract">Fakt / Kod</button>
-          <button type="button" class="sp-chip" data-act="deep">Chuqur tahlil</button>
+          <button type="button" class="sp-chip" data-act="summarize" data-i18n="qSum">Xulosa</button>
+          <button type="button" class="sp-chip" data-act="translate" data-i18n="qTrans">Tarjima (UZ)</button>
+          <button type="button" class="sp-chip" data-act="factcheck" data-i18n="qFact">Fakt-chek</button>
+          <button type="button" class="sp-chip" data-act="extract" data-i18n="qExt">Fakt / Kod</button>
+          <button type="button" class="sp-chip" data-act="deep" data-i18n="qDeep">Chuqur tahlil</button>
         </div>
       </div>
 
@@ -80,18 +85,18 @@
         <button type="button" id="btnRefreshTabs" class="sp-ib xs" title="Tablar ro'yxatini yangilash">↻</button>
       </div>
       <div class="sp-filterrow">
-        <button type="button" class="sp-fbtn on" data-f="all">Hammasi</button>
-        <button type="button" class="sp-fbtn" data-f="audible">Ovozli</button>
+        <button type="button" class="sp-fbtn on" data-f="all" data-i18n="fAll">Hammasi</button>
+        <button type="button" class="sp-fbtn" data-f="audible" data-i18n="fAudible">Ovozli</button>
         <button type="button" class="sp-fbtn" data-f="youtube">YouTube</button>
-        <button type="button" class="sp-fbtn" data-f="dupes">Dublikat</button>
+        <button type="button" class="sp-fbtn" data-f="dupes" data-i18n="fDupes">Dublikat</button>
         <button type="button" id="btnCloseDupes" class="sp-btn danger xs hidden">Dublikatlarni yopish</button>
       </div>
       <div id="multiBar" class="sp-multibar hidden">
         <span id="multiCount">0 tab tanlandi</span>
         <div class="sp-multiacts">
-          <button type="button" id="btnCompareTabs" class="sp-btn pri xs">Taqqosla (AI)</button>
-          <button type="button" id="btnSynthTabs" class="sp-btn ghost xs">Umumlashtir</button>
-          <button type="button" id="btnClearSel" class="sp-btn ghost xs">Bekor</button>
+          <button type="button" id="btnCompareTabs" class="sp-btn pri xs" data-i18n="btnCompare">Taqqosla (AI)</button>
+          <button type="button" id="btnSynthTabs" class="sp-btn ghost xs" data-i18n="btnSynth">Umumlashtir</button>
+          <button type="button" id="btnClearSel" class="sp-btn ghost xs" data-i18n="btnCancel">Bekor</button>
         </div>
       </div>
       <div id="tabList" class="sp-tablist"></div>
@@ -108,25 +113,25 @@
         </div>
 
         <div class="sp-card">
-          <div class="sp-cardh">Joriy domen qoidasi</div>
+          <div class="sp-cardh" data-i18n="hostRuleTitle">Joriy domen qoidasi</div>
           <div id="curHostLabel" class="sp-muted">—</div>
           <div class="sp-segrow" id="hostRuleRow">
-            <button type="button" class="sp-btn ghost xs" data-acc="allow">Ruxsat</button>
-            <button type="button" class="sp-btn ghost xs" data-acc="readonly">Faqat o'qish</button>
-            <button type="button" class="sp-btn danger xs" data-acc="deny">Bloklash</button>
-            <button type="button" class="sp-btn ghost xs" data-acc="clear">Standart</button>
+            <button type="button" class="sp-btn ghost xs" data-acc="allow" data-i18n="accAllow">Ruxsat</button>
+            <button type="button" class="sp-btn ghost xs" data-acc="readonly" data-i18n="accRead">Faqat o'qish</button>
+            <button type="button" class="sp-btn danger xs" data-acc="deny" data-i18n="accDeny">Bloklash</button>
+            <button type="button" class="sp-btn ghost xs" data-acc="clear" data-i18n="accClear">Standart</button>
           </div>
         </div>
 
         <div class="sp-card">
-          <div class="sp-cardh">Tezkor amallar</div>
+          <div class="sp-cardh" data-i18n="quickActsTitle">Tezkor amallar</div>
           <div class="sp-actstack">
-            <button type="button" id="btnCtrlSelAi" class="sp-btn ghost sm">Selection Mini-AI kapsulasini yoqish (Alt+Shift+A)</button>
-            <button type="button" id="btnCtrlSpeed" class="sp-btn ghost sm">Ushbu saytda video tezlik pultini yoqish (Alt+Shift+V)</button>
-            <button type="button" id="btnCtrlCloudPush" class="sp-btn ghost sm">☁ Bulutga sinxronlash (GitHub Gist Push)</button>
-            <button type="button" id="btnCtrlResetCd" class="sp-btn ghost sm">AI limit bloklarini tozalash</button>
-            <button type="button" id="btnCtrlHealth" class="sp-btn ghost sm">Holatni yangilash</button>
-            <button type="button" id="btnCtrlOptions" class="sp-btn pri sm">To'liq API va sozlamalar oynasi</button>
+            <button type="button" id="btnCtrlSelAi" class="sp-btn ghost sm" data-i18n="actSelAi">Selection Mini-AI kapsulasini yoqish (Alt+Shift+A)</button>
+            <button type="button" id="btnCtrlSpeed" class="sp-btn ghost sm" data-i18n="actSpeed">Ushbu saytda video tezlik pultini yoqish (Alt+Shift+V)</button>
+            <button type="button" id="btnCtrlCloudPush" class="sp-btn ghost sm" data-i18n="actCloudPush">Bulutga sinxronlash (GitHub Gist Push)</button>
+            <button type="button" id="btnCtrlResetCd" class="sp-btn ghost sm" data-i18n="actResetCd">AI limit bloklarini tozalash</button>
+            <button type="button" id="btnCtrlHealth" class="sp-btn ghost sm" data-i18n="actHealth">Holatni yangilash</button>
+            <button type="button" id="btnCtrlOptions" class="sp-btn pri sm" data-i18n="actOptions">To'liq API va sozlamalar oynasi</button>
           </div>
         </div>
         <div id="ctrlToast" class="sp-muted"></div>

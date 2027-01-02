@@ -115,9 +115,9 @@
 
   function getCurVersion() {
     try {
-      return (chrome && chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "7.1.0";
+      return (chrome && chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "10.2.0";
     } catch (_) {
-      return "7.1.0";
+      return "10.2.0";
     }
   }
 

@@ -1,25 +1,25 @@
-# YT Assistant v10.0.0 — Headphone Audio Optimizer, Browser-Wide AI Supervisor & Study Studio
+# YT Assistant v10.2.0 — Headphone Audio Optimizer, Browser-Wide AI Supervisor & Study Studio
 
-YouTube va **butun brauzer** uchun modulli AI + **Windows Naushnik Ovoz Optimizatsiyasi** (**UZ / RU / EN**) — **Jonli FFT Akustik Tahlil + Avto-Master setlar**, **10 ta doimiy naushnik rejimi + 8-polosali EQ / Stereo / Mono Fix / Crossfeed**, **Shadowing 2.0 + SM-2 Lug'at/Anki**, **AI Auto-Dubbing + Bilingual PiP**, **Interaktiv SVG Mind-Map + Heatmap + PDF**, **100% bepul Smart Brain Engine**, **16-mavzuli Side Panel** va **GitHub Gist Cloud Sync**.
+YouTube va **butun brauzer** uchun modulli AI + **Windows Naushnik Ovoz Optimizatsiyasi** (**UZ / RU / EN**) — **3-bo'limli Audio Konsol + Jonli FFT/RMS Tahlil & Avto-Master**, **10 ta doimiy naushnik rejimi + 8-polosali EQ / Stereo / Mono Fix / Crossfeed**, **Shadowing 2.0 + SM-2 Lug'at/Anki**, **AI Auto-Dubbing + Bilingual PiP**, **Interaktiv SVG Mind-Map + Heatmap + CSP-safe PDF**, **100% bepul Smart Brain Engine**, **16-mavzuli Side Panel (UZ/RU/EN)** va **GitHub Gist Cloud Sync (avto-sinxronlash bilan)**.
 
 ---
 
-## Yangi va Asosiy imkoniyatlar (`v9.0` → `v10.0`)
+## Yangi va Asosiy imkoniyatlar (`v9.0` → `v10.2`)
 
-### 0. Katta burilish: Windows Naushniklar uchun Aqlli Ovoz Optimizatsiyasi (`Ovoz` tabi · `v10.0`)
-- **Panelda alohida tezkor «Ovoz» bo'limi:** API kalit va subtitrsiz ham bir zumda ishlaydi — jonli **24-ustunli spektr vizualizatori**, **L/R quloq balansi indikatorlari**, **A/B Taqqoslash (`Asl` ↔ `Optimizatsiya`)** va **ON/OFF** tugmasi.
-- **O'ynayotgan videoni jonli FFT tahlil qilish:** 1.4 soniyada real-time chastota spektri, ovoz balandligi (RMS/Peak dB), dinamik diapazon va chap/o'ng quloq balansini o'lchab aniq kamchiliklarni topadi (*past ovoz, xona bo'g'iqligi, past chastotali g'uvillash, zaif nutq, keskin chiyillash, mikrofon shivirlashi, 1-quloq balans buzilishi*).
-- **Video uchun maxsus 1-bosishli tavsiya setlari:** Aynan shu video nuqsonlari asosida sintez qilingan **✨ Avto-Master** hamda janrga mos eng kuchli setlar:
-  - *Podkast / Ma'ruza:* Muallif ovozini kuchaytirish, shovqin va g'uvillashni kesish, sifatsiz mikrofonni tiklash, baland noaniq tovushni yumshatish, 1-quloq Mono tuzatish.
+### 0. Katta burilish: Windows Naushniklar uchun Aqlli Ovoz Optimizatsiyasi (`Ovoz` tabi · `v10.0–v10.2`)
+- **Panelda 3-bo'limli ozoda «Ovoz» konsoli (`Tavsiya` / `Rejimlar` / `Pro EQ`):** API kalit va subtitrsiz ham bir zumda ishlaydi — HiDPI **20-ustunli logarifmik spektr vizualizatori**, GPU **L/R quloq balansi indikatorlari**, parallel true dry/wet **A/B Taqqoslash (`Asl` ↔ `Optimizatsiya`)**, **ON/OFF** va barcha 3 bo'limda ko'rinadigan ixcham **`Saqlash: Doimiy / Kanal / 1 video`** paneli.
+- **O'ynayotgan videoni jonli FFT/RMS tahlil qilish:** 1.4 soniyada ovoz balandligiga kompensatsiyalangan Float32 FFT chastota spektri, energetik RMS/Peak dB, dinamik diapazon va chap/o'ng quloq balansini o'lchab aniq kamchiliklarni topadi (*past ovoz, xona bo'g'iqligi, past chastotali g'uvillash, zaif nutq, keskin chiyillash, mikrofon shivirlashi, 1-quloq balans buzilishi*).
+- **Video uchun maxsus 1-bosishli tavsiya setlari:** Aynan shu video nuqsonlari asosida sintez qilingan **Avto-Master** hamda janrga mos eng kuchli setlar:
+  - *Podkast / Ma'ruza:* Muallif ovozini kuchaytirish, shovqin va g'uvillashni kesish, sifatsiz mikrofonni tiklash, baland noaniq tovushni yumshatish, 1-quloq Mono tuzatish (1-kanalli mono videolarda chap-quloq muammosisiz).
   - *Qo'shiq / Konsert:* Chuqur Bass kuchaytirish, Vokal fokus, Instrumental 3D keng sahna, Tungi naushnik.
-- **10 ta doimiy naushnik rejimi + Pro 8-polosali sozlama:** **Doimiy saqlash (Global)** yoki **Kanal bo'yicha eslab qolish** (3-qavatli Zero-Loss Persistence bilan obnovleniyadan keyin ham saqlanadi), 8-polosali Mastering EQ (`60Hz–13kHz`), HPF/LPF filtrlar, Stereo Width (`0% Mono – 150% 3D`), Crossfeed va Broadcast/Tungi/Limiter dinamikasi.
+- **10 ta doimiy naushnik rejimi + Pro 8-polosali sozlama:** **Doimiy saqlash (Global)**, **Kanal bo'yicha eslab qolish** yoki **1 video** (3-qavatli Zero-Loss Persistence bilan yangilanishdan keyin ham saqlanadi), 8-polosali Mastering EQ (`60Hz–13kHz`), HPF/LPF filtrlar (`20–220 Hz` / `3.5–20 kHz`), Stereo Width (`0% Mono – 150% 3D`), Crossfeed va Broadcast/Tungi/Limiter dinamikasi.
 
 ### 1. Shadowing 2.0 + Shaxsiy SM-2 Lug'at & Anki Studiyasi (`Alt+S`)
 - **Mikrofon yozuvi va talaffuz bahosi:** Shadowing kartasida (`#yta-shadow`) ovozingizni yozib oling (`MediaRecorder`), darhol qayta tinglang va **SpeechRecognition** orqali so'zma-so'z aniqlik farqini (yashil = to'g'ri, sariq = yaqin, qizil = tushib qolgan, `%` ball) ko'ring.
 - **1-bosishda lug'atga saqlash va SM-2 Flashcards:** Subtitr so'z tarjimasidan (`#yta-wpop`) **`+`** tugmasi bilan so'zlarni kontekst va `[mm:ss]` vaqti bilan saqlang; Kutubxonadagi **`Lug'at (SRS)`** bo'limida SM-2 interval takrorlash (`Qayta / Qiyin / Yaxshi / Oson`), kunlik **`🔥 Streak`** tahlili va **Anki (`.tsv`)** eksportidan foydalaning.
 
 ### 2. Pro Audio Studio + AI Auto-Dubbing + Bilingual Document PiP
-- **Web Audio Pro Engine (Loop Studio → `Audio`):** **300% Volume Boost** (kompressor bilan tiniq), **5-polosali EQ** (`60Hz–14kHz`, tayyor `Flat / Nutq / Vokal / Bass / Podkast` profillari), **Smart Silence Skipper** (sukunat pauzalarini `2.5×–4×` tezlashtirib vaqtni tejaydi) va **Pitch** nazorati.
+- **Web Audio Pro Engine (Loop Studio → `Audio`):** **300% Volume Boost** (kompressor + brickwall limiter bilan tiniq), **8-polosali EQ** (`60Hz–13kHz`, tayyor 10 ta naushnik profili), **Smart Silence Skipper** (pre-DSP signalda sukunat pauzalarini `2.5×–4×` tezlashtirib vaqtni tejaydi) va **Pitch** nazorati.
 - **Sinxron AI Auto-Dubbing (Auto-Ducking):** Tarjima subtitrlarini video bilan sinxron ovozda o'qiydi va gapirayotganda asl video ovozini avtomatik pasaytirib (~20%), tugagach qaytaradi.
 - **2-tilli Document Picture-in-Picture (`⧉`):** Video + 2 qatorli jonli subtitr + tezkor boshqaruv tugmalarini alohida suzuvchi oynaga chiqaradi (yopilganda video asl joyiga qaytadi).
 
@@ -60,7 +60,7 @@ Windows PowerShell 5.1 (Python 3.11 + Chrome, `node`/`npm` talab qilinmaydi):
 python build.py; if ($LASTEXITCODE -eq 0) { python tests/run_tests.py }
 ```
 Avtomatik Chrome V8 tekshiruvi quyidagilarni o'z ichiga oladi:
-- `tests/bg-kernel.test.html` — Backend Kernel `v2.3.0`, Cloud Sync, Global Commands va Selection AI (`23/23`)
-- `tests/controls.test.html` — YouTube HUD, Auto-Fit, Subtitle, Loop/Audio Studio, Shadowing 2.0, Vocab SRS, Heatmap, 16-mavzu kontrasti va Backup v2 (`24/24`)
-- `tests/ui-suites.test.html` — Backup v2, Shadowing 2.0, SM-2 Vocab/Anki, Pro Audio DSP, Mind-Map SVG, PDF Export, Heatmap/Playlist/Live unit testlari hamda 16-mavzuli Side Panel & Options integratsiyasi (`13/13`)
-- Userscript E2E + Universal Video Speed/Loop E2E + Selection Mini-AI Capsule E2E + Zero-`innerHTML` CSP + I18N (`537×3`) parity + barcha `29` ta JS fayl V8 sintaksis tekshiruvi.
+- `tests/bg-kernel.test.html` — Backend Kernel `v2.3.0`, Cloud Sync, Global Commands, Selection AI, xavfsizlik chegaralari va Gist/Sync kvota tekshiruvlari (`25/25`)
+- `tests/controls.test.html` — YouTube HUD, Auto-Fit, Subtitle, Loop/Audio Studio, Shadowing 2.0, Vocab SRS, Heatmap, 16-mavzu kontrasti, D13/D05/Wpop va Backup v2 (`26/26`)
+- `tests/ui-suites.test.html` — Backup v2, Shadowing 2.0, SM-2 Vocab/Anki, Pro Audio DSP & FFT, Mind-Map SVG, CSP-safe PDF Export, Heatmap/Playlist/Live unit testlari hamda 16-mavzuli Side Panel & Options integratsiyasi (`17/17`)
+- Userscript E2E + Universal Video Speed/Loop E2E + Selection Mini-AI Capsule E2E + Zero-`innerHTML` CSP + I18N (`608×3`) parity + barcha `31` ta JS fayl V8 sintaksis tekshiruvi.

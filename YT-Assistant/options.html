@@ -7,16 +7,21 @@
     :root {
       color-scheme: light dark;
       --bg:#f4f6fb; --card:#ffffff; --fg:#121722; --muted:#5e6a7e;
-      --line:rgba(15,23,42,.12); --surface:#eef1f7; --accent:#5558e6; --accent2:#0ea5e9;
+      --line:rgba(15,23,42,.12); --surface:#eef1f7; --accent:#5558e6; --accent2:#0ea5e9; --accent-fg:#ffffff;
       --ok:#16a34a; --warn:#b45309; --sh:0 4px 20px rgba(15,23,42,.06);
       --ease:cubic-bezier(0.23,1,0.32,1);
     }
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-mode="light"]) {
         --bg:#0d1017; --card:#151924; --fg:#eef2fa; --muted:#94a1b8;
-        --line:rgba(255,255,255,.12); --surface:#1d2230; --accent:#7376ff; --accent2:#38bdf8;
+        --line:rgba(255,255,255,.12); --surface:#1d2230; --accent:#7376ff; --accent2:#38bdf8; --accent-fg:#ffffff;
         --ok:#4ade80; --warn:#fbbf24; --sh:0 8px 28px rgba(0,0,0,.38);
       }
+    }
+    :root[data-mode="dark"] {
+      --bg:#0d1017; --card:#151924; --fg:#eef2fa; --muted:#94a1b8;
+      --line:rgba(255,255,255,.12); --surface:#1d2230; --accent:#7376ff; --accent2:#38bdf8; --accent-fg:#ffffff;
+      --ok:#4ade80; --warn:#fbbf24; --sh:0 8px 28px rgba(0,0,0,.38);
     }
     body { margin: 0; background: var(--bg); color: var(--fg); font: 14.5px/1.52 Roboto, "Segoe UI", system-ui, sans-serif; }
     main { max-width: 680px; margin: 34px auto; padding: 0 20px 64px; }
@@ -34,15 +39,15 @@
     button {
       padding: 10px 16px; border: 0; border-radius: 10px; font: 600 13.5px/1 inherit; cursor: pointer;
       background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 82%, var(--accent2)));
-      color: #fff; transition: filter 140ms var(--ease), transform 100ms var(--ease), border-color 140ms var(--ease);
+      color: var(--accent-fg, #fff); transition: filter 140ms var(--ease), transform 100ms var(--ease), border-color 140ms var(--ease);
     }
     button:hover { filter: brightness(1.06); }
     button:active { transform: scale(0.97); }
     button.ghost { background: var(--card); color: var(--fg); border: 1px solid var(--line); }
     button.ghost:hover { border-color: var(--accent); filter: none; }
-    button.danger { background: rgba(220,38,38,.12); color: #dc2626; }
+    button.danger { background: rgba(220,38,38,.12); color: #b91c1c; }
     button.sm { padding: 7px 11px; font-size: 12.5px; border-radius: 8px; }
-    @media (prefers-color-scheme: dark) { button.danger { background: rgba(248,113,113,.16); color: #fca5a5; } }
+    :root[data-mode="dark"] button.danger { background: rgba(248,113,113,.16); color: #fca5a5; }
     #status { color: var(--ok); font-size: 13px; font-weight: 600; }
     pre { white-space: pre-wrap; margin-top: 14px; padding: 12px; border-radius: 11px; background: var(--card); border: 1px solid var(--line); font: 12.5px/1.5 ui-monospace, Consolas, monospace; max-height: 280px; overflow: auto; }
     pre:empty { display: none; }
@@ -187,8 +192,10 @@
     <span id="cloudStatus">Bulut sinxronlash sozlanmagan</span>
     <a id="cloudGistLink" href="#" target="_blank" rel="noopener" style="display:none;color:var(--accent);font-weight:600;text-decoration:none">Gistni ochish ↗</a>
   </div>
+  <label class="chk-row"><input id="cloudAutoSync" type="checkbox"> <span id="lblCloudAutoSync">Avtomatik bulut sinxronlash (har 60 daqiqada GitHub Gist Push)</span></label>
   <div class="row" style="margin-top:10px">
     <button type="button" id="cloudSave" class="ghost sm">Token/ID saqlash</button>
+    <button type="button" id="cloudClearToken" class="danger sm" style="display:none">Tokenni o'chirish</button>
     <button type="button" id="cloudPush" class="sm">☁ Bulutga yuklash (Push)</button>
     <button type="button" id="cloudPull" class="ghost sm">⬇ Bulutdan yuklash (Merge)</button>
     <button type="button" id="chromeSyncPush" class="ghost sm">Chrome Sync ↑</button>

@@ -23,20 +23,43 @@
       : `${m}:${String(r).padStart(2, "0")}`;
   }
 
+  function sanitizeSafeUrl(raw) {
+    const s = String(raw || "").trim();
+    return /^https?:\/\//i.test(s) ? s : "";
+  }
+
+  function sanitizeSvgStrict(rawSvg) {
+    return String(rawSvg || "")
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<script[^>]*\/?>/gi, "")
+      .replace(/<(foreignObject|iframe|object|embed|animate|set)[\s\S]*?<\/\1>/gi, "")
+      .replace(/<(foreignObject|iframe|object|embed|animate|set)[^>]*\/?>/gi, "")
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, "");
+  }
+
   function mdToSafeHtml(raw) {
     const lines = String(raw || "").replace(/\r/g, "").split("\n");
     const out = [];
-    let inList = false;
+    let listTag = "";
     let inCode = false;
-    const inline = (txt) =>
-      escHtml(txt)
+    const inline = (txt) => {
+      // Extract inline code spans first so **bold** / *italic* regex never corrupts code!
+      const codes = [];
+      let s = escHtml(txt).replace(/`([^`]+)`/g, (_, c) => {
+        codes.push(`<code>${c}</code>`);
+        return `\x00CODE${codes.length - 1}\x00`;
+      });
+      s = s
         .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/`([^`]+)`/g, "<code>$1</code>");
+        .replace(/(^|[^\w*])\*([^*]+)\*(?!\w)/g, "$1<em>$2</em>");
+      return s.replace(/\x00CODE(\d+)\x00/g, (_, idx) => codes[Number(idx)] || "");
+    };
 
     const closeList = () => {
-      if (inList) {
-        out.push("</ul>");
-        inList = false;
+      if (listTag) {
+        out.push(`</${listTag}>`);
+        listTag = "";
       }
     };
 
@@ -63,13 +86,30 @@
         out.push(`<h${lvl}>${inline(h[2])}</h${lvl}>`);
         continue;
       }
-      const b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.+)/);
-      if (b) {
-        if (!inList) {
-          inList = true;
+      const bq = line.match(/^\s*>\s+(.+)/);
+      if (bq) {
+        closeList();
+        out.push(`<blockquote>${inline(bq[1])}</blockquote>`);
+        continue;
+      }
+      const ul = line.match(/^\s*[-*•]\s+(.+)/);
+      if (ul) {
+        if (listTag !== "ul") {
+          closeList();
+          listTag = "ul";
           out.push("<ul>");
         }
-        out.push(`<li>${inline(b[1])}</li>`);
+        out.push(`<li>${inline(ul[1])}</li>`);
+        continue;
+      }
+      const ol = line.match(/^\s*\d+[.)]\s+(.+)/);
+      if (ol) {
+        if (listTag !== "ol") {
+          closeList();
+          listTag = "ol";
+          out.push("<ol>");
+        }
+        out.push(`<li>${inline(ol[1])}</li>`);
         continue;
       }
       if (!line.trim()) {
@@ -84,13 +124,21 @@
     return out.join("\n");
   }
 
+  const SHEET_LABELS = {
+    uz: { sum: "Xulosa", an: "Chuqur tahlil", bm: "Belgilar", vc: "Saqlangan lug'at", qa: "Savol-Javob", tCol: "Vaqt", nCol: "Izoh", wCol: "So'z", trCol: "Tarjima", ctxCol: "Kontekst", qRole: "Savol", print: "Chop etish / PDF saqlash (Ctrl+P)", bar: "YT Assistant v10.2 — O'quv varaqa" },
+    ru: { sum: "Краткое содержание", an: "Глубокий анализ", bm: "Закладки", vc: "Словарь", qa: "Вопросы и ответы", tCol: "Время", nCol: "Заметка", wCol: "Слово", trCol: "Перевод", ctxCol: "Контекст", qRole: "Вопрос", print: "Печать / Сохранить PDF (Ctrl+P)", bar: "YT Assistant v10.2 — Конспект" },
+    en: { sum: "Summary", an: "Deep Analysis", bm: "Bookmarks", vc: "Saved Vocabulary", qa: "Q&A", tCol: "Time", nCol: "Note", wCol: "Word", trCol: "Translation", ctxCol: "Context", qRole: "Question", print: "Print / Save as PDF (Ctrl+P)", bar: "YT Assistant v10.2 — Study Sheet" },
+  };
+
   /**
-   * Build a complete standalone print-ready HTML document for PDF / study archive export.
+   * Build a complete standalone print-ready HTML document for PDF / study archive export (zero inline JS for YouTube CSP!).
    */
   function buildStudySheetHtml(data = {}) {
+    const lang = SHEET_LABELS[data.lang] ? data.lang : "uz";
+    const L = SHEET_LABELS[lang];
     const title = String(data.title || "YT Assistant — Study Sheet");
     const channel = String(data.channel || "");
-    const videoUrl = String(data.videoUrl || "");
+    const videoUrl = sanitizeSafeUrl(data.videoUrl);
     const exportedAt = new Date().toLocaleString();
     const summaryText = String(data.summaryText || "");
     const analysisText = String(data.analysisText || "");
@@ -102,14 +150,13 @@
     const sections = [];
 
     if (summaryText) {
-      sections.push(`<section class="card"><h2>Xulosa / Summary</h2>${mdToSafeHtml(summaryText)}</section>`);
+      sections.push(`<section class="card"><h2>${escHtml(L.sum)}</h2>${mdToSafeHtml(summaryText)}</section>`);
     }
     if (analysisText) {
-      sections.push(`<section class="card"><h2>Tahlil / Deep Analysis</h2>${mdToSafeHtml(analysisText)}</section>`);
+      sections.push(`<section class="card"><h2>${escHtml(L.an)}</h2>${mdToSafeHtml(analysisText)}</section>`);
     }
     if (mindMapSvg && mindMapSvg.includes("<svg")) {
-      // Only include trusted serialized SVG generated by __YTA_MINDMAP (strip any <script> defensively)
-      const safeSvg = mindMapSvg.replace(/<script[\s\S]*?<\/script>/gi, "");
+      const safeSvg = sanitizeSvgStrict(mindMapSvg);
       sections.push(`<section class="card page-break"><h2>Mind-Map</h2><div class="mm-wrap">${safeSvg}</div></section>`);
     }
     if (bookmarks.length) {
@@ -122,7 +169,7 @@
         )
         .join("");
       sections.push(
-        `<section class="card"><h2>Belgilar / Bookmarks (${bookmarks.length})</h2><table><thead><tr><th>Vaqt</th><th>Izoh</th></tr></thead><tbody>${rows}</tbody></table></section>`
+        `<section class="card"><h2>${escHtml(L.bm)} (${bookmarks.length})</h2><table><thead><tr><th>${escHtml(L.tCol)}</th><th>${escHtml(L.nCol)}</th></tr></thead><tbody>${rows}</tbody></table></section>`
       );
     }
     if (vocab.length) {
@@ -135,7 +182,7 @@
         )
         .join("");
       sections.push(
-        `<section class="card"><h2>Saqlangan lug'at / Vocabulary (${vocab.length})</h2><table><thead><tr><th>So'z</th><th>Tarjima</th><th>Kontekst</th></tr></thead><tbody>${rows}</tbody></table></section>`
+        `<section class="card"><h2>${escHtml(L.vc)} (${vocab.length})</h2><table><thead><tr><th>${escHtml(L.wCol)}</th><th>${escHtml(L.trCol)}</th><th>${escHtml(L.ctxCol)}</th></tr></thead><tbody>${rows}</tbody></table></section>`
       );
     }
     if (chat.length) {
@@ -144,15 +191,15 @@
         .map(
           (m) =>
             `<div class="qa ${m.role === "user" ? "q" : "a"}"><div class="qa-role">${
-              m.role === "user" ? "Savol" : "YT Assistant AI"
+              m.role === "user" ? escHtml(L.qRole) : "YT Assistant AI"
             }</div>${mdToSafeHtml(m.content)}</div>`
         )
         .join("");
-      if (qaHtml) sections.push(`<section class="card"><h2>Savol-Javob / Q&amp;A</h2>${qaHtml}</section>`);
+      if (qaHtml) sections.push(`<section class="card"><h2>${escHtml(L.qa)}</h2>${qaHtml}</section>`);
     }
 
     return `<!doctype html>
-<html lang="uz">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <title>${escHtml(title)} — YT Assistant Study Notes</title>
@@ -171,8 +218,9 @@
   .card h2{margin:0 0 10px;font-size:16px;color:var(--acc);border-bottom:1px solid var(--line);padding-bottom:6px}
   .card h3,.card h4{margin:12px 0 6px;font-size:14.5px}
   .card p{margin:0 0 8px}
-  .card ul{margin:4px 0 10px;padding-left:20px}
+  .card ul,.card ol{margin:4px 0 10px;padding-left:20px}
   .card li{margin-bottom:4px}
+  blockquote{margin:8px 0;padding:8px 12px;border-left:3px solid var(--acc);background:#f1f5f9;border-radius:6px;color:var(--muted)}
   pre{background:#f1f5f9;padding:10px 12px;border-radius:8px;overflow:auto;font:12px/1.45 ui-monospace,Consolas,monospace}
   code{background:#f1f5f9;padding:1px 4px;border-radius:4px;font:12.5px ui-monospace,Consolas,monospace}
   table{width:100%;border-collapse:collapse;font-size:13px}
@@ -189,15 +237,16 @@
     body{background:#fff}
     .bar{display:none!important}
     main{margin:0;max-width:none;padding:0}
-    .card,header.hero{box-shadow:none;break-inside:avoid}
+    header.hero,tr,.qa,.mm-wrap{break-inside:avoid}
+    .card{box-shadow:none}
     .page-break{break-before:page}
   }
 </style>
 </head>
 <body>
   <div class="bar">
-    <strong>YT Assistant v9.0 — Study Sheet (Print / Save as PDF)</strong>
-    <button type="button" onclick="window.print()">🖨 Chop etish / PDF saqlash</button>
+    <strong>${escHtml(L.bar)}</strong>
+    <button type="button" id="yta-print-btn">${escHtml(L.print)}</button>
   </div>
   <main>
     <header class="hero">
@@ -218,9 +267,34 @@
     const html = buildStudySheetHtml(data);
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const win = window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return { ok: !!win, url };
+    // Do NOT pass "noopener" (which always returns null and hides popup blocking); bind print handler programmatically so YouTube CSP never blocks onclick!
+    const win = window.open(url, "_blank");
+    if (win) {
+      const bindPrint = () => {
+        try {
+          const btn = win.document && win.document.getElementById("yta-print-btn");
+          if (btn) btn.addEventListener("click", () => win.print());
+          win.opener = null;
+        } catch (_) {}
+      };
+      try {
+        win.addEventListener("load", bindPrint, { once: true });
+      } catch (_) {}
+      setTimeout(() => URL.revokeObjectURL(url), 300000);
+      return { ok: true, mode: "tab", url };
+    }
+    // Popup blocked fallback: download standalone HTML file cleanly
+    try {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "yt-assistant-study-sheet.html";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return { ok: true, mode: "download", url };
+    } catch (_) {
+      URL.revokeObjectURL(url);
+      return { ok: false, mode: "blocked", url: "" };
+    }
   }
 
   globalThis.__YTA_STUDY_EXPORT = Object.freeze({

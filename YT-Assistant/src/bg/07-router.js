@@ -188,6 +188,7 @@
         if (!msg || msg.type !== "ask") return;
         try {
           await kernel.boot();
+          checkPayloadBudget(msg);
           const senderInfo = await policy.assertAuthorized({ sender: port.sender, capability: "ai:invoke" });
           const rl = policy.checkRateLimit(`stream:ask:${senderInfo.tabId != null ? senderInfo.tabId : senderInfo.trust}`, {
             capacity: 20,
@@ -215,7 +216,8 @@
 
     function handleSupervisorPort(port) {
       const senderInfo = policy.classifySender(port.sender);
-      if (senderInfo.trust === "external") {
+      // Supervisor port carries cross-tab URLs, titles, and user selections — restrict strictly to trusted extension pages
+      if (senderInfo.trust !== "extension" && senderInfo.trust !== "internal") {
         try {
           port.disconnect();
         } catch (_) {}
@@ -283,11 +285,22 @@
           activeTasks.set(taskId, ac);
           try {
             await kernel.boot();
+            checkPayloadBudget(msg);
             const sInfo = await policy.assertAuthorized({ sender: port.sender, capability: "ai:invoke" });
+            const rl = policy.checkRateLimit(`stream:supervisor:${sInfo.trust}`, {
+              capacity: 20,
+              refillPerSec: 0.5,
+            });
+            if (!rl.allowed) {
+              throw new KernelError(ERR.RATE_LIMITED, "So'rovlar juda tez yuborilmoqda. Biroz kuting.", {
+                retryAfterMs: rl.retryAfterMs,
+              }, true);
+            }
             const r = await ai.ask(msg.payload || {}, sInfo.tabId, {
               signal: ac.signal,
               onDelta: (text) => post({ v: 2, kind: "delta", id: taskId, text }),
               onReset: () => post({ v: 2, kind: "reset", id: taskId }),
+              onStatus: (st) => post({ v: 2, kind: "status", id: taskId, ...(st || {}) }),
             });
             post({ v: 2, kind: "done", id: taskId, ...ok(r) });
           } catch (e) {
@@ -319,6 +332,7 @@
       dispatchLegacy,
       handleRuntimeMessage,
       handleRuntimeConnect,
+      hasSupervisorClients: () => supervisorPorts.size > 0,
       async health() {
         return {
           ok: true,

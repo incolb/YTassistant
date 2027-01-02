@@ -4,16 +4,72 @@ const DEFAULT_FALLBACKS = "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-
 let altProviders = [];
 
 const STYLE_ALIASES = {
+  glass: "glassmorphism",
   minimal: "modern-minimalism",
   soft: "neumorphism",
   bento: "bento-grid",
   hud: "futuristic-hud",
+  retro: "industrial-retro",
+  editorial: "monochrome-editorial",
   fluent: "fluent-2",
   spatial: "spatial-glass",
   cad: "cad-engineering",
   telemetry: "scientific-telemetry",
+  shadcn: "shadcn-ui",
   aurora: "aurora-gradient",
 };
+const NAMED_ACCENTS = {
+  purple: "#8b5cf6",
+  blue: "#3b82f6",
+  green: "#10b981",
+  orange: "#f97316",
+  pink: "#ec4899",
+  red: "#ef4444",
+  teal: "#14b8a6",
+  amber: "#f59e0b",
+};
+function contrastFg(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return lum > 0.42 ? "#09090b" : "#ffffff";
+}
+let uiLang = "uz";
+const OPT_UI = {
+  ru: {
+    save: "Сохранить", test: "Проверить", models: "Модели Gemini", resetCd: "Сбросить лимиты",
+    addPool: "+ В пул", altModels: "Модели провайдера", refreshHealth: "Обновить статус",
+    downloadDiag: "Диагностика (.json)", addRule: "Добавить", checkUpd: "Проверить", doUpd: "Обновить",
+    cloudSave: "Сохранить Token/ID", cloudClear: "Удалить токен", cloudPush: "☁ В облако (Push)",
+    cloudPull: "⬇ Из облака (Merge)", clearCache: "Очистить кэш", exportCfg: "Полный экспорт (.json)",
+    importCfg: "Импорт (.json)", autoSync: "Автосинхронизация в облако (каждые 60 мин GitHub Gist Push)",
+  },
+  en: {
+    save: "Save", test: "Test", models: "Gemini models", resetCd: "Reset cooldowns",
+    addPool: "+ Add to pool", altModels: "Provider models", refreshHealth: "Refresh status",
+    downloadDiag: "Diagnostics (.json)", addRule: "Add", checkUpd: "Check", doUpd: "Update",
+    cloudSave: "Save Token/ID", cloudClear: "Clear token", cloudPush: "☁ Push to cloud",
+    cloudPull: "⬇ Pull from cloud", clearCache: "Clear cache", exportCfg: "Full export (.json)",
+    importCfg: "Import (.json)", autoSync: "Auto cloud sync (GitHub Gist Push every 60 min)",
+  },
+};
+function applyOptLang(lang) {
+  uiLang = lang || "uz";
+  document.documentElement.lang = uiLang;
+  const d = OPT_UI[uiLang];
+  if (!d) return;
+  const map = {
+    save: d.save, test: d.test, models: d.models, resetCooldowns: d.resetCd,
+    addPoolBtn: d.addPool, altModelsBtn: d.altModels, refreshHealth: d.refreshHealth,
+    downloadDiag: d.downloadDiag, addRule: d.addRule, checkUpd: d.checkUpd, doUpd: d.doUpd,
+    cloudSave: d.cloudSave, cloudClearToken: d.cloudClear, cloudPush: d.cloudPush,
+    cloudPull: d.cloudPull, clearCache: d.clearCache, exportCfg: d.exportCfg,
+    importCfg: d.importCfg, lblCloudAutoSync: d.autoSync,
+  };
+  Object.entries(map).forEach(([id, txt]) => { if ($(id)) $(id).textContent = txt; });
+}
 function applySyncedTheme(s = {}) {
   const rawStyle = (s.appearance && s.appearance.presetId) || s.uiStyle || "fluent-2";
   const styleId = STYLE_ALIASES[rawStyle] || rawStyle;
@@ -22,17 +78,21 @@ function applySyncedTheme(s = {}) {
   const mode = rawTheme === "light" || rawTheme === "dark" ? rawTheme : (sysDark ? "dark" : "light");
   document.documentElement.dataset.style = styleId;
   document.documentElement.dataset.mode = mode;
-  if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) {
-    document.documentElement.style.setProperty("--accent", s.accent);
+  const accHex = (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) ? s.accent : (NAMED_ACCENTS[s.accent] || "");
+  if (accHex) {
+    document.documentElement.style.setProperty("--accent", accHex);
+    document.documentElement.style.setProperty("--accent-fg", contrastFg(accHex));
   } else {
     document.documentElement.style.removeProperty("--accent");
+    document.documentElement.style.removeProperty("--accent-fg");
   }
+  if (s.uiLang) applyOptLang(s.uiLang);
 }
-chrome.storage.local.get(["uiStyle", "appearance", "theme", "accent"]).then((s) => applySyncedTheme(s || {})).catch(() => {});
+chrome.storage.local.get(["uiLang", "uiStyle", "appearance", "theme", "accent"]).then((s) => applySyncedTheme(s || {})).catch(() => {});
 if (chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener((ch, area) => {
-    if (area === "local" && (ch.uiStyle || ch.appearance || ch.theme || ch.accent)) {
-      chrome.storage.local.get(["uiStyle", "appearance", "theme", "accent"]).then((s) => applySyncedTheme(s || {})).catch(() => {});
+    if (area === "local" && (ch.uiLang || ch.uiStyle || ch.appearance || ch.theme || ch.accent)) {
+      chrome.storage.local.get(["uiLang", "uiStyle", "appearance", "theme", "accent"]).then((s) => applySyncedTheme(s || {})).catch(() => {});
     }
   });
 }
@@ -124,33 +184,41 @@ chrome.storage.local
     renderPoolList();
   });
 
+function normalizeOriginPattern(raw) {
+  try {
+    const u = new URL(raw);
+    const isLocal = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+    if (u.protocol === "https:" || (u.protocol === "http:" && isLocal)) {
+      // Chrome match patterns disallow explicit ports (e.g., http://localhost:11434/* throws!)
+      return `${u.protocol}//${u.hostname}/*`;
+    }
+  } catch (_) {}
+  return null;
+}
+
 function collectAltOrigins() {
   const urls = [$("altBase").value.trim(), ...altProviders.map((p) => p && p.base)].filter(Boolean);
   const origins = [];
   for (const raw of urls) {
-    try {
-      const u = new URL(raw);
-      if (u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1") {
-        const o = u.origin + "/*";
-        if (!origins.includes(o)) origins.push(o);
-      }
-    } catch (_) {}
+    const pat = normalizeOriginPattern(raw);
+    if (pat && !origins.includes(pat)) origins.push(pat);
   }
   return origins;
 }
 
-function requestAltPermission(singleUrl) {
+async function requestAltPermission(singleUrl) {
   const origins = singleUrl
     ? (() => {
-        try {
-          const u = new URL(singleUrl);
-          if (u.protocol === "https:" || u.hostname === "localhost" || u.hostname === "127.0.0.1") return [u.origin + "/*"];
-        } catch (_) {}
-        return [];
+        const pat = normalizeOriginPattern(singleUrl);
+        return pat ? [pat] : [];
       })()
     : collectAltOrigins();
-  if (!origins.length) return Promise.resolve(true);
-  return chrome.permissions.request({ origins });
+  if (!origins.length) return true;
+  try {
+    return await chrome.permissions.request({ origins });
+  } catch (_) {
+    return false;
+  }
 }
 
 const save = () =>
@@ -313,10 +381,14 @@ $("models").addEventListener("click", async () => {
     const perm = requestAltPermission(base);
     const id = "p" + Date.now().toString(36);
     altProviders.push({ id, label: hostBadge(base), base, key, model, enabled: true });
+    // Clear single-slot fields so the newly pooled provider isn't duplicated as Slot 0
+    $("altBase").value = "";
+    $("altKey").value = "";
+    $("altModel").value = "";
+    if ($("altQuickChips")) $("altQuickChips").replaceChildren();
     renderPoolList();
     await save();
     const ok = await perm;
-    $("altKey").value = "";
     flashStatus(ok ? `Havzaga qo'shildi: ${hostBadge(base)} (${model})` : "Qo'shildi, lekin ruxsat rad etildi", 4000);
     refreshSupervisor();
   });
@@ -564,6 +636,25 @@ $("exportCfg").addEventListener("click", async () => {
   flashStatus(sm ? `Eksport qilindi (${sm.settingsCount} sozlama · ${sm.loopsCount} loop)` : "Eksport qilindi");
 });
 
+async function hydrateSettingsFromStorage() {
+  try {
+    const s = await chrome.storage.local.get([
+      "model", "fallbacks", "altBase", "altModel", "altProviders", "primaryEngine",
+      "uiLang", "uiStyle", "appearance", "theme", "accent",
+    ]);
+    if (s.model) $("model").value = s.model;
+    if (s.fallbacks != null) $("fallbacks").value = s.fallbacks;
+    if (s.altBase != null) $("altBase").value = s.altBase;
+    if (s.altModel != null) $("altModel").value = s.altModel;
+    if (s.primaryEngine) $("primaryEngine").value = s.primaryEngine === "alt" ? "alt" : "gemini";
+    if (Array.isArray(s.altProviders)) {
+      altProviders = s.altProviders.slice(0, 5);
+      renderPoolList();
+    }
+    applySyncedTheme(s || {});
+  } catch (_) {}
+}
+
 $("importCfg").addEventListener("click", () => $("importFile").click());
 $("importFile").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
@@ -574,13 +665,10 @@ $("importFile").addEventListener("change", async (e) => {
     const mode = $("importMode") ? $("importMode").value : "merge";
     const r = await rpc("storage.import", { data: parsed, mode });
     if (!r || !r.ok) throw new Error((r && r.error && r.error.message) || "Import xatosi");
-    const s = await chrome.storage.local.get(["model", "fallbacks", "altBase", "altModel"]);
-    if (s.model) $("model").value = s.model;
-    if (s.fallbacks != null) $("fallbacks").value = s.fallbacks;
-    if (s.altBase != null) $("altBase").value = s.altBase;
-    if (s.altModel != null) $("altModel").value = s.altModel;
+    await hydrateSettingsFromStorage();
     flashStatus(`Import qilindi (${r.data.importedKeys} ta kalit · ${r.data.mode || mode})`, 3500);
     refreshSupervisor();
+    refreshCloudSync();
   } catch (err) {
     $("out").textContent = "Import xatosi: " + (err && err.message ? err.message : String(err));
   }
@@ -594,8 +682,11 @@ async function refreshCloudSync() {
     if (!r || !r.ok || !r.data) return;
     const st = r.data;
     if ($("cloudGistId") && !$("cloudGistId").value && st.gistId) $("cloudGistId").value = st.gistId;
+    if ($("cloudAutoSync")) $("cloudAutoSync").checked = !!st.autoSync;
+    if ($("cloudClearToken")) $("cloudClearToken").style.display = st.hasToken ? "" : "none";
     const parts = [];
     parts.push(st.configured ? "Token ulangan" : "Token kiritilmagan");
+    if (st.autoSync) parts.push("Auto-60m");
     if (st.gistId) parts.push(`Gist: ${st.gistId.slice(0, 10)}…`);
     if (st.lastPushAt) parts.push(`Push: ${new Date(st.lastPushAt).toLocaleString()}`);
     if (st.lastPullAt) parts.push(`Pull: ${new Date(st.lastPullAt).toLocaleString()}`);
@@ -607,11 +698,33 @@ async function refreshCloudSync() {
     }
   } catch (_) {}
 }
+if ($("cloudAutoSync")) {
+  $("cloudAutoSync").addEventListener("change", async (e) => {
+    const r = await rpc("cloud.configure", { autoSync: !!e.target.checked });
+    if (r && r.ok) {
+      flashStatus(e.target.checked ? "Avto-sinxronlash yoqildi (har 60 daq)" : "Avto-sinxronlash o'chirildi");
+      refreshCloudSync();
+    } else {
+      $("out").textContent = "Cloud Sync xatosi: " + ((r && r.error && r.error.message) || "xato");
+    }
+  });
+}
+if ($("cloudClearToken")) {
+  $("cloudClearToken").addEventListener("click", async () => {
+    const r = await rpc("cloud.configure", { token: "" });
+    if (r && r.ok) {
+      $("cloudToken").value = "";
+      flashStatus("GitHub token o'chirildi");
+      refreshCloudSync();
+    }
+  });
+}
 if ($("cloudSave")) {
   $("cloudSave").addEventListener("click", async () => {
     const payload = { gistId: $("cloudGistId").value.trim() };
     const tok = $("cloudToken").value.trim();
     if (tok) payload.token = tok;
+    if ($("cloudAutoSync")) payload.autoSync = !!$("cloudAutoSync").checked;
     const r = await rpc("cloud.configure", payload);
     if (r && r.ok) {
       $("cloudToken").value = "";
@@ -650,6 +763,7 @@ if ($("cloudPull")) {
     $("out").textContent = "GitHub Gist dan yuklanmoqda…";
     const r = await rpc("cloud.pull", { mode, gistId: gid || undefined });
     if (r && r.ok && r.data) {
+      await hydrateSettingsFromStorage();
       $("out").textContent = `OK — ${r.data.importedKeys} ta kalit birlashtirildi (${r.data.mode}).`;
       flashStatus("Bulutdan yuklandi!");
       refreshCloudSync();
@@ -668,13 +782,14 @@ if ($("chromeSyncPush")) {
 if ($("chromeSyncPull")) {
   $("chromeSyncPull").addEventListener("click", async () => {
     const r = await rpc("cloud.syncPrefs", { direction: "pull" });
+    if (r && r.ok) await hydrateSettingsFromStorage();
     flashStatus(r && r.ok ? `Chrome Sync olindi (${r.data.count})` : ((r && r.error && r.error.message) || "Xato"));
   });
 }
 
 // ---- Versiyani GitHub'dan tekshirish ----
 let latestUpdInfo = null;
-const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "9.0.0";
+const curVer = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "10.2.0";
 $("updInfo").textContent = `Joriy versiya: v${curVer}`;
 $("doUpd").addEventListener("click", () => {
   if (latestUpdInfo && latestUpdInfo.zipUrl) window.open(latestUpdInfo.zipUrl, "_blank", "noopener");

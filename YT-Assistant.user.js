@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         YT Assistant
 // @namespace    https://github.com/incolb/YTassistant
-// @version      10.1.0
-// @description  YouTube uchun aqlli AI yordamchi: xulosa, video+kadr tahlili, savol-javob, matn tarjimasi, izohlar tahlili va tezlik boshqaruvi (UZ/RU/EN).
+// @version      10.2.0
+// @description  YouTube uchun aqlli AI yordamchi + Naushnik Ovoz Optimizatsiyasi (v10.2.0): xulosa, kadr tahlili, savol-javob, tarjima, 8-polosali Audio EQ, Shadowing, Mind-Map va Cloud Sync (UZ/RU/EN).
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
 // @updateURL    https://raw.githubusercontent.com/incolb/YTassistant/main/YT-Assistant.user.js
@@ -16,10 +16,16 @@
 // @grant        GM_addStyle
 // @grant        GM_registerMenuCommand
 // @connect      generativelanguage.googleapis.com
+// @connect      integrate.api.nvidia.com
+// @connect      api.groq.com
+// @connect      openrouter.ai
 // @connect      raw.githubusercontent.com
 // @connect      api.github.com
+// @connect      gist.githubusercontent.com
 // @connect      sponsor.ajay.app
 // @connect      lrclib.net
+// @connect      localhost
+// @connect      127.0.0.1
 // @connect      *
 // @run-at       document-idle
 // ==/UserScript==
@@ -33,7 +39,7 @@
   if (window.top !== window.self && !/^\/(embed|watch|shorts)\//.test(location.pathname)) return;
 
   // ---- Inject CSS ----
-  const YTA_CSS = "/* ===== Asosiy o'zgaruvchilar (sukut: Figma uslubi, yorug' rejim) ===== */\n#yta-btn, #yta-panel {\n  --bg: #ffffff; --fg: #1e1e1e; --muted: #6e6e6e; --line: rgba(0,0,0,.1);\n  --surface: #f3f3f3; --accent: #6d5ce8; --accent-fg: #ffffff;\n  --chip: color-mix(in srgb, var(--accent) 14%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 80%, #000);\n  --link: color-mix(in srgb, var(--accent) 80%, #000);\n  --err-bg: rgba(220,38,38,.09); --err-fg: #c81e1e;\n  --r: 10px; --rb: 8px; --rc: 6px; --rchip: 4px; --padx: 16px; --fs: 13px; --fsd: 0px;\n  --shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 10px 30px rgba(0,0,0,.2);\n  --sh-on: 0 1px 3px rgba(0,0,0,.14); --sh-in: none; --sh-raise: none;\n  --htt: uppercase; --hls: .06em; --hfs: 11.5px; --hc: var(--muted);\n  --ff: Roboto, \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1);\n  font-family: var(--ff);\n}\n#yta-btn[data-theme=\"dark\"], #yta-panel[data-theme=\"dark\"] {\n  --bg: #2c2c2c; --fg: #f5f5f5; --muted: #a8a8a8; --line: rgba(255,255,255,.12); --surface: #383838;\n  --chip: color-mix(in srgb, var(--accent) 26%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 50%, #fff);\n  --link: color-mix(in srgb, var(--accent) 50%, #fff);\n  --err-bg: rgba(248,113,113,.13); --err-fg: #fca5a5;\n  --shadow: 0 0 0 .5px rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.5);\n}\n\n/* ===== Matn o'lchami ===== */\n#yta-panel[data-fs=\"s\"] { --fsd: -1px; }\n#yta-panel[data-fs=\"l\"] { --fsd: 2px; }\n\n/* ===== Uslublar: Notion ===== */\n\n/* ===== Spotify ===== */\n\n/* ===== Windows 11 ===== */\n\n/* ===== Glassmorphism ===== */\n\n/* ===== Organic / Soft UI ===== */\n\n/* ===== Retro / Vintage ===== */\n\n/* ===== Aurora ===== */\n\n/* ===== Material Design ===== */\n\n#yta-btn *, #yta-panel * { box-sizing: border-box; }\n\n/* ===== Tugma (kulrang YouTube belgisi) ===== */\n#yta-btn {\n  position: fixed; right: 20px; bottom: 20px; z-index: 2147483000;\n  display: flex; align-items: center; justify-content: center;\n  width: var(--yta-w, 32px); height: calc(var(--yta-w, 32px) * .714); padding: 0; border: 0;\n  border-radius: calc(var(--yta-w, 32px) * .22); cursor: pointer;\n  background: transparent; opacity: var(--yta-op, .7);\n  filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));\n  transition: opacity .15s ease, transform .15s ease;\n}\n#yta-btn:hover, #yta-btn.active { opacity: 1; transform: translateY(-1px); }\n#yta-btn svg { display: block; width: 100%; height: 100%; }\n#yta-btn svg rect, #yta-panel .yta-title svg rect { fill: var(--yta-ico, #8a8a8a); }\n#yta-btn svg polygon, #yta-panel .yta-title svg polygon { fill: var(--yta-ico-fg, #fff); }\n#yta-btn[data-where=\"player\"] { position: absolute; z-index: 2000; }\n#yta-btn[data-where=\"player\"][data-pos=\"tl\"] { top: 12px; left: 12px; right: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"tr\"] { top: 12px; right: 12px; left: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"bl\"] { bottom: 68px; left: 12px; right: auto; top: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"br\"] { bottom: 68px; right: 12px; left: auto; top: auto; }\n.html5-video-player.ytp-autohide #yta-btn[data-where=\"player\"]:not(.active) { opacity: 0; pointer-events: none; }\n\n/* ===== Panel ===== */\n#yta-panel {\n  position: fixed; z-index: 2147483000;\n  box-sizing: border-box;\n  width: var(--yta-pw, 440px); max-width: var(--yta-maxw, calc(100vw - 32px));\n  height: var(--yta-ph, 620px); max-height: var(--yta-maxh, calc(100vh - 80px));\n  display: none;\n  background: var(--bg); color: var(--fg);\n  border: 1px solid var(--line); border-radius: var(--r);\n  box-shadow: var(--shadow);\n  font-size: calc(var(--fs) + var(--fsd)); line-height: 1.55;\n}\n#yta-panel button, #yta-panel input, #yta-panel textarea { font-family: var(--ff); }\n\n#yta-panel[data-pos=\"classic\"], #yta-panel:not([data-pos]) { right: 16px; bottom: 52px; left: auto; top: auto; max-height: var(--yta-maxh, calc(100vh - 68px)); }\n#yta-panel[data-pos=\"br\"] { right: 16px; bottom: 16px; left: auto; top: auto; max-height: var(--yta-maxh, calc(100vh - 32px)); }\n#yta-panel[data-pos=\"bl\"] { left: 16px; bottom: 16px; right: auto; top: auto; max-height: var(--yta-maxh, calc(100vh - 32px)); }\n#yta-panel[data-pos=\"tr\"] { right: 16px; top: var(--yta-top, 64px); left: auto; bottom: auto; max-height: var(--yta-maxh, calc(100vh - 80px)); }\n#yta-panel[data-pos=\"tl\"] { left: 16px; top: var(--yta-top, 64px); right: auto; bottom: auto; max-height: var(--yta-maxh, calc(100vh - 80px)); }\n#yta-panel[data-custom-pos=\"1\"] { right: auto; bottom: auto; max-width: var(--yta-maxw, calc(100vw - 16px)); max-height: var(--yta-maxh, calc(100vh - 16px)); }\n#yta-panel.open { display: block; }\n#yta-panel.closing { pointer-events: none; }\n\n.yta-head { display: flex; align-items: center; gap: 4px; padding: 12px 10px 8px var(--padx); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }\n#yta-panel.dragging .yta-head { cursor: grabbing; }\n.yta-head button { cursor: pointer; }\n.yta-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; }\n.yta-title > span { overflow: hidden; text-overflow: ellipsis; }\n.yta-ver { font-weight: 400; font-size: 11px; color: var(--muted); }\n.yta-ib {\n  display: inline-flex; align-items: center; justify-content: center; flex: none;\n  width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: none; color: var(--muted);\n}\n.yta-ib:hover:not(:disabled) { background: var(--surface); color: var(--fg); }\n.yta-ib:disabled { opacity: .4; cursor: default; }\n.yta-ib.on { background: var(--surface); color: var(--accent); box-shadow: var(--sh-raise); }\n\n/* ---- Yorliqlar (sukut: segmentli) ---- */\n.yta-tabs { display: flex; margin: 4px var(--padx) 0; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-tabs button {\n  flex: 1; border: 0; background: none; color: var(--muted); cursor: pointer;\n  padding: 7px 0; border-radius: var(--rc); font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-tabs button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: var(--sh-on); }\n\n/* Notion: tagiga chiziq */\n\n/* Spotify: tabletkalar */\n\n/* Windows 11: aksent chiziqcha */\n\n.yta-body { position: relative; flex: 1; overflow-y: auto; padding: 14px var(--padx); scrollbar-width: thin; }\n.yta-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }\n.yta-foot:empty { display: none; }\n\n/* ===== Matn ===== */\n.yta-p { margin: 0 0 9px; }\n.yta-h { margin: 16px 0 6px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-doc > .yta-h:first-child, .yta-bubble > .yta-h:first-child { margin-top: 0; }\n.yta-li { display: flex; gap: 9px; margin: 0 0 7px; }\n.yta-bu { flex: none; min-width: 14px; color: var(--accent); font-weight: 600; }\n.yta-lc { flex: 1; min-width: 0; }\n#yta-panel strong { font-weight: 600; }\n\n#yta-panel a.yta-ts, #yta-panel span.yta-ts {\n  display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: var(--rchip);\n  background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; line-height: 1.65;\n  font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; vertical-align: baseline;\n}\n#yta-panel a.yta-ts:hover { filter: brightness(1.12); text-decoration: underline; }\n\n.yta-actrow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }\n.yta-modeltag { margin-right: auto; font-size: 11px; color: var(--muted); opacity: .78; font-family: ui-monospace, Menlo, Consolas, monospace; user-select: none; }\n.yta-ic { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--fg) 9%, transparent); font: 500 .9em/1.4 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code { margin: 8px 0; padding: 10px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--fg) 8%, var(--bg)); border: 1px solid var(--line); overflow-x: auto; font: 12px/1.5 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code code { font: inherit; white-space: pre; }\n.yta-notice { padding: 9px 12px; border-radius: var(--rb); background: var(--chip); color: var(--chip-fg); font-size: 12.5px; line-height: 1.4; }\n.yta-stopbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }\n.yta-trwait { margin-bottom: 10px; }\n.yta-trwait .yta-retry { margin: 0 0 0 auto; }\n.yta-copy {\n  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n}\n.yta-copy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n/* ===== Savol-javob ===== */\n.yta-chat { display: flex; flex-direction: column; gap: 12px; }\n.yta-bubble { padding: 9px 13px; border-radius: var(--rb); overflow-wrap: anywhere; }\n.yta-bubble > :nth-last-child(2) { margin-bottom: 0; }\n.yta-bubble.user {\n  align-self: flex-end; max-width: 86%; white-space: pre-wrap;\n  background: var(--accent); color: var(--accent-fg); border-bottom-right-radius: 4px;\n  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);\n}\n.yta-bubble.bot { align-self: flex-start; max-width: 100%; background: var(--surface); border-bottom-left-radius: 4px; box-shadow: var(--sh-raise); }\n.yta-src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }\n.yta-src a { color: var(--link); text-decoration: none; margin-right: 10px; display: inline-block; }\n.yta-src a:hover { text-decoration: underline; }\n.yta-chips { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }\n.yta-chipq {\n  text-align: left; padding: 10px 13px; border: 1px solid var(--line); border-radius: var(--rb);\n  background: none; color: var(--fg); cursor: pointer; font-size: 13px;\n}\n.yta-chipq:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); }\n\n/* Uslubga xos pufakchalar */\n\n.yta-line { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: var(--rc); cursor: pointer; }\n.yta-line:hover { background: var(--surface); }\n.yta-lt { flex: 1; min-width: 0; }\n.yta-untr { opacity: .5; }\n.yta-trbar { margin-bottom: 10px; }\n\n/* Javob rejimlari */\n.yta-modes { flex: 0 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }\n.yta-modes::-webkit-scrollbar { display: none; }\n.yta-mode {\n  flex: none; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--rchip);\n  background: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1.2;\n}\n\n.yta-mode:hover { color: var(--fg); }\n.yta-mode.on { background: var(--chip); color: var(--chip-fg); border-color: transparent; }\n\n/* ===== Holatlar ===== */\n.yta-empty { color: var(--muted); text-align: center; padding: 28px 14px; font-size: 13px; }\n.yta-wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }\n.yta-err { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--rb); background: var(--err-bg); color: var(--err-fg); font-size: 13px; overflow-wrap: anywhere; }\n.yta-err.link { cursor: pointer; text-decoration: underline; }\n\n/* ===== Tugmalar va kiritish ===== */\n.yta-primary {\n  flex: 1; height: 42px; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); font-size: 14px; font-weight: 600; line-height: 1;\n  box-shadow: var(--sh-raise);\n}\n\n.yta-primary.ghost { background: var(--surface); color: var(--fg); }\n.yta-primary:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-primary:disabled, .yta-send:disabled { opacity: .5; cursor: default; }\n.yta-foot textarea {\n  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 150px; resize: none; overflow-y: auto; padding: 10px 12px;\n  border: 1px solid transparent; border-radius: var(--rc); outline: none;\n  background: var(--surface); color: var(--fg); font-size: 14px; line-height: 1.35; box-shadow: var(--sh-in);\n}\n\n.yta-foot textarea:focus { border-color: var(--accent); }\n\n.yta-foot textarea::placeholder { color: var(--muted); }\n.yta-send {\n  flex: none; display: inline-flex; align-items: center; justify-content: center;\n  width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); box-shadow: var(--sh-raise);\n}\n\n.yta-send:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-foot .yta-globe { width: 34px; height: 40px; background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-foot .yta-globe.on { background: var(--chip); color: var(--accent); }\n\n/* ===== Sozlamalar ===== */\n.yta-sec { margin-bottom: 20px; }\n.yta-sl { margin-bottom: 8px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-seg { display: inline-flex; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-seg button {\n  display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 32px; padding: 0 12px;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n  font-size: 12.5px; font-weight: 600; line-height: 1;\n}\n.yta-seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--sh-on); }\n.yta-seg button.on svg { color: var(--accent); }\n.yta-hint { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.45; }\n.yta-pad { margin-top: 8px; }\n\n.yta-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-card {\n  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px;\n  border: 1px solid var(--line); border-radius: var(--rb); background: none; color: var(--fg); cursor: pointer;\n  font-size: 12px; font-weight: 600; line-height: 1;\n}\n.yta-card.on { border-color: var(--accent); background: var(--chip); }\n\n \n\n \n \n  \n \n \n \n\n.yta-swatches { display: flex; gap: 12px; }\n.yta-sw { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }\n.yta-sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }\n\n.yta-fonts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-fontb {\n  height: 38px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: none;\n  color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-fontb.on { border-color: var(--accent); background: var(--chip); color: var(--chip-fg); }\n\n.yta-place { position: relative; aspect-ratio: 16 / 9; border-radius: var(--rb); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-in); }\n.yta-place.short { aspect-ratio: 16 / 5.2; }\n.yta-pp { position: absolute; width: 26px; height: 18px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; background: #8a8a8a; opacity: .55; }\n.yta-pp:hover { opacity: .9; }\n.yta-pp.on { background: var(--accent); opacity: 1; }\n.yta-pp.tl { top: 9px; left: 9px; } .yta-pp.tr { top: 9px; right: 9px; }\n.yta-pp.bl { bottom: 9px; left: 9px; } .yta-pp.br { bottom: 9px; right: 9px; }\n.yta-wide { width: 100%; margin-top: 8px; height: 34px; border: 1px solid var(--line); border-radius: var(--rc); background: none; color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1; }\n.yta-wide.on { background: var(--chip); border-color: transparent; color: var(--chip-fg); font-weight: 600; }\n\n.yta-range { display: flex; align-items: center; gap: 12px; }\n.yta-range input { flex: 1; accent-color: var(--accent); }\n.yta-rv { min-width: 46px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }\n\n.yta-srow { display: flex; align-items: center; gap: 14px; }\n.yta-switch { flex: none; position: relative; width: 42px; height: 24px; padding: 0; border-radius: 999px; background: var(--surface); cursor: pointer; border: 1px solid var(--line); }\n.yta-switch .yta-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #8a8a8a; transition: transform .15s ease, background .15s ease; }\n.yta-switch.on { background: var(--accent); border-color: transparent; }\n.yta-switch.on .yta-knob { transform: translateX(18px); background: #fff; }\n\n/* ===== Retro tafsilotlari ===== */\n\n/* ===== Aurora tafsilotlari ===== */\n\n@keyframes yta-aurora { from { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; } to { background-position: 100% 60%, 0% 60%, 40% 0%, 0 0; } }\n\n/* ===== Material tafsilotlari ===== */\n\n/* ===== Ko'rinish kartalari (yangi uslublar) ===== */\n  \n  \n  \n\n/* ===== Palitra: 9-chi (o'z rangi) ===== */\n.yta-swatches { flex-wrap: wrap; gap: 10px; }\n.yta-sw { width: 26px; height: 26px; }\n.yta-sw.custom { position: relative; overflow: hidden; background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30); }\n.yta-sw.custom input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); opacity: 0; cursor: pointer; padding: 0; border: 0; }\n.yta-fontb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ===== Animatsiyalar (iOS uslubi) ===== */\n#yta-panel[data-pos=\"classic\"], #yta-panel[data-pos=\"br\"], #yta-panel:not([data-pos]) { transform-origin: bottom right; }\n#yta-panel[data-pos=\"bl\"] { transform-origin: bottom left; }\n#yta-panel[data-pos=\"tl\"] { transform-origin: top left; }\n#yta-panel[data-pos=\"tr\"] { transform-origin: top right; }\n\n.yta-spin { flex: none; display: inline-block; color: var(--muted); }\n.yta-spin line { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; animation: yta-tick 1s linear infinite; }\n@keyframes yta-tick { 0% { opacity: 1; } 100% { opacity: .14; } }\n.yta-primary .yta-spin { color: inherit; margin-right: 8px; vertical-align: -3px; }\n.yta-send .yta-spin { color: inherit; }\n\n.yta-bubble.yta-enter { animation: yta-pop .26s var(--ios) both; }\n.yta-bubble.user.yta-enter { transform-origin: bottom right; }\n.yta-bubble.bot.yta-enter { transform-origin: bottom left; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }\n.yta-body.swap > * { animation: yta-fade .28s var(--ios) both; }\n@keyframes yta-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }\n\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide {\n  transition: transform .18s var(--ios), background-color .2s ease, color .2s ease, border-color .2s ease, opacity .2s ease, filter .2s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-card:active, .yta-fontb:active, .yta-chipq:active, .yta-sw:active, .yta-ib:active { transform: scale(.94); }\n#yta-btn:active { transform: scale(.9); }\n.yta-switch .yta-knob { transition: transform .28s var(--ios), background .2s ease; }\n.yta-switch { transition: background .25s ease, border-color .25s ease; }\n\n/* ===================== v0.8 ===================== */\n.yta-clip { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; border-radius: inherit; overflow: hidden; }\n.yta-clip > * { position: relative; z-index: 1; }\n.yta-sub { padding: 10px var(--padx) 0; display: flex; flex-direction: column; gap: 8px; }\n.yta-sub .yta-seg { display: flex; }\n.yta-sub .yta-seg button { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* ---- iOS segmentli boshqaruv: sirpanuvchi thumb ---- */\n.has-thumb { position: relative; }\n.has-thumb > button { position: relative; z-index: 1; }\n.has-thumb > button.on { background: none !important; box-shadow: none !important; }\n.yta-thumb {\n  position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; z-index: 0; pointer-events: none;\n  border-radius: var(--rc); background: var(--bg); box-shadow: var(--sh-on);\n  transition: transform .32s var(--spring), width .32s var(--spring), opacity .2s ease;\n}\n.yta-thumb.nt { transition: none !important; }\n\n.yta-seg button svg { transition: transform .37s var(--spring), color .25s ease; transform: rotate(-28deg) scale(.86); }\n.yta-seg button.on svg { transform: none; }\n.yta-gear svg { transition: transform .40s var(--spring); }\n.yta-gear.on svg { transform: rotate(75deg); }\n\n/* ---- Sahifa/yorliq almashishi: yo'nalishli o'tish ---- */\n.yta-body.swap-fwd > :not(.yta-settings), .yta-body.swap-fwd .yta-settings > .yta-sec { animation: yta-in-fwd .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms); }\n.yta-body.swap-back > :not(.yta-settings), .yta-body.swap-back .yta-settings > .yta-sec { animation: yta-in-back .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 22ms); }\n.yta-body.swap-open > :not(.yta-settings), .yta-body.swap-open .yta-settings > .yta-sec { animation: yta-rise .38s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms + 90ms); }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }\n.yta-chips .yta-chipq { animation: yta-rise .34s var(--ios) both; animation-delay: calc(var(--i, 0) * 60ms + 160ms); }\n\n/* ---- Tugmalar: bosilganda cho'kadi, qo'yib yuborilganda prujina kabi qaytadi ---- */\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide, .yta-pp, .yta-copy, .yta-keycap, .yta-hb, .yta-hib, .yta-retry, .yta-gear2 {\n  transition: transform .31s var(--spring), background-color .25s ease, color .25s ease, border-color .25s ease, opacity .2s ease, filter .2s ease, box-shadow .3s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-ib:active:not(:disabled), .yta-card:active, .yta-fontb:active, .yta-chipq:active,\n.yta-seg button:active, .yta-tabs button:active, .yta-sw:active, .yta-wide:active, .yta-pp:active, .yta-copy:active, .yta-keycap:active, .yta-hb:active, .yta-hib:active, .yta-retry:active, .yta-gear2:active { transform: scale(.95); transition-duration: .09s, .25s, .25s, .25s, .2s, .2s, .3s; }\n.yta-card:hover { transform: translateY(-1px); }\n.yta-sw.on { transform: scale(1.1); }\n.yta-copy svg { animation: yta-popin .28s var(--spring) both; }\n.yta-send { position: relative; overflow: hidden; }\n.yta-fly { position: absolute; animation: yta-fly .31s cubic-bezier(.55, 0, .8, .2) forwards; }\n.yta-popin { animation: yta-popin .31s var(--spring) .16s both; }\n@keyframes yta-fly { from { transform: none; opacity: 1; } to { transform: translateY(-28px) scale(.55); opacity: 0; } }\n@keyframes yta-popin { from { transform: scale(.3) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }\n#yta-btn.pop { animation: yta-btnpop .31s var(--spring); }\n@keyframes yta-btnpop { 0% { transform: scale(1); } 35% { transform: scale(.8); } 100% { transform: scale(1); } }\n.yta-caret { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: yta-caret 1s ease-in-out infinite; }\n@keyframes yta-caret { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }\n\n/* ---- iOS kalit: bosilganda tugma \"cho'ziladi\" ---- */\n.yta-switch .yta-knob { transition: transform .26s var(--spring), width .22s ease, background .2s ease; }\n.yta-switch:active .yta-knob { width: 22px; }\n.yta-switch.on:active .yta-knob { transform: translateX(14px); }\n\n/* ---- Sozlamalar: ichki qutilar ---- */\n.yta-subbox { margin-top: 12px; transition: opacity .35s ease; }\n.yta-subbox.off { opacity: .38; pointer-events: none; }\n.yta-sl.sub { margin: 14px 0 8px; font-weight: 600; text-transform: none; letter-spacing: 0; }\n.yta-settings .yta-seg { max-width: 100%; }\n\n/* ---- O'lcham tutqichi ---- */\n.yta-grip { position: absolute; z-index: 6; top: 3px; left: 3px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); opacity: .45; cursor: nwse-resize; touch-action: none; transition: opacity .2s ease, color .2s ease; }\n.yta-grip svg { transform: scale(-1, -1); }\n#yta-panel:hover .yta-grip, #yta-panel.resizing .yta-grip { opacity: .88; }\n.yta-grip:hover { opacity: 1 !important; color: var(--accent); }\n#yta-panel[data-pos=\"bl\"] .yta-grip { left: auto; right: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"bl\"] .yta-grip svg { transform: scale(1, -1); }\n#yta-panel[data-pos=\"tr\"] .yta-grip { top: auto; bottom: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"tr\"] .yta-grip svg { transform: scale(-1, 1); }\n#yta-panel[data-pos=\"tl\"] .yta-grip, #yta-panel[data-custom-pos=\"1\"] .yta-grip { top: auto; left: auto; bottom: 3px; right: 3px; cursor: nwse-resize; }\n#yta-panel[data-pos=\"tl\"] .yta-grip svg, #yta-panel[data-custom-pos=\"1\"] .yta-grip svg { transform: none; }\n/* Yon va yuqori/pastki chet resize tutqichlari (har qanday chetdan erkin o'lcham berish) */\n.yta-edge-x, .yta-edge-x2 { position: absolute; z-index: 5; top: 24px; bottom: 24px; left: -4px; width: 9px; cursor: ew-resize; touch-action: none; }\n.yta-edge-x2 { left: auto; right: -4px; }\n.yta-edge-x::after, .yta-edge-x2::after { content: \"\"; position: absolute; left: 3px; top: 50%; transform: translateY(-50%); width: 3px; height: 38px; border-radius: 99px; background: var(--accent); opacity: 0; transition: opacity .18s ease; }\n.yta-edge-x:hover::after, .yta-edge-x2:hover::after, #yta-panel.resizing .yta-edge-x::after, #yta-panel.resizing .yta-edge-x2::after { opacity: .85; }\n#yta-panel[data-pos=\"bl\"] .yta-edge-x, #yta-panel[data-pos=\"tl\"] .yta-edge-x, #yta-panel[data-custom-pos=\"1\"] .yta-edge-x { left: auto; right: -4px; }\n#yta-panel[data-pos=\"bl\"] .yta-edge-x2, #yta-panel[data-pos=\"tl\"] .yta-edge-x2, #yta-panel[data-custom-pos=\"1\"] .yta-edge-x2 { left: -4px; right: auto; }\n.yta-edge-y, .yta-edge-y2 { position: absolute; z-index: 5; left: 24px; right: 24px; top: -4px; height: 9px; cursor: ns-resize; touch-action: none; }\n.yta-edge-y2 { top: auto; bottom: -4px; }\n.yta-edge-y::after, .yta-edge-y2::after { content: \"\"; position: absolute; top: 3px; left: 50%; transform: translateX(-50%); height: 3px; width: 42px; border-radius: 99px; background: var(--accent); opacity: 0; transition: opacity .18s ease; }\n.yta-edge-y:hover::after, .yta-edge-y2:hover::after, #yta-panel.resizing .yta-edge-y::after, #yta-panel.resizing .yta-edge-y2::after { opacity: .85; }\n#yta-panel[data-pos=\"tr\"] .yta-edge-y, #yta-panel[data-pos=\"tl\"] .yta-edge-y, #yta-panel[data-custom-pos=\"1\"] .yta-edge-y { top: auto; bottom: -4px; }\n#yta-panel[data-pos=\"tr\"] .yta-edge-y2, #yta-panel[data-pos=\"tl\"] .yta-edge-y2, #yta-panel[data-custom-pos=\"1\"] .yta-edge-y2 { top: -4px; bottom: auto; }\n#yta-panel:not([data-custom-pos=\"1\"]) .yta-edge-x2, #yta-panel:not([data-custom-pos=\"1\"]) .yta-edge-y2 { display: none; }\n.yta-sizepresets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }\n.yta-sizepresets button { padding: 7px 3px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 600 10.5px/1.15 var(--ff); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-sizepresets button:hover { border-color: var(--accent); color: var(--accent); }\n.yta-sizepresets button.on { background: var(--chip); border-color: var(--accent); color: var(--chip-fg); }\n#yta-panel.resizing, #yta-panel.resizing *, #yta-panel.dragging, #yta-panel.dragging * { transition: none !important; user-select: none; -webkit-user-select: none; }\n\n/* ---- Podsvetka (tashqi yumshoq yorug'lik) ---- */\n@property --glow-now { syntax: \"<color>\"; inherits: true; initial-value: #8b7cff; }\n@property --gk { syntax: \"<number>\"; inherits: false; initial-value: 1; }\n@property --ox { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n@property --oy { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n#yta-panel { transition: --glow-now 1.6s linear; }\n#yta-panel[data-glow=\"on\"]::after {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow:\n    0 0 calc(24px * var(--gk)) calc(1px * var(--gk)) color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 70%), transparent),\n    var(--ox) var(--oy) calc(64px * var(--gk)) 3px color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--gk) * 44%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out infinite;\n}\n/* Tinch holatdagi dinamik rejim: nafas olish + yorug'lik panel atrofida sekin aylanadi */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"drift\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-drift 22s linear infinite; }\n@keyframes yta-breathe { 0%, 100% { --gk: calc(1 - var(--gamp, .1)); } 50% { --gk: calc(1 + var(--gamp, .1) * .7); } }\n@keyframes yta-drift { 0%, 100% { --ox: 0px; --oy: -9px; } 25% { --ox: 11px; --oy: 0px; } 50% { --ox: 0px; --oy: 9px; } 75% { --ox: -11px; --oy: 0px; } }\n\n/* ---- Mavzu/uslub almashganda ranglar silliq o'tadi ---- */\n#yta-panel.yta-tswap, #yta-panel.yta-tswap *:not(.yta-thumb):not(svg):not(svg *) {\n  transition: background-color .26s ease, color .26s ease, border-color .26s ease, box-shadow .26s ease, border-radius .26s ease !important;\n}\n\n/* ===== NeoGalaxy ===== */\n\n@keyframes yta-twinkle { from { opacity: .22; } to { opacity: .95; } }\n/* Kamdan-kam uchadigan meteor (har ~17 soniyada bir marta, sarlavha ustida) */\n\n@keyframes yta-meteor { 0%, 92% { opacity: 0; transform: translate(0, 0) rotate(-35deg); } 93% { opacity: .9; } 100% { opacity: 0; transform: translate(-96px, 66px) rotate(-35deg); } }\n\n.yta-cards .yta-card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }\n\n/* ===================== v0.8.1 ===================== */\n/* ---- Tablar qatori + maxsus aylanuvchi sozlamalar tugmasi ---- */\n.yta-tabrow { position: relative; z-index: 3; display: flex; align-items: stretch; gap: 8px; margin: 4px 0 0; padding: 0 var(--padx) 2px; transition: box-shadow .35s ease; }\n.yta-tabrow .yta-tabs { flex: 1; min-width: 0; margin: 0; }\n.yta-sub { position: relative; z-index: 3; }\n.yta-clip.scrolled .yta-tabrow, .yta-clip.scrolled .yta-sub { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-gear2 {\n  position: relative; flex: none; width: 38px; min-height: 36px; padding: 0; border: 0; cursor: pointer;\n  display: grid; place-items: center; color: var(--muted); background: var(--surface); box-shadow: var(--sh-in);\n  border-radius: calc(var(--rc) + 3px);\n}\n\n.yta-gear2:hover { color: var(--accent); background: var(--chip); }\n.yta-gear2.on { color: var(--accent); background: var(--chip); }\n.yta-gring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; transition: transform .43s var(--spring); }\n.yta-gear2:hover .yta-gring { transform: rotate(60deg); }\n.yta-gring svg { animation: yta-spin360 14s linear infinite; }\n.yta-gear2:hover .yta-gring svg, .yta-gear2.on .yta-gring svg { animation-duration: 5s; }\n.yta-gdot { position: absolute; inset: -6px; border-radius: 50%; animation: yta-spin360 4.2s linear infinite; pointer-events: none; }\n.yta-gdot::before { content: \"\"; position: absolute; top: 0; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px 1px var(--accent); }\n.yta-gear2.press .yta-gring { animation: yta-gear-press .56s var(--ios); }\n@keyframes yta-spin360 { to { transform: rotate(360deg); } }\n@keyframes yta-gear-press { 0% { transform: scale(1) rotate(0); } 30% { transform: scale(.78) rotate(-40deg); } 100% { transform: scale(1) rotate(360deg); } }\n\n/* ---- Sozlamalar paneli: chapdan ohista sirpanib chiqadi ---- */\n.yta-scrim { position: absolute; inset: 0; z-index: 36; background: rgba(8, 8, 18, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); visibility: hidden; transition: background .3s var(--ease), visibility 0s .3s; }\n.yta-clip.drawer-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-sheet {\n  position: absolute; z-index: 38; inset: 0; width: 100%; display: flex; flex-direction: column; min-height: 0;\n  background: var(--bg); color: var(--fg); border-radius: 0;\n  transform: translateX(102%); visibility: hidden; transition: transform .36s var(--ios), visibility 0s .36s;\n}\n.yta-clip.drawer-open .yta-sheet { transform: none; visibility: visible; transition: transform .41s var(--ios), visibility 0s 0s; }\n.yta-sheethead { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 8px var(--padx); transition: box-shadow .35s ease; position: relative; z-index: 2; }\n.yta-sheet.scrolled .yta-sheethead { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-sheettitle { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }\n.yta-sheettitle svg { color: var(--accent); animation: yta-spin360 10s linear infinite; }\n.yta-sheetbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px var(--padx) 16px; scrollbar-width: thin; }\n.yta-sheetfoot { padding: 10px var(--padx) 14px; border-top: 1px solid var(--line); }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }\n\n.yta-x svg { transition: transform .34s var(--spring); }\n.yta-x:hover svg { transform: rotate(90deg); }\n\n/* ---- Yig'iluvchi bloklar ---- */\n.yta-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n.yta-collapse > div { overflow: hidden; min-height: 0; }\n.yta-collapse.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-chipgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 4px; }\n\n/* ---- Tugma biriktirish (klaviatura) ---- */\n.yta-keys { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }\n.yta-krow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--rc); background: var(--surface); transition: background .25s ease; }\n.yta-klabel { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.25; }\n.yta-kctl { display: flex; align-items: center; gap: 8px; flex: none; }\n.yta-num { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--muted); font-size: 12px; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-num:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-num input { width: 46px; border: 0; background: none; color: var(--fg); font: inherit; font-weight: 600; text-align: right; outline: none; }\n.yta-keywrap { display: flex; align-items: center; gap: 4px; }\n.yta-keycap { min-width: 84px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); cursor: pointer; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 2px 0 var(--line); }\n.yta-keycap.empty { color: var(--muted); font-weight: 500; }\n.yta-keycap.capturing { border-color: var(--accent); color: var(--accent); animation: yta-keyprobe 1.4s ease-in-out infinite; }\n@keyframes yta-keyprobe { 0%, 100% { border-color: var(--accent); } 50% { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); } }\n.yta-keyclear { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease; }\n.yta-keyclear:hover { background: var(--err-bg); color: var(--err-fg); transform: rotate(90deg); }\n\n/* ---- Suzuvchi tezlik tabloi ---- */\n#yta-hud, #yta-toast { --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1); }\n#yta-hud {\n  --hbg: rgba(22, 22, 30, .78); --hfg: #f3f3f8; --hmuted: rgba(255, 255, 255, .55); --hline: rgba(255, 255, 255, .14);\n  --hbtn: rgba(255, 255, 255, .08); --hbtnh: rgba(255, 255, 255, .16); --hshadow: 0 16px 44px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);\n  position: absolute; z-index: 2147482999;\n  opacity: 0; visibility: hidden; scale: .92; pointer-events: none; user-select: none; -webkit-user-select: none;\n  transition: opacity .34s var(--ease), scale .34s var(--spring), visibility 0s .34s;\n}\n#yta-hud * { box-sizing: border-box; }\n#yta-hud[data-where=\"page\"] { position: fixed; }\n#yta-hud.show { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }\n#yta-hud[data-hs=\"light\"] { --hbg: rgba(255, 255, 255, .86); --hfg: #16161c; --hmuted: rgba(0, 0, 0, .5); --hline: rgba(0, 0, 0, .1); --hbtn: rgba(0, 0, 0, .06); --hbtnh: rgba(0, 0, 0, .12); --hshadow: 0 14px 38px rgba(0, 0, 0, .24); }\n#yta-hud[data-hs=\"solid\"] { --hbg: var(--accent, #6c5ce7); --hfg: #fff; --hmuted: rgba(255, 255, 255, .78); --hline: rgba(255, 255, 255, .26); --hbtn: rgba(255, 255, 255, .18); --hbtnh: rgba(255, 255, 255, .3); --hshadow: 0 14px 38px color-mix(in srgb, var(--accent, #6c5ce7) 45%, transparent); }\n#yta-hud[data-hs=\"text\"] { --hbg: transparent; --hline: transparent; --hshadow: none; --hbtn: rgba(0, 0, 0, .35); --hbtnh: rgba(0, 0, 0, .5); }\n#yta-hud[data-hs=\"text\"] .yta-hud-box { -webkit-backdrop-filter: none; backdrop-filter: none; }\n#yta-hud[data-hs=\"text\"] .yta-hud-val { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .6); }\n#yta-hud[data-hs=\"neon\"] { --hbg: rgba(10, 10, 20, .82); --hline: color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); --hshadow: 0 0 22px color-mix(in srgb, var(--accent, #8b7cff) 50%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 22%, transparent); }\n#yta-hud[data-hs=\"neon\"] .yta-hud-val { color: color-mix(in srgb, var(--accent, #8b7cff) 55%, #fff); text-shadow: 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); }\n.yta-hud-box {\n  position: relative; zoom: var(--hs, 1); width: 252px; padding: 8px 10px 10px; border-radius: 18px; color: var(--hfg);\n  font: 13px/1.3 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif));\n  background: var(--hbg); border: 1px solid var(--hline); box-shadow: var(--hshadow);\n  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);\n  transition: box-shadow .3s var(--ease), background-color .3s ease, border-radius .28s var(--ios), padding .28s var(--ios), width .28s var(--ios);\n}\n#yta-hud.dragging .yta-hud-box { box-shadow: 0 26px 60px rgba(0, 0, 0, .55), 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 60%, transparent); }\n#yta-hud.dragging { scale: 1.03; transition: scale .3s var(--spring); }\n.yta-hud-head { display: flex; align-items: center; gap: 4px; cursor: grab; }\n.yta-hud-head:active { cursor: grabbing; }\n.yta-hud-drag { display: grid; place-items: center; width: 22px; height: 28px; color: var(--hmuted); transition: width .25s var(--ios), opacity .3s ease; }\n.yta-hud-val { display: inline-flex; align-items: baseline; padding: .1em .22em; border: 0; border-radius: .3em; background: none; color: var(--hfg); cursor: text; font: 700 var(--hfs, 26px)/1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; font-feature-settings: \"tnum\" 1, \"lnum\" 1; transition: background .2s ease, transform .28s var(--spring); }\n.yta-hud-val:hover { background: var(--hbtn); }\n.yta-hud-val:active { transform: scale(.96); }\n.yta-n { display: inline-block; }\n.yta-xm { display: inline-block; margin-left: .05em; font-size: .8em; font-weight: 700; line-height: 1; transform: translateY(calc(var(--xdy, 0) * -1em)); }\n.yta-hud-val.tick .yta-n, #yta-toast.tick .yta-n { animation: yta-tick .34s var(--ease); }\n@keyframes yta-tick { from { transform: translateY(-.16em); opacity: .5; } to { transform: none; opacity: 1; } }\n.yta-hud-in { width: 5.2em; height: 1.8em; padding: 0 8px; border: 1px solid var(--accent, #8b7cff); border-radius: 8px; background: var(--hbtn); color: var(--hfg); font: 700 18px/1 var(--hf, system-ui); outline: none; }\n.yta-grow { flex: 1; }\n.yta-hib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--hmuted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease, opacity .3s ease; }\n.yta-hib:hover { background: var(--hbtnh); color: var(--hfg); }\n.yta-hib:active { transform: scale(.92); }\n.yta-hib.on { color: var(--accent, #8b7cff); }\n.yta-hib.st { display: none; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.st { display: grid; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.ed { display: none; }\n.yta-hud-row { display: flex; align-items: center; gap: 8px; max-height: 70px; margin-top: 8px; overflow: hidden; transition: max-height .31s var(--ios), opacity .3s ease, margin .31s var(--ios); }\n#yta-hud[data-mode=\"mini\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-hud-row { max-height: 0; margin-top: 0; opacity: 0; pointer-events: none; }\n#yta-hud[data-mode=\"mini\"] .yta-collapse, #yta-hud[data-mode=\"pill\"] .yta-collapse { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-hud-row.act { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.yta-hb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; min-height: 44px; padding: 5px 2px; border: 0; border-radius: 12px; background: var(--hbtn); color: var(--hfg); cursor: pointer; font: 600 12px/1 var(--hf, var(--ff, system-ui)); transition: transform .28s var(--spring), background .2s ease; }\n.yta-hb:hover { background: var(--hbtnh); }\n.yta-hb:active { transform: scale(.95); transition-duration: .09s; }\n.yta-hud-row:not(.act) .yta-hb { width: 34px; min-height: 34px; height: 34px; padding: 0; }\n.yta-hud-row:not(.act) .yta-hb span, .yta-hud-row:not(.act) .yta-hb kbd { display: none; }\n.yta-hb.cur { background: color-mix(in srgb, var(--accent, #8b7cff) 38%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 70%, transparent); }\n.yta-hb kbd { min-height: 9px; color: var(--hmuted); font: 500 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-hud-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 6px; border-radius: 6px; outline: none; background: linear-gradient(90deg, var(--accent, #8b7cff) var(--p, 40%), var(--hbtnh) var(--p, 40%)); }\n.yta-hud-range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: pointer; transition: transform .35s var(--spring); }\n.yta-hud-range:active::-webkit-slider-thumb { transform: scale(1.2); }\n.yta-hud-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }\n.yta-hud-f { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: var(--hmuted); }\n#yta-hud .yta-num { background: var(--hbtn); border-color: var(--hline); color: var(--hmuted); }\n#yta-hud .yta-num input { width: 100%; color: var(--hfg); }\n#yta-hud .yta-collapse { transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n/* \"Faqat tezlik\": eng ixcham ko'rinish */\n#yta-hud[data-mode=\"pill\"] .yta-hud-box { width: auto; padding: calc(var(--hfs, 26px) * .2) calc(var(--hfs, 26px) * .42); border-radius: 999px; cursor: grab; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-drag, #yta-hud[data-mode=\"pill\"] .yta-hud-head > :not(.yta-hud-val):not(.yta-hud-in) { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-collapse { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val { padding: 0; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val:hover { background: none; }\n/* O'lcham tutqichi */\n.yta-hud-rs { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--hmuted); cursor: nwse-resize; opacity: 0; touch-action: none; transition: opacity .25s ease; }\n.yta-hud-rs svg { transform: none; }\n#yta-hud:hover .yta-hud-rs, #yta-hud.resizing .yta-hud-rs { opacity: .75; }\n.yta-hud-rs:hover { opacity: 1 !important; color: var(--accent, #8b7cff); }\n#yta-hud.resizing, #yta-hud.resizing * { transition: none !important; }\n\n/* ---- Video ustidagi toast (tezlik / o'tkazish) ---- */\n#yta-toast {\n  position: absolute; left: 50%; top: 16%; z-index: 2147482998; translate: -50% 0; display: inline-flex; align-items: center; white-space: nowrap; padding: .3em .8em; border-radius: 999px; pointer-events: none; opacity: 0;\n  color: #fff; font: 700 26px/1.1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums;\n  background: rgba(18, 18, 24, .8); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 30px rgba(0, 0, 0, .4);\n}\n#yta-toast[data-where=\"page\"] { position: fixed; top: 20%; }\n#yta-toast[data-kind=\"fwd\"], #yta-toast[data-kind=\"back\"] { background: color-mix(in srgb, var(--accent, #8b7cff) 55%, rgba(18, 18, 24, .85)); }\n#yta-toast.show { opacity: 1; animation: yta-toast .95s var(--ease) both; }\n@keyframes yta-toast { 0% { opacity: 0; transform: translateY(10px); scale: .85; } 16% { opacity: 1; transform: none; scale: 1.04; } 26% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); scale: .98; } }\n#yta-hud[data-anim=\"off\"], #yta-hud[data-anim=\"off\"] *, #yta-toast[data-anim=\"off\"] { animation: none !important; transition: none !important; }\n\n/* ---- Podsvetka: dinamik effektlar ---- */\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"orbit\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-orbit 7s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"spectrum\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-spectrum 22s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-gstyle=\"wave\"]::before {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow: 0 0 calc(54px * var(--gk)) 3px color-mix(in srgb, var(--glow-alt, #8b7cff) calc(var(--glow-lvl, .6) * var(--gk) * 48%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out calc(var(--gper, 7s) / -2) infinite;\n}\n@keyframes yta-orbit {\n  0%, 100% { --ox: 0px; --oy: -17px; } 12.5% { --ox: 12px; --oy: -12px; } 25% { --ox: 17px; --oy: 0px; } 37.5% { --ox: 12px; --oy: 12px; }\n  50% { --ox: 0px; --oy: 17px; } 62.5% { --ox: -12px; --oy: 12px; } 75% { --ox: -17px; --oy: 0px; } 87.5% { --ox: -12px; --oy: -12px; }\n}\n@keyframes yta-spectrum { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }\n\n/* ---- Mayda animatsiyalar ---- */\n.yta-send.ready { transform: scale(1.08); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); }\n.yta-stopi { fill: currentColor; }\n.yta-foot textarea { transition: border-color .25s ease, box-shadow .35s ease; }\n.yta-foot textarea:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-line { transition: background .2s ease, transform .25s var(--spring); }\n.yta-line:hover { transform: translateX(3px); }\n.yta-line:active { transform: scale(.985); transition-duration: .08s; }\n.yta-line.flash { animation: yta-flash .56s ease; }\n.yta-line.flash .yta-ts { animation: yta-popin .34s var(--spring) both; }\n@keyframes yta-flash { 0% { background: color-mix(in srgb, var(--accent) 34%, transparent); } 100% { background: transparent; } }\n.yta-globe.spin svg { animation: yta-spin360 .43s var(--ios); }\n.yta-ib.yta-globe:hover:not(:disabled) svg { animation: yta-tilt .34s ease; }\n@keyframes yta-tilt { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 60% { transform: rotate(10deg); } }\n.yta-title:hover svg { animation: yta-tilt .37s ease; }\n@keyframes yta-out { to { opacity: 0; transform: translateX(-26px) scale(.94); } }\n.yta-err.yta-enter { animation: yta-shake .37s var(--ios) both; }\n@keyframes yta-shake { 0% { opacity: 0; transform: translateX(-12px); } 25% { opacity: 1; transform: translateX(9px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } 100% { opacity: 1; transform: none; } }\n.yta-retry { display: inline-flex; align-items: center; margin: 8px 0 0 10px; padding: 5px 12px; border: 0; border-radius: 999px; cursor: pointer; background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 inherit; }\n.yta-card { position: relative; }\n.yta-card::after { content: \"\u2713\"; position: absolute; top: 5px; right: 5px; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); font-size: 10px; font-weight: 800; scale: 0; transition: scale .31s var(--spring); }\n.yta-card.on::after { scale: 1; }\n\n.yta-range input[type=\"range\"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 6px; outline: none; accent-color: initial; background: linear-gradient(90deg, var(--accent) var(--p, 50%), var(--line) var(--p, 50%)); }\n.yta-range input[type=\"range\"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid rgba(0, 0, 0, .08); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; transition: transform .24s var(--spring), box-shadow .25s ease; }\n.yta-range input[type=\"range\"]:active::-webkit-slider-thumb { transform: scale(1.2); box-shadow: 0 5px 14px rgba(0, 0, 0, .38); }\n.yta-wt { background: linear-gradient(90deg, var(--muted) 30%, var(--fg) 50%, var(--muted) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: yta-shimmer 2.2s linear infinite; }\n@keyframes yta-shimmer { to { background-position: -220% 0; } }\n.yta-sizebadge { position: absolute; z-index: 30; left: 50%; top: 50%; translate: -50% -50%; padding: 6px 13px; border-radius: 999px; pointer-events: none; opacity: 0; scale: .85; background: rgba(15, 15, 22, .82); color: #fff; font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; transition: opacity .2s ease, scale .25s var(--spring); }\n.yta-sizebadge.show { opacity: 1; scale: 1; }\n\n/* ===================== v0.9.1: silliqlash ===================== */\n.yta-bubble.yta-enter { animation: yta-pop .31s var(--ease) both; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }\n.yta-blk { animation: yta-blk .28s var(--ease) both; }\n@keyframes yta-blk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }\n/* Sozlamalar ochilganda asosiy oyna biroz chuqurlashadi (iOS parallaks) */\n.yta-head, .yta-tabrow, .yta-sub, .yta-body, .yta-foot { transition: transform .41s var(--ios), filter .41s var(--ios), box-shadow .35s ease; }\n.yta-clip.drawer-open > .yta-head, .yta-clip.drawer-open > .yta-tabrow, .yta-clip.drawer-open > .yta-sub, .yta-clip.drawer-open > .yta-body, .yta-clip.drawer-open > .yta-foot { transform: translateX(-18px) scale(.985); filter: brightness(.88); }\n/* Yozish nuqtalari */\n.yta-wait { display: flex; align-items: center; gap: 8px; }\n.yta-dots { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 2px; }\n.yta-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: yta-dot 1.2s ease-in-out infinite; }\n.yta-dots i:nth-child(2) { animation-delay: .15s; }\n.yta-dots i:nth-child(3) { animation-delay: .3s; }\n@keyframes yta-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }\n/* Rejim izohi */\n.yta-modewrap { flex: 0 0 100%; min-width: 0; }\n.yta-modewrap .yta-modes { width: 100%; }\n.yta-modehint { min-height: 16px; padding: 5px 4px 0; color: var(--muted); font-size: 11.5px; line-height: 1.3; }\n.yta-modehint.swap { animation: yta-hint .26s var(--ease); }\n@keyframes yta-hint { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }\n/* Qo'shimcha hover/fokus */\n#yta-panel button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }\n.yta-tabs button:hover:not(.on) { color: var(--fg); }\n.yta-chipq:hover { transform: translateY(-1px); }\n.yta-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }\n/* Yumshoq daraja: overshootsiz, bezaksiz */\n#yta-panel[data-anim=\"soft\"], #yta-hud[data-anim=\"soft\"], #yta-btn[data-anim=\"soft\"], #yta-toast[data-anim=\"soft\"] { --spring: cubic-bezier(.22, 1, .36, 1); }\n#yta-panel[data-anim=\"soft\"] .yta-gdot, #yta-panel[data-anim=\"soft\"] .yta-gring svg, #yta-panel[data-anim=\"soft\"] .yta-wt, #yta-panel[data-anim=\"soft\"] .yta-sheettitle svg { animation: none; }\n#yta-panel[data-anim=\"soft\"] .yta-err.yta-enter { animation: yta-pop .3s var(--ease) both; }\n#yta-panel[data-anim=\"soft\"] .yta-line:hover { transform: none; }\n#yta-panel[data-anim=\"soft\"] .yta-clip.drawer-open > * { filter: none; }\n\n/* ===================== v1.0: akkordeon sozlamalar ===================== */\n.yta-grp {\n  margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); overflow: hidden;\n  transition: border-color .35s var(--ease), box-shadow .28s var(--ease), background-color .3s ease;\n}\n.yta-clip.drawer-open .yta-grp { animation: yta-in-right .37s var(--ease) both; animation-delay: calc(var(--gi, 0) * 30ms + 50ms); }\n.yta-grp.open { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--accent) 65%, transparent); }\n.yta-grph { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .25s ease, transform .28s var(--spring); }\n.yta-grph:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }\n.yta-grph:active { transform: scale(.992); transition-duration: .08s; }\n.yta-gico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: calc(var(--rc) - 1px); color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); transition: transform .34s var(--spring), background-color .3s ease, color .3s ease; }\n.yta-grp.open .yta-gico { transform: scale(1.06) rotate(-5deg); background: var(--accent); color: var(--accent-fg, #fff); }\n.yta-gtx { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }\n.yta-gt { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }\n.yta-gs { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }\n.yta-gch { flex: none; color: var(--muted); transition: transform .34s var(--spring), color .25s ease; }\n.yta-grp.open .yta-gch { transform: rotate(180deg); color: var(--accent); }\n.yta-gbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .37s var(--ios); }\n.yta-grp.open .yta-gbody { grid-template-rows: 1fr; }\n.yta-gin { min-height: 0; overflow: hidden; padding: 0 12px; opacity: 0; transition: opacity .35s ease; }\n.yta-grp.open .yta-gin { opacity: 1; transition-delay: .08s; }\n.yta-gpad { padding: 2px 0 14px; }\n.yta-grp .yta-sec { margin-top: 12px; }\n.yta-grp .yta-sec:first-child { margin-top: 4px; }\n.yta-grp.open .yta-sec { animation: yta-rise .34s var(--ease) both; animation-delay: calc(var(--i, 0) * 38ms + 110ms); }\n.yta-colwrap { display: flex; flex-direction: column; gap: 10px; }\n.yta-colwrap .yta-auto { align-self: flex-start; padding: 6px 12px; }\n/* uslubga mos bo'limlar */\n\n#yta-panel[data-anim=\"soft\"] .yta-grp.open .yta-gico { transform: none; }\n\n.yta-bubble.stream[data-fix]::before { content: attr(data-fix); display: flex; width: fit-content; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 11px; font-weight: 600; animation: yta-fixpulse 1.6s ease-in-out infinite; }\n.yta-bubble.stream[data-fix] > :not(.yta-caret) { opacity: .6; transition: opacity .3s ease; }\n@keyframes yta-fixpulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }\n/* Ochilishda tarkib ketma-ket paydo bo'ladi, yopilganda ikonka \"yutib\" oladi */\n#yta-btn.gulp { animation: yta-gulp .37s var(--spring); }\n@keyframes yta-gulp { 0% { transform: scale(1); } 32% { transform: scale(1.24); } 62% { transform: scale(.94); } 100% { transform: scale(1); } }\n/* ===================== Ulanish (API kalit) yo'riqnomasi ===================== */\n.yta-onb { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 10px; }\n.yta-onb-hero { display: flex; align-items: flex-start; gap: 12px; }\n.yta-onb-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--accent-fg, #fff); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee)); box-shadow: 0 8px 20px -8px var(--accent); animation: yta-popin .5s var(--spring) both; }\n.yta-onb-title { font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }\n.yta-onb-sub { margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }\n.yta-onb-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }\n.yta-onb-step { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); animation: yta-rise .4s var(--ease) both; animation-delay: calc(var(--i, 1) * 60ms); }\n.yta-onb-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--accent-fg, #fff); background: var(--accent); font-size: 12px; font-weight: 800; }\n.yta-onb-sb { display: flex; flex: 1; flex-direction: column; gap: 9px; min-width: 0; }\n.yta-onb-st { font-size: 13px; line-height: 1.4; }\n.yta-onb-open { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }\n.yta-onb-row { display: flex; flex-wrap: wrap; gap: 8px; }\n.yta-onb-row .yta-onb-in { flex: 1 1 100%; }\n.yta-onb-in { flex: 1; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--rc); outline: none; background: var(--bg); color: var(--fg); font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-onb-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-onb-paste { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); cursor: pointer; font: 600 12.5px/1 inherit; transition: transform .3s var(--spring), background-color .2s ease; }\n.yta-onb-paste:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }\n.yta-onb-paste:active { transform: scale(.95); }\n.yta-onb-status { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 12.5px; line-height: 1.4; }\n.yta-onb-status[data-s=\"error\"] { color: var(--err-fg); }\n.yta-onb-status[data-s=\"ok\"] { color: #22a06b; font-weight: 700; }\n.yta-onb-why { color: var(--muted); font-size: 12px; }\n.yta-onb-why summary { cursor: pointer; }\n.yta-onb-why p { margin: 6px 0 0; line-height: 1.45; }\n.yta-onb-cancel { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }\n.yta-conn { padding: 9px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; font-weight: 600; }\n.yta-conn[data-m=\"none\"] { background: var(--err-bg); color: var(--err-fg); }\n\n/* ===================== v2.0: Yangi aqlli imkoniyatlar ===================== */\n/* ---- Q&A asboblar qatori + keng kiritish maydoni ---- */\n.yta-toolbar { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; }\n.yta-toolbar .yta-tb { position: relative; width: 32px; height: 30px; border-radius: var(--rc); background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-toolbar .yta-tb.on { background: var(--chip); color: var(--accent); }\n.yta-composer { flex: 0 0 100%; display: flex; align-items: flex-end; gap: 6px; }\n\n/* ---- Ko'p kadrli Vision tasmasi ---- */\n.yta-frames { flex: 0 0 100%; display: flex; gap: 7px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }\n.yta-frames::-webkit-scrollbar { display: none; }\n.yta-fthumb { position: relative; flex: none; width: 72px; height: 42px; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: #000; }\n.yta-fthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.yta-fts { position: absolute; left: 3px; bottom: 2px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .74); color: #fff; font: 600 9.5px/1.1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-frm { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; cursor: pointer; }\n.yta-frm:hover { background: #dc2626; }\n\n/* ---- Aqlli davomiy savollar (Follow-up chips) ---- */\n.yta-followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }\n.yta-fchip {\n  text-align: left; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px;\n  background: var(--surface); color: var(--fg); cursor: pointer; font-size: 12px; line-height: 1.3;\n  transition: transform .22s var(--spring), background-color .2s ease, border-color .2s ease, color .2s ease;\n}\n.yta-fchip:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); transform: translateY(-1px); }\n.yta-fchip:active { transform: scale(.96); }\n\n/* ---- Matn tabida jonli qidiruv, joriy qator va CC tugmasi ---- */\n.yta-tsearch { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }\n.yta-tsbox { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--muted); }\n.yta-tsbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-tsin { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font-size: 12.5px; outline: none; }\n.yta-tsin::placeholder { color: var(--muted); }\n.yta-tscnt { font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent); }\n.yta-tsclr { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); cursor: pointer; }\n.yta-tsb { position: relative; width: 32px; height: 32px; background: var(--surface); }\n.yta-tsb.on { background: var(--chip); color: var(--accent); }\n.yta-ccbadge { position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--accent-fg, #fff); font: 700 9px/13px system-ui, sans-serif; text-align: center; pointer-events: none; }\n.yta-mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 32%, transparent); color: inherit; }\n.yta-line.cur { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }\n\n/* ---- Belgilab so'rash (\"Tushuntir\") suzuvchi tugmasi ---- */\n.yta-selpop {\n  position: absolute; z-index: 15; transform: translate(-50%, 0) scale(.9);\n  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px;\n  border: 0; border-radius: 999px; cursor: pointer;\n  background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 var(--ff);\n  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity .16s ease, transform .22s var(--spring), visibility 0s .16s;\n}\n.yta-selpop.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(1); transition-delay: 0s; }\n.yta-selpop:hover { filter: brightness(1.08); }\n\n/* ---- Video ustidagi jonli ikki tilli tarjima subtitri (#yta-cap) + Yarimshaffof til kapsulasi (#yta-capbar) ---- */\n#yta-cap {\n  position: absolute; left: 50%; bottom: var(--cap-bottom, 11%); z-index: 2147482997; transform: translateX(-50%);\n  max-width: min(var(--cap-maxw, 78%), 920px); padding: 7px 15px; border-radius: var(--cap-rad, 12px);\n  background: rgba(12, 14, 20, var(--cap-bgop, .72)); -webkit-backdrop-filter: blur(var(--cap-blur, 10px)); backdrop-filter: blur(var(--cap-blur, 10px));\n  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 8px 26px rgba(0, 0, 0, .42);\n  color: var(--cap-fg, #ffffff); text-align: center; pointer-events: none; user-select: none;\n  font-family: var(--cap-ff, var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif));\n  opacity: 0; visibility: hidden; transition: opacity .16s ease, visibility 0s .16s;\n}\n#yta-cap[data-where=\"page\"] { position: fixed; bottom: max(76px, var(--cap-bottom, 11%)); }\n#yta-cap.show { opacity: 1; visibility: visible; transition-delay: 0s; }\n#yta-cap.lookup { pointer-events: auto; }\n#yta-cap[data-cstyle=\"dark\"] { background: rgba(6, 7, 11, var(--cap-bgop, .86)); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: rgba(255, 255, 255, .08); }\n#yta-cap[data-cstyle=\"outline\"] { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 3px 8px; }\n#yta-cap[data-cstyle=\"outline\"] .yta-cap-tr, #yta-cap[data-cstyle=\"outline\"] .yta-cap-orig { text-shadow: 0 2px 6px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.98), 1px 1px 0 rgba(0,0,0,.95), -1px -1px 0 rgba(0,0,0,.95); }\n#yta-cap[data-cstyle=\"cinema\"] { background: linear-gradient(180deg, rgba(10, 10, 14, calc(var(--cap-bgop, .72) * .85)), rgba(4, 4, 8, var(--cap-bgop, .72))); border-radius: 6px; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--accent, #60cdff) 70%, transparent); letter-spacing: .015em; }\n#yta-cap[data-cstyle=\"light\"] { background: rgba(248, 250, 252, var(--cap-bgop, .86)); color: var(--cap-fg, #0f172a); border-color: rgba(15, 23, 42, .14); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }\n#yta-cap[data-cstyle=\"light\"] .yta-cap-tr { text-shadow: none; }\n#yta-cap[data-cstyle=\"light\"] .yta-cap-orig { color: rgba(15, 23, 42, .68); }\n.yta-cap-tr {\n  font-size: var(--cap-fs, 18px); font-weight: var(--cap-fw, 600); line-height: 1.36;\n  text-shadow: 0 1px 4px rgba(0, 0, 0, .75);\n  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;\n}\n#yta-cap[data-lines=\"2\"] .yta-cap-tr { -webkit-line-clamp: 2; }\n#yta-cap[data-lines=\"3\"] .yta-cap-tr { -webkit-line-clamp: 3; }\n#yta-cap[data-lines=\"4\"] .yta-cap-tr { -webkit-line-clamp: 4; }\n.yta-cap-orig {\n  margin-top: 4px; font-size: max(11px, calc(var(--cap-fs, 18px) * .76)); color: rgba(255, 255, 255, .76); line-height: 1.3;\n  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 2;\n}\n\n/* ---- Videodagi yarimshaffof subtitr til kapsulasi (#yta-capbar) ---- */\n#yta-capbar {\n  position: absolute; left: 50%; top: 14px; z-index: 2147482998; transform: translateX(-50%);\n  display: none; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 999px;\n  background: rgba(14, 16, 24, .54); -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%);\n  border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 6px 22px rgba(0, 0, 0, .34);\n  color: rgba(255, 255, 255, .92); font: 600 11.5px/1 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n  user-select: none; opacity: .55; transition: opacity .2s ease, background-color .2s ease, transform .2s ease;\n}\n#yta-capbar[data-where=\"page\"] { position: fixed; top: 68px; }\n#yta-capbar.show { display: inline-flex; }\n#yta-capbar:hover, #yta-capbar.busy { opacity: 1; background: rgba(14, 16, 24, .82); }\n.html5-video-player.ytp-autohide #yta-capbar:not(:hover):not(.busy) { opacity: .24; }\n.yta-cb-tag { display: inline-flex; align-items: center; gap: 4px; padding: 0 5px 0 3px; color: rgba(255, 255, 255, .72); font-size: 11px; }\n.yta-cb-sep { width: 1px; height: 14px; background: rgba(255, 255, 255, .18); margin: 0 2px; flex: none; }\n.yta-cb-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 22px; min-width: 26px; padding: 0 7px;\n  border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, .8);\n  font: 600 11px/1 inherit; cursor: pointer; transition: background-color .15s ease, color .15s ease;\n}\n.yta-cb-btn:hover { background: rgba(255, 255, 255, .14); color: #fff; }\n.yta-cb-btn.on { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); font-weight: 700; }\n.yta-cb-btn.ic { width: 22px; min-width: 22px; padding: 0; font-size: 12px; }\n.yta-cb-prog { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent, #60cdff); padding: 0 4px; }\n.yta-cb-prog:empty { display: none; }\n\n/* ---- HUD ichidagi Loop qatori + Pill rejimida ixcham indikator ---- */\n.yta-hud-loop {\n  display: none; align-items: center; gap: 5px; margin-top: 7px; padding: 4px 8px;\n  border-radius: 10px; background: color-mix(in srgb, var(--accent, #8b7cff) 26%, transparent);\n  border: 1px solid color-mix(in srgb, var(--accent, #8b7cff) 55%, transparent);\n  font: 600 11.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--hfg);\n}\n.yta-hud-loop.show { display: flex; }\n.yta-hud-looptxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }\n.yta-hib.lpx { width: 20px; height: 20px; border-radius: 6px; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-loop { display: none; }\n.yta-hud-lpbadge {\n  display: none; align-items: center; gap: 3px; margin-left: 5px; padding: 2px 6px; border: 0; border-radius: 999px;\n  background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent); color: var(--hfg);\n  font: 700 10.5px/1 ui-monospace, Menlo, Consolas, monospace; cursor: pointer;\n}\n#yta-hud[data-mode=\"pill\"] .yta-hud-head > .yta-hud-lpbadge.show { display: inline-flex; }\n\n/* ---- YouTube pleyer boshqaruv qatoridagi Loop tugmasi + Taymlaynda vizual Loop diapazoni ---- */\n.yta-ytp-loop {\n  position: relative; display: inline-flex !important; align-items: center; justify-content: center;\n  width: 40px; height: 100%; padding: 0; border: 0; background: none; color: #fff; opacity: .88; cursor: pointer;\n  vertical-align: top; transition: opacity .15s ease, color .15s ease;\n}\n.yta-ytp-loop:hover { opacity: 1; }\n.yta-ytp-loop.on { color: var(--accent, #60cdff); opacity: 1; }\n.yta-ytp-loop .yta-ytp-ltag {\n  position: absolute; right: 4px; bottom: 8px; padding: 1px 3px; border-radius: 4px;\n  background: var(--accent, #60cdff); color: var(--accent-fg, #071926);\n  font: 800 8.5px/1 ui-monospace, Consolas, monospace; pointer-events: none; display: none;\n}\n.yta-ytp-loop.on .yta-ytp-ltag { display: block; }\n\n.yta-ytloop-band {\n  position: absolute; top: -1px; bottom: -1px; z-index: 44; pointer-events: none;\n  background: color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n  border-left: 2px solid var(--accent, #60cdff); border-right: 2px solid var(--accent, #60cdff);\n  box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #60cdff) 55%, transparent);\n}\n.yta-ytloop-band.full { border-left: 0; border-right: 0; background: color-mix(in srgb, var(--accent, #60cdff) 24%, transparent); }\n.yta-ytloop-pin {\n  position: absolute; top: -16px; transform: translateX(-50%); padding: 1px 4px; border-radius: 4px;\n  background: var(--accent, #60cdff); color: var(--accent-fg, #071926);\n  font: 800 9px/1.1 ui-monospace, Consolas, monospace; white-space: nowrap;\n}\n.yta-ytloop-pin.a { left: 0; }\n.yta-ytloop-pin.b { left: 100%; }\n.yta-mtlloop {\n  position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; border-radius: 2px;\n  background: color-mix(in srgb, var(--accent, #60cdff) 36%, transparent);\n  border-left: 2px solid var(--accent, #60cdff); border-right: 2px solid var(--accent, #60cdff);\n}\n\n/* ---- Videodagi yarimshaffof, o'lchami o'zgaruvchi va suriluvchi Loop Studio oynasi (#yta-looppop) ---- */\n#yta-looppop {\n  position: fixed; left: 20px; top: 80px; z-index: 2147483050;\n  width: var(--lp-w, 400px); height: var(--lp-h, 480px);\n  min-width: min(300px, calc(100vw - 16px)); min-height: min(290px, calc(100vh - 16px));\n  max-width: var(--lp-maxw, calc(100vw - 16px)); max-height: var(--lp-maxh, calc(100vh - 16px));\n  display: none; flex-direction: column; overflow: visible;\n  border-radius: 15px; background: rgba(15, 18, 28, .9); color: #f2f4fa;\n  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);\n  border: 1px solid rgba(255, 255, 255, .17); box-shadow: 0 22px 58px rgba(0, 0, 0, .62);\n  font: 12.5px/1.4 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif); user-select: none;\n}\n#yta-looppop * { box-sizing: border-box; }\n#yta-looppop.show { display: flex; }\n#yta-looppop.resizing, #yta-looppop.resizing *, #yta-looppop.dragging, #yta-looppop.dragging * {\n  transition: none !important; user-select: none; -webkit-user-select: none;\n}\n.yta-lp-shell {\n  position: relative; display: flex; flex-direction: column; width: 100%; height: 100%;\n  min-height: 0; border-radius: inherit; overflow: hidden;\n}\n.yta-lp-head {\n  display: flex; align-items: center; gap: 6px; padding: 9px 10px 8px 12px; flex: none;\n  border-bottom: 1px solid rgba(255, 255, 255, .1); cursor: grab; touch-action: none;\n  background: rgba(255, 255, 255, .03);\n}\n#yta-looppop.dragging .yta-lp-head { cursor: grabbing; }\n.yta-lp-head button { cursor: pointer; }\n.yta-lp-title { font-weight: 700; font-size: 13px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }\n.yta-lp-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-lp-st {\n  font: 600 10.5px/1 ui-monospace, Consolas, monospace; padding: 3px 8px; border-radius: 999px;\n  background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .78); max-width: 165px;\n  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none;\n}\n.yta-lp-st.on { background: color-mix(in srgb, var(--accent, #60cdff) 28%, transparent); color: var(--accent, #60cdff); }\n.yta-lp-top {\n  display: flex; flex-direction: column; gap: 8px; padding: 9px 12px 8px; flex: none;\n  border-bottom: 1px solid rgba(255, 255, 255, .09); background: rgba(255, 255, 255, .02);\n}\n.yta-lp-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 9px; background: rgba(255, 255, 255, .07); }\n.yta-lp-modes button {\n  height: 27px; border: 0; border-radius: 7px; background: none; color: rgba(255, 255, 255, .72);\n  font: 600 11.5px/1 inherit; cursor: pointer; transition: background .15s ease, color .15s ease;\n}\n.yta-lp-modes button:hover { color: #fff; }\n.yta-lp-modes button.on { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); }\n/* Interaktiv A-B diapazon slayderi va jonli playhead */\n.yta-lp-scrubwrap { display: flex; flex-direction: column; gap: 4px; }\n.yta-lp-scrub {\n  position: relative; height: 22px; display: flex; align-items: center; cursor: pointer; touch-action: none;\n}\n.yta-lp-rail {\n  position: relative; width: 100%; height: 6px; border-radius: 99px;\n  background: rgba(255, 255, 255, .15); overflow: visible;\n}\n.yta-lp-range {\n  position: absolute; top: 0; bottom: 0; border-radius: 99px;\n  background: color-mix(in srgb, var(--accent, #60cdff) 55%, transparent);\n  box-shadow: 0 0 10px color-mix(in srgb, var(--accent, #60cdff) 45%, transparent);\n  pointer-events: none;\n}\n.yta-lp-playhead {\n  position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 99px;\n  background: #ffffff; box-shadow: 0 0 6px rgba(255, 255, 255, .85); pointer-events: none; z-index: 3;\n}\n.yta-lp-thumb {\n  position: absolute; top: 50%; width: 16px; height: 16px; margin-left: -8px; margin-top: -8px;\n  border-radius: 50%; border: 2px solid #0b1120; background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926); font: 800 9px/1 ui-monospace, Consolas, monospace;\n  display: grid; place-items: center; cursor: ew-resize; z-index: 4; touch-action: none;\n  box-shadow: 0 2px 8px rgba(0, 0, 0, .55); transition: transform .12s ease;\n}\n.yta-lp-thumb:hover, .yta-lp-thumb.drag { transform: scale(1.18); }\n.yta-lp-smeta {\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  font: 600 10px/1 ui-monospace, Consolas, monospace; color: rgba(255, 255, 255, .64);\n}\n.yta-lp-smeta .yta-lp-dur { color: var(--accent, #60cdff); }\n/* Navigatsiya yorliqlari */\n.yta-lp-tabs {\n  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;\n  padding: 6px 12px 0; flex: none;\n}\n.yta-lp-tabs button {\n  height: 27px; padding: 0 4px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px;\n  background: rgba(255, 255, 255, .04); color: rgba(255, 255, 255, .72);\n  font: 600 11px/1 inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n  transition: background .14s ease, color .14s ease, border-color .14s ease;\n}\n.yta-lp-tabs button:hover { color: #fff; background: rgba(255, 255, 255, .1); }\n.yta-lp-tabs button.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 24%, transparent);\n  border-color: var(--accent, #60cdff); color: #fff;\n}\n.yta-lp-body {\n  flex: 1; min-height: 0; padding: 9px 12px 12px; overflow-y: auto;\n  display: flex; flex-direction: column; gap: 9px; scrollbar-width: thin;\n}\n.yta-lp-grid { display: flex; flex-direction: column; gap: 9px; min-height: 0; flex: 1; }\n#yta-looppop.lp-wide .yta-lp-grid.split {\n  display: grid; grid-template-columns: minmax(250px, 1fr) minmax(240px, 1.08fr); gap: 11px; align-items: start;\n}\n.yta-lp-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }\n.yta-lp-box {\n  display: flex; flex-direction: column; gap: 7px; padding: 9px; border-radius: 10px;\n  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .09);\n}\n.yta-lp-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }\n.yta-lp-lbl { width: 16px; font: 800 11.5px/1 ui-monospace, Consolas, monospace; color: var(--accent, #60cdff); text-align: center; flex: none; }\n.yta-lp-in {\n  flex: 1 1 62px; min-width: 54px; height: 27px; padding: 0 7px; border-radius: 7px;\n  border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .34); color: #fff;\n  font: 600 11.5px/1 ui-monospace, Consolas, monospace; outline: none;\n}\n.yta-lp-in:focus, .yta-lp-search:focus, .yta-lp-namein:focus { border-color: var(--accent, #60cdff); }\n.yta-lp-search, .yta-lp-namein {\n  flex: 1; min-width: 0; height: 28px; padding: 0 9px; border-radius: 7px;\n  border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .32); color: #fff;\n  font: 500 11.5px/1 inherit; outline: none;\n}\n.yta-lp-btn {\n  height: 27px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 7px;\n  background: rgba(255, 255, 255, .08); color: #eef2ff; font: 600 11px/1 inherit;\n  cursor: pointer; white-space: nowrap; flex: none;\n}\n.yta-lp-btn:hover { background: rgba(255, 255, 255, .17); border-color: rgba(255, 255, 255, .28); }\n.yta-lp-btn.pri { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); border-color: transparent; }\n.yta-lp-btn.on { background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent); border-color: var(--accent, #60cdff); color: #fff; }\n.yta-lp-btn.sm { height: 23px; padding: 0 6px; font-size: 10.5px; }\n.yta-lp-btn.danger { background: rgba(239, 68, 68, .18); border-color: transparent; color: #fca5a5; }\n.yta-lp-acts { display: flex; flex-wrap: wrap; gap: 5px; }\n.yta-lp-acts .yta-lp-btn { flex: 1 1 auto; }\n.yta-lp-trans { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n.yta-lp-trans .yta-lp-btn { flex: 1 1 auto; text-align: center; }\n.yta-lp-lim { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11px; color: rgba(255, 255, 255, .72); }\n.yta-lp-lim .yta-lp-cnt { margin-left: auto; font: 600 10.5px/1 ui-monospace, Consolas, monospace; color: var(--accent, #60cdff); }\n.yta-lp-sec {\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;\n  color: rgba(255, 255, 255, .58); margin-top: 2px;\n}\n.yta-lp-tb { display: flex; align-items: center; gap: 5px; }\n.yta-lp-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; flex: 1; min-height: 76px; }\n.yta-lp-list.compact { max-height: 195px; }\n#yta-looppop.lp-wide .yta-lp-list.compact { max-height: none; }\n.yta-lp-item {\n  display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px;\n  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); cursor: pointer;\n}\n.yta-lp-item:hover { background: rgba(255, 255, 255, .11); border-color: rgba(255, 255, 255, .22); }\n.yta-lp-item.playing { border-color: rgba(255, 255, 255, .32); background: rgba(255, 255, 255, .09); }\n.yta-lp-item.on { background: color-mix(in srgb, var(--accent, #60cdff) 22%, transparent); border-color: var(--accent, #60cdff); }\n.yta-lp-itxt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }\n.yta-lp-itm { font: 600 10px/1 ui-monospace, Consolas, monospace; color: rgba(255, 255, 255, .64); flex: none; }\n.yta-lp-empty { font-size: 11.5px; color: rgba(255, 255, 255, .52); padding: 6px 2px; }\n/* Loop Studio resize tutqichlari (4 chet + burchak) */\n.yta-lp-grip {\n  position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px; z-index: 8;\n  display: grid; place-items: center; color: rgba(255, 255, 255, .48); cursor: nwse-resize; touch-action: none;\n}\n.yta-lp-grip:hover, #yta-looppop.resizing .yta-lp-grip { color: var(--accent, #60cdff); }\n.yta-lp-ex, .yta-lp-exl { position: absolute; top: 20px; bottom: 20px; width: 8px; z-index: 7; cursor: ew-resize; touch-action: none; }\n.yta-lp-ex { right: -4px; }\n.yta-lp-exl { left: -4px; }\n.yta-lp-ey, .yta-lp-eyt { position: absolute; left: 20px; right: 20px; height: 8px; z-index: 7; cursor: ns-resize; touch-action: none; }\n.yta-lp-ey { bottom: -4px; }\n.yta-lp-eyt { top: -4px; }\n.yta-lp-ex::after, .yta-lp-exl::after {\n  content: \"\"; position: absolute; left: 2.5px; top: 50%; transform: translateY(-50%);\n  width: 3px; height: 34px; border-radius: 99px; background: var(--accent, #60cdff); opacity: 0; transition: opacity .15s ease;\n}\n.yta-lp-ey::after, .yta-lp-eyt::after {\n  content: \"\"; position: absolute; top: 2.5px; left: 50%; transform: translateX(-50%);\n  height: 3px; width: 38px; border-radius: 99px; background: var(--accent, #60cdff); opacity: 0; transition: opacity .15s ease;\n}\n.yta-lp-ex:hover::after, .yta-lp-exl:hover::after, .yta-lp-ey:hover::after, .yta-lp-eyt:hover::after,\n#yta-looppop.resizing .yta-lp-ex::after, #yta-looppop.resizing .yta-lp-ey::after { opacity: .85; }\n.yta-lp-sbadge {\n  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 20;\n  padding: 5px 11px; border-radius: 999px; pointer-events: none; opacity: 0;\n  background: rgba(10, 12, 20, .88); color: #fff; font: 600 12px/1 ui-monospace, Consolas, monospace;\n  transition: opacity .15s ease;\n}\n.yta-lp-sbadge.show { opacity: 1; }\n\n/* ===================== v2.1: Jadval, kod nusxalash, tahrirlash, trek tanlash ===================== */\n.yta-codewrap { margin: 8px 0; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }\n.yta-codehead { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, transparent); }\n.yta-codelang { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }\n.yta-codecopy { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }\n.yta-codecopy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n.yta-codewrap .yta-code { margin: 0; border: 0; border-radius: 0; background: none; }\n\n.yta-tablewrap { margin: 8px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--rc); scrollbar-width: thin; }\n.yta-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.4; }\n.yta-table th, .yta-table td { padding: 6px 9px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; }\n.yta-table th:last-child, .yta-table td:last-child { border-right: 0; }\n.yta-table tr:last-child td { border-bottom: 0; }\n.yta-table thead th { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-weight: 700; white-space: nowrap; }\n.yta-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--fg) 3%, transparent); }\n\n.yta-bubble.user { position: relative; }\n.yta-utxt { white-space: pre-wrap; }\n.yta-uedit {\n  position: absolute; left: -28px; top: 50%; transform: translateY(-50%);\n  width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;\n  background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0;\n  box-shadow: 0 2px 6px rgba(0, 0, 0, .18); transition: opacity .15s ease, color .15s ease, background .15s ease;\n}\n.yta-bubble.user:hover .yta-uedit, .yta-uedit:focus-visible { opacity: 1; }\n.yta-uedit:hover { color: var(--accent); background: var(--bg); }\n.yta-edbox { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }\n.yta-edin { width: 100%; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; background: rgba(0, 0, 0, .18); color: inherit; font: inherit; resize: vertical; outline: none; }\n.yta-edrow { display: flex; justify-content: flex-end; gap: 6px; }\n.yta-edok, .yta-edno { padding: 4px 10px; border: 0; border-radius: 6px; font: 600 11.5px/1.2 inherit; cursor: pointer; }\n.yta-edno { background: rgba(255, 255, 255, .18); color: inherit; }\n.yta-edok { background: var(--bg); color: var(--fg); }\n\n.yta-tracksel { max-width: 108px; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 500 11.5px/1 var(--ff); outline: none; cursor: pointer; }\n.yta-tracksel:focus { border-color: var(--accent); }\n.yta-bkrow { display: flex; gap: 8px; }\n.yta-bkrow .yta-wide { margin-top: 0; flex: 1; }\n\n/* ===================== v2.2: Ichki yangilanish (Update) ===================== */\n.yta-ver { font: inherit; background: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 6px; color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }\n.yta-ver:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }\n.yta-ver.has-upd { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }\n\n.yta-updbanner {\n  display: none; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 8px 10px 8px 12px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg); font-size: 12.5px; line-height: 1.3;\n}\n.yta-updbanner.show { display: flex; }\n.yta-updtxt { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-updbtn {\n  padding: 5px 10px; border: 0; border-radius: 7px; background: var(--accent); color: #fff;\n  font: 600 11.5px/1 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-updbtn:hover { filter: brightness(1.08); }\n.yta-updx {\n  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none;\n  color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center;\n}\n.yta-updx:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n.yta-updstatus { font-size: 12.5px; line-height: 1.45; color: var(--fg); }\n.yta-updstatus.ok { color: #16a34a; }\n.yta-updstatus.warn { color: var(--accent); font-weight: 600; }\n.yta-updstatus.err { color: #dc2626; }\n.yta-updnotes {\n  margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);\n  background: color-mix(in srgb, var(--fg) 4%, var(--bg)); font-size: 12px; line-height: 1.45;\n  white-space: pre-wrap; max-height: 130px; overflow-y: auto;\n}\n.yta-updrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }\n.yta-updrow .yta-wide { margin-top: 0; flex: 1; min-width: 110px; }\n.yta-wide.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }\n.yta-wide.primary:hover { filter: brightness(1.08); }\n\n/* ===================== v3.0: Model/Token, AI subtitr, Word lookup, Crop, Voice/TTS, SponsorBlock, Library ===================== */\n.yta-hact { display: flex; align-items: center; gap: 2px; }\n.yta-mbar {\n  display: flex; align-items: center; justify-content: space-between; gap: 8px;\n  margin-bottom: 6px; padding: 0 2px;\n}\n.yta-msel {\n  max-width: 58%; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px;\n  background: var(--surface); color: var(--fg); font: 500 11px/1 ui-monospace, Menlo, Consolas, monospace;\n  outline: none; cursor: pointer;\n}\n.yta-msel:focus { border-color: var(--accent); }\n.yta-usagepill {\n  font: 500 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted);\n  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n}\n\n.yta-inlinebtn {\n  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;\n  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 6px;\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg);\n  font: 600 11.5px/1.2 var(--ff); cursor: pointer; transition: background .15s ease, color .15s ease;\n}\n.yta-inlinebtn:hover { background: var(--accent); color: #fff; border-color: transparent; }\n.yta-inlinebtn.on { background: var(--accent); color: #fff; border-color: transparent; }\n.yta-inlinebtn.danger { border-color: rgba(220, 38, 38, .35); color: #ef4444; background: rgba(220, 38, 38, .08); }\n.yta-inlinebtn.danger:hover { background: #dc2626; color: #fff; }\n.yta-aisubbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; }\n.yta-aisubbar {\n  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;\n  margin: 0 0 8px; padding: 7px 10px; border-radius: var(--rc);\n  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));\n  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 12px;\n}\n.yta-aisubtag { font-weight: 600; color: var(--accent); }\n\n.yta-pinbar {\n  display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 5px 8px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));\n  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 11.5px;\n}\n.yta-pintxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); font-weight: 500; }\n.yta-pinact {\n  padding: 3px 8px; border: 0; border-radius: 6px; background: var(--accent); color: #fff;\n  font: 600 11px/1.2 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-pinact:hover { filter: brightness(1.08); }\n\n.yta-presetpop {\n  display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; padding: 7px;\n  border-radius: var(--rc); border: 1px solid var(--line); background: var(--surface);\n}\n.yta-pitem {\n  padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px;\n  background: var(--bg); color: var(--fg); font: 500 11.5px/1.2 var(--ff); cursor: pointer;\n}\n.yta-pitem:hover { border-color: var(--accent); color: var(--accent); }\n.yta-chipcp { border-style: dashed; }\n\n.yta-mic.on { color: #ef4444 !important; background: rgba(239, 68, 68, .16) !important; animation: yta-micpulse 1.1s ease-in-out infinite; }\n@keyframes yta-micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .45); } 50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); } }\n.yta-tts.on { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }\n\n.yta-styleta {\n  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--fg); font: 12.5px/1.45 var(--ff); resize: vertical; outline: none; box-sizing: border-box;\n}\n.yta-styleta:focus { border-color: var(--accent); }\n.yta-cpwrap { display: flex; flex-direction: column; gap: 7px; }\n.yta-cplist { display: flex; flex-direction: column; gap: 6px; }\n.yta-cpitem {\n  display: flex; align-items: flex-start; gap: 6px; padding: 7px 9px;\n  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);\n}\n.yta-cpinf { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }\n.yta-cpinf span { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }\n.yta-cpdel { width: 22px; height: 22px; flex-shrink: 0; }\n.yta-cpin {\n  width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--fg); font: 12.5px/1 var(--ff); outline: none; box-sizing: border-box;\n}\n.yta-cpin:focus { border-color: var(--accent); }\n\n/* Kutubxona & Belgilar paneli (.yta-lib) */\n.yta-lib {\n  position: absolute; inset: 0; z-index: 39; display: flex; flex-direction: column;\n  background: var(--bg); transform: translateX(100%); visibility: hidden;\n  transition: transform .36s var(--ios), visibility 0s linear .36s;\n}\n.yta-clip.lib-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-clip.lib-open .yta-lib { transform: none; visibility: visible; transition: transform .38s var(--ios), visibility 0s; }\n.yta-lib .yta-sheettitle svg { animation: none; }\n.yta-libbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px var(--padx) 16px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }\n.yta-libtabs { display: flex; gap: 6px; }\n.yta-libtab {\n  flex: 1; height: 32px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--muted); font: 600 12.5px/1 var(--ff); cursor: pointer;\n}\n.yta-libtab.on { background: var(--accent); border-color: transparent; color: #fff; }\n.yta-bmadd { display: flex; gap: 6px; }\n.yta-bmadd .yta-cpin { flex: 1; }\n.yta-liblist { display: flex; flex-direction: column; gap: 8px; }\n.yta-libcard {\n  padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); display: flex; flex-direction: column; gap: 5px;\n}\n.yta-libtop { display: flex; align-items: center; gap: 6px; }\n.yta-libname {\n  flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg); text-decoration: none;\n  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\n}\na.yta-libname:hover { color: var(--accent); text-decoration: underline; }\n.yta-libmeta { font-size: 11.5px; color: var(--muted); }\n.yta-libsub { font-size: 12px; line-height: 1.4; color: var(--fg); white-space: pre-wrap; }\n.yta-libacts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }\n\n/* Interaktiv subtitr so'zlari + suzuvchi tarjima kartochkasi (#yta-wpop) */\n#yta-cap.lookup .yta-cword { pointer-events: auto; cursor: pointer; border-radius: 4px; padding: 0 2px; transition: background .12s ease, color .12s ease; }\n#yta-cap.lookup .yta-cword:hover { background: rgba(139, 124, 255, .45); color: #fff; text-decoration: underline; }\n#yta-wpop {\n  position: fixed; z-index: 2147483400; transform: translate(-50%, -100%);\n  width: min(300px, 88vw); padding: 10px 12px; border-radius: 12px;\n  background: rgba(20, 21, 28, .96); color: #f4f4f8; border: 1px solid rgba(255, 255, 255, .16);\n  box-shadow: 0 14px 40px rgba(0, 0, 0, .55); backdrop-filter: blur(12px);\n  font: 12.5px/1.45 Roboto, \"Segoe UI\", system-ui, sans-serif;\n  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease;\n}\n#yta-wpop.show { opacity: 1; visibility: visible; pointer-events: auto; }\n.yta-wph { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }\n.yta-wpw { flex: 1; font-size: 14px; color: #a79bff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-wpb {\n  width: 24px; height: 24px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .1);\n  color: #fff; cursor: pointer; display: grid; place-items: center; font-size: 15px; padding: 0;\n}\n.yta-wpb:hover { background: rgba(139, 124, 255, .4); }\n.yta-wpbdy { white-space: pre-wrap; color: #ececf4; }\n.yta-wpbdy.mut { color: #a1a1b0; }\n\n/* Video ustida qirqim (Region Crop) */\n#yta-crop-ov {\n  position: fixed; z-index: 2147483350; cursor: crosshair;\n  background: rgba(8, 10, 20, .38); border: 2px dashed rgba(139, 124, 255, .85); box-sizing: border-box;\n}\n.yta-crophint {\n  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);\n  padding: 5px 12px; border-radius: 99px; background: rgba(15, 16, 24, .88); color: #fff;\n  font: 600 12px/1.2 Roboto, system-ui, sans-serif; pointer-events: none; white-space: nowrap;\n}\n.yta-cropbox {\n  display: none; position: absolute; border: 2px solid #8b7cff;\n  background: rgba(139, 124, 255, .18); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); pointer-events: none;\n}\n\n/* SponsorBlock timeline belgilari va o'tkazish tugmasi */\n.yta-sb-mark {\n  position: absolute; top: 0; bottom: 0; z-index: 36; opacity: .82; pointer-events: none; border-radius: 1px;\n}\n.yta-sbskip {\n  position: absolute; right: 16px; bottom: 76px; z-index: 2100;\n  padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px;\n  background: rgba(20, 22, 30, .9); color: #fff; font: 600 13px/1 Roboto, system-ui, sans-serif;\n  cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); backdrop-filter: blur(8px);\n  display: none;\n}\n.yta-sbskip.show { display: inline-flex; align-items: center; gap: 6px; }\n.yta-sbskip:hover { background: #6d5ce8; border-color: transparent; }\n.yta-tundo {\n  margin-left: 8px; padding: 3px 9px; border: 1px solid rgba(255, 255, 255, .38); border-radius: 6px;\n  background: rgba(255, 255, 255, .16); color: #fff; font: 600 12px/1.2 inherit; cursor: pointer; pointer-events: auto;\n}\n.yta-tundo:hover { background: rgba(255, 255, 255, .3); }\n#yta-toast.show:has(.yta-tundo) { animation: none; opacity: 1; pointer-events: auto; }\n\n/* Animatsiyalarni o'chirish */\n#yta-panel[data-anim=\"off\"], #yta-panel[data-anim=\"off\"] *, #yta-btn[data-anim=\"off\"],\n#yta-panel[data-anim=\"off\"]::before, #yta-panel[data-anim=\"off\"]::after, #yta-panel[data-anim=\"off\"] *::before, #yta-panel[data-anim=\"off\"] *::after { animation: none !important; transition: none !important; }\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel, #yta-panel * { animation-duration: .01ms !important; transition-duration: .01ms !important; }\n  .yta-spin line { animation-duration: .62s !important; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel::after, #yta-panel .yta-clip::before, #yta-panel .yta-clip::after, #yta-panel .yta-head::after { animation: none !important; }\n}\n\n/* Chat one-click refinement chips (v8.0) */\n.yta-refrow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--line); }\n.yta-refchip { padding: 3px 8px; border: 1px solid var(--line); border-radius: 99px; background: transparent; color: var(--muted); font: 600 11px/1.2 var(--ff); cursor: pointer; transition: border-color .14s ease, color .14s ease, background .14s ease; }\n.yta-refchip:hover { border-color: var(--accent); color: var(--chip-fg); background: var(--chip); }\n\n\n/* ==========================================================================\n   YT Assistant v6.0 \u2014 15 GENUINELY DISTINCT UI/UX ARCHITECTURES (D01\u2013D15)\n   Har bir uslub o'zining HAQIQIY fazoviy topologiyasi, navigatsiya joylashuvi,\n   komponent anatomiyasi, materiali, tipografiyasi va interaktiv fizikasiga ega!\n   ========================================================================== */\n\n/* ---- Umumiy v6.0 baza ---- */\n#yta-panel {\n  --row-h: 36px;\n  --on-accent: #ffffff;\n  --accent-fg: var(--on-accent);\n  --mono-ff: \"Cascadia Mono\", ui-monospace, Menlo, Consolas, monospace;\n  --serif-ff: Georgia, \"Times New Roman\", serif;\n  --mx: 50%;\n  --my: 18%;\n}\n#yta-panel[data-style] { --accent-fg: var(--on-accent); }\n#yta-panel[data-style] .yta-updbtn,\n#yta-panel[data-style] .yta-wide.primary,\n#yta-panel[data-style] .yta-pinact,\n#yta-panel[data-style] .yta-libtab.on,\n#yta-panel[data-style] .yta-inlinebtn.on,\n#yta-panel[data-style] .yta-inlinebtn:hover,\n#yta-panel[data-style] .yta-grp.open .yta-gico,\n#yta-panel[data-style] .yta-ccbadge,\n#yta-panel[data-style] .yta-selpop,\n#yta-panel[data-style] .yta-onb-ic,\n#yta-panel[data-style] .yta-onb-n { color: var(--on-accent); }\n\n/* Silliq, har uslubga mos nozik scrollbarlar (Chromium + Firefox) */\n#yta-panel, #yta-panel * { scrollbar-color: color-mix(in srgb, var(--fg) 26%, transparent) transparent; }\n#yta-panel ::-webkit-scrollbar { width: 6px; height: 6px; }\n#yta-panel ::-webkit-scrollbar-track { background: transparent; }\n#yta-panel ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 24%, transparent); border-radius: 99px; }\n#yta-panel ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 55%, transparent); }\n\n#yta-panel .yta-ts, #yta-panel .yta-usagepill, #yta-panel .yta-ver,\n#yta-panel .yta-mval, #yta-panel .yta-mtltime, #yta-panel .yta-chidx { font-variant-numeric: tabular-nums; }\n#yta-panel .yta-clip { display: flex; flex-direction: column; }\n\n/* Tab tugma ichki elementlari (sukut: gorizontal matnli tab) */\n.yta-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }\n.yta-tico, .yta-tkey { display: none; flex: none; align-items: center; justify-content: center; }\n.yta-tlbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n\n/* ---- Uslubga xos arxitekturaviy xrom tasmasi (.yta-chromebar) ---- */\n.yta-chromebar {\n  display: none; align-items: center; justify-content: space-between; gap: 8px;\n  padding: 5px var(--padx); font: 600 10px/1.2 var(--mono-ff); letter-spacing: .07em;\n  text-transform: uppercase; user-select: none; flex: none;\n}\n.yta-cbleft { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-cbdot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }\n.yta-cbdot2 { display: none; width: 6px; height: 6px; border-radius: 50%; background: #F59E0B; flex: none; }\n.yta-cbspark { width: 42px; height: 12px; display: none; flex: none; }\n.yta-cbmid { display: none; color: var(--muted); white-space: nowrap; }\n.yta-cbright { color: var(--muted); white-space: nowrap; }\n\n/* ---- Ixcham Rejim + Til yuqori qatori (Sozlamalar -> Ko'rinish) ---- */\n.yta-uibartop { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }\n.yta-uicol { display: flex; flex-direction: column; gap: 6px; }\n.yta-uicol .yta-sl { margin-bottom: 0; }\n.yta-uicol .yta-seg button { min-width: 40px; height: 28px; padding: 0 9px; font-size: 11.5px; }\n\n/* ---- Zamonaviy Q&A Hero kartochkasi + Prompt Grid + Pill Rail ---- */\n.yta-hero {\n  position: relative; padding: 13px 14px; border-radius: var(--r);\n  border: 1px solid var(--line); background: var(--surface);\n  display: flex; flex-direction: column; gap: 8px; overflow: hidden;\n}\n.yta-herotop { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }\n.yta-herobadge {\n  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px;\n  background: var(--chip); color: var(--chip-fg); font: 700 11px/1.2 var(--ff);\n}\n.yta-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }\n.yta-eq i { display: block; width: 2px; border-radius: 1px; background: currentColor; animation: yta-eqb 1.1s ease-in-out infinite; }\n.yta-eq i:nth-child(1) { height: 5px; animation-delay: 0s; }\n.yta-eq i:nth-child(2) { height: 10px; animation-delay: .2s; }\n.yta-eq i:nth-child(3) { height: 7px; animation-delay: .4s; }\n@keyframes yta-eqb { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }\n.yta-herosrc { font: 600 10px/1 var(--mono-ff); color: var(--muted); }\n.yta-herotitle {\n  font-size: 14px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; color: var(--fg);\n  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;\n}\n.yta-heroacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }\n.yta-herobtn {\n  display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: var(--rc);\n  border: 1px solid var(--line); background: var(--bg); color: var(--fg);\n  font: 600 11.5px/1.1 var(--ff); cursor: pointer; transition: transform .15s ease, border-color .15s ease, background .15s ease;\n}\n.yta-herobtn:hover { border-color: var(--accent); transform: translateY(-1px); }\n.yta-herobtn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; }\n.yta-herobtn svg, .yta-cppill svg, .yta-pillbtn svg { flex: none; }\n\n.yta-chips { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }\n.yta-chipq {\n  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;\n  min-height: 64px; padding: 10px 11px !important; text-align: left;\n  border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); color: var(--fg);\n  font: 600 12px/1.32 var(--ff); cursor: pointer; overflow: hidden;\n  transition: transform .18s var(--ease), border-color .18s ease, background .18s ease, box-shadow .18s ease, color .18s ease;\n}\n.yta-chipq:hover { border-color: var(--accent); transform: translateY(-2px); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--fg); }\n.yta-chhead { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }\n.yta-chidx { font: 700 10px/1 var(--mono-ff); color: var(--muted); opacity: .78; }\n.yta-charr { font-size: 12px; color: var(--accent); opacity: .45; transition: transform .18s ease, opacity .18s ease; }\n.yta-chipq:hover .yta-charr { opacity: 1; transform: translateX(3px); }\n.yta-chtxt { display: block; color: inherit; }\n\n.yta-cprow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }\n.yta-cprow::-webkit-scrollbar { display: none; }\n.yta-cppill {\n  flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line);\n  background: transparent; color: var(--muted); font: 600 11px/1.1 var(--ff); cursor: pointer;\n  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;\n}\n.yta-cppill:hover { border-color: var(--accent); color: var(--fg); background: var(--chip); }\n\n/* ---- Yagona Zamonaviy AI Composer Kartasi (.yta-compbox) ---- */\n.yta-foot { display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 8px 12px 10px !important; border-top: 1px solid var(--line); }\n.yta-foot .yta-primary { flex: none; min-height: 40px; height: 40px; width: 100%; }\n.yta-compbox {\n  display: flex; flex-direction: column; border-radius: calc(var(--rc) + 4px);\n  border: 1px solid var(--line); background: var(--surface);\n  transition: border-color .18s ease, box-shadow .18s ease;\n}\n.yta-compbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }\n.yta-compbox textarea {\n  width: 100%; min-height: 38px; max-height: 140px; padding: 9px 11px 4px; border: 0 !important;\n  background: transparent !important; box-shadow: none !important; color: var(--fg);\n  font: 13px/1.38 var(--ff); resize: none; outline: none;\n}\n.yta-compbar { display: flex; align-items: center; gap: 3px; padding: 3px 6px 6px 7px; }\n.yta-pillbtn {\n  display: inline-flex; align-items: center; gap: 4px; height: 25px; padding: 0 8px;\n  border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--fg);\n  font: 600 11px/1 var(--ff); cursor: pointer; white-space: nowrap; flex: none;\n  transition: border-color .15s ease, background .15s ease;\n}\n.yta-pillbtn:hover { border-color: var(--accent); }\n.yta-pillbtn.on { background: var(--chip); color: var(--chip-fg); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }\n.yta-msel-mini {\n  flex: 1 1 60px; min-width: 0; max-width: 122px; height: 25px; padding: 0 5px;\n  border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--muted);\n  font: 600 10px/1 var(--mono-ff); outline: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis;\n}\n.yta-msel-mini:focus, .yta-msel-mini:hover { border-color: var(--accent); color: var(--fg); }\n.yta-cib {\n  display: inline-flex; align-items: center; justify-content: center; position: relative;\n  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px;\n  background: transparent; color: var(--muted); cursor: pointer; flex: none;\n  transition: background .14s ease, color .14s ease;\n}\n.yta-cib:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n.yta-cib.on { color: var(--accent); background: var(--chip); }\n.yta-cib:disabled { opacity: .35; cursor: default; }\n.yta-compbox .yta-send { width: 28px; height: 28px; border-radius: 8px; margin-left: auto; flex: none; }\n.yta-morepop {\n  display: flex; flex-wrap: wrap; gap: 5px; padding: 7px; border-radius: var(--rc);\n  border: 1px solid var(--line); background: var(--bg); box-shadow: 0 8px 24px rgba(0, 0, 0, .25);\n}\n.yta-morepop .yta-pillbtn { height: 27px; padding: 0 9px; font-size: 11px; }\n.yta-footmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 3px; font: 500 10px/1 var(--mono-ff); color: var(--muted); }\n\n/* ---- Qo'shiq / LRCLIB qo'lda qidirish ---- */\n.yta-lrcform { display: flex; gap: 6px; margin-top: 8px; }\n.yta-lrcform input {\n  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line);\n  border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 12.5px/1 var(--ff); outline: none;\n}\n.yta-lrcform input:focus { border-color: var(--accent); }\n.yta-lrcform button { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: var(--rc); background: var(--accent); color: var(--on-accent); font: 600 12px/1 var(--ff); cursor: pointer; }\n.yta-birow { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }\n.yta-birow input { accent-color: var(--accent); }\n\n/* ---- Mini-Timeline + hover tooltip ---- */\n.yta-minitl {\n  display: none; align-items: center; gap: 8px; padding: 5px var(--padx);\n  border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 45%, transparent); flex: none;\n}\n.yta-minitl.show { display: flex; }\n.yta-mtltrack { position: relative; flex: 1; height: 7px; border-radius: 99px; cursor: pointer; background: color-mix(in srgb, var(--fg) 14%, transparent); overflow: visible; }\n.yta-mtlprog { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--accent); pointer-events: none; }\n.yta-mtlsb { position: absolute; top: 0; bottom: 0; border-radius: 2px; opacity: .82; pointer-events: none; }\n.yta-mtlchap { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--bg); opacity: .9; pointer-events: none; }\n.yta-mtlbm { position: absolute; top: -3px; width: 6px; height: 13px; margin-left: -3px; border-radius: 3px; background: #f59e0b; border: 1px solid var(--bg); cursor: pointer; z-index: 3; }\n.yta-mtltip {\n  position: absolute; bottom: 14px; transform: translateX(-50%); padding: 2px 7px; border-radius: 5px;\n  background: var(--fg); color: var(--bg); font: 700 10px/1.3 var(--mono-ff); white-space: nowrap;\n  pointer-events: none; opacity: 0; transition: opacity .12s ease; z-index: 6;\n}\n.yta-mtltrack:hover .yta-mtltip.has { opacity: 1; }\n.yta-mtltime { font: 600 10px/1 var(--mono-ff); color: var(--muted); white-space: nowrap; }\n\n/* ---- Tahlil metrika kartalari ---- */\n.yta-ametrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 11px; }\n.yta-acard { position: relative; padding: 10px 12px; border-radius: var(--rc); border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 4px; }\n.yta-albl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }\n.yta-mval { font-size: 13.5px; font-weight: 700; color: var(--fg); line-height: 1.25; }\n.yta-musicpill {\n  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 5px 11px;\n  border-radius: 99px; background: var(--chip); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);\n  color: var(--chip-fg); font-size: 12px; font-weight: 600;\n}\n\n/* ==========================================================================\n   UMUMIY CHAP YON PANEL (LEFT-RAIL) CSS GRID TOPOLOGIYASI\n   D05 (HUD 58px) \u00b7 D08 (Linear 112px) \u00b7 D09 (Win11 94px) \u00b7 D11 (CAD 106px)\n   ========================================================================== */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-clip,\n#yta-panel[data-style=\"linear\"] .yta-clip,\n#yta-panel[data-style=\"fluent-2\"] .yta-clip,\n#yta-panel[data-style=\"cad-engineering\"] .yta-clip {\n  display: grid;\n  grid-template-columns: var(--rail-w, 102px) minmax(0, 1fr);\n  grid-template-rows: auto auto auto minmax(0, 1fr) auto;\n  grid-template-areas:\n    \"chrome chrome\"\n    \"head   head\"\n    \"rail   tl\"\n    \"rail   main\"\n    \"footbar footbar\";\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-head,\n#yta-panel[data-style=\"linear\"] .yta-head,\n#yta-panel[data-style=\"fluent-2\"] .yta-head,\n#yta-panel[data-style=\"cad-engineering\"] .yta-head { grid-area: head; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabrow,\n#yta-panel[data-style=\"linear\"] .yta-tabrow,\n#yta-panel[data-style=\"fluent-2\"] .yta-tabrow,\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabrow {\n  grid-area: rail; flex-direction: column; justify-content: space-between; align-items: stretch;\n  gap: 8px; margin: 0; padding: 8px 6px 10px; min-height: 0; overflow: hidden;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs,\n#yta-panel[data-style=\"linear\"] .yta-tabs,\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs,\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs {\n  flex-direction: column; flex: 0 0 auto; gap: 3px; background: none; border: 0; padding: 0; box-shadow: none;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"linear\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-minitl,\n#yta-panel[data-style=\"linear\"] .yta-minitl,\n#yta-panel[data-style=\"fluent-2\"] .yta-minitl,\n#yta-panel[data-style=\"cad-engineering\"] .yta-minitl { grid-area: tl; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-main,\n#yta-panel[data-style=\"linear\"] .yta-main,\n#yta-panel[data-style=\"fluent-2\"] .yta-main,\n#yta-panel[data-style=\"cad-engineering\"] .yta-main { grid-area: main; min-width: 0; min-height: 0; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-gear2,\n#yta-panel[data-style=\"linear\"] .yta-gear2,\n#yta-panel[data-style=\"fluent-2\"] .yta-gear2,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gear2 { width: 100%; height: 34px; min-height: 34px; margin-top: auto; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-compbar,\n#yta-panel[data-style=\"linear\"] .yta-compbar,\n#yta-panel[data-style=\"fluent-2\"] .yta-compbar,\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbar { gap: 2px; padding: 3px 5px 5px; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-msel-mini,\n#yta-panel[data-style=\"linear\"] .yta-msel-mini,\n#yta-panel[data-style=\"fluent-2\"] .yta-msel-mini,\n#yta-panel[data-style=\"cad-engineering\"] .yta-msel-mini { max-width: 78px; font-size: 9.5px; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cib,\n#yta-panel[data-style=\"linear\"] .yta-cib,\n#yta-panel[data-style=\"fluent-2\"] .yta-cib,\n#yta-panel[data-style=\"cad-engineering\"] .yta-cib { width: 24px; height: 24px; }\n\n/* ==========================================================================\n   15 TA NOYOB ARXITEKTURAVIY UI/UX USLUBI (D01\u2013D15)\n   ========================================================================== */\n\n/* D01\u2013D16 live in modular src/styles/themes/d01..d16.css (Chapters 1, 2 & 3) */\n\n/* ===================== JONLI USLUBLAR STUDIYASI (Floating Non-Blocking Bottom Switcher!) ===================== */\n.yta-studio {\n  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 34;\n  display: none; flex-direction: column; gap: 6px; padding: 9px 10px;\n  border-radius: 14px; background: rgba(12, 16, 26, .93); color: #F4F6FA;\n  border: 1px solid rgba(255, 255, 255, .2);\n  box-shadow: 0 18px 46px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .14);\n  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);\n}\n.yta-studio.open { display: flex; }\n.yta-clip.studio-open .yta-foot { padding-bottom: 118px !important; }\n.yta-sttop { display: flex; align-items: center; gap: 6px; }\n.yta-stnav {\n  width: 24px; height: 24px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 7px;\n  background: rgba(255, 255, 255, .07); color: #FFFFFF; font-size: 10px; cursor: pointer; flex: none;\n  display: grid; place-items: center;\n}\n.yta-stnav:hover { background: rgba(255, 255, 255, .18); }\n.yta-stinfo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; }\n.yta-stcode { font: 700 10px/1 var(--mono-ff); padding: 3px 5px; border-radius: 4px; background: var(--accent); color: var(--on-accent); flex: none; }\n.yta-stname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #FFFFFF; }\n.yta-stbadge { font: 600 9.5px/1 var(--mono-ff); padding: 2px 6px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .2); color: #C8D4E6; flex: none; }\n.yta-stx { width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: #A8B6C8; font-size: 16px; cursor: pointer; display: grid; place-items: center; flex: none; }\n.yta-stx:hover { background: rgba(255, 255, 255, .14); color: #FFFFFF; }\n.yta-strail { display: flex; gap: 5px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }\n.yta-strail::-webkit-scrollbar { display: none; }\n.yta-stchip {\n  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px;\n  border-radius: 99px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);\n  color: #D2DCEB; font: 700 10px/1 var(--mono-ff); cursor: pointer;\n  transition: background .14s ease, border-color .14s ease, transform .14s ease;\n}\n.yta-stchip:hover { background: rgba(255, 255, 255, .16); color: #FFFFFF; }\n.yta-stchip.on { background: #FFFFFF; color: #0B1220; border-color: #FFFFFF; }\n.yta-stchip.committed:not(.on) { border-style: dashed; border-color: rgba(255, 255, 255, .45); }\n.yta-stdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }\n.yta-stact { display: flex; align-items: center; gap: 6px; }\n.yta-stbtn {\n  height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, .2);\n  background: rgba(255, 255, 255, .08); color: #F4F6FA; font: 600 11px/1 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-stbtn:hover:not(:disabled) { background: rgba(255, 255, 255, .18); }\n.yta-stbtn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 700; }\n.yta-stbtn:disabled { opacity: .4; cursor: default; }\n\n/* ===================== Yengil rejim (effects=\"reduced\") & Kam harakat ===================== */\n#yta-panel[data-effects=\"reduced\"],\n#yta-panel[data-effects=\"reduced\"] .yta-sheet,\n#yta-panel[data-effects=\"reduced\"] .yta-lib {\n  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;\n  box-shadow: 0 8px 24px rgba(0, 0, 0, .28) !important;\n}\n#yta-panel[data-motion=\"reduced\"], #yta-panel[data-motion=\"reduced\"] * {\n  animation-duration: .01ms !important; transition-duration: .01ms !important;\n}\n@media (forced-colors: active) {\n  #yta-panel, #yta-panel .yta-grp, #yta-panel .yta-gcard, #yta-panel .yta-acard, #yta-panel .yta-hero {\n    border: 1px solid CanvasText !important; background: Canvas !important; color: CanvasText !important;\n  }\n  #yta-panel button:focus-visible, #yta-panel .yta-gcard:focus-visible { outline: 2px solid Highlight !important; }\n}\n#yta-panel button:focus-visible, #yta-panel select:focus-visible, #yta-panel input:focus-visible, #yta-panel textarea:focus-visible {\n  outline: 2px solid var(--accent); outline-offset: 2px;\n}\n#yta-panel .yta-compbox textarea:focus-visible { outline: none; }\n\n/* ===================== 15-Uslub Studio Galereyasi (Nomlar 100% to'liq o'qiladi!) ===================== */\n.yta-galgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; margin-top: 8px; }\n.yta-gcard {\n  display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;\n  border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface);\n  color: var(--fg); cursor: pointer; position: relative;\n  transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;\n}\n.yta-gcard:hover { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); transform: translateY(-2px); }\n.yta-gcard.active { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }\n.yta-gcard.previewing { border-style: dashed; border-color: var(--accent); }\n.yta-gthumb { position: relative; width: 100%; border-radius: 7px; overflow: hidden; }\n.yta-gmini { width: 100%; height: auto; display: block; border-radius: 7px; border: 1px solid rgba(128, 128, 128, .22); }\n.yta-ghead { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.2; }\n.yta-gcode { font: 700 9.5px/1 var(--mono-ff); padding: 2px 5px; border-radius: 4px; background: var(--chip); color: var(--chip-fg); flex-shrink: 0; }\n.yta-gname { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-gtag {\n  position: absolute; left: 6px; bottom: 6px;\n  font: 700 8.5px/1 var(--mono-ff); padding: 3px 6px; border-radius: 4px;\n  background: rgba(8, 12, 20, .78); color: #F1F5F9; border: 1px solid rgba(255, 255, 255, .2);\n  backdrop-filter: blur(4px);\n}\n.yta-gbadge {\n  position: absolute; top: 6px; right: 6px;\n  font: 700 9.5px/1 var(--ff); padding: 3px 7px; border-radius: 99px;\n  background: var(--accent); color: var(--on-accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .35);\n}\n.yta-gdesc { font-size: 11px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n\n.yta-prevbar {\n  display: none; align-items: center; gap: 6px; flex-wrap: wrap;\n  padding: 9px 12px; border-top: 1px solid var(--line);\n  background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-size: 12px;\n}\n.yta-prevbar.show { display: flex; }\n.yta-prevtxt { flex: 1; min-width: 110px; font-weight: 600; color: var(--fg); }\n.yta-prevbar button { padding: 6px 10px; border-radius: 7px; font: 600 11px/1.1 var(--ff); cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }\n.yta-prevbar button.apply { background: var(--accent); color: var(--on-accent); border-color: transparent; }\n\n/* ===================== Karaoke, Split-View va Buyruqlar palitrasi ===================== */\n#yta-cap.karaoke { max-width: min(var(--cap-maxw, 84%), 860px); }\n#yta-cap.karaoke .yta-cap-tr { font-size: calc(var(--cap-fs, 18px) + 2px); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, .85); }\n.yta-cap-next { margin-top: 4px; font-size: max(11px, calc(var(--cap-fs, 18px) * .74)); line-height: 1.3; color: rgba(255, 255, 255, .64); font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, .75); display: none; }\n#yta-cap.karaoke .yta-cap-next.has { display: block; }\n\n.yta-splitcol { display: none; }\n.yta-main { display: flex; flex: 1; min-height: 0; width: 100%; flex-direction: column; overflow: hidden; }\n.yta-maincol { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; min-height: 0; }\n#yta-panel.wide-split .yta-main { flex-direction: row; }\n#yta-panel.wide-split .yta-splitcol {\n  display: flex; flex-direction: column; width: 40%; min-width: 240px; max-width: 460px;\n  border-right: 1px solid var(--line); overflow-y: auto; padding: 10px 12px;\n  background: color-mix(in srgb, var(--surface) 45%, transparent); scrollbar-width: thin;\n}\n#yta-panel.wide-split .yta-splitcol:empty { display: none !important; }\n#yta-panel.wide-split .yta-splithead { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }\n\n.yta-cmd {\n  position: absolute; inset: 0; z-index: 45; display: none; align-items: flex-start; justify-content: center;\n  padding: 48px 14px 14px; background: rgba(8, 10, 18, .6); backdrop-filter: blur(5px);\n}\n.yta-cmd.open { display: flex; }\n.yta-cmdbox {\n  width: 100%; max-width: 400px; max-height: 78%; display: flex; flex-direction: column;\n  border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); color: var(--fg);\n  box-shadow: 0 24px 64px rgba(0, 0, 0, .58); overflow: hidden;\n}\n.yta-cmdin { width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 500 13.5px/1.2 var(--ff); outline: none; box-sizing: border-box; }\n.yta-cmdlist { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }\n.yta-cmditem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--fg); text-align: left; font: 500 12.5px/1.25 var(--ff); cursor: pointer; }\n.yta-cmditem:hover, .yta-cmditem.sel { background: var(--chip); color: var(--chip-fg); }\n.yta-cmdcat { font: 600 10px/1 var(--mono-ff); color: var(--muted); text-transform: uppercase; }\n.yta-subexprow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }\n\n\n/* ==========================================================================\n   YT Assistant \u2014 Chapter 1 Shared Base Tokens & Ambient Infrastructure\n   src/styles/themes/base-tokens.css\n   ========================================================================== */\n\n#yta-panel {\n  --mouse-x: 50%;\n  --mouse-y: 20%;\n  --mx: 50%;\n  --my: 20%;\n  --t-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  --t-dur: 220ms;\n  --mono-ff: \"JetBrains Mono\", \"Cascadia Mono\", ui-monospace, Menlo, Consolas, monospace;\n  --serif-ff: \"Instrument Serif\", Georgia, \"Times New Roman\", serif;\n  --sans-ff: \"Plus Jakarta Sans\", Inter, \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  --round-ff: \"Nunito\", \"Plus Jakarta Sans\", \"Segoe UI\", system-ui, sans-serif;\n}\n\n/* Ambient drifting light orbs & 2% fractalNoise micro-texture (zero paint cost unless active theme enables them!) */\n.yta-ambient,\n.yta-noise {\n  display: none;\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  border-radius: inherit;\n  overflow: hidden;\n}\n.yta-ambient { z-index: 0; }\n.yta-noise { z-index: 0; }\n\n.yta-ambient .yta-orb {\n  position: absolute;\n  display: block;\n  border-radius: 50%;\n  filter: blur(75px);\n  opacity: 0.35;\n  will-change: transform;\n}\n\n/* Guarantee main interactive chrome stays cleanly above ambient/noise layers */\n.yta-clip > .yta-chromebar,\n.yta-clip > .yta-head,\n.yta-clip > .yta-tabrow,\n.yta-clip > .yta-minitl,\n.yta-clip > .yta-main {\n  position: relative;\n  z-index: 2;\n}\n/* Guarantee zero horizontal scrollbar jitter across all 16 themes */\n#yta-panel .yta-body { overflow-x: hidden; }\n\n/* Theme-specific reduced-effects & reduced-motion guardrails */\n#yta-panel[data-effects=\"reduced\"] .yta-ambient,\n#yta-panel[data-effects=\"reduced\"] .yta-noise {\n  display: none !important;\n}\n#yta-panel[data-motion=\"reduced\"] .yta-ambient .yta-orb {\n  animation: none !important;\n}\n\n\n/* ==========================================================================\n   D01 \u2014 GLASSMORPHISM (Frosted Optical Panes + Ambient Orbs + Specular Rim)\n   src/styles/themes/d01-glassmorphism.css\n   Supports BOTH [data-mode=\"dark\"] and [data-mode=\"light\"] with WCAG AA contrast.\n   ========================================================================== */\n\n/* ---- Dark Mode (Default Signature) ---- */\n#yta-panel[data-style=\"glassmorphism\"],\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"dark\"] {\n  --bg: #070B14;\n  --glass-pane: rgba(255, 255, 255, 0.065);\n  --glass-elev: rgba(255, 255, 255, 0.11);\n  --glass-well: rgba(0, 0, 0, 0.24);\n  --glass-rim-hi: rgba(255, 255, 255, 0.34);\n  --glass-rim-lo: rgba(255, 255, 255, 0.08);\n  --glass-inset: rgba(255, 255, 255, 0.42);\n  --glass-spot: rgba(255, 255, 255, 0.15);\n  --surface: rgba(255, 255, 255, 0.065);\n  --fg: #F8FAFC;\n  --muted: #94A3B8;\n  --line: rgba(255, 255, 255, 0.14);\n  --accent: #38BDF8;\n  --on-accent: #041A2B;\n  --accent-fg: #041A2B;\n  --link: #7DD3FC;\n  --chip: rgba(56, 189, 248, 0.16);\n  --chip-fg: #BAE6FD;\n  --err-bg: rgba(248, 113, 113, 0.16);\n  --err-fg: #FCA5A5;\n  --r: 18px; --rb: 18px; --rc: 10px; --rchip: 999px; --padx: 15px; --row-h: 38px;\n  --ff: var(--sans-ff);\n  --t-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  --t-dur: 280ms;\n  background: #070B14;\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: 0 28px 72px rgba(2, 6, 16, 0.68), inset 0 1px 1px var(--glass-inset);\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);\n}\n\n/* ---- Light Mode (Calibrated Daylight Optical Glass) ---- */\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] {\n  --bg: #E8EFFA;\n  --glass-pane: rgba(255, 255, 255, 0.56);\n  --glass-elev: rgba(255, 255, 255, 0.78);\n  --glass-well: rgba(255, 255, 255, 0.48);\n  --glass-rim-hi: rgba(255, 255, 255, 0.92);\n  --glass-rim-lo: rgba(15, 23, 42, 0.11);\n  --glass-inset: rgba(255, 255, 255, 0.95);\n  --glass-spot: rgba(2, 132, 199, 0.12);\n  --surface: rgba(255, 255, 255, 0.56);\n  --fg: #0F172A;\n  --muted: #475569;\n  --line: rgba(15, 23, 42, 0.11);\n  --accent: #0284C7;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0369A1;\n  --chip: rgba(2, 132, 199, 0.12);\n  --chip-fg: #0369A1;\n  --err-bg: rgba(220, 38, 38, 0.1);\n  --err-fg: #B91C1C;\n  background: #E8EFFA;\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), inset 0 1px 1px var(--glass-inset);\n  text-shadow: none;\n}\n\n/* ---- Ambient Drifting Orbs behind Frosted Glass ---- */\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient { display: block; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient .o1 {\n  width: 260px; height: 260px; top: -18px; left: -24px;\n  background: radial-gradient(circle, #38BDF8 0%, #2563EB 58%, transparent 100%);\n  opacity: 0.44;\n  animation: yta-orb-a 16s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient .o2 {\n  width: 250px; height: 250px; bottom: -16px; right: -22px;\n  background: radial-gradient(circle, #A78BFA 0%, #6366F1 60%, transparent 100%);\n  opacity: 0.42;\n  animation: yta-orb-b 20s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient .o3 {\n  width: 220px; height: 220px; top: 34%; left: 26%;\n  background: radial-gradient(circle, #22D3EE 0%, #0EA5E9 58%, transparent 100%);\n  opacity: 0.34;\n  animation: yta-orb-a 24s ease-in-out -6s infinite alternate-reverse;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-ambient .o1 {\n  background: radial-gradient(circle, #0EA5E9 0%, #3B82F6 62%, transparent 100%);\n  opacity: 0.52;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-ambient .o2 {\n  background: radial-gradient(circle, #8B5CF6 0%, #6366F1 62%, transparent 100%);\n  opacity: 0.46;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-ambient .o3 {\n  background: radial-gradient(circle, #06B6D4 0%, #38BDF8 62%, transparent 100%);\n  opacity: 0.42;\n}\n@keyframes yta-orb-a {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(28px, 24px) scale(1.09); }\n}\n@keyframes yta-orb-b {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(-26px, -22px) scale(1.08); }\n}\n\n/* ---- 2% FractalNoise Micro-Texture (eliminates digital banding) ---- */\n#yta-panel[data-style=\"glassmorphism\"] .yta-noise {\n  display: block;\n  opacity: 0.025;\n  background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E\");\n  background-repeat: repeat;\n}\n\n/* ---- Frosted Suspended Glass Panes with Specular Rim Lighting ---- */\n#yta-panel[data-style=\"glassmorphism\"] .yta-head {\n  margin: 10px 10px 4px;\n  padding: 8px 10px 8px 14px;\n  border-radius: 16px;\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: inset 0 1px 1px var(--glass-inset);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabrow { margin: 2px 10px 4px; padding: 0; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabs {\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  border-radius: 14px;\n  padding: 3px;\n  box-shadow: inset 0 1px 1px var(--glass-inset);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--glass-elev);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  border-radius: 11px;\n  color: var(--fg);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 4px 12px rgba(0, 0, 0, 0.14);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-gear2 {\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(20px) saturate(185%);\n  backdrop-filter: blur(20px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  border-radius: 14px;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-minitl {\n  margin: 2px 10px;\n  border-radius: 12px;\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(20px) saturate(180%);\n  backdrop-filter: blur(20px) saturate(180%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-hero,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq,\n#yta-panel[data-style=\"glassmorphism\"] .yta-acard,\n#yta-panel[data-style=\"glassmorphism\"] .yta-bubble.bot,\n#yta-panel[data-style=\"glassmorphism\"] .yta-grp {\n  position: relative;\n  border-radius: 18px;\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 10px 28px rgba(0, 0, 0, 0.16);\n  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease;\n}\n\n/* Pointer-tracked specular radial highlight on interactive frosted cards */\n#yta-panel[data-style=\"glassmorphism\"] .yta-hero::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-acard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(280px circle at var(--mouse-x) var(--mouse-y), var(--glass-spot), transparent 65%);\n  transition: opacity 240ms ease;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-acard.yta-lit::after { opacity: 1; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq:hover {\n  transform: translateY(-2px);\n  background: var(--glass-elev);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 14px 32px rgba(0, 0, 0, 0.22);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq:active,\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn:active,\n#yta-panel[data-style=\"glassmorphism\"] .yta-primary:active {\n  transform: scale(0.985);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 4px 12px rgba(0, 0, 0, 0.18);\n}\n\n/* ---- Buttons, Pills & Recessed Frosted Inputs ---- */\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn,\n#yta-panel[data-style=\"glassmorphism\"] .yta-primary,\n#yta-panel[data-style=\"glassmorphism\"] .yta-send {\n  border-radius: 10px;\n  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, filter 200ms ease;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn:not(.pri) {\n  background: var(--glass-elev);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: inset 0 1px 1px var(--glass-inset);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"glassmorphism\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"glassmorphism\"] .yta-send.ready,\n#yta-panel[data-style=\"glassmorphism\"] .yta-bubble.user {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, #FFFFFF 12%), var(--accent));\n  color: var(--on-accent);\n  font-weight: 700;\n  border: 1px solid rgba(255, 255, 255, 0.35);\n  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 8px 24px color-mix(in srgb, var(--accent) 36%, transparent);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-cppill,\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobadge,\n#yta-panel[data-style=\"glassmorphism\"] .yta-pillbtn,\n#yta-panel[data-style=\"glassmorphism\"] .yta-msel-mini {\n  border-radius: 999px;\n  background: var(--glass-pane);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-foot { border-top: 0; padding: 4px 10px 10px !important; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-compbox,\n#yta-panel[data-style=\"glassmorphism\"] .yta-lrcform input,\n#yta-panel[data-style=\"glassmorphism\"] .yta-tsbox,\n#yta-panel[data-style=\"glassmorphism\"] .yta-cpin {\n  border-radius: 14px;\n  background: var(--glass-well);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.14);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-compbox:focus-within {\n  border-color: var(--accent);\n  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2), 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);\n}\n\n/* Luminous cyan sparkline / chart stroke glow */\n#yta-panel[data-style=\"glassmorphism\"] .yta-cbspark,\n#yta-panel[data-style=\"glassmorphism\"] .yta-mtlprog {\n  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5));\n}\n\n/* Settings & Library frosted sheets */\n#yta-panel[data-style=\"glassmorphism\"] .yta-sheet,\n#yta-panel[data-style=\"glassmorphism\"] .yta-lib {\n  background: rgba(7, 11, 20, 0.92);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  backdrop-filter: blur(28px) saturate(185%);\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-sheet,\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-lib {\n  background: rgba(232, 239, 250, 0.94);\n}\n#yta-panel[data-style=\"glassmorphism\"][data-effects=\"reduced\"] {\n  background: #0D172B !important;\n  --glass-pane: #152238;\n  --glass-elev: #1D2E4B;\n  --glass-well: #0A1221;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"][data-effects=\"reduced\"] {\n  background: #E8EFFA !important;\n  --glass-pane: #FFFFFF;\n  --glass-elev: #F8FAFC;\n  --glass-well: #F1F5F9;\n}\n\n\n/* ==========================================================================\n   D02 \u2014 MODERN MINIMALISM (High-Fashion Editorial Print \u2014 100% Flat Matte)\n   src/styles/themes/d02-minimalism.css\n   ZERO drop shadows, ZERO backdrop blur, ZERO gradients, ZERO bouncy scale!\n   ========================================================================== */\n\n/* ---- Light Mode (Default Signature \u2014 Monocle / Kinfolk Print) ---- */\n#yta-panel[data-style=\"modern-minimalism\"],\n#yta-panel[data-style=\"modern-minimalism\"][data-mode=\"light\"] {\n  --bg: #FFFFFF;\n  --surface: #F7F7F5;\n  --fg: #111111;\n  --muted: #6E6E68;\n  --line: #E5E5E0;\n  --accent: #1D4ED8;\n  --ink-btn: #111111;\n  --ink-btn-fg: #FFFFFF;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #1D4ED8;\n  --chip: #F7F7F5;\n  --chip-fg: #111111;\n  --err-bg: #FEF2F2;\n  --err-fg: #991B1B;\n  --r: 3px; --rb: 2px; --rc: 2px; --rchip: 2px; --padx: 26px; --row-h: 46px;\n  --shadow: none;\n  --sh-on: none; --sh-in: none; --sh-raise: none;\n  --ff: var(--sans-ff);\n  background: #FFFFFF;\n  border: 1px solid #E5E5E0;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n/* ---- Dark Mode (Editorial Matte Obsidian Print) ---- */\n#yta-panel[data-style=\"modern-minimalism\"][data-mode=\"dark\"] {\n  --bg: #0D0D0D;\n  --surface: #151515;\n  --fg: #F5F5F0;\n  --muted: #8A8A82;\n  --line: #262626;\n  --accent: #60A5FA;\n  --ink-btn: #F5F5F0;\n  --ink-btn-fg: #0D0D0D;\n  --on-accent: #0D0D0D;\n  --accent-fg: #0D0D0D;\n  --link: #60A5FA;\n  --chip: #151515;\n  --chip-fg: #F5F5F0;\n  --err-bg: #261414;\n  --err-fg: #FCA5A5;\n  background: #0D0D0D;\n  border: 1px solid #262626;\n  box-shadow: none !important;\n}\n\n/* Strip EVERY shadow, blur, gradient, glow halo, and bouncy lift inside D02 */\n#yta-panel[data-style=\"modern-minimalism\"]::before,\n#yta-panel[data-style=\"modern-minimalism\"]::after {\n  display: none !important;\n  box-shadow: none !important;\n}\n#yta-panel[data-style=\"modern-minimalism\"] *,\n#yta-panel[data-style=\"modern-minimalism\"] *::before,\n#yta-panel[data-style=\"modern-minimalism\"] *::after {\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send.ready,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-gcard:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-line:hover {\n  transform: none !important;\n}\n\n/* ---- Editorial Masthead & Serif Typography (+20% breathing room) ---- */\n#yta-panel[data-style=\"modern-minimalism\"] .yta-head {\n  padding: 18px 18px 8px var(--padx);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-title > span:nth-child(2) {\n  font-family: var(--serif-ff);\n  font-size: 19px;\n  font-weight: 700;\n  letter-spacing: -0.03em;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-body {\n  padding: 18px var(--padx);\n}\n\n/* Eyebrow labels: 10px, uppercase, 0.14em wide tracking */\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herosrc,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-albl,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-h,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-sl {\n  font-family: var(--sans-ff);\n  font-size: 10px;\n  font-weight: 600;\n  text-transform: uppercase;\n  letter-spacing: 0.14em;\n  color: var(--muted);\n}\n\n/* ---- Borderless Tabs with Crisp Underline Sweep (scaleX 0 -> 1) ---- */\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs {\n  background: none;\n  padding: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  gap: 18px;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button {\n  position: relative;\n  flex: none;\n  padding: 9px 0 11px;\n  border-radius: 0;\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--muted);\n  transition: color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button::after {\n  content: \"\";\n  position: absolute;\n  left: 0; right: 0; bottom: -1px;\n  height: 2px;\n  background: var(--accent);\n  transform: scaleX(0);\n  transform-origin: left center;\n  transition: transform 180ms cubic-bezier(0.25, 0.1, 0.25, 1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button:hover::after,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button.on::after {\n  transform: scaleX(1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button.on {\n  color: var(--fg);\n  font-weight: 700;\n}\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-minitl {\n  background: none;\n  border-bottom: 1px solid var(--line);\n  padding: 9px var(--padx);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-mtltrack { height: 2px; border-radius: 0; background: var(--line); }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-mtlprog { border-radius: 0; }\n\n/* ---- Pure Whitespace Editorial Hero & Hairline Prompt List ---- */\n#yta-panel[data-style=\"modern-minimalism\"] .yta-hero {\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  padding: 6px 0 18px;\n  gap: 10px;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobadge {\n  padding: 0;\n  background: none;\n  border-radius: 0;\n  color: var(--accent);\n  font-size: 10px;\n  text-transform: uppercase;\n  letter-spacing: 0.14em;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herotitle {\n  font-family: var(--serif-ff);\n  font-size: 21px;\n  line-height: 1.22;\n  font-weight: 700;\n  letter-spacing: -0.03em;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 0;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq {\n  position: relative;\n  flex-direction: row;\n  align-items: center;\n  min-height: 48px;\n  padding: 12px 0 !important;\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  font-size: 13.5px;\n  font-weight: 500;\n  transition: border-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms ease;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq::after {\n  content: \"\";\n  position: absolute;\n  left: 0; right: 0; bottom: -1px;\n  height: 1.5px;\n  background: var(--fg);\n  transform: scaleX(0);\n  transform-origin: left center;\n  transition: transform 180ms cubic-bezier(0.25, 0.1, 0.25, 1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq:hover {\n  background: transparent;\n  color: var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq:hover::after { transform: scaleX(1); }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chhead { width: auto; gap: 12px; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chidx {\n  font-family: var(--serif-ff);\n  font-style: italic;\n  font-size: 13.5px;\n  color: var(--accent);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chtxt { flex: 1; padding: 0 12px; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-charr { order: 3; color: var(--fg); }\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-acard {\n  background: var(--surface);\n  border: 0;\n  border-top: 1px solid var(--line);\n  border-radius: 2px;\n  padding: 13px 14px;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-bubble.bot {\n  background: none;\n  padding: 8px 0 14px;\n  border-radius: 0;\n  border-bottom: 1px solid var(--line);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-bubble.user {\n  background: var(--surface);\n  color: var(--fg);\n  border: 1px solid var(--line);\n  border-radius: 2px;\n}\n\n/* ---- Signature Editorial Buttons (Solid Ink -> Crisp 1px Outlined Inversion on Hover!) ---- */\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send {\n  border-radius: 2px;\n  transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms ease, border-color 180ms ease;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send.ready {\n  background: var(--ink-btn);\n  color: var(--ink-btn-fg);\n  border: 1px solid var(--ink-btn);\n  font-weight: 600;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn.pri:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary:not(.ghost):hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send.ready:hover {\n  background: transparent;\n  color: var(--ink-btn);\n  border-color: var(--ink-btn);\n  filter: none;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn:not(.pri) {\n  background: transparent;\n  color: var(--fg);\n  border: 1px solid var(--line);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn:not(.pri):hover {\n  border-color: var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cppill {\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  padding: 6px 4px;\n  background: transparent;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cppill:hover {\n  background: transparent;\n  border-bottom-color: var(--fg);\n  color: var(--fg);\n}\n\n/* ---- Bottom-Border-Only Editorial Inputs (1px -> 2px on focus) ---- */\n#yta-panel[data-style=\"modern-minimalism\"] .yta-foot {\n  border-top: 1px solid var(--line);\n  background: var(--bg);\n  padding: 10px var(--padx) 14px !important;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbox,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-lrcform input,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tsbox,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cpin {\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbox:focus-within,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-lrcform input:focus,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tsbox:focus-within,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cpin:focus {\n  border-bottom: 2px solid var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbox textarea { padding-left: 0; padding-right: 0; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbar { padding-left: 0; padding-right: 0; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-pillbtn,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-msel-mini {\n  border-radius: 2px;\n  border: 1px solid var(--line);\n  background: transparent;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-pillbtn.on {\n  background: var(--surface);\n  border-color: var(--fg);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-grp {\n  border-radius: 2px;\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-gcard {\n  border-radius: 3px;\n  background: var(--bg);\n  border: 1px solid var(--line);\n}\n\n\n/* ==========================================================================\n   D03 \u2014 SOFT UI / NEUMORPHISM (Monochromatic Molded Clay / Matte Silicone)\n   src/styles/themes/d03-neumorphism.css\n   MANDATORY: Card surface matches parent canvas hue EXACTLY in Light & Dark!\n   ========================================================================== */\n\n/* ---- Light Mode (Sculpted Matte Porcelain Clay) ---- */\n#yta-panel[data-style=\"neumorphism\"],\n#yta-panel[data-style=\"neumorphism\"][data-mode=\"light\"] {\n  --neu-base: #E6EBF2;\n  --neu-light: #FFFFFF;\n  --neu-dark: #C5CDD9;\n  --neu-edge: rgba(255, 255, 255, 0.28);\n  --bg: #E6EBF2;\n  --surface: #E6EBF2;\n  --fg: #2D3748;\n  --muted: #5A677A;\n  --line: rgba(45, 55, 72, 0.08);\n  --accent: #3B82F6;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #2563EB;\n  --chip: rgba(59, 130, 246, 0.12);\n  --chip-fg: #2563EB;\n  --err-bg: #E6EBF2;\n  --err-fg: #C53030;\n  --r: 20px; --rb: 20px; --rc: 14px; --rchip: 999px; --padx: 18px; --row-h: 42px;\n  --ff: var(--round-ff);\n  --sh-raise: 7px 7px 14px var(--neu-dark), -7px -7px 14px var(--neu-light);\n  --sh-hover: 9px 9px 18px var(--neu-dark), -9px -9px 18px var(--neu-light);\n  --sh-in: inset 5px 5px 10px var(--neu-dark), inset -5px -5px 10px var(--neu-light);\n  --sh-sm: 4px 4px 8px var(--neu-dark), -4px -4px 8px var(--neu-light);\n  --sh-sm-in: inset 3px 3px 6px var(--neu-dark), inset -3px -3px 6px var(--neu-light);\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: 16px 16px 34px rgba(145, 160, 182, 0.56), -12px -12px 28px rgba(255, 255, 255, 0.92);\n}\n\n/* ---- Dark Mode (Sculpted Matte Graphite Silicone) ---- */\n#yta-panel[data-style=\"neumorphism\"][data-mode=\"dark\"] {\n  --neu-base: #242830;\n  --neu-light: #2E333D;\n  --neu-dark: #1A1D23;\n  --neu-edge: rgba(255, 255, 255, 0.05);\n  --bg: #242830;\n  --surface: #242830;\n  --fg: #E2E8F0;\n  --muted: #94A3B8;\n  --line: rgba(226, 232, 240, 0.07);\n  --accent: #60A5FA;\n  --on-accent: #0B192C;\n  --accent-fg: #0B192C;\n  --link: #93C5FD;\n  --chip: rgba(96, 165, 250, 0.14);\n  --chip-fg: #93C5FD;\n  --err-bg: #242830;\n  --err-fg: #FCA5A5;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: 16px 16px 36px rgba(10, 12, 16, 0.72), -10px -10px 26px rgba(54, 60, 72, 0.45);\n}\n\n/* Keep D03 sculpted clay purely monochromatic without external purple glow bleed */\n#yta-panel[data-style=\"neumorphism\"]::after {\n  display: none !important;\n}\n\n/* ---- Raised Clay Header Buttons & Recessed Trough Tabs ---- */\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"neumorphism\"] .yta-gear2 {\n  border-radius: 50%;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-sm);\n  transition: box-shadow 140ms ease-in-out, color 140ms ease;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib:hover,\n#yta-panel[data-style=\"neumorphism\"] .yta-gear2:hover { box-shadow: var(--sh-raise); }\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib.on,\n#yta-panel[data-style=\"neumorphism\"] .yta-gear2.on {\n  box-shadow: var(--sh-sm-in);\n  color: var(--accent);\n}\n\n/* Tabs track: ALWAYS recessed into the surface; active tab extrudes! */\n#yta-panel[data-style=\"neumorphism\"] .yta-tabs {\n  background: var(--neu-base);\n  box-shadow: var(--sh-in);\n  padding: 5px;\n  border-radius: 999px;\n  border: 0;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"neumorphism\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm);\n  border: 1px solid var(--neu-edge);\n  border-radius: 999px;\n  color: var(--accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-minitl { border-bottom: 0; background: none; }\n#yta-panel[data-style=\"neumorphism\"] .yta-mtltrack {\n  height: 10px;\n  border-radius: 999px;\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm-in);\n}\n\n/* ---- Extruded Clay Cards -> Expand on Hover -> Sink Into Surface (Inset) on Active! ---- */\n#yta-panel[data-style=\"neumorphism\"] .yta-body { padding: 14px 18px 18px; }\n#yta-panel[data-style=\"neumorphism\"] .yta-chips { gap: 13px; }\n#yta-panel[data-style=\"neumorphism\"] .yta-hero,\n#yta-panel[data-style=\"neumorphism\"] .yta-chipq,\n#yta-panel[data-style=\"neumorphism\"] .yta-acard,\n#yta-panel[data-style=\"neumorphism\"] .yta-bubble.bot,\n#yta-panel[data-style=\"neumorphism\"] .yta-grp,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard {\n  border-radius: 20px;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-raise);\n  transition: box-shadow 140ms ease-in-out, color 140ms ease;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-chipq:hover,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard:hover {\n  box-shadow: var(--sh-hover);\n  transform: none;\n  background: var(--neu-base);\n  border-color: var(--neu-edge);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-chipq:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-grp.open,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard.active,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard:active {\n  box-shadow: var(--sh-in);\n  transform: none;\n  color: var(--accent);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-err {\n  background: var(--neu-base);\n  box-shadow: var(--sh-in);\n  border-radius: 16px;\n}\n\n/* ---- Tactile Clay Buttons, Pills & Recessed Inputs ---- */\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary {\n  border-radius: 14px;\n  transition: box-shadow 140ms ease-in-out, color 140ms ease;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"neumorphism\"] .yta-primary.ghost,\n#yta-panel[data-style=\"neumorphism\"] .yta-wide:not(.primary) {\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-sm);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary.ghost:hover { box-shadow: var(--sh-raise); transform: none; }\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn:not(.pri):active,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary.ghost:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-wide.on { box-shadow: var(--sh-sm-in); color: var(--accent); }\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary:not(.ghost) {\n  background: var(--accent);\n  color: var(--on-accent);\n  border: 1px solid rgba(255, 255, 255, 0.22);\n  box-shadow: var(--sh-sm);\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-cprow { padding: 10px 6px 12px; margin: -6px -6px 0; }\n#yta-panel[data-style=\"neumorphism\"] .yta-cppill {\n  border-radius: 999px;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-sm);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-cppill:hover { box-shadow: var(--sh-raise); color: var(--accent); }\n#yta-panel[data-style=\"neumorphism\"] .yta-cppill:active { box-shadow: var(--sh-sm-in); }\n\n/* Inputs & Tracks: ALWAYS recessed (inset) into the clay surface! */\n#yta-panel[data-style=\"neumorphism\"] .yta-foot { border-top: 0; }\n#yta-panel[data-style=\"neumorphism\"] .yta-compbox,\n#yta-panel[data-style=\"neumorphism\"] .yta-lrcform input,\n#yta-panel[data-style=\"neumorphism\"] .yta-tsbox,\n#yta-panel[data-style=\"neumorphism\"] .yta-cpin,\n#yta-panel[data-style=\"neumorphism\"] .yta-styleta {\n  border-color: transparent;\n  background: var(--neu-base);\n  box-shadow: var(--sh-in);\n  border-radius: 18px;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn,\n#yta-panel[data-style=\"neumorphism\"] .yta-msel-mini,\n#yta-panel[data-style=\"neumorphism\"] .yta-cib {\n  border: 1px solid var(--neu-edge);\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-cib { border-radius: 50%; }\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn,\n#yta-panel[data-style=\"neumorphism\"] .yta-msel-mini { border-radius: 999px; }\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn.on,\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-cib.on,\n#yta-panel[data-style=\"neumorphism\"] .yta-cib:active {\n  box-shadow: var(--sh-sm-in);\n  color: var(--accent);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-compbox .yta-send {\n  border-radius: 50%;\n  width: 32px; height: 32px;\n  box-shadow: var(--sh-sm);\n}\n\n/* ---- Sculpted Toggles: Recessed Pill Trough + Raised Spherical Knob + Glowing LED Dot! ---- */\n#yta-panel[data-style=\"neumorphism\"] .yta-switch {\n  background: var(--neu-base);\n  border: 0;\n  box-shadow: var(--sh-sm-in);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-switch .yta-knob {\n  background: var(--neu-base);\n  box-shadow: 2px 2px 5px var(--neu-dark), -2px -2px 5px var(--neu-light);\n  display: grid;\n  place-items: center;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-switch.on {\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm-in);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-switch.on .yta-knob::after {\n  content: \"\";\n  width: 6px; height: 6px;\n  border-radius: 50%;\n  background: var(--accent);\n  box-shadow: 0 0 6px var(--accent);\n}\n\n/* ---- Clay Recessed Scrollbar Track + Raised Thumb ---- */\n#yta-panel[data-style=\"neumorphism\"] .yta-body,\n#yta-panel[data-style=\"neumorphism\"] .yta-sheetbody,\n#yta-panel[data-style=\"neumorphism\"] .yta-libbody {\n  scrollbar-width: auto;\n}\n#yta-panel[data-style=\"neumorphism\"] ::-webkit-scrollbar { width: 8px; height: 8px; }\n#yta-panel[data-style=\"neumorphism\"] ::-webkit-scrollbar-track {\n  background: var(--neu-base);\n  box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"neumorphism\"] ::-webkit-scrollbar-thumb {\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: 2px 2px 4px var(--neu-dark), -2px -2px 4px var(--neu-light);\n  border-radius: 999px;\n}\n\n/* Reduced-effects accessible fallback */\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-hero,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-chipq,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-acard,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-compbox,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-grp {\n  box-shadow: none !important;\n  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent) !important;\n}\n\n\n/* ==========================================================================\n   D04 \u2014 BENTO GRID (Apple / Japanese Asymmetric Modular Dashboard)\n   src/styles/themes/d04-bento.css\n   22px rounded tiles, bold KPI numerals, saturated hero accent tiles, spring physics!\n   ========================================================================== */\n\n/* ---- Dark Mode (Signature Carbon + Saturated Emerald Bento) ---- */\n#yta-panel[data-style=\"bento-grid\"],\n#yta-panel[data-style=\"bento-grid\"][data-mode=\"dark\"] {\n  --bg: #0A0B0E;\n  --surface: #14161B;\n  --tile-hi: #1B1F27;\n  --tile-inner: rgba(255, 255, 255, 0.08);\n  --fg: #F8FAFC;\n  --muted: #94A3B8;\n  --line: rgba(255, 255, 255, 0.09);\n  --accent: #10B981;\n  --on-accent: #041E15;\n  --accent-fg: #041E15;\n  --hero-tile-bg: linear-gradient(155deg, #10B981 0%, #059669 100%);\n  --hero-tile-fg: #FFFFFF;\n  --link: #34D399;\n  --chip: rgba(16, 185, 129, 0.16);\n  --chip-fg: #34D399;\n  --err-bg: rgba(239, 68, 68, 0.14);\n  --err-fg: #FCA5A5;\n  --r: 22px; --rb: 22px; --rc: 12px; --rchip: 999px; --padx: 12px; --row-h: 36px;\n  --ff: var(--sans-ff);\n  background: #0A0B0E;\n  border: 1px solid rgba(255, 255, 255, 0.1);\n  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);\n}\n\n/* ---- Light Mode (Crisp Apple Bento Canvas + White Tiles + Saturated Emerald Hero) ---- */\n#yta-panel[data-style=\"bento-grid\"][data-mode=\"light\"] {\n  --bg: #F1F3F6;\n  --surface: #FFFFFF;\n  --tile-hi: #F8FAFC;\n  --tile-inner: rgba(255, 255, 255, 0.9);\n  --fg: #0F172A;\n  --muted: #525F73;\n  --line: rgba(15, 23, 42, 0.09);\n  --accent: #059669;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --hero-tile-bg: linear-gradient(155deg, #059669 0%, #047857 100%);\n  --hero-tile-fg: #FFFFFF;\n  --link: #047857;\n  --chip: rgba(5, 150, 105, 0.11);\n  --chip-fg: #047857;\n  --err-bg: rgba(220, 38, 38, 0.08);\n  --err-fg: #B91C1C;\n  background: #F1F3F6;\n  border: 1px solid rgba(15, 23, 42, 0.1);\n  box-shadow: 0 20px 54px rgba(15, 23, 42, 0.14);\n}\n\n/* Keep Bento Grid crisp without stray violet glow aura */\n#yta-panel[data-style=\"bento-grid\"]::after { display: none !important; }\n\n/* ---- Rhythmic 10px Bento Gutters & 22px Modular Tiles ---- */\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs {\n  gap: 5px;\n  padding: 4px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  border-radius: 16px;\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--accent);\n  color: var(--on-accent);\n  border-radius: 12px;\n  font-weight: 700;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs button.on { color: var(--on-accent); font-weight: 700; }\n#yta-panel[data-style=\"bento-grid\"] .yta-minitl { background: none; border-bottom: 0; padding: 6px var(--padx) 2px; }\n\n#yta-panel[data-style=\"bento-grid\"] .yta-hero {\n  border-radius: 22px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n  padding: 14px 15px;\n}\n\n/* ---- Asymmetric Interlocking 2D Bento Mosaic (10px gutters, 22px radius, Saturated Hero Tile!) ---- */\n#yta-panel[data-style=\"bento-grid\"] .yta-chips {\n  grid-template-columns: 1.18fr 1fr;\n  grid-template-rows: auto auto auto;\n  gap: 10px;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq {\n  border-radius: 22px;\n  min-height: 66px;\n  padding: 13px 14px !important;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 200ms ease, box-shadow 200ms ease;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:hover {\n  transform: scale(1.015);\n  border-color: var(--accent);\n  box-shadow: inset 0 1px 0 var(--tile-inner), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:active {\n  transform: scale(0.985);\n}\n\n/* Featured Saturated Emerald Hero Tile (Spans 2 Rows on Left + Oversized 30px KPI Numeral!) */\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) {\n  grid-column: 1;\n  grid-row: 1 / 3;\n  min-height: 142px;\n  padding: 16px !important;\n  background: var(--hero-tile-bg);\n  color: var(--hero-tile-fg);\n  border-color: transparent;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 26px color-mix(in srgb, var(--accent) 28%, transparent);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) .yta-chidx {\n  font-size: 32px;\n  font-weight: 700;\n  line-height: 1;\n  letter-spacing: -0.04em;\n  color: var(--hero-tile-fg);\n  opacity: 0.94;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) .yta-charr {\n  font-size: 16px;\n  color: var(--hero-tile-fg);\n  opacity: 0.85;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) .yta-chtxt {\n  font-size: 13.5px;\n  font-weight: 700;\n  line-height: 1.28;\n  color: var(--hero-tile-fg);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(2) { grid-column: 2; grid-row: 1; }\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(3) {\n  grid-column: 2; grid-row: 2;\n  background: var(--tile-hi);\n  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(4) {\n  grid-column: 1 / -1; grid-row: 3;\n  flex-direction: row; align-items: center;\n  min-height: 48px; padding: 10px 15px !important;\n  background: var(--surface);\n  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(4) .yta-chhead { width: auto; gap: 10px; }\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(4) .yta-chtxt { flex: 1; padding: 0 8px; }\n\n/* ---- Tahlil Bento Metrics: Spanning Accent Hero Card + Oversized KPI Numerals ---- */\n#yta-panel[data-style=\"bento-grid\"] .yta-ametrics { gap: 10px; }\n#yta-panel[data-style=\"bento-grid\"] .yta-acard {\n  border-radius: 22px;\n  padding: 13px 15px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 200ms ease;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:hover { transform: scale(1.015); border-color: var(--accent); }\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:first-child {\n  grid-column: span 2;\n  background: var(--hero-tile-bg);\n  color: var(--hero-tile-fg);\n  border-color: transparent;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:first-child .yta-albl { color: rgba(255, 255, 255, 0.86); }\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:first-child .yta-mval {\n  color: #FFFFFF;\n  font-size: 30px;\n  font-weight: 700;\n  line-height: 1.1;\n  letter-spacing: -0.04em;\n  font-variant-numeric: tabular-nums;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-acard .yta-mval {\n  font-size: 22px;\n  font-weight: 700;\n  line-height: 1.15;\n  letter-spacing: -0.04em;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- Tactile Spring Buttons (12px) & Modular Composer Pod ---- */\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary,\n#yta-panel[data-style=\"bento-grid\"] .yta-send {\n  border-radius: 12px;\n  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 180ms ease;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary:hover { transform: scale(1.015); }\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn:active,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary:active { transform: scale(0.985); }\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"bento-grid\"] .yta-send.ready,\n#yta-panel[data-style=\"bento-grid\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-foot { border-top: 0; padding: 4px 12px 10px !important; }\n#yta-panel[data-style=\"bento-grid\"] .yta-compbox {\n  border-radius: 22px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-gcard { border-radius: 18px; }\n\n\n/* ==========================================================================\n   D05 \u2014 FUTURISTIC HUD / FUI (Tactical Aviation Cockpit \u2014 0px + 45\u00b0 Chamfer)\n   src/styles/themes/d05-hud.css\n   STRICT 0px radius EVERYWHERE, 45\u00b0 clip-path polygons, L-brackets, CRT scanlines!\n   ========================================================================== */\n\n/* ---- Dark Mode (Signature Tactical Cockpit) ---- */\n#yta-panel[data-style=\"futuristic-hud\"],\n#yta-panel[data-style=\"futuristic-hud\"][data-mode=\"dark\"] {\n  --rail-w: 58px;\n  --bg: #03090C;\n  --surface: rgba(0, 229, 255, 0.045);\n  --hud-panel-solid: #07161E;\n  --fg: #E0F7FA;\n  --muted: #72AEBA;\n  --line: rgba(0, 229, 255, 0.34);\n  --accent: #00E5FF;\n  --hud-amber: #FFB000;\n  --on-accent: #021318;\n  --accent-fg: #021318;\n  --link: #00E5FF;\n  --chip: rgba(0, 229, 255, 0.14);\n  --chip-fg: #00E5FF;\n  --err-bg: rgba(255, 176, 0, 0.14);\n  --err-fg: #FFB000;\n  --hud-scan: rgba(0, 229, 255, 0.028);\n  --hud-dot: rgba(0, 229, 255, 0.11);\n  --hud-glow: rgba(0, 229, 255, 0.35);\n  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 11px; --row-h: 34px;\n  --ff: var(--mono-ff);\n  background:\n    repeating-linear-gradient(0deg, var(--hud-scan) 0px, var(--hud-scan) 1px, transparent 1px, transparent 3px),\n    radial-gradient(var(--hud-dot) 1px, transparent 1px),\n    #03090C;\n  background-size: 100% 100%, 16px 16px, auto;\n  border: 1px solid rgba(0, 229, 255, 0.56);\n  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.16), 0 24px 56px rgba(0, 0, 0, 0.78);\n}\n\n/* ---- Light Mode (Tactical Daylight Avionics) ---- */\n#yta-panel[data-style=\"futuristic-hud\"][data-mode=\"light\"] {\n  --bg: #EBF5F7;\n  --surface: rgba(0, 120, 140, 0.06);\n  --hud-panel-solid: #DFEEF2;\n  --fg: #052C33;\n  --muted: #3A6D77;\n  --line: rgba(0, 122, 140, 0.36);\n  --accent: #007A8C;\n  --hud-amber: #B45309;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #007A8C;\n  --chip: rgba(0, 122, 140, 0.12);\n  --chip-fg: #005B69;\n  --err-bg: rgba(180, 83, 9, 0.12);\n  --err-fg: #9A3412;\n  --hud-scan: rgba(0, 122, 140, 0.035);\n  --hud-dot: rgba(0, 122, 140, 0.13);\n  --hud-glow: rgba(0, 122, 140, 0.28);\n  background:\n    repeating-linear-gradient(0deg, var(--hud-scan) 0px, var(--hud-scan) 1px, transparent 1px, transparent 3px),\n    radial-gradient(var(--hud-dot) 1px, transparent 1px),\n    #EBF5F7;\n  background-size: 100% 100%, 16px 16px, auto;\n  border: 1px solid rgba(0, 122, 140, 0.58);\n  box-shadow: 0 18px 44px rgba(5, 44, 51, 0.18);\n}\n\n/* Replace default purple glow with clean cockpit cyan shadow */\n#yta-panel[data-style=\"futuristic-hud\"]::after { display: none !important; }\n\n/* STRICT 0px border-radius EVERYWHERE inside D05 */\n#yta-panel[data-style=\"futuristic-hud\"],\n#yta-panel[data-style=\"futuristic-hud\"] *,\n#yta-panel[data-style=\"futuristic-hud\"] *::before,\n#yta-panel[data-style=\"futuristic-hud\"] *::after {\n  border-radius: 0px !important;\n}\n\n/* ---- Telemetry Cockpit Header Strip & Tactical Typography ---- */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chromebar {\n  grid-area: chrome;\n  display: flex;\n  background: var(--hud-panel-solid);\n  border-bottom: 1px solid var(--accent);\n  color: var(--accent);\n  font-family: var(--mono-ff);\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cbmid {\n  display: inline;\n  color: var(--hud-amber);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-head {\n  border-bottom: 1px solid var(--line);\n  padding: 7px 10px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herobadge,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herosrc,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-albl,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-sl {\n  font-family: var(--mono-ff);\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-title > span:nth-child(2) {\n  font-size: 12px;\n  color: var(--accent);\n  font-weight: 700;\n}\n\n/* ---- 58px Left Tactical Micro-Icon Rail ---- */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabrow {\n  background: var(--hud-panel-solid);\n  border-right: 1px solid var(--line);\n  padding: 8px 4px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs { gap: 6px; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button {\n  flex-direction: column;\n  gap: 3px;\n  padding: 7px 2px;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  color: var(--muted);\n  transition: all 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tico { display: inline-flex; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tlbl { display: none; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button::after {\n  content: attr(data-short);\n  font: 700 8.5px/1 var(--mono-ff);\n  letter-spacing: 0.06em;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button:hover {\n  border-color: var(--accent);\n  color: var(--fg);\n  box-shadow: 0 0 12px var(--hud-glow);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button.on {\n  background: color-mix(in srgb, var(--accent) 22%, transparent) !important;\n  border-color: var(--accent);\n  color: var(--fg);\n  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);\n  box-shadow: 0 0 14px var(--hud-glow) !important;\n}\n\n/* ---- 45\u00b0 Chamfered Corners (clip-path) + Glowing Expanding L-Brackets ---- */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-compbox,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cmdbox {\n  position: relative;\n  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);\n  border: 1px solid var(--line);\n  background:\n    linear-gradient(135deg, var(--accent) 0px, var(--accent) 9.6px, transparent 10px),\n    linear-gradient(-45deg, var(--accent) 0px, var(--accent) 9.6px, transparent 10px),\n    var(--hud-panel-solid);\n  transition: border-color 80ms cubic-bezier(0.1, 0.9, 0.2, 1), box-shadow 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero:hover,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq:hover,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard:hover {\n  border-color: var(--accent);\n  box-shadow: 0 0 15px var(--hud-glow);\n  transform: none;\n}\n\n/* 8px x 8px Glowing L-Shaped Targeting Reticles on UN-CHAMFERED 90\u00b0 corners (Top-Right & Bottom-Left) expanding +2px on hover */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard::before {\n  content: \"\";\n  position: absolute;\n  right: 4px; top: 4px;\n  width: 8px; height: 8px;\n  border-right: 2px solid var(--accent);\n  border-top: 2px solid var(--accent);\n  box-shadow: 0 0 6px var(--hud-glow);\n  pointer-events: none;\n  transition: transform 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard::after {\n  content: \"\";\n  position: absolute;\n  left: 4px; bottom: 4px;\n  width: 8px; height: 8px;\n  border-left: 2px solid var(--accent);\n  border-bottom: 2px solid var(--accent);\n  box-shadow: 0 0 6px var(--hud-glow);\n  pointer-events: none;\n  transition: transform 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero:hover::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq:hover::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard:hover::before { transform: translate(2px, -2px); }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero:hover::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard:hover::after { transform: translate(-2px, 2px); }\n\n/* Telemetry micro-tag badge in amber accent */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herosrc {\n  color: var(--hud-amber);\n  font-weight: 700;\n}\n\n/* ---- Chamfered Primary Buttons & Tactical Rocker Toggles ---- */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"futuristic-hud\"] .yta-send.ready,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-family: var(--mono-ff);\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herobtn:not(.pri) {\n  border: 1px solid var(--line);\n  background: var(--surface);\n  text-transform: uppercase;\n  letter-spacing: 0.06em;\n  font-size: 10.5px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cppill,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-pillbtn,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-msel-mini {\n  font-family: var(--mono-ff);\n  font-size: 10px;\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n  border: 1px solid var(--line);\n  background: var(--hud-panel-solid);\n}\n\n/* Segmented Tactical Rocker Switch (.yta-switch) with glowing LED bar */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch {\n  background: var(--hud-panel-solid);\n  border: 1px solid var(--line);\n  height: 22px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch .yta-knob {\n  top: 2px; left: 2px;\n  width: 16px; height: 16px;\n  background: var(--muted);\n  transition: transform 80ms linear, background 80ms linear;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch.on {\n  border-color: var(--accent);\n  background: color-mix(in srgb, var(--accent) 16%, var(--hud-panel-solid));\n  box-shadow: 0 0 10px var(--hud-glow);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch.on .yta-knob {\n  transform: translateX(20px);\n  background: var(--accent);\n  box-shadow: 0 0 8px var(--accent);\n}\n\n/* Sharp angular miter charts / sparklines */\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cbspark polyline {\n  stroke-linejoin: miter;\n  stroke-linecap: square;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-sheet,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-lib {\n  background: var(--bg);\n}\n\n\n/* ==========================================================================\n   D06 \u2014 INDUSTRIAL UI (Teenage Engineering / Braun / Pro-Audio Rack Hardware)\n   src/styles/themes/d06-industrial.css\n   Machined 3D bevels, recessed dark LCD/OLED wells, 60ms keycap depression,\n   corner hex/phillips screws, ventilation grille slots, mechanical knurled toggles!\n   ========================================================================== */\n\n/* ---- Light Mode (Signature Anodized Aluminum Chassis + Dark Recessed LCD) ---- */\n#yta-panel[data-style=\"industrial\"],\n#yta-panel[data-style=\"industrial\"][data-mode=\"light\"] {\n  --bg: #D8DCE0;\n  --ind-panel: #E4E7EB;\n  --ind-lcd: #14191D;\n  --ind-lcd-fg: #38F28B;\n  --ind-lcd-amber: #FFB800;\n  --ind-lcd-muted: #7B919E;\n  --ind-bevel-hi: rgba(255, 255, 255, 0.58);\n  --ind-bevel-left: rgba(255, 255, 255, 0.36);\n  --ind-bevel-lo: rgba(0, 0, 0, 0.45);\n  --ind-bevel-rt: rgba(0, 0, 0, 0.35);\n  --ind-key-shadow: #1A1D21;\n  --ind-engrave: 0 1px 0 rgba(255, 255, 255, 0.45);\n  --surface: #E4E7EB;\n  --fg: #1A1D21;\n  --muted: #4D5560;\n  --line: rgba(26, 29, 33, 0.24);\n  --accent: #FF4F00;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #D94100;\n  --chip: rgba(255, 79, 0, 0.14);\n  --chip-fg: #B83700;\n  --err-bg: rgba(255, 79, 0, 0.14);\n  --err-fg: #B83700;\n  --r: 6px; --rb: 3px; --rc: 3px; --rchip: 3px; --padx: 12px; --row-h: 36px;\n  --ff: \"IBM Plex Mono\", \"DIN Alternate\", \"Bahnschrift\", var(--mono-ff);\n  background:\n    /* 4 corner machined Phillips/Hex screw heads */\n    radial-gradient(circle at 10px 10px, #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) 10px, #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    radial-gradient(circle at 10px calc(100% - 10px), #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    linear-gradient(180deg, #E2E6EA 0%, #D8DCE0 46%, #CBD1D7 100%);\n  border-top: 2px solid var(--ind-bevel-hi);\n  border-left: 2px solid var(--ind-bevel-left);\n  border-bottom: 3px solid var(--ind-bevel-lo);\n  border-right: 3px solid var(--ind-bevel-rt);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 22px 48px rgba(10, 14, 20, 0.42);\n}\n\n/* ---- Dark Mode (Powder-Coated Pro-Audio Steel Chassis + Recessed OLED) ---- */\n#yta-panel[data-style=\"industrial\"][data-mode=\"dark\"] {\n  --bg: #1C1E21;\n  --ind-panel: #26292E;\n  --ind-lcd: #0B0E11;\n  --ind-lcd-fg: #4ADE80;\n  --ind-lcd-amber: #FF9E2C;\n  --ind-lcd-muted: #6C7D8A;\n  --ind-bevel-hi: rgba(255, 255, 255, 0.16);\n  --ind-bevel-left: rgba(255, 255, 255, 0.1);\n  --ind-bevel-lo: rgba(0, 0, 0, 0.72);\n  --ind-bevel-rt: rgba(0, 0, 0, 0.56);\n  --ind-key-shadow: #090B0D;\n  --ind-engrave: 0 -1px 0 rgba(0, 0, 0, 0.6);\n  --surface: #26292E;\n  --fg: #E5E7EB;\n  --muted: #9CA3AF;\n  --line: rgba(255, 255, 255, 0.12);\n  --accent: #FF8A00;\n  --on-accent: #120B02;\n  --accent-fg: #120B02;\n  --link: #FFA438;\n  --chip: rgba(255, 138, 0, 0.16);\n  --chip-fg: #FFB04D;\n  --err-bg: rgba(255, 138, 0, 0.16);\n  --err-fg: #FFB04D;\n  background:\n    radial-gradient(circle at 10px 10px, #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) 10px, #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    radial-gradient(circle at 10px calc(100% - 10px), #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    linear-gradient(180deg, #22252A 0%, #1C1E21 55%, #16181B 100%);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 56px rgba(0, 0, 0, 0.72);\n}\n\n/* Disable stray outer purple glow & enable brushed metal micro-grain */\n#yta-panel[data-style=\"industrial\"]::after { display: none !important; }\n#yta-panel[data-style=\"industrial\"] .yta-noise {\n  display: block;\n  opacity: 0.032;\n  background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E\");\n}\n\n/* ---- Rack Telemetry Strip with LEDs + Machined Ventilation Grille Slots ---- */\n#yta-panel[data-style=\"industrial\"] .yta-chromebar {\n  display: flex;\n  background: var(--ind-lcd);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  color: var(--ind-lcd-fg);\n  padding: 6px 20px;\n  font-family: var(--ff);\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"industrial\"] .yta-cbdot {\n  background: #22C55E;\n  box-shadow: 0 0 7px #22C55E;\n}\n#yta-panel[data-style=\"industrial\"] .yta-cbdot2 {\n  display: block;\n  background: var(--accent);\n  box-shadow: 0 0 6px var(--accent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-cbmid {\n  display: inline;\n  color: var(--ind-lcd-amber);\n}\n#yta-panel[data-style=\"industrial\"] .yta-chromebar .yta-cbright {\n  color: var(--ind-lcd-muted);\n}\n#yta-panel[data-style=\"industrial\"] .yta-chromebar::after {\n  content: \"\";\n  width: 34px;\n  height: 10px;\n  margin-left: 8px;\n  flex: none;\n  border-radius: 1px;\n  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 2px, transparent 2px 5px);\n}\n\n/* ---- Engraved Instrument Header + Ventilation Slots ---- */\n#yta-panel[data-style=\"industrial\"] .yta-head {\n  position: relative;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  padding: 10px 12px 9px 14px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"industrial\"] .yta-sl,\n#yta-panel[data-style=\"industrial\"] .yta-h {\n  font-family: var(--ff);\n  text-transform: uppercase;\n  letter-spacing: 0.09em;\n  font-weight: 700;\n  text-shadow: var(--ind-engrave);\n}\n#yta-panel[data-style=\"industrial\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"industrial\"] .yta-gear2 {\n  border-radius: 3px;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 2px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-head .yta-ib:active,\n#yta-panel[data-style=\"industrial\"] .yta-gear2:active {\n  transform: translateY(2px);\n  box-shadow: 0 1px 0 var(--ind-key-shadow);\n}\n\n/* ---- Mechanical Tactile Keycap Tabs ---- */\n#yta-panel[data-style=\"industrial\"] .yta-tabs {\n  background: color-mix(in srgb, var(--bg) 78%, #000 22%);\n  border: 1px solid var(--ind-bevel-lo);\n  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.34);\n  border-radius: 3px;\n  padding: 4px;\n  gap: 4px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"industrial\"] .yta-tabs button {\n  border-radius: 3px;\n  background: var(--ind-panel);\n  color: var(--fg);\n  font-family: var(--ff);\n  font-size: 11px;\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-tabs button:active {\n  transform: translateY(2px);\n  box-shadow: 0 1px 0 var(--ind-key-shadow);\n}\n#yta-panel[data-style=\"industrial\"] .yta-tabs button.on {\n  background: var(--accent) !important;\n  color: var(--on-accent) !important;\n  border-top-color: rgba(255, 255, 255, 0.4);\n  border-bottom-color: rgba(0, 0, 0, 0.55);\n  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 1px 0 var(--ind-key-shadow) !important;\n  transform: translateY(1px);\n}\n\n/* ---- Recessed Dark LCD Timeline Well ---- */\n#yta-panel[data-style=\"industrial\"] .yta-minitl {\n  margin: 6px var(--padx) 0;\n  padding: 6px 10px;\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.6);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n}\n#yta-panel[data-style=\"industrial\"] .yta-mtltrack {\n  height: 6px;\n  border-radius: 2px;\n  background: rgba(255, 255, 255, 0.1);\n}\n#yta-panel[data-style=\"industrial\"] .yta-mtlprog {\n  border-radius: 2px;\n  background: var(--ind-lcd-fg);\n  box-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-fg) 65%, transparent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-mtltime {\n  color: var(--ind-lcd-fg);\n  text-shadow: 0 0 6px color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);\n}\n\n/* ---- Hero Faceplate: Recessed Dark LCD Screen + Machined Bezel + Physical Keycaps ---- */\n#yta-panel[data-style=\"industrial\"] .yta-hero {\n  border-radius: 3px;\n  padding: 0;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herotop {\n  background: var(--ind-lcd);\n  padding: 7px 11px 4px;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.08);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobadge {\n  border-radius: 2px;\n  background: rgba(56, 242, 139, 0.14);\n  border: 1px solid color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);\n  color: var(--ind-lcd-fg);\n  text-transform: uppercase;\n  font-family: var(--ff);\n  font-size: 10px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-herosrc {\n  color: var(--ind-lcd-amber);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"industrial\"] .yta-herotitle {\n  background: var(--ind-lcd);\n  color: #ECFDF5;\n  padding: 4px 11px 9px;\n  margin: -8px 0 0;\n  font-family: var(--ff);\n  font-size: 12.5px;\n  line-height: 1.35;\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.65);\n}\n#yta-panel[data-style=\"industrial\"] .yta-heroacts {\n  padding: 8px 10px 10px;\n  gap: 7px;\n}\n\n/* ---- Recessed Dark LCD/OLED Metric & Chart Wells (EVEN in Light Aluminum Mode!) ---- */\n#yta-panel[data-style=\"industrial\"] .yta-acard {\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.72);\n  border-bottom: 1px solid var(--ind-bevel-hi);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n  color: var(--ind-lcd-fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-acard .yta-albl {\n  color: var(--ind-lcd-muted);\n  font-family: var(--ff);\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"industrial\"] .yta-acard .yta-mval {\n  color: var(--ind-lcd-fg);\n  font-family: var(--ff);\n  font-size: 16px;\n  text-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-acard:nth-child(2n) .yta-mval {\n  color: var(--ind-lcd-amber);\n  text-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-amber) 45%, transparent);\n}\n\n/* ---- Machined 3D Beveled Tactile Keys & Mechanical Keycap Depression (:active) ---- */\n#yta-panel[data-style=\"industrial\"] .yta-chipq,\n#yta-panel[data-style=\"industrial\"] .yta-grp,\n#yta-panel[data-style=\"industrial\"] .yta-gcard {\n  border-radius: 3px;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out, border-color 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-chipq:hover {\n  transform: none;\n  border-top-color: var(--accent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-chipq:active,\n#yta-panel[data-style=\"industrial\"] .yta-gcard:active {\n  transform: translateY(2px);\n  box-shadow: 0 1px 0 var(--ind-key-shadow);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn,\n#yta-panel[data-style=\"industrial\"] .yta-primary,\n#yta-panel[data-style=\"industrial\"] .yta-cppill,\n#yta-panel[data-style=\"industrial\"] .yta-pillbtn,\n#yta-panel[data-style=\"industrial\"] .yta-msel-mini,\n#yta-panel[data-style=\"industrial\"] .yta-send {\n  border-radius: 3px;\n  font-family: var(--ff);\n  font-weight: 700;\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"industrial\"] .yta-cppill {\n  background: var(--ind-panel);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"industrial\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"industrial\"] .yta-send.ready,\n#yta-panel[data-style=\"industrial\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  text-transform: uppercase;\n  letter-spacing: 0.06em;\n  border-top-color: rgba(255, 255, 255, 0.42);\n  border-left-color: rgba(255, 255, 255, 0.25);\n  border-bottom-color: rgba(0, 0, 0, 0.55);\n  border-right-color: rgba(0, 0, 0, 0.45);\n  box-shadow: 0 3px 0 #111111, inset 0 1px 0 rgba(255, 255, 255, 0.3);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"industrial\"] .yta-primary:hover { transform: none; }\n#yta-panel[data-style=\"industrial\"] .yta-herobtn:active,\n#yta-panel[data-style=\"industrial\"] .yta-primary:active,\n#yta-panel[data-style=\"industrial\"] .yta-cppill:active,\n#yta-panel[data-style=\"industrial\"] .yta-send:active {\n  transform: translateY(2px) !important;\n  box-shadow: 0 1px 0 #111111 !important;\n}\n\n/* ---- Recessed Composer Well ---- */\n#yta-panel[data-style=\"industrial\"] .yta-foot {\n  background: var(--bg);\n  border-top: 2px solid var(--ind-bevel-lo);\n  box-shadow: inset 0 1px 0 var(--ind-bevel-hi);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox {\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.72);\n  border-bottom-color: var(--ind-bevel-hi);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox textarea {\n  color: #ECFDF5;\n  caret-color: var(--ind-lcd-fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox textarea::placeholder {\n  color: var(--ind-lcd-muted);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-pillbtn,\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-msel-mini {\n  background: var(--ind-panel);\n  color: var(--fg);\n  box-shadow: 0 2px 0 #0B0E11, inset 0 1px 0 var(--ind-bevel-hi);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-cib {\n  color: var(--ind-lcd-muted);\n  border-radius: 3px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-cib:hover,\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-cib.on {\n  color: var(--ind-lcd-fg);\n  background: rgba(56, 242, 139, 0.14);\n}\n\n/* ---- Mechanical Knurled Toggle Switch + LED Status Indicator ---- */\n#yta-panel[data-style=\"industrial\"] .yta-switch {\n  width: 48px;\n  height: 24px;\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.72);\n  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch::before {\n  content: \"\";\n  position: absolute;\n  left: 6px;\n  top: 50%;\n  width: 5px;\n  height: 5px;\n  margin-top: -2.5px;\n  border-radius: 50%;\n  background: #334155;\n  transition: background 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch.on::before {\n  background: var(--ind-lcd-fg);\n  box-shadow: 0 0 6px var(--ind-lcd-fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch .yta-knob {\n  top: 2px;\n  left: 2px;\n  width: 18px;\n  height: 18px;\n  border-radius: 2px;\n  background:\n    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 3px),\n    linear-gradient(180deg, #CFD6DD, #9AA3AE);\n  border: 1px solid rgba(0, 0, 0, 0.55);\n  box-shadow: 0 2px 0 #0B0E11, inset 0 1px 0 rgba(255, 255, 255, 0.55);\n  transition: transform 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch.on .yta-knob {\n  transform: translateX(24px);\n  background:\n    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),\n    linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #FFF), var(--accent));\n}\n#yta-panel[data-style=\"industrial\"] .yta-sheet,\n#yta-panel[data-style=\"industrial\"] .yta-lib {\n  background: var(--bg);\n}\n\n\n/* ==========================================================================\n   D07 \u2014 MONOCHROME UI (Stark Swiss International Style x Raw Neo-Brutalism)\n   src/styles/themes/d07-monochrome.css\n   STRICT 0px radius EVERYWHERE, 0ms instant snap, 2px solid binary borders,\n   hard 4px offset shadows, pure #FFFFFF / #000000 contrast, [ON]/[OFF] switches!\n   ========================================================================== */\n\n/* ---- Dark Mode (Pure Inverted Brutalist \u2014 #000000 Canvas / #FFFFFF Ink) ---- */\n#yta-panel[data-style=\"monochrome\"],\n#yta-panel[data-style=\"monochrome\"][data-mode=\"dark\"] {\n  --mono-canvas: #000000;\n  --mono-ink: #FFFFFF;\n  --bg: #000000;\n  --surface: #000000;\n  --fg: #FFFFFF;\n  --muted: #FFFFFF;\n  --line: #FFFFFF;\n  --accent: #FFFFFF;\n  --on-accent: #000000;\n  --accent-fg: #000000;\n  --link: #FFFFFF;\n  --chip: #000000;\n  --chip-fg: #FFFFFF;\n  --err-bg: #FFFFFF;\n  --err-fg: #000000;\n  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 14px; --row-h: 38px;\n  --ff: \"Helvetica Neue\", \"Inter\", Arial, sans-serif;\n  background: #000000;\n  border: 2px solid #FFFFFF;\n  box-shadow: 6px 6px 0px #FFFFFF;\n}\n\n/* ---- Light Mode (Pure Swiss Print \u2014 #FFFFFF Canvas / #000000 Ink) ---- */\n#yta-panel[data-style=\"monochrome\"][data-mode=\"light\"] {\n  --mono-canvas: #FFFFFF;\n  --mono-ink: #000000;\n  --bg: #FFFFFF;\n  --surface: #FFFFFF;\n  --fg: #000000;\n  --muted: #000000;\n  --line: #000000;\n  --accent: #000000;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #000000;\n  --chip: #FFFFFF;\n  --chip-fg: #000000;\n  --err-bg: #000000;\n  --err-fg: #FFFFFF;\n  background: #FFFFFF;\n  border: 2px solid #000000;\n  box-shadow: 6px 6px 0px #000000;\n}\n\n/* STRICT PROHIBITIONS: 0px radius EVERYWHERE, 0ms instant transitions, ZERO blur/glow/gradients */\n#yta-panel[data-style=\"monochrome\"]::before,\n#yta-panel[data-style=\"monochrome\"]::after {\n  display: none !important;\n  box-shadow: none !important;\n}\n#yta-panel[data-style=\"monochrome\"],\n#yta-panel[data-style=\"monochrome\"] *,\n#yta-panel[data-style=\"monochrome\"] *::before,\n#yta-panel[data-style=\"monochrome\"] *::after {\n  border-radius: 0px !important;\n  transition: none !important;\n  animation-duration: 0.01ms !important;\n  animation-delay: 0s !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n/* ---- Stark Inverted Brutalist Masthead ---- */\n#yta-panel[data-style=\"monochrome\"] .yta-head {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  border-bottom: 2px solid var(--mono-ink);\n  padding: 11px 12px 11px 14px;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"monochrome\"] .yta-head .yta-ver {\n  color: var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-head .yta-ib:hover {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  outline: 2px solid var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-title > span:nth-child(2) {\n  text-transform: uppercase;\n  letter-spacing: 0.14em;\n  font-weight: 900;\n  font-size: 14px;\n}\n\n/* ---- Exposed Structural Grid Navigation ---- */\n#yta-panel[data-style=\"monochrome\"] .yta-tabrow {\n  margin: 0;\n  padding: 0;\n  gap: 0;\n  border-bottom: 2px solid var(--mono-ink);\n  background: var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-tabs {\n  background: var(--mono-canvas);\n  padding: 0;\n  gap: 0;\n  box-shadow: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"monochrome\"] .yta-tabs button {\n  padding: 10px 0;\n  font-size: 11.5px;\n  font-weight: 900;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n  color: var(--mono-ink);\n  border-right: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-tabs button:hover,\n#yta-panel[data-style=\"monochrome\"] .yta-tabs button.on {\n  background: var(--mono-ink) !important;\n  color: var(--mono-canvas) !important;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-gear2 {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  border: 0;\n  width: 38px;\n  height: 36px;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-gear2:hover {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-minitl {\n  background: var(--mono-canvas);\n  border-bottom: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-mtltrack {\n  height: 8px;\n  background: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-mtlprog {\n  background: var(--mono-ink);\n}\n\n/* ---- Hard 4px Offset Shadows + Heavy 2px Structural Cards ---- */\n#yta-panel[data-style=\"monochrome\"] .yta-hero,\n#yta-panel[data-style=\"monochrome\"] .yta-acard,\n#yta-panel[data-style=\"monochrome\"] .yta-compbox,\n#yta-panel[data-style=\"monochrome\"] .yta-grp,\n#yta-panel[data-style=\"monochrome\"] .yta-gcard,\n#yta-panel[data-style=\"monochrome\"] .yta-cmdbox {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  border: 2px solid var(--mono-ink);\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobadge {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  font-weight: 900;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herotitle {\n  font-weight: 900;\n  font-size: 16px;\n  letter-spacing: -0.02em;\n  text-align: left;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-albl,\n#yta-panel[data-style=\"monochrome\"] .yta-sl {\n  font-weight: 900;\n  letter-spacing: 0.1em;\n  text-transform: uppercase;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-mval {\n  font-weight: 900;\n  font-size: 20px;\n}\n\n/* ---- Strict Left-Aligned Swiss Numbered Grid (Instant 100% Binary Inversion!) ---- */\n#yta-panel[data-style=\"monochrome\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 0;\n  border: 2px solid var(--mono-ink);\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq {\n  flex-direction: row;\n  align-items: center;\n  min-height: 46px;\n  padding: 10px 12px !important;\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  border: 0;\n  border-bottom: 2px solid var(--mono-ink);\n  box-shadow: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:last-child { border-bottom: 0; }\n#yta-panel[data-style=\"monochrome\"] .yta-chhead { width: auto; gap: 10px; }\n#yta-panel[data-style=\"monochrome\"] .yta-chidx {\n  font-size: 18px;\n  font-weight: 900;\n  color: var(--mono-ink);\n  opacity: 1;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chtxt {\n  flex: 1;\n  padding: 0 10px;\n  font-weight: 800;\n  text-align: left;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-charr {\n  order: 3;\n  font-size: 16px;\n  font-weight: 900;\n  color: var(--mono-ink);\n  opacity: 1;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:hover {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  transform: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:hover .yta-chidx,\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:hover .yta-charr {\n  color: var(--mono-canvas);\n}\n\n/* ---- Hard Offset Brutalist Buttons (Invert on Hover, Hard-Shadow Press on Active!) ---- */\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn,\n#yta-panel[data-style=\"monochrome\"] .yta-primary,\n#yta-panel[data-style=\"monochrome\"] .yta-cppill,\n#yta-panel[data-style=\"monochrome\"] .yta-pillbtn,\n#yta-panel[data-style=\"monochrome\"] .yta-msel-mini,\n#yta-panel[data-style=\"monochrome\"] .yta-send {\n  border: 2px solid var(--mono-ink);\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  font-weight: 900;\n  text-transform: uppercase;\n  letter-spacing: 0.06em;\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"monochrome\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"monochrome\"] .yta-send.ready,\n#yta-panel[data-style=\"monochrome\"] .yta-bubble.user {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"monochrome\"] .yta-cppill:hover,\n#yta-panel[data-style=\"monochrome\"] .yta-pillbtn:hover {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  transform: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn.pri:hover,\n#yta-panel[data-style=\"monochrome\"] .yta-primary:not(.ghost):hover,\n#yta-panel[data-style=\"monochrome\"] .yta-send.ready:hover {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  filter: none;\n  transform: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn:active,\n#yta-panel[data-style=\"monochrome\"] .yta-primary:active,\n#yta-panel[data-style=\"monochrome\"] .yta-cppill:active {\n  transform: translate(2px, 2px) !important;\n  box-shadow: 2px 2px 0px var(--mono-ink) !important;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-pillbtn,\n#yta-panel[data-style=\"monochrome\"] .yta-msel-mini,\n#yta-panel[data-style=\"monochrome\"] .yta-send {\n  box-shadow: 2px 2px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-foot {\n  border-top: 2px solid var(--mono-ink);\n  background: var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-bubble.bot {\n  background: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n\n/* ---- Square Binary [ ON ] / [ OFF ] Block Switches ---- */\n#yta-panel[data-style=\"monochrome\"] .yta-switch {\n  width: 56px;\n  height: 26px;\n  background: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n  box-shadow: 3px 3px 0px var(--mono-ink);\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-switch .yta-knob { display: none !important; }\n#yta-panel[data-style=\"monochrome\"] .yta-switch::after {\n  content: \"[ OFF ]\";\n  font: 900 10px/1 var(--mono-ff);\n  color: var(--mono-ink);\n  letter-spacing: 0.04em;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-switch.on {\n  background: var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-switch.on::after {\n  content: \"[ ON ]\";\n  color: var(--mono-canvas);\n}\n\n/* ---- Stark 2px Bordered Brutalist Block Scrollbar ---- */\n#yta-panel[data-style=\"monochrome\"] .yta-body,\n#yta-panel[data-style=\"monochrome\"] .yta-sheetbody,\n#yta-panel[data-style=\"monochrome\"] .yta-libbody {\n  scrollbar-width: auto;\n}\n#yta-panel[data-style=\"monochrome\"] ::-webkit-scrollbar { width: 10px; height: 10px; }\n#yta-panel[data-style=\"monochrome\"] ::-webkit-scrollbar-track {\n  background: var(--mono-canvas);\n  border-left: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] ::-webkit-scrollbar-thumb {\n  background: var(--mono-ink);\n  border: 2px solid var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-sheet,\n#yta-panel[data-style=\"monochrome\"] .yta-lib {\n  background: var(--mono-canvas);\n}\n\n\n/* ==========================================================================\n   D08 \u2014 LINEAR STYLE (Obsidian Precision + Top-Lit 1px Gradient Borders)\n   src/styles/themes/d08-linear.css\n   124px recessed left sidebar with 1-4 kbd caps, overhead 1px gradient borders,\n   indigo radial aura, pointer-tracked 220px spotlight, calibrated Dark + Light!\n   ========================================================================== */\n\n/* ---- Dark Mode (Signature Linear.app Obsidian) ---- */\n#yta-panel[data-style=\"linear\"],\n#yta-panel[data-style=\"linear\"][data-mode=\"dark\"] {\n  --rail-w: 124px;\n  --bg: #08090A;\n  --lin-rail: #050607;\n  --surface: #101114;\n  --lin-elev: #18191E;\n  --lin-bdr-top: rgba(255, 255, 255, 0.14);\n  --lin-bdr-btm: rgba(255, 255, 255, 0.03);\n  --lin-spot: rgba(255, 255, 255, 0.065);\n  --lin-aura: rgba(94, 106, 210, 0.14);\n  --fg: #F7F8F8;\n  --muted: #8A8F98;\n  --line: rgba(255, 255, 255, 0.08);\n  --accent: #5E6AD2;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #9BA4F8;\n  --chip: rgba(94, 106, 210, 0.18);\n  --chip-fg: #B8BFFF;\n  --err-bg: rgba(239, 68, 68, 0.14);\n  --err-fg: #FCA5A5;\n  --r: 10px; --rb: 10px; --rc: 6px; --rchip: 6px; --padx: 12px; --row-h: 32px;\n  --ff: Inter, \"Plus Jakarta Sans\", -apple-system, \"Segoe UI\", sans-serif;\n  background:\n    radial-gradient(ellipse 70% 34% at 62% 0%, var(--lin-aura), transparent 72%),\n    #08090A;\n  border: 1px solid rgba(255, 255, 255, 0.11);\n  box-shadow: 0 26px 68px rgba(0, 0, 0, 0.76), inset 0 1px 0 rgba(255, 255, 255, 0.12);\n}\n\n/* ---- Light Mode (Precision Studio Light) ---- */\n#yta-panel[data-style=\"linear\"][data-mode=\"light\"] {\n  --bg: #F9FAFB;\n  --lin-rail: #F3F4F6;\n  --surface: #FFFFFF;\n  --lin-elev: #F3F4F6;\n  --lin-bdr-top: rgba(17, 24, 39, 0.13);\n  --lin-bdr-btm: rgba(17, 24, 39, 0.05);\n  --lin-spot: rgba(79, 70, 229, 0.06);\n  --lin-aura: rgba(79, 70, 229, 0.08);\n  --fg: #111827;\n  --muted: #6B7280;\n  --line: rgba(17, 24, 39, 0.09);\n  --accent: #4F46E5;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #4F46E5;\n  --chip: rgba(79, 70, 229, 0.1);\n  --chip-fg: #4338CA;\n  --err-bg: rgba(220, 38, 38, 0.08);\n  --err-fg: #B91C1C;\n  background:\n    radial-gradient(ellipse 70% 34% at 62% 0%, var(--lin-aura), transparent 72%),\n    #F9FAFB;\n  border: 1px solid rgba(17, 24, 39, 0.11);\n  box-shadow: 0 22px 54px rgba(17, 24, 39, 0.12), inset 0 1px 0 #FFFFFF;\n}\n\n#yta-panel[data-style=\"linear\"]::after { display: none !important; }\n\n/* ---- Tight-Tracked Header & Recessed Left Sidebar with 1\u20134 <kbd> Caps ---- */\n#yta-panel[data-style=\"linear\"] .yta-head {\n  background: var(--lin-rail);\n  border-bottom: 1px solid var(--line);\n  padding: 9px 10px 9px 12px;\n}\n#yta-panel[data-style=\"linear\"] .yta-title {\n  letter-spacing: -0.02em;\n  font-weight: 600;\n}\n#yta-panel[data-style=\"linear\"] .yta-tabrow {\n  background: var(--lin-rail);\n  border-right: 1px solid var(--line);\n  padding: 10px 7px;\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button {\n  position: relative;\n  justify-content: flex-start;\n  gap: 5px;\n  padding: 7px 6px;\n  border-radius: 6px;\n  font-size: 11px;\n  font-weight: 500;\n  letter-spacing: -0.02em;\n  color: var(--muted);\n  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease, box-shadow 150ms ease;\n}\n#yta-panel[data-style=\"linear\"] .yta-tico { display: inline-flex; opacity: 0.78; }\n#yta-panel[data-style=\"linear\"] .yta-tlbl { flex: 1; text-align: left; }\n#yta-panel[data-style=\"linear\"] .yta-tkey {\n  display: inline-grid;\n  place-items: center;\n  width: 16px;\n  height: 16px;\n  border-radius: 4px;\n  border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);\n  background: color-mix(in srgb, var(--fg) 4%, transparent);\n  box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 8%, transparent);\n  font: 600 9px/1 var(--mono-ff);\n  color: var(--muted);\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button:hover {\n  background: color-mix(in srgb, var(--fg) 5%, transparent);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button.on {\n  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;\n  color: var(--fg);\n  font-weight: 600;\n  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent) !important;\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button.on .yta-tico { color: var(--accent); opacity: 1; }\n#yta-panel[data-style=\"linear\"] .yta-tabs button.on .yta-tkey {\n  border-color: color-mix(in srgb, var(--accent) 45%, transparent);\n  color: var(--fg);\n}\n\n/* ---- Top-Lit 1px Gradient Border Cards + Pointer-Tracking Spotlight ---- */\n#yta-panel[data-style=\"linear\"] .yta-hero,\n#yta-panel[data-style=\"linear\"] .yta-acard,\n#yta-panel[data-style=\"linear\"] .yta-compbox,\n#yta-panel[data-style=\"linear\"] .yta-grp,\n#yta-panel[data-style=\"linear\"] .yta-gcard {\n  position: relative;\n  border-radius: 10px;\n  border: 1px solid transparent;\n  background:\n    linear-gradient(180deg, var(--lin-elev) 0%, var(--surface) 100%) padding-box,\n    linear-gradient(180deg, var(--lin-bdr-top) 0%, var(--lin-bdr-btm) 100%) border-box;\n  box-shadow: inset 0 1px 0 color-mix(in srgb, #FFFFFF 8%, transparent);\n  transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), background 150ms ease, box-shadow 150ms ease;\n}\n#yta-panel[data-style=\"linear\"] .yta-hero::after,\n#yta-panel[data-style=\"linear\"] .yta-chipq::after,\n#yta-panel[data-style=\"linear\"] .yta-acard::after,\n#yta-panel[data-style=\"linear\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(220px circle at var(--mouse-x) var(--mouse-y), var(--lin-spot), transparent 70%);\n  transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n#yta-panel[data-style=\"linear\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"linear\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"linear\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"linear\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"linear\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n\n#yta-panel[data-style=\"linear\"] .yta-herotitle {\n  letter-spacing: -0.02em;\n  font-weight: 600;\n}\n\n/* Precision compact hairline action rows */\n#yta-panel[data-style=\"linear\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 4px;\n}\n#yta-panel[data-style=\"linear\"] .yta-chipq {\n  position: relative;\n  flex-direction: row;\n  align-items: center;\n  min-height: 36px;\n  padding: 7px 10px !important;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background:\n    linear-gradient(180deg, var(--surface) 0%, var(--surface) 100%) padding-box,\n    linear-gradient(180deg, var(--lin-bdr-top) 0%, var(--lin-bdr-btm) 100%) border-box;\n  font-weight: 500;\n  font-size: 12px;\n  letter-spacing: -0.015em;\n  transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;\n}\n#yta-panel[data-style=\"linear\"] .yta-chhead { width: auto; }\n#yta-panel[data-style=\"linear\"] .yta-chtxt { flex: 1; padding: 0 8px; }\n#yta-panel[data-style=\"linear\"] .yta-chipq:hover {\n  transform: none;\n  background:\n    linear-gradient(180deg, var(--lin-elev) 0%, var(--surface) 100%) padding-box,\n    linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, var(--lin-bdr-top)) 0%, var(--lin-bdr-btm) 100%) border-box;\n}\n\n/* ---- Recessed Obsidian Chrome Buttons & Luminous Vertical Indigo CTA ---- */\n#yta-panel[data-style=\"linear\"] .yta-herobtn,\n#yta-panel[data-style=\"linear\"] .yta-primary,\n#yta-panel[data-style=\"linear\"] .yta-cppill,\n#yta-panel[data-style=\"linear\"] .yta-pillbtn,\n#yta-panel[data-style=\"linear\"] .yta-msel-mini,\n#yta-panel[data-style=\"linear\"] .yta-send {\n  border-radius: 6px;\n  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n#yta-panel[data-style=\"linear\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"linear\"] .yta-cppill,\n#yta-panel[data-style=\"linear\"] .yta-pillbtn,\n#yta-panel[data-style=\"linear\"] .yta-msel-mini {\n  background: var(--lin-elev);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"linear\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"linear\"] .yta-cppill:hover {\n  border-color: color-mix(in srgb, var(--fg) 22%, transparent);\n  transform: none;\n}\n#yta-panel[data-style=\"linear\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"linear\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"linear\"] .yta-send.ready,\n#yta-panel[data-style=\"linear\"] .yta-bubble.user {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #FFFFFF 15%) 0%, var(--accent) 100%);\n  color: #FFFFFF;\n  border: 1px solid color-mix(in srgb, var(--accent) 70%, #FFFFFF 30%);\n  font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 12px color-mix(in srgb, var(--accent) 42%, transparent);\n}\n#yta-panel[data-style=\"linear\"] .yta-compbox:focus-within {\n  box-shadow: 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);\n}\n#yta-panel[data-style=\"linear\"] .yta-sheet,\n#yta-panel[data-style=\"linear\"] .yta-lib {\n  background: var(--bg);\n}\n\n\n/* ==========================================================================\n   D09 \u2014 FLUENT DESIGN 2 (Windows 11 Mica + 3px Accent Pill + Reveal Highlight)\n   src/styles/themes/d09-fluent.css\n   Left NavigationView rail + elevated Mica sheet, iconic 3px rounded Fluent\n   accent pills on tabs/cards/inputs (compressing to 60% on :active), Reveal glow!\n   ========================================================================== */\n\n/* ---- Light Mode (Windows 11 Mica Light) ---- */\n#yta-panel[data-style=\"fluent-2\"],\n#yta-panel[data-style=\"fluent-2\"][data-mode=\"light\"] {\n  --rail-w: 114px;\n  --bg: #F3F3F3;\n  --fl-mica: rgba(243, 243, 243, 0.9);\n  --fl-card: rgba(255, 255, 255, 0.72);\n  --fl-sheet: rgba(255, 255, 255, 0.82);\n  --fl-stroke: rgba(0, 0, 0, 0.08);\n  --fl-stroke-btm: rgba(0, 0, 0, 0.18);\n  --fl-reveal: rgba(0, 103, 192, 0.14);\n  --surface: rgba(255, 255, 255, 0.72);\n  --fg: #1A1A1A;\n  --muted: #5C5C5C;\n  --line: rgba(0, 0, 0, 0.09);\n  --accent: #0067C0;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0067C0;\n  --chip: rgba(0, 103, 192, 0.11);\n  --chip-fg: #0055A0;\n  --err-bg: rgba(196, 43, 28, 0.1);\n  --err-fg: #C42B1C;\n  --r: 8px; --rb: 8px; --rc: 4px; --rchip: 4px; --padx: 14px; --row-h: 38px;\n  --ff: \"Segoe UI Variable\", \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  background:\n    radial-gradient(ellipse 80% 50% at 15% 5%, rgba(0, 103, 192, 0.08), transparent 65%),\n    radial-gradient(ellipse 70% 50% at 88% 92%, rgba(96, 205, 255, 0.09), transparent 65%),\n    var(--fl-mica);\n  -webkit-backdrop-filter: blur(32px) saturate(135%);\n  backdrop-filter: blur(32px) saturate(135%);\n  border: 1px solid var(--fl-stroke);\n  border-bottom-color: var(--fl-stroke-btm);\n  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);\n}\n\n/* ---- Dark Mode (Windows 11 Mica Dark) ---- */\n#yta-panel[data-style=\"fluent-2\"][data-mode=\"dark\"] {\n  --bg: #202020;\n  --fl-mica: rgba(32, 32, 32, 0.9);\n  --fl-card: rgba(43, 43, 43, 0.8);\n  --fl-sheet: rgba(39, 39, 39, 0.86);\n  --fl-stroke: rgba(255, 255, 255, 0.08);\n  --fl-stroke-btm: rgba(0, 0, 0, 0.28);\n  --fl-reveal: rgba(96, 205, 255, 0.18);\n  --surface: rgba(43, 43, 43, 0.8);\n  --fg: #FFFFFF;\n  --muted: #B8B8B8;\n  --line: rgba(255, 255, 255, 0.09);\n  --accent: #60CDFF;\n  --on-accent: #002033;\n  --accent-fg: #002033;\n  --link: #7DD8FF;\n  --chip: rgba(96, 205, 255, 0.15);\n  --chip-fg: #7DD8FF;\n  --err-bg: rgba(255, 153, 164, 0.14);\n  --err-fg: #FF99A4;\n  background:\n    radial-gradient(ellipse 80% 50% at 15% 5%, rgba(96, 205, 255, 0.08), transparent 65%),\n    radial-gradient(ellipse 70% 50% at 88% 92%, rgba(0, 103, 192, 0.12), transparent 65%),\n    var(--fl-mica);\n  box-shadow: 0 24px 58px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.3);\n}\n\n#yta-panel[data-style=\"fluent-2\"]::after { display: none !important; }\n\n/* ---- Windows 11 Left NavigationView Rail + Iconic 3px Vertical Fluent Accent Pill ---- */\n#yta-panel[data-style=\"fluent-2\"] .yta-head { padding: 10px 10px 6px 14px; }\n#yta-panel[data-style=\"fluent-2\"] .yta-title { font-weight: 600; }\n#yta-panel[data-style=\"fluent-2\"] .yta-tabrow {\n  background: transparent;\n  padding: 6px 6px 10px;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button {\n  position: relative;\n  justify-content: flex-start;\n  gap: 6px;\n  padding: 8px 6px 8px 11px;\n  border-radius: 4px;\n  font-size: 12px;\n  font-weight: 400;\n  color: var(--muted);\n  transition: background-color 167ms cubic-bezier(0.1, 0.9, 0.2, 1), color 167ms ease;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tico { display: inline-flex; }\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button:hover {\n  background: color-mix(in srgb, var(--fg) 5%, transparent);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button.on {\n  background: var(--fl-card) !important;\n  color: var(--fg);\n  font-weight: 600;\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;\n}\n/* SIGNATURE 3px Rounded Fluent Accent Pill on Active Nav Tab (compresses to 60% on :active!) */\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button.on::before {\n  content: \"\";\n  position: absolute;\n  left: 2px;\n  top: 50%;\n  transform: translateY(-50%);\n  width: 3px;\n  height: 16px;\n  border-radius: 999px;\n  background: var(--accent);\n  transition: height 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button.on:active::before {\n  height: 10px;\n}\n\n/* ---- Elevated Win11 Content Sheet nestled inside Mica Shell ---- */\n#yta-panel[data-style=\"fluent-2\"] .yta-minitl {\n  background: var(--fl-sheet);\n  border-top: 1px solid var(--fl-stroke);\n  border-left: 1px solid var(--fl-stroke);\n  border-top-left-radius: 8px;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-main {\n  background: var(--fl-sheet);\n  border-left: 1px solid var(--fl-stroke);\n}\n\n/* ---- Mica Elevation Stroke Cards + 3px Pill + Pointer-Tracked Reveal Highlight ---- */\n#yta-panel[data-style=\"fluent-2\"] .yta-hero,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard,\n#yta-panel[data-style=\"fluent-2\"] .yta-grp,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard {\n  position: relative;\n  border-radius: 8px;\n  background: var(--fl-card);\n  border: 1px solid var(--fl-stroke);\n  border-bottom-color: var(--fl-stroke-btm);\n  transition: background-color 167ms cubic-bezier(0.1, 0.9, 0.2, 1), border-color 167ms ease;\n}\n/* 3px Fluent vertical accent pill on hero, metric cards, and active theme cards */\n#yta-panel[data-style=\"fluent-2\"] .yta-hero::before,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard::before,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard.active::before {\n  content: \"\";\n  position: absolute;\n  left: 3px;\n  top: 10px;\n  bottom: 10px;\n  width: 3px;\n  border-radius: 999px;\n  background: var(--accent);\n  transition: transform 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-hero { padding-left: 16px; }\n#yta-panel[data-style=\"fluent-2\"] .yta-acard { padding-left: 15px; }\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard.active:active::before {\n  transform: scaleY(0.6);\n}\n\n/* Fluent Reveal Highlight tracking --mouse-x / --mouse-y along borders & surfaces */\n#yta-panel[data-style=\"fluent-2\"] .yta-hero::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(190px circle at var(--mouse-x) var(--mouse-y), var(--fl-reveal), transparent 68%);\n  transition: opacity 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq:hover {\n  transform: none;\n  border-color: color-mix(in srgb, var(--accent) 45%, var(--fl-stroke));\n}\n\n/* ---- 4px Fluent Buttons & Focused Input with Iconic 3px Bottom Fluent Accent Pill ---- */\n#yta-panel[data-style=\"fluent-2\"] .yta-herobtn,\n#yta-panel[data-style=\"fluent-2\"] .yta-primary,\n#yta-panel[data-style=\"fluent-2\"] .yta-cppill,\n#yta-panel[data-style=\"fluent-2\"] .yta-pillbtn,\n#yta-panel[data-style=\"fluent-2\"] .yta-msel-mini,\n#yta-panel[data-style=\"fluent-2\"] .yta-send {\n  border-radius: 4px;\n  transition: all 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"fluent-2\"] .yta-cppill,\n#yta-panel[data-style=\"fluent-2\"] .yta-pillbtn,\n#yta-panel[data-style=\"fluent-2\"] .yta-msel-mini {\n  background: var(--fl-card);\n  border: 1px solid var(--fl-stroke);\n  border-bottom-color: var(--fl-stroke-btm);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"fluent-2\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"fluent-2\"] .yta-send.ready,\n#yta-panel[data-style=\"fluent-2\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 600;\n  border: 1px solid rgba(255, 255, 255, 0.12);\n  border-bottom-color: rgba(0, 0, 0, 0.25);\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox {\n  position: relative;\n  border-radius: 4px;\n  background: var(--fl-card);\n  border: 1px solid var(--fl-stroke);\n  border-bottom: 2px solid var(--fl-stroke-btm);\n  overflow: hidden;\n}\n/* 3px Fluent rounded bottom accent pill on focused composer! */\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox::after {\n  content: \"\";\n  position: absolute;\n  left: 6px;\n  right: 6px;\n  bottom: 0;\n  height: 3px;\n  border-radius: 999px;\n  background: var(--accent);\n  transform: scaleX(0);\n  transition: transform 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n  pointer-events: none;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox:focus-within {\n  box-shadow: none;\n  border-bottom-color: transparent;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox:focus-within::after {\n  transform: scaleX(1);\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-sheet,\n#yta-panel[data-style=\"fluent-2\"] .yta-lib {\n  background: var(--bg);\n}\n#yta-panel[data-style=\"fluent-2\"][data-effects=\"reduced\"] {\n  background: var(--bg) !important;\n}\n\n\n/* ==========================================================================\n   D10 \u2014 SPATIAL GLASS (Apple visionOS Volumetric Glass + Floating Capsule Dock)\n   src/styles/themes/d10-spatial.css\n   44px blur saturate(200%), intense 1.5px top/left specular rim + bottom\n   refraction, 26px squircle window, 18px inner cards, 999px buttons & detached\n   floating bottom capsule dock, Gaze-inspired hover sheen + scale(1.025)!\n   ========================================================================== */\n\n/* ---- Dark Mode (Signature visionOS Volumetric Spatial Glass) ---- */\n#yta-panel[data-style=\"spatial-glass\"],\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"dark\"] {\n  --bg: rgba(128, 128, 136, 0.28);\n  --sp-glass: rgba(128, 128, 136, 0.28);\n  --sp-card: rgba(255, 255, 255, 0.12);\n  --sp-elev: rgba(255, 255, 255, 0.16);\n  --sp-dock: rgba(255, 255, 255, 0.16);\n  --sp-gaze: rgba(255, 255, 255, 0.28);\n  --sp-rim-hi: rgba(255, 255, 255, 0.58);\n  --sp-rim-lo: rgba(0, 0, 0, 0.28);\n  --surface: rgba(255, 255, 255, 0.12);\n  --fg: #FFFFFF;\n  --muted: rgba(255, 255, 255, 0.68);\n  --line: rgba(255, 255, 255, 0.24);\n  --accent: #FFFFFF;\n  --on-accent: #1C1C1E;\n  --accent-fg: #1C1C1E;\n  --link: #FFFFFF;\n  --chip: rgba(255, 255, 255, 0.18);\n  --chip-fg: #FFFFFF;\n  --err-bg: rgba(255, 69, 58, 0.22);\n  --err-fg: #FFD2CF;\n  --r: 26px; --rb: 18px; --rc: 999px; --rchip: 999px; --padx: 18px; --row-h: 42px;\n  --ff: -apple-system, \"SF Pro Display\", \"SF Pro Text\", \"Segoe UI\", system-ui, sans-serif;\n  background:\n    linear-gradient(160deg, rgba(160, 170, 190, 0.24) 0%, rgba(128, 128, 136, 0.28) 55%, rgba(62, 68, 82, 0.42) 100%),\n    rgba(28, 32, 42, 0.52);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n  border: 1.5px solid rgba(255, 255, 255, 0.42);\n  box-shadow:\n    0 28px 56px rgba(0, 0, 0, 0.38),\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo);\n}\n\n/* ---- Light Mode (visionOS Daylight Volumetric Glass) ---- */\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"] {\n  --bg: rgba(240, 240, 245, 0.56);\n  --sp-glass: rgba(240, 240, 245, 0.56);\n  --sp-card: rgba(255, 255, 255, 0.58);\n  --sp-elev: rgba(255, 255, 255, 0.75);\n  --sp-dock: rgba(255, 255, 255, 0.68);\n  --sp-gaze: rgba(255, 255, 255, 0.72);\n  --sp-rim-hi: rgba(255, 255, 255, 0.92);\n  --sp-rim-lo: rgba(0, 0, 0, 0.14);\n  --surface: rgba(255, 255, 255, 0.58);\n  --fg: #1C1C1E;\n  --muted: rgba(28, 28, 30, 0.65);\n  --line: rgba(28, 28, 30, 0.13);\n  --accent: #1C1C1E;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #007AFF;\n  --chip: rgba(28, 28, 30, 0.1);\n  --chip-fg: #1C1C1E;\n  --err-bg: rgba(255, 59, 48, 0.12);\n  --err-fg: #C71F16;\n  background:\n    linear-gradient(160deg, rgba(255, 255, 255, 0.68) 0%, rgba(240, 240, 245, 0.56) 100%);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n  border: 1.5px solid rgba(255, 255, 255, 0.85);\n  box-shadow:\n    0 28px 56px rgba(15, 23, 42, 0.18),\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo);\n}\n\n#yta-panel[data-style=\"spatial-glass\"]::after { display: none !important; }\n\n/* Soft diffused volumetric backdrop tint orbs inside visionOS window */\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient { display: block; }\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient .o1 {\n  width: 240px; height: 240px; top: -40px; left: 10%;\n  background: radial-gradient(circle, rgba(255, 255, 255, 0.42), rgba(147, 197, 253, 0.22), transparent 72%);\n  opacity: 0.34;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient .o2 {\n  width: 220px; height: 220px; bottom: -30px; right: 4%;\n  background: radial-gradient(circle, rgba(196, 181, 253, 0.34), rgba(96, 165, 250, 0.18), transparent 72%);\n  opacity: 0.28;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient .o3 { display: none; }\n\n/* ---- Spatial Topology: Header -> Timeline -> Main -> Detached Floating Bottom Capsule Dock! ---- */\n#yta-panel[data-style=\"spatial-glass\"] .yta-head {\n  order: 1;\n  padding: 14px 14px 6px 20px;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-title { font-weight: 600; letter-spacing: -0.015em; }\n#yta-panel[data-style=\"spatial-glass\"] .yta-minitl {\n  order: 2;\n  border-bottom: 0;\n  background: none;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-main {\n  order: 3;\n  min-height: 0;\n  overflow: hidden;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-body {\n  padding-bottom: 14px;\n}\n\n/* Floating Bottom Spatial Capsule Dock (999px) */\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabrow {\n  order: 5;\n  margin: 4px auto 12px;\n  padding: 4px 6px;\n  width: calc(100% - 26px);\n  border-radius: 999px;\n  background: var(--sp-dock);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n  border: 1px solid var(--line);\n  box-shadow:\n    0 14px 34px rgba(0, 0, 0, 0.26),\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs {\n  background: none;\n  border: 0;\n  box-shadow: none;\n  padding: 0;\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs button {\n  border-radius: 999px;\n  font-weight: 500;\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), color 200ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs:not(.has-thumb) button.on {\n  border-radius: 999px;\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 600;\n  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs button.on {\n  color: var(--on-accent);\n  font-weight: 600;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-gear2,\n#yta-panel[data-style=\"spatial-glass\"] .yta-head .yta-ib {\n  border-radius: 999px;\n  background: var(--sp-card);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0.5px var(--sp-rim-hi);\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 220ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-gear2:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-head .yta-ib:hover {\n  transform: scale(1.06);\n  background: var(--sp-elev);\n}\n\n/* ---- 18px Inner Volumetric Cards + Gaze-Inspired Hover Sheen & scale(1.025) Lift! ---- */\n#yta-panel[data-style=\"spatial-glass\"] .yta-hero,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard,\n#yta-panel[data-style=\"spatial-glass\"] .yta-compbox,\n#yta-panel[data-style=\"spatial-glass\"] .yta-grp,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard {\n  position: relative;\n  border-radius: 18px;\n  background: var(--sp-card);\n  -webkit-backdrop-filter: blur(36px) saturate(200%);\n  backdrop-filter: blur(36px) saturate(200%);\n  border: 1px solid var(--line);\n  box-shadow:\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo),\n    0 10px 28px rgba(0, 0, 0, 0.14);\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 260ms ease, box-shadow 260ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-hero::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(240px circle at var(--mouse-x) var(--mouse-y), var(--sp-gaze), transparent 65%);\n  transition: opacity 260ms cubic-bezier(0.25, 1, 0.5, 1);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard:hover {\n  background: var(--sp-elev);\n  transform: scale(1.025);\n  box-shadow:\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo),\n    0 18px 36px rgba(0, 0, 0, 0.24);\n}\n\n/* ---- 999px Spatial Pill Buttons, Controls & Detached Composer ---- */\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn,\n#yta-panel[data-style=\"spatial-glass\"] .yta-primary,\n#yta-panel[data-style=\"spatial-glass\"] .yta-cppill,\n#yta-panel[data-style=\"spatial-glass\"] .yta-pillbtn,\n#yta-panel[data-style=\"spatial-glass\"] .yta-msel-mini,\n#yta-panel[data-style=\"spatial-glass\"] .yta-send,\n#yta-panel[data-style=\"spatial-glass\"] .yta-cib {\n  border-radius: 999px;\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 240ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-primary:hover {\n  transform: scale(1.025);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"spatial-glass\"] .yta-cppill,\n#yta-panel[data-style=\"spatial-glass\"] .yta-pillbtn,\n#yta-panel[data-style=\"spatial-glass\"] .yta-msel-mini {\n  background: var(--sp-card);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0.5px var(--sp-rim-hi);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"spatial-glass\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"spatial-glass\"] .yta-send.ready,\n#yta-panel[data-style=\"spatial-glass\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 600;\n  border: 1px solid transparent;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-foot {\n  border-top: 0;\n  padding-bottom: 4px !important;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-sheet,\n#yta-panel[data-style=\"spatial-glass\"] .yta-lib {\n  background: rgba(24, 28, 38, 0.9);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n}\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"] .yta-sheet,\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"] .yta-lib {\n  background: rgba(240, 240, 245, 0.92);\n}\n#yta-panel[data-style=\"spatial-glass\"][data-effects=\"reduced\"] {\n  background: #1C2029 !important;\n  --sp-card: #272D39;\n  --sp-elev: #313847;\n  --sp-dock: #272D39;\n}\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"][data-effects=\"reduced\"] {\n  background: #ECEEF2 !important;\n  --sp-card: #FFFFFF;\n  --sp-elev: #FFFFFF;\n  --sp-dock: #FFFFFF;\n}\n\n\n/* ==========================================================================\n   D11 \u2014 CAD ENGINEERING (AutoCAD / Rhino 3D / SolidWorks Technical Workbench)\n   src/styles/themes/d11-cad.css\n   20px x 20px coordinate viewport grid, 2px tight radius, 1px property-tree\n   guide lines, 60ms linear snap, 4px x 4px solid corner selection vertices!\n   ========================================================================== */\n\n/* ---- Dark Mode (Graphite CAD Workbench) ---- */\n#yta-panel[data-style=\"cad-engineering\"],\n#yta-panel[data-style=\"cad-engineering\"][data-mode=\"dark\"] {\n  --rail-w: 108px;\n  --bg: #1A1D22;\n  --cad-panel: #21252B;\n  --cad-head: #14171C;\n  --cad-grid: rgba(226, 232, 240, 0.055);\n  --cad-axis: rgba(0, 210, 255, 0.16);\n  --cad-orange: #FF9F1C;\n  --surface: #21252B;\n  --fg: #E2E8F0;\n  --muted: #8E9AAB;\n  --line: #323842;\n  --accent: #00D2FF;\n  --on-accent: #071921;\n  --accent-fg: #071921;\n  --link: #38DCFF;\n  --chip: rgba(0, 210, 255, 0.14);\n  --chip-fg: #66E3FF;\n  --err-bg: rgba(255, 159, 28, 0.14);\n  --err-fg: #FFB347;\n  --r: 2px; --rb: 2px; --rc: 2px; --rchip: 2px; --padx: 10px; --row-h: 28px;\n  --ff: \"Bahnschrift\", \"Segoe UI\", system-ui, sans-serif;\n  background: #1A1D22;\n  border: 1px solid #323842;\n  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);\n}\n\n/* ---- Light Mode (Technical Gray CAD Sheet) ---- */\n#yta-panel[data-style=\"cad-engineering\"][data-mode=\"light\"] {\n  --bg: #E9ECEF;\n  --cad-panel: #F4F6F8;\n  --cad-head: #DDE2E7;\n  --cad-grid: rgba(30, 41, 59, 0.065);\n  --cad-axis: rgba(0, 102, 204, 0.16);\n  --cad-orange: #D97706;\n  --surface: #F4F6F8;\n  --fg: #1E293B;\n  --muted: #526071;\n  --line: #C6CDD5;\n  --accent: #0066CC;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0055AA;\n  --chip: rgba(0, 102, 204, 0.11);\n  --chip-fg: #0055AA;\n  --err-bg: rgba(217, 119, 6, 0.12);\n  --err-fg: #B45309;\n  background: #E9ECEF;\n  border: 1px solid #B0B8C2;\n  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);\n}\n\n#yta-panel[data-style=\"cad-engineering\"]::after { display: none !important; }\n\n/* Ultra-tight 2px radius across CAD workbench */\n#yta-panel[data-style=\"cad-engineering\"],\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-chipq,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard,\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbox,\n#yta-panel[data-style=\"cad-engineering\"] .yta-herobtn,\n#yta-panel[data-style=\"cad-engineering\"] .yta-primary,\n#yta-panel[data-style=\"cad-engineering\"] .yta-cppill,\n#yta-panel[data-style=\"cad-engineering\"] .yta-pillbtn,\n#yta-panel[data-style=\"cad-engineering\"] .yta-msel-mini,\n#yta-panel[data-style=\"cad-engineering\"] .yta-send,\n#yta-panel[data-style=\"cad-engineering\"] .yta-grp,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard,\n#yta-panel[data-style=\"cad-engineering\"] .yta-switch,\n#yta-panel[data-style=\"cad-engineering\"] .yta-switch .yta-knob {\n  border-radius: 2px;\n}\n\n/* ---- Compact CAD Header + Bottom Coordinate Breadcrumb Strip ---- */\n#yta-panel[data-style=\"cad-engineering\"] .yta-head {\n  background: var(--cad-head);\n  border-bottom: 1px solid var(--line);\n  padding: 6px 10px;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-head .yta-ib { width: 26px; height: 26px; border-radius: 2px; }\n#yta-panel[data-style=\"cad-engineering\"] .yta-title > span:nth-child(2) {\n  font-size: 12.5px;\n  font-weight: 700;\n  letter-spacing: 0.02em;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-chromebar {\n  grid-area: footbar;\n  display: flex;\n  background: var(--cad-head);\n  border-top: 1px solid var(--line);\n  color: var(--accent);\n  font-family: var(--mono-ff);\n  font-variant-numeric: tabular-nums;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-cbmid {\n  display: inline;\n  color: var(--cad-orange);\n}\n\n/* ---- Left Property-Tree Outliner with 1px Solid Vertical Indentation Guides ---- */\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabrow {\n  background: var(--cad-head);\n  border-right: 1px solid var(--line);\n  padding: 8px 6px;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs {\n  position: relative;\n  padding-left: 10px;\n  border-left: 1px solid var(--line);\n  gap: 3px;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button {\n  position: relative;\n  justify-content: flex-start;\n  height: 27px;\n  padding: 4px 6px;\n  border-radius: 2px;\n  border: 1px solid transparent;\n  font: 600 11px/1 var(--mono-ff);\n  color: var(--muted);\n  transition: border-color 60ms linear, background-color 60ms linear, color 60ms linear;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button::before {\n  content: \"\";\n  position: absolute;\n  left: -11px;\n  top: 50%;\n  width: 9px;\n  height: 1px;\n  background: var(--line);\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button:hover {\n  border-color: var(--accent);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button.on {\n  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;\n  border-color: var(--accent);\n  color: var(--fg);\n}\n\n/* ---- 20px x 20px Coordinate Crosshair Viewport Grid ---- */\n#yta-panel[data-style=\"cad-engineering\"] .yta-body {\n  background-color: var(--bg);\n  background-image:\n    linear-gradient(to right, var(--cad-grid) 1px, transparent 1px),\n    linear-gradient(to bottom, var(--cad-grid) 1px, transparent 1px),\n    linear-gradient(to right, var(--cad-axis) 1px, transparent 1px);\n  background-size: 20px 20px, 20px 20px, 100px 100px;\n}\n\n/* ---- CAD Cards + 4px x 4px Solid Corner Control-Point Selection Vertices! ---- */\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-chipq,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard {\n  position: relative;\n  background-color: var(--cad-panel);\n  border: 1px solid var(--line);\n  transition: border-color 60ms linear, background-color 60ms linear;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard {\n  border-left: 2px solid var(--accent);\n}\n/* Crisp 1px selection bounding box + 4px x 4px solid corner vertices on hover & active hero! */\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-chipq:hover,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard:hover,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard:hover,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard.active {\n  border-color: var(--accent);\n  transform: none;\n  background-image:\n    linear-gradient(var(--accent), var(--accent)),\n    linear-gradient(var(--accent), var(--accent)),\n    linear-gradient(var(--accent), var(--accent)),\n    linear-gradient(var(--accent), var(--accent));\n  background-size: 4px 4px, 4px 4px, 4px 4px, 4px 4px;\n  background-position: top left, top right, bottom left, bottom right;\n  background-repeat: no-repeat;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-chidx,\n#yta-panel[data-style=\"cad-engineering\"] .yta-mval,\n#yta-panel[data-style=\"cad-engineering\"] .yta-herosrc,\n#yta-panel[data-style=\"cad-engineering\"] .yta-mtltime {\n  font-family: var(--mono-ff);\n  font-variant-numeric: tabular-nums;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-herosrc { color: var(--cad-orange); }\n\n/* Compact 26px\u201328px technical controls */\n#yta-panel[data-style=\"cad-engineering\"] .yta-herobtn {\n  height: 27px;\n  padding: 0 9px;\n  font-size: 11px;\n  transition: border-color 60ms linear;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"cad-engineering\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"cad-engineering\"] .yta-send.ready,\n#yta-panel[data-style=\"cad-engineering\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbox {\n  background: var(--cad-panel);\n  border: 1px solid var(--line);\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbox:focus-within {\n  border-color: var(--accent);\n  box-shadow: none;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-sheet,\n#yta-panel[data-style=\"cad-engineering\"] .yta-lib {\n  background: var(--bg);\n}\n\n\n/* ==========================================================================\n   D12 \u2014 SCIENTIFIC TELEMETRY (Grafana / Mission Control Observability Console)\n   src/styles/themes/d12-telemetry.css\n   Titled metric panels with header bars + live status LED dots, 3px radius,\n   tight 8px gutters, Roboto Mono right-aligned metrics, oscilloscope ruler!\n   ========================================================================== */\n\n/* ---- Dark Mode (Signature Grafana Observability Console) ---- */\n#yta-panel[data-style=\"scientific-telemetry\"],\n#yta-panel[data-style=\"scientific-telemetry\"][data-mode=\"dark\"] {\n  --bg: #111217;\n  --tel-panel: #181B1F;\n  --tel-hdr: #1E2228;\n  --tel-green: #73BF69;\n  --tel-blue: #5794F2;\n  --tel-amber: #FADE2A;\n  --tel-red: #F2495C;\n  --surface: #181B1F;\n  --fg: #CCCCDC;\n  --muted: #8E929B;\n  --line: #2C3235;\n  --accent: #73BF69;\n  --on-accent: #09180B;\n  --accent-fg: #09180B;\n  --link: #5794F2;\n  --chip: rgba(115, 191, 105, 0.14);\n  --chip-fg: #73BF69;\n  --err-bg: rgba(242, 73, 92, 0.14);\n  --err-fg: #F2495C;\n  --r: 3px; --rb: 3px; --rc: 3px; --rchip: 3px; --padx: 10px; --row-h: 34px;\n  --ff: Inter, \"Segoe UI\", system-ui, sans-serif;\n  background: #111217;\n  border: 1px solid #2C3235;\n  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);\n}\n\n/* ---- Light Mode (Grafana Daylight Console) ---- */\n#yta-panel[data-style=\"scientific-telemetry\"][data-mode=\"light\"] {\n  --bg: #F4F5F7;\n  --tel-panel: #FFFFFF;\n  --tel-hdr: #F8F9FA;\n  --tel-green: #2F9E44;\n  --tel-blue: #1C7ED6;\n  --tel-amber: #D97706;\n  --tel-red: #E03131;\n  --surface: #FFFFFF;\n  --fg: #1F2937;\n  --muted: #6B7280;\n  --line: #DCE1E6;\n  --accent: #2F9E44;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #1C7ED6;\n  --chip: rgba(47, 158, 68, 0.11);\n  --chip-fg: #237A34;\n  --err-bg: rgba(224, 49, 49, 0.1);\n  --err-fg: #C92A2A;\n  background: #F4F5F7;\n  border: 1px solid #DCE1E6;\n  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.12);\n}\n\n#yta-panel[data-style=\"scientific-telemetry\"]::after { display: none !important; }\n\n/* ---- Live Mission-Control Header Strip + Sparkline + Oscilloscope Ruler ---- */\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chromebar {\n  display: flex;\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  color: var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cbdot {\n  background: var(--tel-green);\n  box-shadow: 0 0 6px var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cbspark { display: block; }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cbmid {\n  display: inline;\n  color: var(--tel-blue);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs {\n  background: var(--tel-hdr);\n  border: 1px solid var(--line);\n  border-radius: 3px;\n  padding: 2px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs button {\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 11px;\n  border-radius: 2px;\n  transition: color 120ms ease, background-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--tel-panel);\n  border-bottom: 2px solid var(--tel-green);\n  border-radius: 2px;\n  color: var(--fg);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-mtltrack {\n  height: 11px;\n  border-radius: 2px;\n  background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 22%, transparent) 0 1px, transparent 1px 14px);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-mtlprog { border-radius: 2px; }\n\n/* ---- MANDATORY Titled Grafana Metric Panels (Header Bar + Live LED Dot!) ---- */\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-hero {\n  padding: 0;\n  border-radius: 3px;\n  background: var(--tel-panel);\n  border: 1px solid var(--line);\n  border-top: 2px solid var(--tel-green);\n  transition: border-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-hero:hover { border-color: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herotop {\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  padding: 6px 10px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herobadge {\n  border-radius: 2px;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 10px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herosrc {\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  color: var(--tel-blue);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herotitle {\n  padding: 5px 10px 0;\n  font-size: 13.5px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-heroacts { padding: 4px 10px 10px; }\n\n/* Tight 8px dashboard grid + titled query panels */\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chips,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-ametrics {\n  gap: 8px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq {\n  padding: 0 !important;\n  border-radius: 3px;\n  background: var(--tel-panel);\n  border: 1px solid var(--line);\n  transition: border-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chhead {\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  padding: 5px 9px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chidx {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  color: var(--muted);\n  opacity: 1;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chidx::before {\n  content: \"\";\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:nth-child(2) .yta-chidx::before { background: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:nth-child(3) .yta-chidx::before { background: var(--tel-amber); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:nth-child(4) .yta-chidx::before { background: var(--tel-red); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chtxt {\n  padding: 8px 9px 10px;\n  font-size: 12px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:hover {\n  transform: none;\n  border-color: var(--tel-blue);\n  background: var(--tel-panel);\n}\n\n/* Titled Grafana Metric Cards (.yta-acard): Full header bar + LED + Right-Aligned Roboto Mono Value! */\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard {\n  padding: 0;\n  gap: 0;\n  border-radius: 3px;\n  background: var(--tel-panel);\n  border: 1px solid var(--line);\n  overflow: hidden;\n  transition: border-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:hover { border-color: var(--tel-green); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard .yta-albl {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  padding: 5px 9px;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 9.5px;\n  color: var(--muted);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard .yta-albl::before {\n  content: \"\";\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: var(--tel-green);\n  flex: none;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(2) .yta-albl::before { background: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(3) .yta-albl::before { background: var(--tel-amber); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(4) .yta-albl::before { background: var(--tel-red); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard .yta-mval {\n  padding: 10px 10px;\n  text-align: right;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 17px;\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n  color: var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(2) .yta-mval { color: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(3) .yta-mval { color: var(--tel-amber); }\n\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herobtn,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-primary,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cppill,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-pillbtn,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-msel-mini,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-compbox,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-send {\n  border-radius: 3px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cppill,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-pillbtn,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-msel-mini {\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 10px;\n  background: var(--tel-hdr);\n  border-color: var(--line);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-send.ready,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-bubble.user {\n  background: var(--tel-green);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-sheet,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-lib {\n  background: var(--bg);\n}\n\n\n/* ==========================================================================\n   D13 \u2014 SHADCN/UI STYLE (Vercel / Radix Zinc Design System)\n   src/styles/themes/d13-shadcn.css\n   Uniform 1px Zinc borders, 8px cards / 6px buttons / 999px badges, subtle\n   1px elevation shadow, MANDATORY Double Focus Ring (2px bg + 4px ring)!\n   ========================================================================== */\n\n/* ---- Light Mode (Pure Zinc Light) ---- */\n#yta-panel[data-style=\"shadcn-ui\"],\n#yta-panel[data-style=\"shadcn-ui\"][data-mode=\"light\"] {\n  --bg: #FFFFFF;\n  --sh-card: #FFFFFF;\n  --sh-muted: #F4F4F5;\n  --sh-ring: #18181B;\n  --surface: #FFFFFF;\n  --fg: #09090B;\n  --muted: #71717A;\n  --line: #E4E4E7;\n  --accent: #18181B;\n  --on-accent: #FAFAFA;\n  --accent-fg: #FAFAFA;\n  --link: #09090B;\n  --chip: #F4F4F5;\n  --chip-fg: #09090B;\n  --err-bg: #FEF2F2;\n  --err-fg: #DC2626;\n  --r: 8px; --rb: 8px; --rc: 6px; --rchip: 999px; --padx: 16px; --row-h: 36px;\n  --ff: \"Geist\", Inter, \"Segoe UI\", system-ui, sans-serif;\n  background: #FFFFFF;\n  border: 1px solid #E4E4E7;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 14px 36px rgba(0, 0, 0, 0.08);\n}\n\n/* ---- Dark Mode (Pure Zinc Dark \u2014 #09090B) ---- */\n#yta-panel[data-style=\"shadcn-ui\"][data-mode=\"dark\"] {\n  --bg: #09090B;\n  --sh-card: #09090B;\n  --sh-muted: #27272A;\n  --sh-ring: #D4D4D8;\n  --surface: #09090B;\n  --fg: #FAFAFA;\n  --muted: #A1A1AA;\n  --line: #27272A;\n  --accent: #FAFAFA;\n  --on-accent: #09090B;\n  --accent-fg: #09090B;\n  --link: #FAFAFA;\n  --chip: #27272A;\n  --chip-fg: #FAFAFA;\n  --err-bg: rgba(239, 68, 68, 0.14);\n  --err-fg: #F87171;\n  background: #09090B;\n  border: 1px solid #27272A;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 20px 52px rgba(0, 0, 0, 0.65);\n}\n\n#yta-panel[data-style=\"shadcn-ui\"]::after { display: none !important; }\n\n/* ---- Geist / Inter Crisp Typography ---- */\n#yta-panel[data-style=\"shadcn-ui\"] .yta-title,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herotitle,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-mval {\n  letter-spacing: -0.015em;\n  font-weight: 600;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-albl,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-sl {\n  font-weight: 500;\n  color: var(--muted);\n}\n\n/* ---- Zinc Segmented Tabs ---- */\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs {\n  background: var(--sh-muted);\n  border: 1px solid var(--line);\n  border-radius: 8px;\n  padding: 3px;\n  box-shadow: none;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs button {\n  border-radius: 6px;\n  font-weight: 500;\n  transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--bg);\n  border: 1px solid var(--line);\n  border-radius: 6px;\n  color: var(--fg);\n  font-weight: 600;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n}\n\n/* ---- Uniform 1px Zinc Cards (8px radius, subtle 1px shadow) ---- */\n#yta-panel[data-style=\"shadcn-ui\"] .yta-hero,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-chipq,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-acard,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-grp,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-gcard {\n  border-radius: 8px;\n  background: var(--sh-card);\n  border: 1px solid var(--line);\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-chipq:hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-gcard:hover {\n  background: var(--sh-muted);\n  border-color: var(--line);\n  transform: none;\n}\n\n/* ---- 6px Buttons / Inputs & 999px Status Badges ---- */\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-primary,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-send,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-pillbtn,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-msel-mini {\n  border-radius: 6px;\n  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobadge,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-cppill {\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"shadcn-ui\"] .yta-cppill,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-pillbtn,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-msel-mini {\n  background: var(--bg);\n  border: 1px solid var(--line);\n  color: var(--fg);\n  font-weight: 500;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-cppill:hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-pillbtn:hover {\n  background: var(--sh-muted);\n  border-color: var(--line);\n  transform: none;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"shadcn-ui\"] .yta-send.ready,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  border: 1px solid var(--accent);\n  font-weight: 500;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn.pri:hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-primary:not(.ghost):hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-send.ready:hover {\n  opacity: 0.9;\n  filter: none;\n  transform: none;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox {\n  background: var(--bg);\n  border: 1px solid var(--line);\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n}\n\n/* ---- MANDATORY SIGNATURE DOUBLE FOCUS RING (2px var(--bg) + 4px var(--sh-ring)) ---- */\n#yta-panel[data-style=\"shadcn-ui\"] button:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] select:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] input:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-gcard:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox:focus-within {\n  outline: none !important;\n  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sh-ring) !important;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox textarea:focus-visible {\n  outline: none !important;\n  box-shadow: none !important;\n}\n\n#yta-panel[data-style=\"shadcn-ui\"] .yta-sheet,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-lib {\n  background: var(--bg);\n}\n\n\n/* ==========================================================================\n   D14 \u2014 BLUEPRINT UI (Architectural Cyanotype / Prussian-Blue Drafting Sheet)\n   src/styles/themes/d14-blueprint.css\n   Dual 10px minor + 50px major engineering grid, STRICT 0px radius, dashed\n   construction dividers, double-line drafting frame, DWG-14 // SCALE 1:1 block!\n   ========================================================================== */\n\n/* ---- Dark / Native Cyanotype Blueprint (Prussian Blue #0B2545) ---- */\n#yta-panel[data-style=\"blueprint\"],\n#yta-panel[data-style=\"blueprint\"][data-mode=\"dark\"] {\n  --bg: #0B2545;\n  --bp-sheet: #081C36;\n  --bp-card: rgba(11, 37, 69, 0.84);\n  --bp-grid-min: rgba(255, 255, 255, 0.05);\n  --bp-grid-maj: rgba(255, 255, 255, 0.13);\n  --bp-bloom: rgba(100, 181, 246, 0.18);\n  --bp-hover-bdr: #FFFFFF;\n  --surface: rgba(8, 28, 54, 0.86);\n  --fg: #E8F1F8;\n  --muted: #9AC6EC;\n  --line: rgba(100, 181, 246, 0.45);\n  --accent: #64B5F6;\n  --on-accent: #071930;\n  --accent-fg: #071930;\n  --link: #90CAF9;\n  --chip: rgba(100, 181, 246, 0.16);\n  --chip-fg: #E8F1F8;\n  --err-bg: rgba(248, 113, 113, 0.16);\n  --err-fg: #FCA5A5;\n  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 14px; --row-h: 34px;\n  --ff: \"Space Mono\", \"IBM Plex Mono\", var(--mono-ff);\n  background-color: #0B2545;\n  background-image:\n    linear-gradient(var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(var(--bp-grid-min) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-min) 1px, transparent 1px);\n  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;\n  border: 2px solid rgba(232, 241, 248, 0.78);\n  box-shadow:\n    inset 0 0 0 4px #0B2545,\n    inset 0 0 0 5.5px rgba(100, 181, 246, 0.55),\n    0 24px 60px rgba(2, 10, 24, 0.72);\n}\n\n/* ---- Light Mode (Diazo Architectural Technical Paper) ---- */\n#yta-panel[data-style=\"blueprint\"][data-mode=\"light\"] {\n  --bg: #E6F0FA;\n  --bp-sheet: #DCEAF8;\n  --bp-card: rgba(230, 240, 250, 0.88);\n  --bp-grid-min: rgba(10, 46, 92, 0.06);\n  --bp-grid-maj: rgba(10, 46, 92, 0.15);\n  --bp-bloom: rgba(59, 130, 246, 0.14);\n  --bp-hover-bdr: #0A2E5C;\n  --surface: rgba(220, 234, 248, 0.88);\n  --fg: #0A2E5C;\n  --muted: #3A608F;\n  --line: rgba(59, 130, 246, 0.48);\n  --accent: #3B82F6;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #1D4ED8;\n  --chip: rgba(59, 130, 246, 0.13);\n  --chip-fg: #0A2E5C;\n  --err-bg: rgba(220, 38, 38, 0.1);\n  --err-fg: #B91C1C;\n  background-color: #E6F0FA;\n  background-image:\n    linear-gradient(var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(var(--bp-grid-min) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-min) 1px, transparent 1px);\n  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;\n  border: 2px solid #0A2E5C;\n  box-shadow:\n    inset 0 0 0 4px #E6F0FA,\n    inset 0 0 0 5.5px rgba(59, 130, 246, 0.55),\n    0 20px 50px rgba(10, 46, 92, 0.16);\n}\n\n#yta-panel[data-style=\"blueprint\"]::after { display: none !important; }\n\n/* STRICT 0px border-radius EVERYWHERE inside D14 Blueprint */\n#yta-panel[data-style=\"blueprint\"],\n#yta-panel[data-style=\"blueprint\"] *,\n#yta-panel[data-style=\"blueprint\"] *::before,\n#yta-panel[data-style=\"blueprint\"] *::after {\n  border-radius: 0px !important;\n}\n\n/* ---- Sheet Order + Bottom Architectural Title Block (DWG-14 // SCALE 1:1) ---- */\n#yta-panel[data-style=\"blueprint\"] .yta-head {\n  order: 1;\n  padding: 14px 14px 8px;\n  border-bottom: 1px dashed var(--line);\n}\n#yta-panel[data-style=\"blueprint\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"blueprint\"] .yta-albl,\n#yta-panel[data-style=\"blueprint\"] .yta-sl,\n#yta-panel[data-style=\"blueprint\"] .yta-herobadge {\n  font-family: var(--ff);\n  text-transform: uppercase;\n  letter-spacing: 0.09em;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabrow { order: 2; }\n#yta-panel[data-style=\"blueprint\"] .yta-tabs {\n  background: var(--bp-sheet);\n  border: 1px solid var(--line);\n  padding: 2px;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabs button {\n  font-family: var(--ff);\n  font-size: 10.5px;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n  transition: background-color 120ms linear, border-color 120ms linear;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"blueprint\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabs button.on { color: var(--on-accent); }\n#yta-panel[data-style=\"blueprint\"] .yta-minitl {\n  order: 3;\n  border-bottom: 1px dashed var(--line);\n  background: transparent;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-main { order: 4; }\n\n/* Architectural Multi-Cell Drafting Title Block at bottom! */\n#yta-panel[data-style=\"blueprint\"] .yta-chromebar {\n  order: 5;\n  display: grid;\n  grid-template-columns: 1.3fr 1.1fr 0.9fr;\n  padding: 0;\n  gap: 0;\n  margin: 0 7px 7px;\n  background: var(--bp-sheet);\n  border: 1.5px solid var(--line);\n  color: var(--fg);\n  font-family: var(--ff);\n}\n#yta-panel[data-style=\"blueprint\"] .yta-cbleft,\n#yta-panel[data-style=\"blueprint\"] .yta-cbmid,\n#yta-panel[data-style=\"blueprint\"] .yta-cbright {\n  display: flex;\n  align-items: center;\n  padding: 5px 7px;\n  font-size: 9px;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-cbmid {\n  border-left: 1px solid var(--line);\n  border-right: 1px solid var(--line);\n  color: var(--accent);\n  justify-content: center;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-cbright {\n  justify-content: flex-end;\n  color: var(--muted);\n}\n\n/* ---- Dashed Construction Cards + Cyanotype Bloom on Hover ---- */\n#yta-panel[data-style=\"blueprint\"] .yta-hero,\n#yta-panel[data-style=\"blueprint\"] .yta-chipq,\n#yta-panel[data-style=\"blueprint\"] .yta-acard,\n#yta-panel[data-style=\"blueprint\"] .yta-compbox,\n#yta-panel[data-style=\"blueprint\"] .yta-grp,\n#yta-panel[data-style=\"blueprint\"] .yta-gcard {\n  position: relative;\n  background: var(--bp-card);\n  border: 1px dashed var(--line);\n  transition: border-color 120ms linear, background-color 120ms linear, box-shadow 120ms linear;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-hero:hover,\n#yta-panel[data-style=\"blueprint\"] .yta-chipq:hover,\n#yta-panel[data-style=\"blueprint\"] .yta-acard:hover,\n#yta-panel[data-style=\"blueprint\"] .yta-gcard:hover {\n  border: 1px dashed var(--bp-hover-bdr);\n  background: color-mix(in srgb, var(--bp-card) 82%, var(--accent) 18%);\n  box-shadow: 0 0 16px var(--bp-bloom);\n  transform: none;\n}\n\n/* Drafting Callout Leader Index Box ([01]---) */\n#yta-panel[data-style=\"blueprint\"] .yta-chidx {\n  position: relative;\n  display: inline-grid;\n  place-items: center;\n  min-width: 22px;\n  height: 20px;\n  padding: 0 3px;\n  border: 1px solid var(--accent);\n  color: var(--accent);\n  opacity: 1;\n  font-size: 9.5px;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-chidx::after {\n  content: \"\";\n  position: absolute;\n  left: 100%;\n  top: 50%;\n  width: 14px;\n  border-top: 1px dashed var(--line);\n}\n\n#yta-panel[data-style=\"blueprint\"] .yta-foot {\n  border-top: 1px dashed var(--line);\n  background: transparent;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"blueprint\"] .yta-cppill,\n#yta-panel[data-style=\"blueprint\"] .yta-pillbtn,\n#yta-panel[data-style=\"blueprint\"] .yta-msel-mini {\n  border: 1px dashed var(--line);\n  background: var(--bp-sheet);\n  color: var(--fg);\n  font-family: var(--ff);\n  font-size: 10px;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"blueprint\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"blueprint\"] .yta-send.ready,\n#yta-panel[data-style=\"blueprint\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  border: 1px solid var(--accent);\n  font-family: var(--ff);\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-sheet,\n#yta-panel[data-style=\"blueprint\"] .yta-lib {\n  background-color: var(--bg);\n  background-image:\n    linear-gradient(var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(var(--bp-grid-min) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-min) 1px, transparent 1px);\n  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;\n}\n#yta-panel[data-style=\"blueprint\"][data-effects=\"reduced\"] {\n  background-image: none !important;\n}\n\n\n/* ==========================================================================\n   D15 \u2014 AURORA GRADIENT (Obsidian Cards + Living Nebula Mesh + Iridescent Rims)\n   src/styles/themes/d15-aurora.css\n   Blurred multi-stop nebula mesh (Emerald/Violet/Magenta/Cyan), masked 1px\n   iridescent gradient borders, pointer-tracked spotlight, 350ms bloom shift!\n   ========================================================================== */\n\n/* ---- Dark Mode (Signature Deep-Space Obsidian Aurora) ---- */\n#yta-panel[data-style=\"aurora-gradient\"],\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"dark\"] {\n  --bg: #06070B;\n  --aur-card: rgba(12, 14, 22, 0.82);\n  --aur-card-solid: #0D101B;\n  --aur-spot: rgba(139, 92, 246, 0.16);\n  --aur-rim: linear-gradient(135deg, rgba(139, 92, 246, 0.58), rgba(6, 182, 212, 0.28), rgba(236, 72, 153, 0.48));\n  --aur-rim-hover: linear-gradient(315deg, rgba(16, 185, 129, 0.72), rgba(139, 92, 246, 0.75), rgba(236, 72, 153, 0.72));\n  --aur-title-grad: linear-gradient(135deg, #38BDF8 0%, #C4B5FD 50%, #F472B6 100%);\n  --surface: rgba(12, 14, 22, 0.82);\n  --fg: #F8FAFC;\n  --muted: #A6B0C6;\n  --line: rgba(139, 92, 246, 0.24);\n  --accent: #A78BFA;\n  --on-accent: #090714;\n  --accent-fg: #090714;\n  --link: #C4B5FD;\n  --chip: rgba(139, 92, 246, 0.18);\n  --chip-fg: #DDD6FE;\n  --err-bg: rgba(236, 72, 153, 0.16);\n  --err-fg: #F9A8D4;\n  --r: 16px; --rb: 16px; --rc: 12px; --rchip: 999px; --padx: 15px; --row-h: 38px;\n  --ff: var(--sans-ff);\n  background: #06070B;\n  border: 1px solid rgba(139, 92, 246, 0.36);\n  box-shadow: 0 26px 72px rgba(6, 4, 22, 0.78), 0 0 28px rgba(139, 92, 246, 0.2);\n}\n\n/* ---- Light Mode (Iridescent Pearl Nebula) ---- */\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] {\n  --bg: #F6F7FB;\n  --aur-card: rgba(255, 255, 255, 0.85);\n  --aur-card-solid: #FFFFFF;\n  --aur-spot: rgba(139, 92, 246, 0.11);\n  --aur-rim: linear-gradient(135deg, rgba(139, 92, 246, 0.45), rgba(6, 182, 212, 0.32), rgba(236, 72, 153, 0.42));\n  --aur-rim-hover: linear-gradient(315deg, rgba(16, 185, 129, 0.65), rgba(139, 92, 246, 0.68), rgba(236, 72, 153, 0.65));\n  --aur-title-grad: linear-gradient(135deg, #0284C7 0%, #6D28D9 52%, #DB2777 100%);\n  --surface: rgba(255, 255, 255, 0.85);\n  --fg: #0F172A;\n  --muted: #475569;\n  --line: rgba(139, 92, 246, 0.22);\n  --accent: #7C3AED;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #6D28D9;\n  --chip: rgba(124, 58, 237, 0.11);\n  --chip-fg: #5B21B6;\n  --err-bg: rgba(219, 39, 119, 0.1);\n  --err-fg: #BE185D;\n  background: #F6F7FB;\n  border: 1px solid rgba(139, 92, 246, 0.28);\n  box-shadow: 0 22px 58px rgba(76, 29, 149, 0.14);\n}\n\n#yta-panel[data-style=\"aurora-gradient\"]::after { display: none !important; }\n\n/* ---- Living Multi-Stop Nebula Mesh Orbs (Emerald, Violet, Magenta, Cyan) ---- */\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient { display: block; }\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient .o1 {\n  width: 270px; height: 240px; top: -40px; left: -35px;\n  background: radial-gradient(circle, #10B981 0%, #06B6D4 55%, transparent 100%);\n  opacity: 0.36;\n  animation: yta-aur-a 15s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient .o2 {\n  width: 260px; height: 260px; top: 18%; right: -45px;\n  background: radial-gradient(circle, #8B5CF6 0%, #EC4899 58%, transparent 100%);\n  opacity: 0.4;\n  animation: yta-aur-b 18s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient .o3 {\n  width: 240px; height: 200px; bottom: -30px; left: 16%;\n  background: radial-gradient(circle, #06B6D4 0%, #8B5CF6 60%, transparent 100%);\n  opacity: 0.32;\n  animation: yta-aur-a 21s ease-in-out -4s infinite alternate-reverse;\n}\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] .yta-ambient .o1 { opacity: 0.3; }\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] .yta-ambient .o2 { opacity: 0.28; }\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] .yta-ambient .o3 { opacity: 0.24; }\n@keyframes yta-aur-a {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(26px, 20px) scale(1.1); }\n}\n@keyframes yta-aur-b {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(-24px, 26px) scale(1.08); }\n}\n\n/* ---- Iridescent Gradient Headings ---- */\n#yta-panel[data-style=\"aurora-gradient\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herotitle {\n  background: var(--aur-title-grad);\n  -webkit-background-clip: text;\n  background-clip: text;\n  color: transparent;\n}\n\n/* ---- 999px Nebula Pill Tabs ---- */\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs {\n  border-radius: 999px;\n  padding: 3px;\n  background: var(--aur-card);\n  border: 1px solid var(--line);\n  -webkit-backdrop-filter: blur(18px);\n  backdrop-filter: blur(18px);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs:not(.has-thumb) button.on {\n  border-radius: 999px;\n  background: linear-gradient(135deg, #10B981 0%, #06B6D4 35%, #8B5CF6 70%, #EC4899 100%);\n  color: #FFFFFF;\n  font-weight: 700;\n  box-shadow: 0 4px 18px rgba(139, 92, 246, 0.42);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs button.on { color: #FFFFFF; font-weight: 700; }\n\n/* ---- MANDATORY Masked 1px Iridescent Gradient Border Cards + Nebula Bloom Hover ---- */\n#yta-panel[data-style=\"aurora-gradient\"] .yta-hero,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-compbox,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-grp,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard {\n  position: relative;\n  border-radius: 16px;\n  border: 1px solid transparent;\n  background:\n    linear-gradient(var(--aur-card-solid), var(--aur-card-solid)) padding-box,\n    var(--aur-rim) border-box;\n  -webkit-backdrop-filter: blur(16px);\n  backdrop-filter: blur(16px);\n  transition: box-shadow 350ms cubic-bezier(0.22, 1, 0.36, 1), transform 350ms cubic-bezier(0.22, 1, 0.36, 1), background 350ms ease;\n}\n/* Pointer-tracked iridescent spotlight */\n#yta-panel[data-style=\"aurora-gradient\"] .yta-hero::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(240px circle at var(--mouse-x) var(--mouse-y), var(--aur-spot), transparent 65%);\n  transition: opacity 350ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq:hover,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard:hover,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard:hover {\n  background:\n    linear-gradient(var(--aur-card-solid), var(--aur-card-solid)) padding-box,\n    var(--aur-rim-hover) border-box;\n  box-shadow: 0 0 24px rgba(139, 92, 246, 0.32);\n  transform: translateY(-2px);\n}\n\n/* ---- 12px Aurora Buttons & 999px Iridescent Pills ---- */\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herobtn,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-primary,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-send {\n  border-radius: 12px;\n  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 350ms ease;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-cppill,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-pillbtn,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-msel-mini,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herobadge {\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"aurora-gradient\"] .yta-send.ready,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-bubble.user {\n  background: linear-gradient(135deg, #06B6D4 0%, #8B5CF6 52%, #EC4899 100%);\n  color: #FFFFFF;\n  border: 0;\n  font-weight: 700;\n  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.38);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-foot { border-top: 0; }\n#yta-panel[data-style=\"aurora-gradient\"] .yta-sheet,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-lib {\n  background: var(--bg);\n}\n#yta-panel[data-style=\"aurora-gradient\"][data-effects=\"reduced\"] {\n  background: var(--bg) !important;\n}\n\n\n/* ==========================================================================\n   D16 \u2014 iOS STYLE (Authentic Apple iOS / iPadOS Human Interface Guidelines)\n   src/styles/themes/d16-ios.css\n   System Grouped Canvas (#F2F2F7 / #000000 OLED), #FFFFFF/#1C1C1E inset\n   grouped cards with 16px left-indented hairlines, 36x5px sheet grabber,\n   51x31px green spring iOS toggles (4px active stretch!), iOS segmented pill,\n   vibrancy blur header, and ultra-thin 4px pill scrollbars!\n   ========================================================================== */\n\n/* ---- Light Mode (iOS systemGroupedBackground) ---- */\n#yta-panel[data-style=\"ios\"],\n#yta-panel[data-style=\"ios\"][data-mode=\"light\"] {\n  --bg: #F2F2F7;\n  --ios-card: #FFFFFF;\n  --ios-elev: #FFFFFF;\n  --ios-hdr: rgba(249, 249, 249, 0.78);\n  --ios-sep: rgba(60, 60, 67, 0.22);\n  --ios-fill: rgba(120, 120, 128, 0.12);\n  --ios-seg-bg: rgba(118, 118, 128, 0.12);\n  --ios-seg-pill: #FFFFFF;\n  --ios-blue: #007AFF;\n  --ios-green: #34C759;\n  --ios-red: #FF3B30;\n  --ios-tint-bg: rgba(0, 122, 255, 0.12);\n  --ios-sw-off: #E9E9EA;\n  --ios-grab: rgba(60, 60, 67, 0.28);\n  --surface: #FFFFFF;\n  --fg: #000000;\n  --muted: #8E8E93;\n  --line: rgba(60, 60, 67, 0.22);\n  --accent: #007AFF;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #007AFF;\n  --chip: rgba(0, 122, 255, 0.12);\n  --chip-fg: #007AFF;\n  --err-bg: rgba(255, 59, 48, 0.12);\n  --err-fg: #FF3B30;\n  --r: 20px; --rb: 14px; --rc: 12px; --rchip: 999px; --padx: 16px; --row-h: 44px;\n  --ff: -apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"SF Pro Text\", Inter, system-ui, sans-serif;\n  background: #F2F2F7;\n  border: 0.5px solid rgba(60, 60, 67, 0.18);\n  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06);\n}\n\n/* ---- Dark Mode (iOS True OLED Black #000000 + #1C1C1E Grouped Cards) ---- */\n#yta-panel[data-style=\"ios\"][data-mode=\"dark\"] {\n  --bg: #000000;\n  --ios-card: #1C1C1E;\n  --ios-elev: #2C2C2E;\n  --ios-hdr: rgba(28, 28, 30, 0.78);\n  --ios-sep: rgba(84, 84, 88, 0.65);\n  --ios-fill: rgba(120, 120, 128, 0.24);\n  --ios-seg-bg: rgba(118, 118, 128, 0.24);\n  --ios-seg-pill: #636366;\n  --ios-blue: #0A84FF;\n  --ios-green: #30D158;\n  --ios-red: #FF453A;\n  --ios-tint-bg: rgba(10, 132, 255, 0.18);\n  --ios-sw-off: #39393D;\n  --ios-grab: rgba(235, 235, 245, 0.34);\n  --surface: #1C1C1E;\n  --fg: #FFFFFF;\n  --muted: #8E8E93;\n  --line: rgba(84, 84, 88, 0.65);\n  --accent: #0A84FF;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0A84FF;\n  --chip: rgba(10, 132, 255, 0.18);\n  --chip-fg: #0A84FF;\n  --err-bg: rgba(255, 69, 58, 0.18);\n  --err-fg: #FF453A;\n  background: #000000;\n  border: 0.5px solid rgba(255, 255, 255, 0.14);\n  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78);\n}\n\n#yta-panel[data-style=\"ios\"]::after { display: none !important; }\n\n/* ---- Iconic Centered 36px x 5px Translucent Sheet Grabber Handle ---- */\n#yta-panel[data-style=\"ios\"] .yta-head,\n#yta-panel[data-style=\"ios\"] .yta-sheethead {\n  position: relative;\n  padding-top: 18px;\n  background: var(--ios-hdr);\n  -webkit-backdrop-filter: blur(24px) saturate(180%);\n  backdrop-filter: blur(24px) saturate(180%);\n  border-bottom: 0.5px solid var(--ios-sep);\n}\n#yta-panel[data-style=\"ios\"] .yta-head::before,\n#yta-panel[data-style=\"ios\"] .yta-sheethead::before {\n  content: \"\";\n  position: absolute;\n  top: 6px;\n  left: 50%;\n  transform: translateX(-50%);\n  width: 36px;\n  height: 5px;\n  border-radius: 999px;\n  background: var(--ios-grab);\n  pointer-events: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-title > span:nth-child(2) {\n  font-size: 17px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n}\n#yta-panel[data-style=\"ios\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"ios\"] .yta-gear2 {\n  border-radius: 999px;\n  color: var(--ios-blue);\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-head .yta-ib:hover,\n#yta-panel[data-style=\"ios\"] .yta-gear2:hover {\n  background: var(--ios-fill);\n}\n#yta-panel[data-style=\"ios\"] .yta-head .yta-ib:active,\n#yta-panel[data-style=\"ios\"] .yta-gear2:active {\n  transform: scale(0.97);\n}\n\n/* ---- Native iOS Segmented Control (Recessed Translucent Pill + Gliding Active Pill) ---- */\n#yta-panel[data-style=\"ios\"] .yta-tabrow {\n  padding: 8px var(--padx) 4px;\n  background: var(--bg);\n}\n#yta-panel[data-style=\"ios\"] .yta-tabs,\n#yta-panel[data-style=\"ios\"] .yta-seg {\n  background: var(--ios-seg-bg);\n  border: 0;\n  border-radius: 999px;\n  padding: 2.5px;\n  box-shadow: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-tabs button,\n#yta-panel[data-style=\"ios\"] .yta-seg button {\n  border-radius: 999px;\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--fg);\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"ios\"] .yta-seg .yta-thumb,\n#yta-panel[data-style=\"ios\"] .yta-tabs:not(.has-thumb) button.on,\n#yta-panel[data-style=\"ios\"] .yta-seg:not(.has-thumb) button.on {\n  background: var(--ios-seg-pill);\n  border-radius: 999px;\n  color: var(--fg);\n  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);\n  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 320ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-minitl {\n  background: transparent;\n  border-bottom: 0;\n  padding: 4px var(--padx) 4px;\n}\n#yta-panel[data-style=\"ios\"] .yta-mtltrack {\n  height: 5px;\n  border-radius: 999px;\n  background: var(--ios-fill);\n}\n\n/* ---- Continuous Squircle 14px Inset Grouped Cards & Left-Indented 16px Hairline Dividers ---- */\n#yta-panel[data-style=\"ios\"] .yta-hero,\n#yta-panel[data-style=\"ios\"] .yta-acard,\n#yta-panel[data-style=\"ios\"] .yta-grp,\n#yta-panel[data-style=\"ios\"] .yta-gcard,\n#yta-panel[data-style=\"ios\"] .yta-bubble.bot {\n  border-radius: 14px;\n  background: var(--ios-card);\n  border: 0;\n  box-shadow: none;\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-herotitle {\n  font-size: 16px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n  line-height: 1.25;\n}\n#yta-panel[data-style=\"ios\"] .yta-sl,\n#yta-panel[data-style=\"ios\"] .yta-albl {\n  font-size: 12px;\n  font-weight: 500;\n  text-transform: uppercase;\n  letter-spacing: 0.02em;\n  color: #8E8E93;\n}\n#yta-panel[data-style=\"ios\"] .yta-mval {\n  font-size: 20px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n  font-variant-numeric: tabular-nums;\n}\n\n/* Authentic iOS Inset Grouped List (.yta-chips) with 16px Left-Indented Hairline Dividers! */\n#yta-panel[data-style=\"ios\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 0;\n  background: var(--ios-card);\n  border-radius: 14px;\n  overflow: hidden;\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq {\n  position: relative;\n  flex-direction: row;\n  align-items: center;\n  min-height: 46px;\n  padding: 11px 16px !important;\n  background: transparent;\n  border: 0;\n  border-radius: 0;\n  font-size: 14.5px;\n  font-weight: 400;\n  transition: background-color 180ms cubic-bezier(0.32, 0.72, 0, 1), transform 180ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq:not(:last-child)::after {\n  content: \"\";\n  position: absolute;\n  left: 16px;\n  right: 0;\n  bottom: 0;\n  height: 0.5px;\n  background: var(--ios-sep);\n  pointer-events: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq:hover {\n  background: var(--ios-fill);\n  transform: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq:active {\n  transform: scale(0.97);\n}\n#yta-panel[data-style=\"ios\"] .yta-chhead { width: auto; gap: 10px; }\n#yta-panel[data-style=\"ios\"] .yta-chidx {\n  color: var(--ios-blue);\n  font-family: var(--ff);\n  font-weight: 600;\n  font-size: 12px;\n  opacity: 0.9;\n}\n#yta-panel[data-style=\"ios\"] .yta-chtxt { flex: 1; padding: 0 10px; }\n#yta-panel[data-style=\"ios\"] .yta-charr { order: 3; color: #8E8E93; opacity: 0.7; }\n\n/* ---- Native iOS Tinted Secondary Buttons & Solid #007AFF Primary Buttons ---- */\n#yta-panel[data-style=\"ios\"] .yta-herobtn,\n#yta-panel[data-style=\"ios\"] .yta-primary {\n  border-radius: 12px;\n  font-weight: 600;\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease, background-color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"ios\"] .yta-primary.ghost,\n#yta-panel[data-style=\"ios\"] .yta-cppill,\n#yta-panel[data-style=\"ios\"] .yta-pillbtn {\n  background: var(--ios-tint-bg);\n  color: var(--ios-blue);\n  border: 0;\n}\n#yta-panel[data-style=\"ios\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"ios\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"ios\"] .yta-send.ready,\n#yta-panel[data-style=\"ios\"] .yta-bubble.user {\n  background: var(--ios-blue);\n  color: #FFFFFF;\n  border: 0;\n  font-weight: 600;\n}\n#yta-panel[data-style=\"ios\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"ios\"] .yta-primary:hover { transform: none; opacity: 0.92; }\n#yta-panel[data-style=\"ios\"] .yta-herobtn:active,\n#yta-panel[data-style=\"ios\"] .yta-primary:active,\n#yta-panel[data-style=\"ios\"] .yta-cppill:active,\n#yta-panel[data-style=\"ios\"] .yta-gcard:active {\n  transform: scale(0.97) !important;\n}\n#yta-panel[data-style=\"ios\"] .yta-cppill,\n#yta-panel[data-style=\"ios\"] .yta-pillbtn,\n#yta-panel[data-style=\"ios\"] .yta-msel-mini,\n#yta-panel[data-style=\"ios\"] .yta-send {\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"ios\"] .yta-msel-mini {\n  background: var(--ios-fill);\n  border: 0;\n  color: var(--fg);\n}\n\n/* ---- Translucent iOS Composer Bar ---- */\n#yta-panel[data-style=\"ios\"] .yta-foot {\n  background: var(--ios-hdr);\n  -webkit-backdrop-filter: blur(24px) saturate(180%);\n  backdrop-filter: blur(24px) saturate(180%);\n  border-top: 0.5px solid var(--ios-sep);\n}\n#yta-panel[data-style=\"ios\"] .yta-compbox {\n  border-radius: 18px;\n  background: var(--ios-card);\n  border: 0.5px solid var(--ios-sep);\n}\n#yta-panel[data-style=\"ios\"] .yta-compbox:focus-within {\n  border-color: var(--ios-blue);\n  box-shadow: 0 0 0 3px var(--ios-tint-bg);\n}\n\n/* ---- MANDATORY AUTHENTIC iOS TOGGLE SWITCH (51px x 31px, #34C759 Green, 27px Thumb + 4px Active Stretch!) ---- */\n#yta-panel[data-style=\"ios\"] .yta-switch {\n  width: 51px;\n  height: 31px;\n  border-radius: 999px;\n  border: 0;\n  background: var(--ios-sw-off);\n  transition: background-color 320ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-switch .yta-knob {\n  top: 2px;\n  left: 2px;\n  width: 27px;\n  height: 27px;\n  border-radius: 999px;\n  background: #FFFFFF;\n  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.16);\n  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 200ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-switch.on {\n  background: var(--ios-green);\n}\n#yta-panel[data-style=\"ios\"] .yta-switch.on .yta-knob {\n  transform: translateX(20px);\n}\n/* Active horizontal 4px thumb stretch before snapping across! */\n#yta-panel[data-style=\"ios\"] .yta-switch:active .yta-knob {\n  width: 31px;\n}\n#yta-panel[data-style=\"ios\"] .yta-switch.on:active .yta-knob {\n  transform: translateX(16px);\n}\n\n/* ---- Ultra-Thin 4px iOS Overlay Pill Scrollbars ---- */\n#yta-panel[data-style=\"ios\"] .yta-body,\n#yta-panel[data-style=\"ios\"] .yta-sheetbody,\n#yta-panel[data-style=\"ios\"] .yta-libbody {\n  scrollbar-width: auto;\n}\n#yta-panel[data-style=\"ios\"] ::-webkit-scrollbar { width: 4px; height: 4px; }\n#yta-panel[data-style=\"ios\"] ::-webkit-scrollbar-track { background: transparent; }\n#yta-panel[data-style=\"ios\"] ::-webkit-scrollbar-thumb {\n  background: rgba(142, 142, 147, 0.42);\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"ios\"] .yta-sheet,\n#yta-panel[data-style=\"ios\"] .yta-lib {\n  background: var(--bg);\n  border-radius: 20px;\n}\n#yta-panel[data-style=\"ios\"] .yta-gcard.active {\n  box-shadow: 0 0 0 2px var(--ios-blue);\n}\n\n\n/* ==========================================================================\n   YT Assistant v8.5 \u2014 Theme-Synchronized Floating Studios & Visual Craft Layer\n   src/styles/floating-studios.css\n   Harmonizes #yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop across ALL 16\n   architectural themes (D01\u2013D16) + Light/Dark modes, with WCAG AA contrast,\n   tabular numerals, crisp elevation, and reduced-motion/reduced-effects support.\n   ========================================================================== */\n\n/* ---- 1. Default Dark & Light Token Foundation for Floating Surfaces ---- */\n#yta-looppop,\n#yta-capbar,\n#yta-shadow,\n#yta-wpop {\n  --fl-ease: cubic-bezier(0.23, 1, 0.32, 1);\n  --fl-bg: rgba(13, 16, 25, 0.88);\n  --fl-bg-strong: rgba(13, 16, 25, 0.94);\n  --fl-surface: rgba(255, 255, 255, 0.06);\n  --fl-surface-hi: rgba(255, 255, 255, 0.13);\n  --fl-well: rgba(0, 0, 0, 0.34);\n  --fl-fg: #f4f7fc;\n  --fl-muted: rgba(226, 232, 240, 0.68);\n  --fl-line: rgba(255, 255, 255, 0.11);\n  --fl-border: rgba(255, 255, 255, 0.17);\n  --fl-rim: rgba(255, 255, 255, 0.28);\n  --fl-shadow: 0 24px 64px rgba(0, 0, 0, 0.64), 0 4px 16px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--fl-rim);\n  --fl-rad: 16px;\n  --fl-rad-sm: 8px;\n  --fl-blur: blur(22px) saturate(165%);\n  --fl-danger-bg: rgba(239, 68, 68, 0.18);\n  --fl-danger-fg: #fca5a5;\n  --fl-speak: #34d399;\n  --fl-speak-fg: #032219;\n  --fl-speak-bg: rgba(16, 185, 129, 0.18);\n  --fl-thumb-ring: #0b1120;\n  --fl-playhead: #ffffff;\n  --fl-playhead-glow: rgba(255, 255, 255, 0.8);\n}\n\n#yta-looppop[data-mode=\"light\"],\n#yta-capbar[data-mode=\"light\"],\n#yta-shadow[data-mode=\"light\"],\n#yta-wpop[data-mode=\"light\"] {\n  --fl-bg: rgba(248, 250, 253, 0.93);\n  --fl-bg-strong: rgba(255, 255, 255, 0.97);\n  --fl-surface: rgba(15, 23, 42, 0.048);\n  --fl-surface-hi: rgba(15, 23, 42, 0.095);\n  --fl-well: rgba(15, 23, 42, 0.055);\n  --fl-fg: #0f172a;\n  --fl-muted: #526074;\n  --fl-line: rgba(15, 23, 42, 0.1);\n  --fl-border: rgba(15, 23, 42, 0.16);\n  --fl-rim: rgba(255, 255, 255, 0.94);\n  --fl-shadow: 0 22px 52px rgba(15, 23, 42, 0.18), 0 3px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 var(--fl-rim);\n  --fl-danger-bg: rgba(220, 38, 38, 0.12);\n  --fl-danger-fg: #b91c1c;\n  --fl-speak: #059669;\n  --fl-speak-fg: #ffffff;\n  --fl-speak-bg: rgba(5, 150, 105, 0.14);\n  --fl-thumb-ring: #ffffff;\n  --fl-playhead: #0f172a;\n  --fl-playhead-glow: rgba(15, 23, 42, 0.35);\n}\n\n/* ---- 2. All 16 Architectural Themes (D01\u2013D16) on Floating Surfaces ---- */\n\n/* D01 \u2014 Glassmorphism */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"glassmorphism\"] {\n  --accent: #38bdf8; --accent-fg: #041a2b;\n  --fl-bg: rgba(10, 18, 34, 0.78);\n  --fl-bg-strong: rgba(12, 22, 42, 0.88);\n  --fl-border: rgba(148, 210, 255, 0.28);\n  --fl-rim: rgba(255, 255, 255, 0.42);\n  --fl-rad: 18px;\n  --fl-blur: blur(26px) saturate(185%);\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"glassmorphism\"][data-mode=\"light\"] {\n  --accent: #0284c7; --accent-fg: #ffffff;\n  --fl-bg: rgba(236, 244, 255, 0.84);\n  --fl-bg-strong: rgba(244, 249, 255, 0.94);\n  --fl-border: rgba(2, 132, 199, 0.22);\n}\n\n/* D02 \u2014 Modern Minimalism (100% Flat Editorial Print, Zero Blur/Shadow) */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"modern-minimalism\"] {\n  --accent: #1d4ed8; --accent-fg: #ffffff;\n  --fl-bg: #ffffff;\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #f7f7f5;\n  --fl-surface-hi: #efefeb;\n  --fl-well: #f7f7f5;\n  --fl-fg: #111111;\n  --fl-muted: #6e6e68;\n  --fl-line: #e5e5e0;\n  --fl-border: #d8d8d0;\n  --fl-shadow: none;\n  --fl-rad: 4px;\n  --fl-rad-sm: 2px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"modern-minimalism\"][data-mode=\"dark\"] {\n  --accent: #60a5fa; --accent-fg: #0d0d0d;\n  --fl-bg: #0d0d0d;\n  --fl-bg-strong: #0d0d0d;\n  --fl-surface: #171717;\n  --fl-surface-hi: #222222;\n  --fl-well: #151515;\n  --fl-fg: #f5f5f0;\n  --fl-muted: #8a8a82;\n  --fl-line: #262626;\n  --fl-border: #333333;\n}\n\n/* D03 \u2014 Soft UI / Neumorphism */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"neumorphism\"] {\n  --accent: #1853a1; --accent-fg: #ffffff;\n  --fl-bg: #e4ebf2;\n  --fl-bg-strong: #e4ebf2;\n  --fl-surface: #dce5ee;\n  --fl-surface-hi: #d3dfeb;\n  --fl-well: #d8e1ec;\n  --fl-fg: #172c43;\n  --fl-muted: #4c6278;\n  --fl-line: rgba(23, 44, 67, 0.1);\n  --fl-border: rgba(255, 255, 255, 0.72);\n  --fl-shadow: 10px 10px 26px rgba(140, 159, 180, 0.52), -8px -8px 22px rgba(255, 255, 255, 0.85);\n  --fl-rad: 20px;\n  --fl-rad-sm: 10px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"neumorphism\"][data-mode=\"dark\"] {\n  --accent: #60a5fa; --accent-fg: #0b1320;\n  --fl-bg: #1e242e;\n  --fl-bg-strong: #1e242e;\n  --fl-surface: #252c38;\n  --fl-surface-hi: #2d3645;\n  --fl-well: #171c24;\n  --fl-fg: #e8eef6;\n  --fl-muted: #93a3b8;\n  --fl-line: rgba(255, 255, 255, 0.08);\n  --fl-border: rgba(255, 255, 255, 0.08);\n  --fl-shadow: 12px 12px 28px rgba(7, 10, 16, 0.75), -6px -6px 18px rgba(45, 56, 74, 0.35);\n}\n\n/* D04 \u2014 Bento Grid */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"bento-grid\"] {\n  --accent: #7ce8c1; --accent-fg: #07221a;\n  --fl-bg: rgba(12, 15, 22, 0.94);\n  --fl-bg-strong: #0c0f16;\n  --fl-surface: #171d29;\n  --fl-surface-hi: #202838;\n  --fl-rad: 18px;\n  --fl-rad-sm: 10px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"bento-grid\"][data-mode=\"light\"] {\n  --accent: #059669; --accent-fg: #ffffff;\n  --fl-bg: rgba(246, 248, 251, 0.96);\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #ffffff;\n  --fl-surface-hi: #edf2f7;\n}\n\n/* D05 \u2014 Futuristic HUD / FUI (0px Tactical Cockpit) */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"futuristic-hud\"] {\n  --accent: #00e5ff; --accent-fg: #021318;\n  --fl-bg: rgba(4, 13, 18, 0.94);\n  --fl-bg-strong: #040d12;\n  --fl-surface: rgba(0, 229, 255, 0.06);\n  --fl-surface-hi: rgba(0, 229, 255, 0.14);\n  --fl-well: rgba(0, 12, 18, 0.72);\n  --fl-fg: #e0f7fa;\n  --fl-muted: #72aeba;\n  --fl-line: rgba(0, 229, 255, 0.28);\n  --fl-border: rgba(0, 229, 255, 0.62);\n  --fl-shadow: 0 0 0 1px rgba(0, 229, 255, 0.18), 0 22px 54px rgba(0, 0, 0, 0.78);\n  --fl-rad: 0px;\n  --fl-rad-sm: 0px;\n  --fl-blur: blur(10px);\n  font-family: \"JetBrains Mono\", \"Cascadia Mono\", ui-monospace, Consolas, monospace;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"futuristic-hud\"][data-mode=\"light\"] {\n  --accent: #007a8c; --accent-fg: #ffffff;\n  --fl-bg: rgba(235, 245, 247, 0.96);\n  --fl-bg-strong: #ebf5f7;\n  --fl-fg: #052c33;\n  --fl-muted: #3a6d77;\n  --fl-line: rgba(0, 122, 140, 0.3);\n  --fl-border: rgba(0, 122, 140, 0.62);\n}\n\n/* D06 \u2014 Industrial UI (Machined Aluminum & Safety Orange) */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"industrial\"] {\n  --accent: #ff4f00; --accent-fg: #ffffff;\n  --fl-bg: rgba(216, 220, 224, 0.96);\n  --fl-bg-strong: #d8dce0;\n  --fl-surface: #e4e7eb;\n  --fl-surface-hi: #edf0f3;\n  --fl-well: #c9cfd6;\n  --fl-fg: #1a1d21;\n  --fl-muted: #4d5560;\n  --fl-line: rgba(26, 29, 33, 0.16);\n  --fl-border: rgba(26, 29, 33, 0.28);\n  --fl-rad: 6px;\n  --fl-rad-sm: 4px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"industrial\"][data-mode=\"dark\"] {\n  --accent: #ff5c1a; --accent-fg: #120905;\n  --fl-bg: rgba(28, 31, 36, 0.96);\n  --fl-bg-strong: #1c1f24;\n  --fl-surface: #262a31;\n  --fl-surface-hi: #303640;\n  --fl-well: #14171b;\n  --fl-fg: #eef1f5;\n  --fl-muted: #9aa3b0;\n  --fl-line: rgba(255, 255, 255, 0.12);\n  --fl-border: rgba(255, 255, 255, 0.2);\n}\n\n/* D07 \u2014 Monochrome Brutalist (0px + 4px Hard Offset Shadow) */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"monochrome\"] {\n  --accent: #000000; --accent-fg: #ffffff;\n  --fl-bg: #ffffff;\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #ffffff;\n  --fl-surface-hi: #f0f0f0;\n  --fl-well: #f5f5f5;\n  --fl-fg: #000000;\n  --fl-muted: #333333;\n  --fl-line: #000000;\n  --fl-border: #000000;\n  --fl-shadow: 4px 4px 0 #000000;\n  --fl-rad: 0px;\n  --fl-rad-sm: 0px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"monochrome\"][data-mode=\"dark\"] {\n  --accent: #ffffff; --accent-fg: #000000;\n  --fl-bg: #000000;\n  --fl-bg-strong: #000000;\n  --fl-surface: #0a0a0a;\n  --fl-surface-hi: #1c1c1c;\n  --fl-well: #111111;\n  --fl-fg: #ffffff;\n  --fl-muted: #cccccc;\n  --fl-line: #ffffff;\n  --fl-border: #ffffff;\n  --fl-shadow: 4px 4px 0 #ffffff;\n}\n\n/* D08 \u2014 Linear Precision */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"linear\"] {\n  --accent: #5e6ad2; --accent-fg: #ffffff;\n  --fl-bg: rgba(11, 12, 15, 0.93);\n  --fl-bg-strong: #0b0c0f;\n  --fl-surface: rgba(255, 255, 255, 0.045);\n  --fl-surface-hi: rgba(255, 255, 255, 0.095);\n  --fl-border: rgba(255, 255, 255, 0.12);\n  --fl-rim: rgba(255, 255, 255, 0.22);\n  --fl-rad: 11px;\n  --fl-rad-sm: 7px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"linear\"][data-mode=\"light\"] {\n  --fl-bg: rgba(250, 250, 252, 0.95);\n  --fl-bg-strong: #ffffff;\n}\n\n/* D09 \u2014 Fluent Design 2 */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"fluent-2\"] {\n  --accent: #60cdff; --accent-fg: #071926;\n  --fl-rad: 10px;\n  --fl-rad-sm: 6px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"fluent-2\"][data-mode=\"light\"] {\n  --accent: #0067c0; --accent-fg: #ffffff;\n  --fl-bg: rgba(243, 243, 243, 0.92);\n  --fl-bg-strong: rgba(255, 255, 255, 0.96);\n}\n\n/* D10 \u2014 Spatial Glass (visionOS Volumetric) */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"spatial-glass\"] {\n  --accent: #ffffff; --accent-fg: #1c1c1e;\n  --fl-bg: rgba(44, 48, 60, 0.72);\n  --fl-bg-strong: rgba(44, 48, 60, 0.84);\n  --fl-border: rgba(255, 255, 255, 0.3);\n  --fl-rim: rgba(255, 255, 255, 0.52);\n  --fl-rad: 24px;\n  --fl-rad-sm: 12px;\n  --fl-blur: blur(34px) saturate(195%);\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"spatial-glass\"][data-mode=\"light\"] {\n  --accent: #1c1c1e; --accent-fg: #ffffff;\n  --fl-bg: rgba(242, 244, 248, 0.82);\n  --fl-bg-strong: rgba(252, 253, 255, 0.92);\n}\n\n/* D11 \u2014 CAD Engineering */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"cad-engineering\"] {\n  --accent: #00d2ff; --accent-fg: #071921;\n  --fl-bg: rgba(26, 29, 34, 0.96);\n  --fl-bg-strong: #1a1d22;\n  --fl-surface: #21252b;\n  --fl-surface-hi: #2b313a;\n  --fl-line: rgba(0, 210, 255, 0.2);\n  --fl-border: rgba(0, 210, 255, 0.42);\n  --fl-rad: 2px;\n  --fl-rad-sm: 2px;\n  --fl-blur: none;\n  font-family: \"JetBrains Mono\", \"Cascadia Mono\", ui-monospace, Consolas, monospace;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"cad-engineering\"][data-mode=\"light\"] {\n  --accent: #0284c7; --accent-fg: #ffffff;\n  --fl-bg: rgba(241, 245, 249, 0.97);\n  --fl-bg-strong: #f1f5f9;\n  --fl-surface: #ffffff;\n  --fl-surface-hi: #e2e8f0;\n  --fl-border: rgba(2, 132, 199, 0.4);\n}\n\n/* D12 \u2014 Scientific Telemetry */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"scientific-telemetry\"] {\n  --accent: #73bf69; --accent-fg: #09180b;\n  --fl-bg: rgba(17, 18, 23, 0.96);\n  --fl-bg-strong: #111217;\n  --fl-surface: #181b1f;\n  --fl-surface-hi: #22262d;\n  --fl-border: rgba(115, 191, 105, 0.34);\n  --fl-rad: 4px;\n  --fl-rad-sm: 3px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"scientific-telemetry\"][data-mode=\"light\"] {\n  --accent: #16a34a; --accent-fg: #ffffff;\n  --fl-bg: rgba(248, 250, 252, 0.97);\n  --fl-bg-strong: #ffffff;\n  --fl-border: rgba(22, 163, 74, 0.32);\n}\n\n/* D13 \u2014 Shadcn Zinc */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"shadcn\"] {\n  --accent: #fafafa; --accent-fg: #09090b;\n  --fl-bg: rgba(9, 9, 11, 0.94);\n  --fl-bg-strong: #09090b;\n  --fl-surface: #18181b;\n  --fl-surface-hi: #27272a;\n  --fl-border: #27272a;\n  --fl-rad: 10px;\n  --fl-rad-sm: 6px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"shadcn\"][data-mode=\"light\"] {\n  --accent: #18181b; --accent-fg: #fafafa;\n  --fl-bg: rgba(255, 255, 255, 0.97);\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #f4f4f5;\n  --fl-surface-hi: #e4e4e7;\n  --fl-border: #e4e4e7;\n}\n\n/* D14 \u2014 Blueprint UI (Architectural Cyanotype / Diazo Drafting Sheet) */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"blueprint\"] {\n  --accent: #64b5f6; --accent-fg: #071930;\n  --fl-bg: rgba(11, 37, 69, 0.95);\n  --fl-bg-strong: #0b2545;\n  --fl-surface: rgba(8, 28, 54, 0.88);\n  --fl-surface-hi: rgba(100, 181, 246, 0.18);\n  --fl-well: rgba(6, 20, 40, 0.8);\n  --fl-fg: #e8f1f8;\n  --fl-muted: #9ac6ec;\n  --fl-line: rgba(100, 181, 246, 0.4);\n  --fl-border: rgba(232, 241, 248, 0.78);\n  --fl-shadow: inset 0 0 0 3px #0b2545, inset 0 0 0 4px rgba(100, 181, 246, 0.48), 0 22px 54px rgba(2, 10, 24, 0.72);\n  --fl-rad: 0px;\n  --fl-rad-sm: 0px;\n  --fl-blur: none;\n  font-family: \"Space Mono\", \"IBM Plex Mono\", \"JetBrains Mono\", ui-monospace, Consolas, monospace;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"blueprint\"][data-mode=\"light\"] {\n  --accent: #2563eb; --accent-fg: #ffffff;\n  --fl-bg: rgba(230, 240, 250, 0.96);\n  --fl-bg-strong: #e6f0fa;\n  --fl-surface: rgba(220, 234, 248, 0.92);\n  --fl-surface-hi: rgba(59, 130, 246, 0.16);\n  --fl-well: rgba(208, 226, 245, 0.85);\n  --fl-fg: #0a2e5c;\n  --fl-muted: #3a608f;\n  --fl-line: rgba(59, 130, 246, 0.4);\n  --fl-border: #0a2e5c;\n  --fl-shadow: inset 0 0 0 3px #e6f0fa, inset 0 0 0 4px rgba(59, 130, 246, 0.48), 0 18px 44px rgba(10, 46, 92, 0.18);\n}\n#yta-looppop[data-style=\"blueprint\"],\n#yta-shadow[data-style=\"blueprint\"] {\n  background-image:\n    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),\n    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);\n  background-size: 24px 24px;\n}\n#yta-looppop[data-style=\"blueprint\"][data-mode=\"light\"],\n#yta-shadow[data-style=\"blueprint\"][data-mode=\"light\"] {\n  background-image:\n    linear-gradient(rgba(10, 46, 92, 0.08) 1px, transparent 1px),\n    linear-gradient(90deg, rgba(10, 46, 92, 0.08) 1px, transparent 1px);\n  background-size: 24px 24px;\n}\n\n/* D15 \u2014 Aurora Gradient */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"aurora-gradient\"] {\n  --accent: #a78bfa; --accent-fg: #090714;\n  --fl-bg: rgba(9, 11, 19, 0.88);\n  --fl-bg-strong: rgba(9, 11, 19, 0.95);\n  --fl-border: rgba(167, 139, 250, 0.42);\n  --fl-shadow: 0 24px 66px rgba(6, 4, 22, 0.78), 0 0 26px rgba(139, 92, 246, 0.22), inset 0 1px 0 rgba(244, 114, 182, 0.32);\n  --fl-rad: 16px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"aurora-gradient\"][data-mode=\"light\"] {\n  --accent: #7c3aed; --accent-fg: #ffffff;\n  --fl-bg: rgba(247, 246, 253, 0.92);\n  --fl-bg-strong: rgba(255, 255, 255, 0.96);\n  --fl-border: rgba(124, 58, 237, 0.3);\n}\n\n/* D16 \u2014 Apple iOS HIG */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"ios\"] {\n  --accent: #007aff; --accent-fg: #ffffff;\n  --fl-bg: rgba(246, 246, 250, 0.88);\n  --fl-bg-strong: rgba(255, 255, 255, 0.95);\n  --fl-surface: rgba(255, 255, 255, 0.84);\n  --fl-surface-hi: rgba(120, 120, 128, 0.14);\n  --fl-well: rgba(118, 118, 128, 0.12);\n  --fl-fg: #000000;\n  --fl-muted: #6e6e73;\n  --fl-line: rgba(60, 60, 67, 0.18);\n  --fl-border: rgba(60, 60, 67, 0.16);\n  --fl-rad: 20px;\n  --fl-rad-sm: 10px;\n  --fl-blur: blur(28px) saturate(185%);\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"ios\"][data-mode=\"dark\"] {\n  --accent: #0a84ff; --accent-fg: #ffffff;\n  --fl-bg: rgba(24, 24, 27, 0.86);\n  --fl-bg-strong: rgba(28, 28, 30, 0.94);\n  --fl-surface: rgba(44, 44, 46, 0.78);\n  --fl-surface-hi: rgba(72, 72, 74, 0.86);\n  --fl-well: rgba(118, 118, 128, 0.24);\n  --fl-fg: #ffffff;\n  --fl-muted: #98989f;\n  --fl-line: rgba(84, 84, 88, 0.56);\n  --fl-border: rgba(255, 255, 255, 0.16);\n}\n\n/* Reduced effects: remove heavy blur cleanly */\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-effects=\"reduced\"] {\n  --fl-blur: none;\n  background-color: var(--fl-bg-strong) !important;\n}\n\n/* Strict 0px inner geometry for tactical/drafting/brutalist styles */\n:is(#yta-looppop, #yta-shadow, #yta-wpop):is([data-style=\"futuristic-hud\"], [data-style=\"blueprint\"], [data-style=\"monochrome\"]),\n:is(#yta-looppop, #yta-shadow, #yta-wpop):is([data-style=\"futuristic-hud\"], [data-style=\"blueprint\"], [data-style=\"monochrome\"]) * {\n  border-radius: 0px !important;\n}\n\n/* ---- 3. Upgraded Loop Studio (#yta-looppop) Visual Layer ---- */\n#yta-looppop {\n  border-radius: var(--fl-rad);\n  background-color: var(--fl-bg);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  box-shadow: var(--fl-shadow);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n  transition: opacity 180ms var(--fl-ease), transform 180ms var(--fl-ease), box-shadow 220ms var(--fl-ease);\n}\n#yta-looppop::before {\n  content: \"\";\n  position: absolute;\n  left: 14%;\n  right: 14%;\n  top: 0;\n  height: 2px;\n  border-radius: 99px;\n  background: linear-gradient(90deg, transparent, var(--accent, #60cdff), transparent);\n  opacity: 0;\n  pointer-events: none;\n  z-index: 6;\n  transition: opacity 220ms var(--fl-ease);\n}\n#yta-looppop.is-active::before { opacity: 0.92; }\n#yta-looppop .yta-lp-head {\n  border-bottom: 1px solid var(--fl-line);\n  background: var(--fl-surface);\n}\n#yta-looppop .yta-lp-top {\n  border-bottom: 1px solid var(--fl-line);\n  background: transparent;\n}\n#yta-looppop .yta-lp-st {\n  background: var(--fl-surface-hi);\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n#yta-looppop .yta-lp-st.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 22%, transparent);\n  color: var(--accent, #60cdff);\n  border: 1px solid color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n}\n#yta-looppop .yta-lp-st.speak {\n  background: var(--fl-speak-bg);\n  color: var(--fl-speak);\n  border: 1px solid color-mix(in srgb, var(--fl-speak) 46%, transparent);\n}\n#yta-looppop .yta-lp-modes {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  background: var(--fl-well);\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n}\n#yta-looppop .yta-lp-modes button {\n  color: var(--fl-muted);\n  border-radius: var(--fl-rad-sm);\n  transition: background-color 150ms var(--fl-ease), color 150ms var(--fl-ease), transform 110ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-modes button:hover { color: var(--fl-fg); }\n#yta-looppop .yta-lp-modes button:active { transform: scale(0.96); }\n#yta-looppop .yta-lp-modes button.on {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent, #60cdff) 36%, transparent);\n}\n\n/* Upgraded Interactive Scrubber with Chapter Ticks */\n#yta-looppop .yta-lp-rail {\n  height: 7px;\n  background: var(--fl-surface-hi);\n}\n#yta-looppop .yta-lp-range {\n  background: linear-gradient(\n    90deg,\n    color-mix(in srgb, var(--accent, #60cdff) 80%, transparent),\n    color-mix(in srgb, var(--accent, #60cdff) 52%, transparent)\n  );\n  box-shadow: 0 0 12px color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n}\n#yta-looppop .yta-lp-chtick {\n  position: absolute;\n  top: -1px;\n  bottom: -1px;\n  width: 2px;\n  margin-left: -1px;\n  background: var(--fl-muted);\n  opacity: 0.45;\n  border-radius: 1px;\n  pointer-events: none;\n  z-index: 1;\n}\n#yta-looppop .yta-lp-playhead {\n  background: var(--fl-playhead);\n  box-shadow: 0 0 8px var(--fl-playhead-glow);\n}\n#yta-looppop .yta-lp-thumb {\n  border-color: var(--fl-thumb-ring);\n  width: 17px;\n  height: 17px;\n  margin-left: -8.5px;\n  margin-top: -8.5px;\n  transition: transform 130ms var(--fl-ease), box-shadow 150ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-smeta {\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n/* 5-Tab Bar in Loop Studio (proportional fit so Uzbek/Russian/English labels stay crisp) */\n#yta-looppop .yta-lp-tabs {\n  display: flex;\n  gap: 4px;\n}\n#yta-looppop .yta-lp-tabs button {\n  flex: 1 1 auto;\n  min-width: 0;\n  padding: 0 5px;\n  font-size: 10.8px;\n  border-color: var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-surface);\n  color: var(--fl-muted);\n  transition: background-color 140ms var(--fl-ease), color 140ms var(--fl-ease), border-color 140ms var(--fl-ease);\n}\n/* Prevent flex-shrink overlap inside scrolling Loop Studio body */\n#yta-looppop .yta-lp-grid {\n  flex: 0 0 auto;\n  min-height: auto;\n}\n#yta-looppop .yta-lp-col {\n  flex: 0 0 auto;\n  min-height: auto;\n}\n#yta-looppop .yta-lp-box {\n  flex: 0 0 auto;\n}\n#yta-looppop .yta-lp-tabs button:hover {\n  color: var(--fl-fg);\n  background: var(--fl-surface-hi);\n}\n#yta-looppop .yta-lp-tabs button.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 20%, var(--fl-surface));\n  border-color: var(--accent, #60cdff);\n  color: var(--fl-fg);\n  font-weight: 700;\n}\n\n#yta-looppop .yta-lp-box {\n  background: var(--fl-surface);\n  border-color: var(--fl-line);\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n}\n#yta-looppop .yta-lp-in,\n#yta-looppop .yta-lp-search,\n#yta-looppop .yta-lp-namein {\n  border-color: var(--fl-border);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-well);\n  color: var(--fl-fg);\n  font-variant-numeric: tabular-nums;\n  transition: border-color 140ms var(--fl-ease), background-color 140ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-in::placeholder,\n#yta-looppop .yta-lp-search::placeholder,\n#yta-looppop .yta-lp-namein::placeholder {\n  color: var(--fl-muted);\n}\n#yta-looppop .yta-lp-btn {\n  border-color: var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-surface);\n  color: var(--fl-fg);\n  transition: background-color 130ms var(--fl-ease), border-color 130ms var(--fl-ease), transform 100ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-btn:hover {\n  background: var(--fl-surface-hi);\n  border-color: var(--fl-border);\n}\n#yta-looppop .yta-lp-btn:active { transform: scale(0.96); }\n#yta-looppop .yta-lp-btn.pri {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n  font-weight: 700;\n}\n#yta-looppop .yta-lp-btn.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 24%, var(--fl-surface));\n  border-color: var(--accent, #60cdff);\n  color: var(--fl-fg);\n  font-weight: 700;\n}\n#yta-looppop .yta-lp-btn.danger {\n  background: var(--fl-danger-bg);\n  border-color: transparent;\n  color: var(--fl-danger-fg);\n}\n#yta-looppop .yta-lp-lim { color: var(--fl-muted); font-variant-numeric: tabular-nums; }\n#yta-looppop .yta-lp-sec { color: var(--fl-muted); }\n#yta-looppop .yta-lp-empty { color: var(--fl-muted); }\n#yta-looppop .yta-lp-grip { color: var(--fl-muted); }\n#yta-looppop .yta-lp-item {\n  position: relative;\n  background: var(--fl-surface);\n  border-color: var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  transition: background-color 130ms var(--fl-ease), border-color 130ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-item:hover {\n  background: var(--fl-surface-hi);\n  border-color: var(--fl-border);\n}\n#yta-looppop .yta-lp-item.playing {\n  border-color: color-mix(in srgb, var(--accent, #60cdff) 50%, var(--fl-line));\n  box-shadow: inset 3px 0 0 var(--accent, #60cdff);\n}\n#yta-looppop .yta-lp-item.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 20%, var(--fl-surface));\n  border-color: var(--accent, #60cdff);\n}\n#yta-looppop .yta-lp-itm {\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n#yta-looppop .yta-lp-sbadge {\n  background: var(--fl-bg-strong);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  box-shadow: var(--fl-shadow);\n}\n\n/* ---- 4. Theme-Synced Subtitle Language Capsule (#yta-capbar) ---- */\n#yta-capbar {\n  z-index: 2147483002;\n  background: color-mix(in srgb, var(--fl-bg) 84%, transparent);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n  border: 1px solid var(--fl-border);\n  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 var(--fl-rim);\n  color: var(--fl-fg);\n  opacity: 0.72;\n  transition: opacity 180ms var(--fl-ease), background-color 180ms var(--fl-ease), transform 180ms var(--fl-ease);\n}\n#yta-capbar:hover,\n#yta-capbar.busy {\n  opacity: 1;\n  background: var(--fl-bg-strong);\n}\n#yta-capbar .yta-cb-tag { color: var(--fl-muted); }\n#yta-capbar .yta-cb-sep { background: var(--fl-line); }\n#yta-capbar .yta-cb-btn {\n  color: var(--fl-muted);\n  transition: background-color 140ms var(--fl-ease), color 140ms var(--fl-ease), transform 100ms var(--fl-ease);\n}\n#yta-capbar .yta-cb-btn:hover {\n  background: var(--fl-surface-hi);\n  color: var(--fl-fg);\n}\n#yta-capbar .yta-cb-btn:active { transform: scale(0.94); }\n#yta-capbar .yta-cb-btn.on {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n}\n#yta-capbar .yta-cb-btn.sh-on {\n  background: var(--fl-speak);\n  color: var(--fl-speak-fg);\n}\n\n/* Subtitle word-lookup interactive polish */\n#yta-cap .yta-cword {\n  border-radius: 4px;\n  padding: 0 2px;\n  transition: background-color 130ms ease, color 130ms ease;\n}\n@media (hover: hover) and (pointer: fine) {\n  #yta-cap .yta-cword:hover {\n    background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent);\n    text-decoration: underline;\n    text-decoration-color: var(--accent, #60cdff);\n    text-underline-offset: 3px;\n  }\n}\n\n/* Theme-Synced Word Lookup Popover (#yta-wpop) */\n#yta-wpop {\n  background: var(--fl-bg-strong);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  border-radius: calc(var(--fl-rad-sm) + 4px);\n  box-shadow: var(--fl-shadow);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n}\n\n/* ---- 5. Floating Shadowing Language Coach Card (#yta-shadow) ---- */\n#yta-shadow {\n  position: absolute;\n  left: 50%;\n  bottom: 72px;\n  transform: translateX(-50%) translateY(8px) scale(0.97);\n  z-index: 2147482999;\n  width: min(640px, calc(100% - 28px));\n  max-width: calc(100vw - 24px);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  padding: 12px 14px 11px;\n  border-radius: var(--fl-rad);\n  background: var(--fl-bg);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  box-shadow: var(--fl-shadow);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n  font: 13px/1.45 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n  user-select: none;\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  transition: opacity 180ms var(--fl-ease), transform 180ms var(--fl-ease), visibility 0s 180ms, border-color 180ms var(--fl-ease);\n}\n#yta-shadow[data-where=\"page\"] { position: fixed; bottom: 84px; }\n#yta-shadow.show {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n  transform: translateX(-50%) translateY(0) scale(1);\n  transition-delay: 0s;\n}\n#yta-shadow[data-phase=\"speak\"] {\n  border-color: color-mix(in srgb, var(--fl-speak) 68%, var(--fl-border));\n}\n.yta-sh-top {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n.yta-sh-phase {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 10px;\n  border-radius: 999px;\n  font: 700 11px/1 ui-monospace, Menlo, Consolas, monospace;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  background: color-mix(in srgb, var(--accent, #60cdff) 20%, var(--fl-surface));\n  color: var(--accent, #60cdff);\n  border: 1px solid color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n  font-variant-numeric: tabular-nums;\n}\n#yta-shadow[data-phase=\"speak\"] .yta-sh-phase {\n  background: var(--fl-speak-bg);\n  color: var(--fl-speak);\n  border-color: color-mix(in srgb, var(--fl-speak) 52%, transparent);\n}\n#yta-shadow[data-phase=\"paused\"] .yta-sh-phase {\n  background: var(--fl-surface-hi);\n  color: var(--fl-muted);\n  border-color: var(--fl-line);\n}\n.yta-sh-wave {\n  display: inline-flex;\n  align-items: flex-end;\n  gap: 2px;\n  height: 11px;\n}\n.yta-sh-wave i {\n  display: block;\n  width: 2.5px;\n  height: 4px;\n  border-radius: 2px;\n  background: currentColor;\n  animation: yta-eq 880ms ease-in-out infinite alternate;\n}\n.yta-sh-wave i:nth-child(2) { animation-delay: 180ms; height: 9px; }\n.yta-sh-wave i:nth-child(3) { animation-delay: 360ms; height: 6px; }\n#yta-shadow[data-phase=\"paused\"] .yta-sh-wave i { animation: none; height: 4px; }\n@keyframes yta-eq {\n  from { transform: scaleY(0.45); }\n  to { transform: scaleY(1.15); }\n}\n.yta-sh-meta {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  margin-left: auto;\n  font: 600 11px/1 ui-monospace, Consolas, monospace;\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n.yta-sh-pill {\n  padding: 3px 7px;\n  border-radius: 999px;\n  background: var(--fl-surface);\n  border: 1px solid var(--fl-line);\n  color: var(--fl-fg);\n}\n.yta-sh-text {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  padding: 8px 10px;\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n  background: var(--fl-surface);\n  border: 1px solid var(--fl-line);\n}\n.yta-sh-orig {\n  font-size: 16px;\n  font-weight: 700;\n  line-height: 1.38;\n  color: var(--fl-fg);\n  user-select: text;\n}\n.yta-sh-tr {\n  font-size: 13px;\n  line-height: 1.38;\n  color: var(--fl-muted);\n  user-select: text;\n}\n.yta-sh-tr:empty { display: none; }\n.yta-sh-progwrap {\n  width: 100%;\n  height: 4px;\n  border-radius: 99px;\n  background: var(--fl-surface-hi);\n  overflow: hidden;\n}\n.yta-sh-prog {\n  width: 100%;\n  height: 100%;\n  transform-origin: left center;\n  transform: scaleX(0);\n  background: var(--accent, #60cdff);\n  border-radius: inherit;\n  transition: transform 90ms linear, background-color 180ms var(--fl-ease);\n}\n#yta-shadow[data-phase=\"speak\"] .yta-sh-prog {\n  background: var(--fl-speak);\n}\n.yta-sh-ctrl {\n  display: flex;\n  align-items: center;\n  gap: 5px;\n  flex-wrap: wrap;\n}\n.yta-sh-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  height: 28px;\n  padding: 0 9px;\n  border: 1px solid var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-surface);\n  color: var(--fl-fg);\n  font: 600 11.5px/1 inherit;\n  cursor: pointer;\n  transition: background-color 130ms var(--fl-ease), border-color 130ms var(--fl-ease), transform 100ms var(--fl-ease);\n}\n.yta-sh-btn:hover { background: var(--fl-surface-hi); border-color: var(--fl-border); }\n.yta-sh-btn:active { transform: scale(0.95); }\n.yta-sh-btn.pri {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n  font-weight: 700;\n}\n.yta-sh-btn.danger {\n  margin-left: auto;\n  background: var(--fl-danger-bg);\n  color: var(--fl-danger-fg);\n  border-color: transparent;\n}\n\n/* Shadowing tab inside Loop Studio */\n.yta-lp-shhero {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 10px;\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n  background: color-mix(in srgb, var(--fl-speak) 10%, var(--fl-surface));\n  border: 1px solid color-mix(in srgb, var(--fl-speak) 32%, var(--fl-line));\n}\n.yta-lp-shorig { font-size: 13px; font-weight: 700; color: var(--fl-fg); line-height: 1.38; }\n.yta-lp-shtr { font-size: 11.5px; color: var(--fl-muted); line-height: 1.35; }\n.yta-lp-shstat {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font: 600 10.5px/1 ui-monospace, Consolas, monospace;\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---- 6. Main Panel (#yta-panel) Subtle Craft & Backup Summary Polish ---- */\n#yta-panel :is(button, input, select, textarea):focus-visible,\n#yta-looppop :is(button, input):focus-visible,\n#yta-shadow button:focus-visible,\n#yta-capbar button:focus-visible {\n  outline: 2px solid var(--accent, #60cdff);\n  outline-offset: 2px;\n}\n.yta-bkstats {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-bottom: 8px;\n}\n.yta-bkpill {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 4px 8px;\n  border-radius: var(--rchip, 999px);\n  background: var(--chip, rgba(99, 102, 241, 0.14));\n  color: var(--chip-fg, var(--fg));\n  font: 600 11px/1 ui-monospace, Consolas, monospace;\n  font-variant-numeric: tabular-nums;\n}\n.yta-bkmode {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-bottom: 8px;\n  font-size: 11.5px;\n  color: var(--muted);\n}\n\n/* ---- 8. v9.0.0 Shadowing 2.0 Diff, Vocab SRS, Pro Audio Studio, Mind-Map & Heatmap ---- */\n.yta-sh-diff {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 4px;\n  padding: 6px 8px;\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-well);\n  border: 1px solid var(--fl-line);\n  font-size: 12px;\n  line-height: 1.4;\n}\n.yta-sh-diff:empty { display: none; }\n.yta-sh-score {\n  font: 700 11px/1 ui-monospace, Consolas, monospace;\n  padding: 3px 7px;\n  border-radius: 999px;\n  background: color-mix(in srgb, var(--fl-speak) 20%, transparent);\n  color: var(--fl-speak);\n  margin-right: 4px;\n}\n.yta-sh-score.mid {\n  background: rgba(251, 191, 36, 0.2);\n  color: #fbbf24;\n}\n.yta-sh-score.low {\n  background: var(--fl-danger-bg);\n  color: var(--fl-danger-fg);\n}\n.yta-sh-w {\n  padding: 1px 5px;\n  border-radius: 5px;\n  font-weight: 600;\n}\n.yta-sh-w.match { background: rgba(16, 185, 129, 0.2); color: #34d399; }\n.yta-sh-w.close { background: rgba(251, 191, 36, 0.22); color: #fbbf24; }\n.yta-sh-w.miss { background: rgba(239, 68, 68, 0.2); color: #f87171; text-decoration: line-through; }\n#yta-shadow[data-mode=\"light\"] .yta-sh-w.match { color: #047857; }\n#yta-shadow[data-mode=\"light\"] .yta-sh-w.close { color: #b45309; }\n#yta-shadow[data-mode=\"light\"] .yta-sh-w.miss { color: #b91c1c; }\n.yta-sh-btn.rec-on {\n  background: #ef4444;\n  color: #ffffff;\n  border-color: transparent;\n  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);\n}\n\n/* Audio Studio controls inside Loop Studio */\n.yta-aud-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  font-size: 11.5px;\n}\n.yta-aud-row input[type=\"range\"] {\n  flex: 1;\n  accent-color: var(--accent, #60cdff);\n}\n.yta-aud-eqgrid {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 4px;\n  margin-top: 4px;\n}\n.yta-aud-band {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  padding: 4px 3px;\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-well);\n  border: 1px solid var(--fl-line);\n  font: 600 9.5px/1 ui-monospace, Consolas, monospace;\n  color: var(--fl-muted);\n}\n.yta-aud-band input[type=\"range\"] {\n  width: 100%;\n  height: 14px;\n  margin: 1px 0;\n  accent-color: var(--accent, #60cdff);\n}\n.yta-aud-val {\n  color: var(--fl-fg);\n  font-variant-numeric: tabular-nums;\n}\n\n/* Mini-Timeline Most Replayed Heatmap Overlay */\n.yta-mtlheat {\n  position: absolute;\n  inset: -6px 0 0 0;\n  width: 100%;\n  height: calc(100% + 6px);\n  pointer-events: none;\n  z-index: 0;\n  overflow: visible;\n}\n.yta-mtlheat-area {\n  fill: var(--accent, #60cdff);\n  opacity: 0.2;\n}\n.yta-mtlheat-line {\n  fill: none;\n  stroke: var(--accent, #60cdff);\n  stroke-width: 1.4;\n  opacity: 0.72;\n}\n\n/* Vocab SRS & Study Analytics inside Library Drawer */\n.yta-vc-stats {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 6px;\n  margin-bottom: 8px;\n}\n.yta-vc-stat {\n  padding: 7px 8px;\n  border-radius: var(--rbtn, 9px);\n  background: var(--surface2, rgba(128, 128, 128, 0.1));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  text-align: center;\n}\n.yta-vc-sk { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }\n.yta-vc-sv { font: 700 14px/1.2 ui-monospace, Consolas, monospace; color: var(--fg); margin-top: 2px; font-variant-numeric: tabular-nums; }\n.yta-vc-card {\n  padding: 14px 12px;\n  border-radius: var(--rcard, 12px);\n  background: var(--surface2, rgba(128, 128, 128, 0.1));\n  border: 1px solid var(--accent, #60cdff);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  margin-bottom: 10px;\n}\n.yta-vc-word { font-size: 18px; font-weight: 800; color: var(--fg); }\n.yta-vc-ctx { font-size: 12px; color: var(--muted); font-style: italic; line-height: 1.4; }\n.yta-vc-ans {\n  padding: 9px 10px;\n  border-radius: var(--rbtn, 8px);\n  background: var(--bg, rgba(0, 0, 0, 0.2));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  font-size: 13px;\n  color: var(--fg);\n  line-height: 1.45;\n}\n.yta-vc-rates {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 5px;\n}\n.yta-vc-rates button {\n  padding: 7px 4px;\n  border-radius: var(--rbtn, 8px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: var(--surface, transparent);\n  color: var(--fg);\n  font: 700 11.5px/1 inherit;\n  cursor: pointer;\n}\n.yta-vc-rates button.r-again { border-color: rgba(239, 68, 68, 0.5); color: #f87171; }\n.yta-vc-rates button.r-hard { border-color: rgba(251, 191, 36, 0.5); color: #fbbf24; }\n.yta-vc-rates button.r-good { border-color: rgba(52, 211, 153, 0.5); color: #34d399; }\n.yta-vc-rates button.r-easy { border-color: var(--accent, #60cdff); color: var(--accent, #60cdff); }\n\n/* Interactive Mind-Map Modal Overlay (#yta-mindmap) */\n#yta-mindmap {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483490;\n  display: none;\n  place-items: center;\n  padding: 18px;\n  background: rgba(6, 10, 18, 0.72);\n  backdrop-filter: blur(8px);\n  -webkit-backdrop-filter: blur(8px);\n  font: 13px/1.45 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n}\n#yta-mindmap.show { display: grid; }\n.yta-mm-box {\n  width: min(980px, 95vw);\n  max-height: 88vh;\n  display: flex;\n  flex-direction: column;\n  border-radius: 16px;\n  background: var(--bg, #111622);\n  color: var(--fg, #f1f5f9);\n  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));\n  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);\n  overflow: hidden;\n}\n.yta-mm-head {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 11px 14px;\n  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));\n  background: var(--surface, rgba(255, 255, 255, 0.04));\n}\n.yta-mm-head strong { font-size: 14px; margin-right: auto; }\n.yta-mm-head button {\n  padding: 6px 11px;\n  border-radius: 8px;\n  border: 1px solid rgba(148, 163, 184, 0.28);\n  background: rgba(255, 255, 255, 0.08);\n  color: var(--fg, #f1f5f9);\n  font: 600 12px/1 inherit;\n  cursor: pointer;\n  transition: background-color 140ms ease, border-color 140ms ease;\n}\n.yta-mm-head button:hover {\n  background: rgba(56, 189, 248, 0.2);\n  border-color: #38bdf8;\n}\n#yta-mindmap[data-mode=\"light\"] .yta-mm-box {\n  background: #ffffff;\n  color: #0f172a;\n  border-color: rgba(15, 23, 42, 0.16);\n}\n#yta-mindmap[data-mode=\"light\"] .yta-mm-head {\n  background: #f8fafc;\n  border-bottom-color: rgba(15, 23, 42, 0.12);\n}\n#yta-mindmap[data-mode=\"light\"] .yta-mm-head button {\n  background: #f1f5f9;\n  color: #0f172a;\n  border-color: rgba(15, 23, 42, 0.18);\n}\n.yta-mm-stage {\n  flex: 1;\n  min-height: 220px;\n  overflow: auto;\n  padding: 14px;\n  display: flex;\n  align-items: flex-start;\n  justify-content: flex-start;\n}\n.yta-mm-svg { display: block; max-width: none; }\n.yta-mm-node.click:hover rect:first-of-type { filter: brightness(1.18); }\n\n/* Quick context pills bar in Summary/Analysis (Playlist / Live Chat) */\n.yta-ctxbar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-bottom: 8px;\n}\n\n/* ---- 9. v10.1 Refined Headphone Audio Optimization Console (.yta-ao) ---- */\n.yta-ao {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  padding-bottom: 4px;\n}\n.yta-ao-svg { flex: none; display: inline-block; }\n\n/* Compact Top Control Deck */\n.yta-ao-hero {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 8px 10px;\n  border-radius: var(--rcard, 13px);\n  background: var(--surface, rgba(128, 128, 128, 0.08));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  transition: border-color 160ms ease;\n}\n.yta-ao-hero.is-on {\n  border-color: color-mix(in srgb, var(--accent, #38bdf8) 46%, var(--line, transparent));\n}\n.yta-ao-hero.is-bypass {\n  border-style: dashed;\n  border-color: #f59e0b;\n}\n.yta-ao-htop {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n}\n.yta-ao-stbox {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  flex: 1;\n}\n.yta-ao-led {\n  width: 7px;\n  height: 7px;\n  border-radius: 50%;\n  flex: none;\n  background: var(--muted);\n  opacity: 0.45;\n}\n.yta-ao-led.on {\n  background: #10b981;\n  opacity: 1;\n  box-shadow: 0 0 7px rgba(16, 185, 129, 0.7);\n}\n.yta-ao-led.warn {\n  background: #f59e0b;\n  opacity: 1;\n}\n.yta-ao-stname {\n  font: 700 12.5px/1.2 inherit;\n  color: var(--fg);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.yta-ao-dbpill {\n  font: 600 10px/1 ui-monospace, Consolas, monospace;\n  color: var(--muted);\n  padding: 2px 5px;\n  border-radius: 5px;\n  background: var(--bg, rgba(0, 0, 0, 0.08));\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n.yta-ao-hacts {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  flex: none;\n}\n.yta-ao-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  height: 24px;\n  padding: 0 8px;\n  border-radius: var(--rbtn, 8px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.22));\n  background: var(--surface, rgba(128, 128, 128, 0.08));\n  color: var(--fg);\n  font: 600 11px/1 inherit;\n  cursor: pointer;\n  transition: border-color 140ms ease, background-color 140ms ease;\n}\n.yta-ao-pill:hover:not(:disabled) { border-color: var(--accent, #38bdf8); }\n.yta-ao-pill:disabled { opacity: 0.4; cursor: default; }\n.yta-ao-pill.on {\n  background: var(--accent, #38bdf8);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n}\n.yta-ao-pill.warn {\n  background: rgba(245, 158, 11, 0.18);\n  border-color: #f59e0b;\n  color: #d97706;\n}\n.yta-ao-pill.danger {\n  background: rgba(239, 68, 68, 0.12);\n  border-color: transparent;\n  color: #ef4444;\n}\n\n/* Slim Spectrum Strip + Side-by-Side Analyze CTA */\n.yta-ao-visrow {\n  display: grid;\n  grid-template-columns: 1fr auto;\n  gap: 7px;\n  align-items: stretch;\n}\n.yta-ao-vis {\n  display: grid;\n  grid-template-columns: 1fr 56px;\n  gap: 7px;\n  align-items: center;\n  padding: 4px 7px;\n  border-radius: var(--rbtn, 9px);\n  background: color-mix(in srgb, var(--fg) 6%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n}\n.yta-ao-canvas { width: 100%; height: 22px; display: block; }\n.yta-ao-lr { display: flex; flex-direction: column; gap: 3px; }\n.yta-ao-mrow { display: flex; align-items: center; gap: 4px; }\n.yta-ao-mlbl { font: 700 8.5px/1 ui-monospace, Consolas, monospace; color: var(--muted); width: 8px; }\n.yta-ao-mbar { flex: 1; height: 4px; border-radius: 99px; background: var(--surface, rgba(128, 128, 128, 0.22)); overflow: hidden; }\n.yta-ao-mfill { height: 100%; width: 10%; border-radius: inherit; background: var(--accent, #38bdf8); transition: width 70ms linear; }\n.yta-ao-scanbtn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  padding: 0 11px;\n  border-radius: var(--rbtn, 9px);\n  border: 0;\n  background: var(--accent, #38bdf8);\n  color: var(--accent-fg, #071926);\n  font: 700 11.5px/1 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: filter 140ms ease, transform 100ms ease;\n}\n.yta-ao-scanbtn:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-ao-scanbtn:active:not(:disabled) { transform: scale(0.97); }\n.yta-ao-scanbtn:disabled { opacity: 0.7; cursor: default; }\n.yta-ao-sprog { height: 3px; border-radius: 99px; background: var(--bg, rgba(128, 128, 128, 0.2)); overflow: hidden; }\n.yta-ao-sfill { height: 100%; background: var(--accent, #38bdf8); transition: width 80ms linear; }\n\n/* 3-Segment Clean Sub-Navigation */\n.yta-ao-subnav {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 3px;\n  padding: 3px;\n  border-radius: var(--rbtn, 10px);\n  background: color-mix(in srgb, var(--fg) 7%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n}\n.yta-ao-subbtn {\n  height: 25px;\n  border: 1px solid transparent;\n  border-radius: calc(var(--rbtn, 10px) - 2px);\n  background: transparent;\n  color: var(--muted);\n  font: 600 11.5px/1 inherit;\n  cursor: pointer;\n  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;\n}\n.yta-ao-subbtn:hover { color: var(--fg); }\n.yta-ao-subbtn.on {\n  background: var(--surface, #ffffff);\n  border-color: var(--line, rgba(128, 128, 128, 0.18));\n  color: var(--fg);\n  font-weight: 700;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);\n}\n\n.yta-ao-pane {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.yta-ao-metabar,\n.yta-ao-sech {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n}\n.yta-ao-metalbl {\n  font: 700 11.5px/1.2 inherit;\n  color: var(--muted);\n  letter-spacing: 0.01em;\n}\n.yta-ao-tag {\n  font: 600 10px/1 ui-monospace, Consolas, monospace;\n  padding: 3px 7px;\n  border-radius: var(--rchip, 999px);\n  background: var(--surface, rgba(128, 128, 128, 0.12));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n  color: var(--muted);\n}\n.yta-ao-hint {\n  font-size: 12px;\n  color: var(--muted);\n  padding: 10px 12px;\n  border-radius: var(--rcard, 11px);\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n  border: 1px dashed var(--line, rgba(128, 128, 128, 0.22));\n  line-height: 1.45;\n}\n\n/* Calm, Refined Diagnosis Tags (WCAG AA+ in both Light & Dark) */\n.yta-ao-diags {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n}\n.yta-ao-diag {\n  font: 600 10px/1.15 inherit;\n  padding: 3px 7px;\n  border-radius: var(--rchip, 999px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: var(--surface, transparent);\n  color: var(--fg);\n}\n.yta-ao-diag.sev-high { background: rgba(220, 38, 38, 0.14); border-color: rgba(220, 38, 38, 0.36); color: #b91c1c; }\n.yta-ao-diag.sev-medium { background: rgba(217, 119, 6, 0.16); border-color: rgba(217, 119, 6, 0.38); color: #92400e; }\n.yta-ao-diag.sev-ok { background: rgba(5, 150, 105, 0.14); border-color: rgba(5, 150, 105, 0.36); color: #047857; }\n#yta-panel[data-mode=\"dark\"] .yta-ao-diag.sev-high { color: #fca5a5; }\n#yta-panel[data-mode=\"dark\"] .yta-ao-diag.sev-medium { color: #fcd34d; }\n#yta-panel[data-mode=\"dark\"] .yta-ao-diag.sev-ok { color: #6ee7b7; }\n\n/* Ranked Smart Set Cards */\n.yta-ao-sets {\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n}\n.yta-ao-setcard {\n  display: grid;\n  grid-template-columns: 1fr auto;\n  align-items: center;\n  gap: 10px;\n  text-align: left;\n  padding: 7px 10px;\n  border-radius: var(--rcard, 12px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n  color: var(--fg);\n  cursor: pointer;\n  transition: border-color 140ms ease, background-color 140ms ease;\n}\n.yta-ao-setcard:hover { border-color: var(--accent, #38bdf8); }\n.yta-ao-setcard.auto {\n  border-color: color-mix(in srgb, var(--accent, #38bdf8) 46%, var(--line, transparent));\n  background: color-mix(in srgb, var(--accent, #38bdf8) 7%, var(--surface, transparent));\n}\n.yta-ao-setcard.on {\n  border-color: var(--accent, #38bdf8);\n  box-shadow: inset 3px 0 0 var(--accent, #38bdf8);\n  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, var(--surface, transparent));\n}\n.yta-ao-setmain { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n.yta-ao-sethead { display: flex; align-items: center; gap: 6px; color: var(--fg); }\n.yta-ao-sethead .yta-ao-svg:first-child { opacity: 0.78; flex: none; }\n.yta-ao-setcard.on .yta-ao-sethead .yta-ao-svg { color: var(--accent, #38bdf8); opacity: 1; }\n.yta-ao-setname { font: 700 12.5px/1.2 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-setdesc { font: 400 11px/1.3 inherit; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-setspec { font: 600 9.5px/1.2 ui-monospace, Consolas, monospace; color: var(--muted); opacity: 0.85; margin-top: 1px; }\n.yta-ao-setr { flex: none; display: flex; align-items: center; color: var(--accent, #38bdf8); }\n.yta-ao-eqmini { width: 54px; height: 18px; display: block; }\n\n/* Compact 2x5 Permanent Headphone Modes Grid */\n.yta-ao-cats { display: flex; gap: 4px; }\n.yta-ao-cat {\n  height: 22px;\n  padding: 0 8px;\n  border-radius: var(--rchip, 999px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: transparent;\n  color: var(--muted);\n  font: 600 10.5px/1 inherit;\n  cursor: pointer;\n}\n.yta-ao-cat.on {\n  background: var(--accent, #38bdf8);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n}\n.yta-ao-pgrid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 6px;\n}\n.yta-ao-pcard {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  text-align: left;\n  padding: 8px 9px;\n  border-radius: var(--rbtn, 10px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.18));\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n  color: var(--fg);\n  cursor: pointer;\n  transition: border-color 140ms ease, background-color 140ms ease;\n}\n.yta-ao-pcard:hover { border-color: var(--accent, #38bdf8); }\n.yta-ao-pcard.on {\n  border-color: var(--accent, #38bdf8);\n  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, var(--surface, transparent));\n  box-shadow: inset 2.5px 0 0 var(--accent, #38bdf8);\n}\n.yta-ao-ptop { display: flex; align-items: center; gap: 5px; color: var(--fg); }\n.yta-ao-ptop .yta-ao-svg:first-child { opacity: 0.76; flex: none; }\n.yta-ao-pcard.on .yta-ao-ptop .yta-ao-svg { color: var(--accent, #38bdf8); opacity: 1; }\n.yta-ao-ptop .yta-ao-svg:last-child:not(:first-child) { margin-left: auto; color: var(--accent, #38bdf8); }\n.yta-ao-pname { font: 700 11.8px/1.2 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-pdesc { font: 400 10.5px/1.25 inherit; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n/* Mutually Exclusive Compact Save Scope / Dynamics Segmented Row */\n.yta-ao-scoperow {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding-top: 2px;\n}\n.yta-ao-seg {\n  display: inline-flex;\n  gap: 2px;\n  padding: 2px;\n  border-radius: var(--rbtn, 8px);\n  background: color-mix(in srgb, var(--fg) 7%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n  flex: 1;\n  min-width: 0;\n}\n.yta-ao-segb {\n  flex: 1;\n  min-width: 0;\n  height: 24px;\n  padding: 0 6px;\n  border: 1px solid transparent;\n  border-radius: calc(var(--rbtn, 8px) - 2px);\n  background: transparent;\n  color: var(--muted);\n  font: 600 10.5px/1 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.yta-ao-segb.on {\n  background: var(--surface, #ffffff);\n  border-color: var(--line, rgba(128, 128, 128, 0.18));\n  color: var(--fg);\n  font-weight: 700;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);\n}\n\n/* Pro EQ View Cards */\n.yta-ao-procard {\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  padding: 7px 9px;\n  border-radius: var(--rcard, 12px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.18));\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n}\n.yta-ao-srow {\n  display: grid;\n  grid-template-columns: 114px 1fr 48px;\n  align-items: center;\n  gap: 6px;\n}\n.yta-ao-slbl { font: 600 11px/1.2 inherit; color: var(--muted); flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-sval { font: 700 10.5px/1 ui-monospace, Consolas, monospace; color: var(--fg); text-align: right; font-variant-numeric: tabular-nums; }\n.yta-ao-srow input[type=\"range\"] { width: 100%; accent-color: var(--accent, #38bdf8); }\n.yta-ao-eq8 {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 4px;\n}\n.yta-ao-eqcell {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 1px;\n  padding: 4px 3px;\n  border-radius: var(--rbtn, 7px);\n  background: color-mix(in srgb, var(--fg) 5%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.15));\n}\n.yta-ao-eqf { font: 700 9.5px/1 ui-monospace, Consolas, monospace; color: var(--muted); }\n.yta-ao-eqv { font: 700 10px/1 ui-monospace, Consolas, monospace; color: var(--fg); font-variant-numeric: tabular-nums; }\n.yta-ao-eqcell input[type=\"range\"] { width: 100%; height: 14px; accent-color: var(--accent, #38bdf8); }\n.yta-ao-tools { display: flex; flex-wrap: wrap; gap: 5px; }\n\n/* Active audio dot on Ovoz tab */\n#yta-panel .yta-tabs button[data-tab=\"audio\"].ao-live::after {\n  content: \"\";\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: #10b981;\n  margin-left: 4px;\n  box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);\n}\n\n/* ---- 7. Hover Gating & Reduced Motion Compliance ---- */\n@media (hover: hover) and (pointer: fine) {\n  #yta-looppop .yta-lp-thumb:hover,\n  #yta-looppop .yta-lp-thumb.drag {\n    transform: scale(1.18);\n    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #60cdff) 28%, transparent), 0 2px 8px rgba(0, 0, 0, 0.45);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #yta-looppop,\n  #yta-capbar,\n  #yta-shadow,\n  #yta-shadow * {\n    animation: none !important;\n    transition-duration: 0.01ms !important;\n  }\n  #yta-shadow.show { transform: translateX(-50%); }\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow)[data-motion=\"reduced\"],\n:is(#yta-looppop, #yta-capbar, #yta-shadow)[data-motion=\"reduced\"] * {\n  animation: none !important;\n  transition-duration: 0.01ms !important;\n}\n";
+  const YTA_CSS = "\n#yta-btn, #yta-panel {\n  --bg: #ffffff; --fg: #1e1e1e; --muted: #6e6e6e; --line: rgba(0,0,0,.1);\n  --surface: #f3f3f3; --accent: #6d5ce8; --accent-fg: #ffffff;\n  --chip: color-mix(in srgb, var(--accent) 14%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 80%, #000);\n  --link: color-mix(in srgb, var(--accent) 80%, #000);\n  --err-bg: rgba(220,38,38,.09); --err-fg: #c81e1e;\n  --r: 10px; --rb: 8px; --rc: 6px; --rchip: 4px; --padx: 16px; --fs: 13px; --fsd: 0px;\n  --shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 10px 30px rgba(0,0,0,.2);\n  --sh-on: 0 1px 3px rgba(0,0,0,.14); --sh-in: none; --sh-raise: none;\n  --htt: uppercase; --hls: .06em; --hfs: 11.5px; --hc: var(--muted);\n  --ff: Roboto, \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1);\n  font-family: var(--ff);\n}\n#yta-btn[data-theme=\"dark\"], #yta-panel[data-theme=\"dark\"] {\n  --bg: #2c2c2c; --fg: #f5f5f5; --muted: #a8a8a8; --line: rgba(255,255,255,.12); --surface: #383838;\n  --chip: color-mix(in srgb, var(--accent) 26%, transparent);\n  --chip-fg: color-mix(in srgb, var(--accent) 50%, #fff);\n  --link: color-mix(in srgb, var(--accent) 50%, #fff);\n  --err-bg: rgba(248,113,113,.13); --err-fg: #fca5a5;\n  --shadow: 0 0 0 .5px rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.5);\n}\n\n#yta-panel[data-fs=\"s\"] { --fsd: -1px; }\n#yta-panel[data-fs=\"l\"] { --fsd: 2px; }\n\n#yta-btn *, #yta-panel * { box-sizing: border-box; }\n\n#yta-btn {\n  position: fixed; right: 20px; bottom: 20px; z-index: 2147483000;\n  display: flex; align-items: center; justify-content: center;\n  width: var(--yta-w, 32px); height: calc(var(--yta-w, 32px) * .714); padding: 0; border: 0;\n  border-radius: calc(var(--yta-w, 32px) * .22); cursor: pointer;\n  background: transparent; opacity: var(--yta-op, .7);\n  filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));\n  transition: opacity .15s ease, transform .15s ease;\n}\n#yta-btn:hover, #yta-btn.active { opacity: 1; transform: translateY(-1px); }\n#yta-btn svg { display: block; width: 100%; height: 100%; }\n#yta-btn svg rect, #yta-panel .yta-title svg rect { fill: var(--yta-ico, #8a8a8a); }\n#yta-btn svg polygon, #yta-panel .yta-title svg polygon { fill: var(--yta-ico-fg, #fff); }\n#yta-btn[data-where=\"player\"] { position: absolute; z-index: 2000; }\n#yta-btn[data-where=\"player\"][data-pos=\"tl\"] { top: 12px; left: 12px; right: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"tr\"] { top: 12px; right: 12px; left: auto; bottom: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"bl\"] { bottom: 68px; left: 12px; right: auto; top: auto; }\n#yta-btn[data-where=\"player\"][data-pos=\"br\"] { bottom: 68px; right: 12px; left: auto; top: auto; }\n.html5-video-player.ytp-autohide #yta-btn[data-where=\"player\"]:not(.active) { opacity: 0; pointer-events: none; }\n\n#yta-panel {\n  position: fixed; z-index: 2147483000;\n  box-sizing: border-box;\n  width: var(--yta-pw, 440px); max-width: var(--yta-maxw, calc(100vw - 32px));\n  height: var(--yta-ph, 620px); max-height: var(--yta-maxh, calc(100vh - 80px));\n  display: none;\n  background: var(--bg); color: var(--fg);\n  border: 1px solid var(--line); border-radius: var(--r);\n  box-shadow: var(--shadow);\n  font-size: calc(var(--fs) + var(--fsd)); line-height: 1.55;\n}\n#yta-panel button, #yta-panel input, #yta-panel textarea { font-family: var(--ff); }\n\n#yta-panel[data-pos=\"classic\"], #yta-panel:not([data-pos]) { right: 16px; bottom: 52px; left: auto; top: auto; max-height: var(--yta-maxh, calc(100vh - 68px)); }\n#yta-panel[data-pos=\"br\"] { right: 16px; bottom: 16px; left: auto; top: auto; max-height: var(--yta-maxh, calc(100vh - 32px)); }\n#yta-panel[data-pos=\"bl\"] { left: 16px; bottom: 16px; right: auto; top: auto; max-height: var(--yta-maxh, calc(100vh - 32px)); }\n#yta-panel[data-pos=\"tr\"] { right: 16px; top: var(--yta-top, 64px); left: auto; bottom: auto; max-height: var(--yta-maxh, calc(100vh - 80px)); }\n#yta-panel[data-pos=\"tl\"] { left: 16px; top: var(--yta-top, 64px); right: auto; bottom: auto; max-height: var(--yta-maxh, calc(100vh - 80px)); }\n#yta-panel[data-custom-pos=\"1\"] { right: auto; bottom: auto; max-width: var(--yta-maxw, calc(100vw - 16px)); max-height: var(--yta-maxh, calc(100vh - 16px)); }\n#yta-panel.open { display: block; }\n#yta-panel.closing { pointer-events: none; }\n\n.yta-head { display: flex; align-items: center; gap: 4px; padding: 12px 10px 8px var(--padx); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }\n#yta-panel.dragging .yta-head { cursor: grabbing; }\n.yta-head button { cursor: pointer; }\n.yta-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; }\n.yta-title > span { overflow: hidden; text-overflow: ellipsis; }\n.yta-ver { font-weight: 400; font-size: 11px; color: var(--muted); }\n.yta-ib {\n  display: inline-flex; align-items: center; justify-content: center; flex: none;\n  width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: none; color: var(--muted);\n}\n.yta-ib:hover:not(:disabled) { background: var(--surface); color: var(--fg); }\n.yta-ib:disabled { opacity: .4; cursor: default; }\n.yta-ib.on { background: var(--surface); color: var(--accent); box-shadow: var(--sh-raise); }\n\n.yta-tabs { display: flex; margin: 4px var(--padx) 0; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-tabs button {\n  flex: 1; border: 0; background: none; color: var(--muted); cursor: pointer;\n  padding: 7px 0; border-radius: var(--rc); font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-tabs button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: var(--sh-on); }\n\n.yta-body { position: relative; flex: 1; overflow-y: auto; padding: 14px var(--padx); scrollbar-width: thin; }\n.yta-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }\n.yta-foot:empty { display: none; }\n\n.yta-p { margin: 0 0 9px; }\n.yta-h { margin: 16px 0 6px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-doc > .yta-h:first-child, .yta-bubble > .yta-h:first-child { margin-top: 0; }\n.yta-li { display: flex; gap: 9px; margin: 0 0 7px; }\n.yta-bu { flex: none; min-width: 14px; color: var(--accent); font-weight: 600; }\n.yta-lc { flex: 1; min-width: 0; }\n#yta-panel strong { font-weight: 600; }\n\n#yta-panel a.yta-ts, #yta-panel span.yta-ts {\n  display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: var(--rchip);\n  background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; line-height: 1.65;\n  font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; vertical-align: baseline;\n}\n#yta-panel a.yta-ts:hover { filter: brightness(1.12); text-decoration: underline; }\n\n.yta-actrow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }\n.yta-modeltag { margin-right: auto; font-size: 11px; color: var(--muted); opacity: .78; font-family: ui-monospace, Menlo, Consolas, monospace; user-select: none; }\n.yta-ic { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--fg) 9%, transparent); font: 500 .9em/1.4 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code { margin: 8px 0; padding: 10px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--fg) 8%, var(--bg)); border: 1px solid var(--line); overflow-x: auto; font: 12px/1.5 ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; }\n.yta-code code { font: inherit; white-space: pre; }\n.yta-notice { padding: 9px 12px; border-radius: var(--rb); background: var(--chip); color: var(--chip-fg); font-size: 12.5px; line-height: 1.4; }\n.yta-stopbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }\n.yta-trwait { margin-bottom: 10px; }\n.yta-trwait .yta-retry { margin: 0 0 0 auto; }\n.yta-copy {\n  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n}\n.yta-copy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n.yta-chat { display: flex; flex-direction: column; gap: 12px; }\n.yta-bubble { padding: 9px 13px; border-radius: var(--rb); overflow-wrap: anywhere; }\n.yta-bubble > :nth-last-child(2) { margin-bottom: 0; }\n.yta-bubble.user {\n  align-self: flex-end; max-width: 86%; white-space: pre-wrap;\n  background: var(--accent); color: var(--accent-fg); border-bottom-right-radius: 4px;\n  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);\n}\n.yta-bubble.bot { align-self: flex-start; max-width: 100%; background: var(--surface); border-bottom-left-radius: 4px; box-shadow: var(--sh-raise); }\n.yta-src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }\n.yta-src a { color: var(--link); text-decoration: none; margin-right: 10px; display: inline-block; }\n.yta-src a:hover { text-decoration: underline; }\n.yta-chips { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }\n.yta-chipq {\n  text-align: left; padding: 10px 13px; border: 1px solid var(--line); border-radius: var(--rb);\n  background: none; color: var(--fg); cursor: pointer; font-size: 13px;\n}\n.yta-chipq:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); }\n\n.yta-line { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: var(--rc); cursor: pointer; }\n.yta-line:hover { background: var(--surface); }\n.yta-lt { flex: 1; min-width: 0; }\n.yta-untr { opacity: .5; }\n.yta-trbar { margin-bottom: 10px; }\n\n.yta-modes { flex: 0 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }\n.yta-modes::-webkit-scrollbar { display: none; }\n.yta-mode {\n  flex: none; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--rchip);\n  background: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1.2;\n}\n\n.yta-mode:hover { color: var(--fg); }\n.yta-mode.on { background: var(--chip); color: var(--chip-fg); border-color: transparent; }\n\n.yta-empty { color: var(--muted); text-align: center; padding: 28px 14px; font-size: 13px; }\n.yta-wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }\n.yta-err { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--rb); background: var(--err-bg); color: var(--err-fg); font-size: 13px; overflow-wrap: anywhere; }\n.yta-err.link { cursor: pointer; text-decoration: underline; }\n\n.yta-primary {\n  flex: 1; height: 42px; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); font-size: 14px; font-weight: 600; line-height: 1;\n  box-shadow: var(--sh-raise);\n}\n\n.yta-primary.ghost { background: var(--surface); color: var(--fg); }\n.yta-primary:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-primary:disabled, .yta-send:disabled { opacity: .5; cursor: default; }\n.yta-foot textarea {\n  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 150px; resize: none; overflow-y: auto; padding: 10px 12px;\n  border: 1px solid transparent; border-radius: var(--rc); outline: none;\n  background: var(--surface); color: var(--fg); font-size: 14px; line-height: 1.35; box-shadow: var(--sh-in);\n}\n\n.yta-foot textarea:focus { border-color: var(--accent); }\n\n.yta-foot textarea::placeholder { color: var(--muted); }\n.yta-send {\n  flex: none; display: inline-flex; align-items: center; justify-content: center;\n  width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rc); cursor: pointer;\n  background: var(--accent); color: var(--accent-fg); box-shadow: var(--sh-raise);\n}\n\n.yta-send:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-foot .yta-globe { width: 34px; height: 40px; background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-foot .yta-globe.on { background: var(--chip); color: var(--accent); }\n\n.yta-sec { margin-bottom: 20px; }\n.yta-sl { margin-bottom: 8px; font-size: var(--hfs); font-weight: 700; letter-spacing: var(--hls); text-transform: var(--htt); color: var(--hc); }\n.yta-seg { display: inline-flex; padding: 3px; border-radius: calc(var(--rc) + 3px); background: var(--surface); box-shadow: var(--sh-in); }\n.yta-seg button {\n  display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 32px; padding: 0 12px;\n  border: 0; border-radius: var(--rc); background: none; color: var(--muted); cursor: pointer;\n  font-size: 12.5px; font-weight: 600; line-height: 1;\n}\n.yta-seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--sh-on); }\n.yta-seg button.on svg { color: var(--accent); }\n.yta-hint { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.45; }\n.yta-pad { margin-top: 8px; }\n\n.yta-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-card {\n  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px;\n  border: 1px solid var(--line); border-radius: var(--rb); background: none; color: var(--fg); cursor: pointer;\n  font-size: 12px; font-weight: 600; line-height: 1;\n}\n.yta-card.on { border-color: var(--accent); background: var(--chip); }\n\n \n\n \n \n  \n \n \n \n\n.yta-swatches { display: flex; gap: 12px; }\n.yta-sw { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }\n.yta-sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }\n\n.yta-fonts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.yta-fontb {\n  height: 38px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: none;\n  color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1;\n}\n.yta-fontb.on { border-color: var(--accent); background: var(--chip); color: var(--chip-fg); }\n\n.yta-place { position: relative; aspect-ratio: 16 / 9; border-radius: var(--rb); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-in); }\n.yta-place.short { aspect-ratio: 16 / 5.2; }\n.yta-pp { position: absolute; width: 26px; height: 18px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; background: #8a8a8a; opacity: .55; }\n.yta-pp:hover { opacity: .9; }\n.yta-pp.on { background: var(--accent); opacity: 1; }\n.yta-pp.tl { top: 9px; left: 9px; } .yta-pp.tr { top: 9px; right: 9px; }\n.yta-pp.bl { bottom: 9px; left: 9px; } .yta-pp.br { bottom: 9px; right: 9px; }\n.yta-wide { width: 100%; margin-top: 8px; height: 34px; border: 1px solid var(--line); border-radius: var(--rc); background: none; color: var(--fg); cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1; }\n.yta-wide.on { background: var(--chip); border-color: transparent; color: var(--chip-fg); font-weight: 600; }\n\n.yta-range { display: flex; align-items: center; gap: 12px; }\n.yta-range input { flex: 1; accent-color: var(--accent); }\n.yta-rv { min-width: 46px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }\n\n.yta-srow { display: flex; align-items: center; gap: 14px; }\n.yta-switch { flex: none; position: relative; width: 42px; height: 24px; padding: 0; border-radius: 999px; background: var(--surface); cursor: pointer; border: 1px solid var(--line); }\n.yta-switch .yta-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #8a8a8a; transition: transform .15s ease, background .15s ease; }\n.yta-switch.on { background: var(--accent); border-color: transparent; }\n.yta-switch.on .yta-knob { transform: translateX(18px); background: #fff; }\n\n@keyframes yta-aurora { from { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; } to { background-position: 100% 60%, 0% 60%, 40% 0%, 0 0; } }\n\n  \n  \n  \n\n.yta-swatches { flex-wrap: wrap; gap: 10px; }\n.yta-sw { width: 26px; height: 26px; }\n.yta-sw.custom { position: relative; overflow: hidden; background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30); }\n.yta-sw.custom input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); opacity: 0; cursor: pointer; padding: 0; border: 0; }\n.yta-fontb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n#yta-panel[data-pos=\"classic\"], #yta-panel[data-pos=\"br\"], #yta-panel:not([data-pos]) { transform-origin: bottom right; }\n#yta-panel[data-pos=\"bl\"] { transform-origin: bottom left; }\n#yta-panel[data-pos=\"tl\"] { transform-origin: top left; }\n#yta-panel[data-pos=\"tr\"] { transform-origin: top right; }\n\n.yta-spin { flex: none; display: inline-block; color: var(--muted); }\n.yta-spin line { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; animation: yta-tick 1s linear infinite; }\n@keyframes yta-tick { 0% { opacity: 1; } 100% { opacity: .14; } }\n.yta-primary .yta-spin { color: inherit; margin-right: 8px; vertical-align: -3px; }\n.yta-send .yta-spin { color: inherit; }\n\n.yta-bubble.yta-enter { animation: yta-pop .31s var(--ease) both; }\n.yta-bubble.user.yta-enter { transform-origin: bottom right; }\n.yta-bubble.bot.yta-enter { transform-origin: bottom left; }\n.yta-body.swap > * { animation: yta-fade .28s var(--ios) both; }\n@keyframes yta-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }\n\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide {\n  transition: transform .18s var(--ios), background-color .2s ease, color .2s ease, border-color .2s ease, opacity .2s ease, filter .2s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-card:active, .yta-fontb:active, .yta-chipq:active, .yta-sw:active, .yta-ib:active { transform: scale(.94); }\n#yta-btn:active { transform: scale(.9); }\n.yta-switch .yta-knob { transition: transform .28s var(--ios), background .2s ease; }\n.yta-switch { transition: background .25s ease, border-color .25s ease; }\n\n.yta-clip { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; border-radius: inherit; overflow: hidden; }\n.yta-clip > * { position: relative; z-index: 1; }\n.yta-sub { padding: 10px var(--padx) 0; display: flex; flex-direction: column; gap: 8px; }\n.yta-sub .yta-seg { display: flex; }\n.yta-sub .yta-seg button { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n#yta-panel .has-thumb { position: relative; }\n#yta-panel .has-thumb > button { position: relative; z-index: 1; }\n#yta-panel .has-thumb > button.on { background: none !important; box-shadow: none !important; }\n.yta-thumb {\n  position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; z-index: 0; pointer-events: none;\n  border-radius: var(--rc); background: var(--bg); box-shadow: var(--sh-on);\n  transition: transform .32s var(--spring), width .32s var(--spring), opacity .2s ease;\n}\n.yta-thumb.nt { transition: none !important; }\n\n.yta-seg button svg { transition: transform .37s var(--spring), color .25s ease; transform: rotate(-28deg) scale(.86); }\n.yta-seg button.on svg { transform: none; }\n.yta-gear svg { transition: transform .40s var(--spring); }\n.yta-gear.on svg { transform: rotate(75deg); }\n\n.yta-body.swap-fwd > :not(.yta-settings), .yta-body.swap-fwd .yta-settings > .yta-sec { animation: yta-in-fwd .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms); }\n.yta-body.swap-back > :not(.yta-settings), .yta-body.swap-back .yta-settings > .yta-sec { animation: yta-in-back .32s var(--ios) both; animation-delay: calc(var(--i, 0) * 22ms); }\n.yta-body.swap-open > :not(.yta-settings), .yta-body.swap-open .yta-settings > .yta-sec { animation: yta-rise .38s var(--ios) both; animation-delay: calc(var(--i, 0) * 28ms + 90ms); }\n.yta-chips .yta-chipq { animation: yta-rise .34s var(--ios) both; animation-delay: calc(var(--i, 0) * 60ms + 160ms); }\n\n.yta-primary, .yta-send, .yta-mode, .yta-ib, .yta-card, .yta-fontb, .yta-chipq, .yta-seg button, .yta-tabs button, .yta-sw, .yta-wide, .yta-pp, .yta-copy, .yta-keycap, .yta-hb, .yta-hib, .yta-retry, .yta-gear2 {\n  transition: transform .31s var(--spring), background-color .25s ease, color .25s ease, border-color .25s ease, opacity .2s ease, filter .2s ease, box-shadow .3s ease;\n}\n.yta-primary:active:not(:disabled), .yta-send:active:not(:disabled), .yta-mode:active, .yta-ib:active:not(:disabled), .yta-card:active, .yta-fontb:active, .yta-chipq:active,\n.yta-seg button:active, .yta-tabs button:active, .yta-sw:active, .yta-wide:active, .yta-pp:active, .yta-copy:active, .yta-keycap:active, .yta-hb:active, .yta-hib:active, .yta-retry:active, .yta-gear2:active { transform: scale(.95); transition-duration: .09s, .25s, .25s, .25s, .2s, .2s, .3s; }\n.yta-card:hover { transform: translateY(-1px); }\n.yta-sw.on { transform: scale(1.1); }\n.yta-copy svg { animation: yta-popin .28s var(--spring) both; }\n.yta-send { position: relative; overflow: hidden; }\n.yta-fly { position: absolute; animation: yta-fly .31s cubic-bezier(.55, 0, .8, .2) forwards; }\n.yta-popin { animation: yta-popin .31s var(--spring) .16s both; }\n@keyframes yta-fly { from { transform: none; opacity: 1; } to { transform: translateY(-28px) scale(.55); opacity: 0; } }\n@keyframes yta-popin { from { transform: scale(.3) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }\n#yta-btn.pop { animation: yta-btnpop .31s var(--spring); }\n@keyframes yta-btnpop { 0% { transform: scale(1); } 35% { transform: scale(.8); } 100% { transform: scale(1); } }\n.yta-caret { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; animation: yta-caret 1s ease-in-out infinite; }\n@keyframes yta-caret { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }\n\n.yta-switch .yta-knob { transition: transform .26s var(--spring), width .22s ease, background .2s ease; }\n.yta-switch:active .yta-knob { width: 22px; }\n.yta-switch.on:active .yta-knob { transform: translateX(14px); }\n\n.yta-subbox { margin-top: 12px; transition: opacity .35s ease; }\n.yta-subbox.off { opacity: .38; pointer-events: none; }\n.yta-sl.sub { margin: 14px 0 8px; font-weight: 600; text-transform: none; letter-spacing: 0; }\n.yta-settings .yta-seg { max-width: 100%; }\n\n.yta-grip { position: absolute; z-index: 6; top: 3px; left: 3px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); opacity: .45; cursor: nwse-resize; touch-action: none; transition: opacity .2s ease, color .2s ease; }\n.yta-grip svg { transform: scale(-1, -1); }\n#yta-panel:hover .yta-grip, #yta-panel.resizing .yta-grip { opacity: .88; }\n.yta-grip:hover { opacity: 1 !important; color: var(--accent); }\n#yta-panel[data-pos=\"bl\"] .yta-grip { left: auto; right: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"bl\"] .yta-grip svg { transform: scale(1, -1); }\n#yta-panel[data-pos=\"tr\"] .yta-grip { top: auto; bottom: 3px; cursor: nesw-resize; }\n#yta-panel[data-pos=\"tr\"] .yta-grip svg { transform: scale(-1, 1); }\n#yta-panel[data-pos=\"tl\"] .yta-grip, #yta-panel[data-custom-pos=\"1\"] .yta-grip { top: auto; left: auto; bottom: 3px; right: 3px; cursor: nwse-resize; }\n#yta-panel[data-pos=\"tl\"] .yta-grip svg, #yta-panel[data-custom-pos=\"1\"] .yta-grip svg { transform: none; }\n\n.yta-edge-x, .yta-edge-x2 { position: absolute; z-index: 5; top: 24px; bottom: 24px; left: -4px; width: 9px; cursor: ew-resize; touch-action: none; }\n.yta-edge-x2 { left: auto; right: -4px; }\n.yta-edge-x::after, .yta-edge-x2::after { content: \"\"; position: absolute; left: 3px; top: 50%; transform: translateY(-50%); width: 3px; height: 38px; border-radius: 99px; background: var(--accent); opacity: 0; transition: opacity .18s ease; }\n.yta-edge-x:hover::after, .yta-edge-x2:hover::after, #yta-panel.resizing .yta-edge-x::after, #yta-panel.resizing .yta-edge-x2::after { opacity: .85; }\n#yta-panel[data-pos=\"bl\"] .yta-edge-x, #yta-panel[data-pos=\"tl\"] .yta-edge-x, #yta-panel[data-custom-pos=\"1\"] .yta-edge-x { left: auto; right: -4px; }\n#yta-panel[data-pos=\"bl\"] .yta-edge-x2, #yta-panel[data-pos=\"tl\"] .yta-edge-x2, #yta-panel[data-custom-pos=\"1\"] .yta-edge-x2 { left: -4px; right: auto; }\n.yta-edge-y, .yta-edge-y2 { position: absolute; z-index: 5; left: 24px; right: 24px; top: -4px; height: 9px; cursor: ns-resize; touch-action: none; }\n.yta-edge-y2 { top: auto; bottom: -4px; }\n.yta-edge-y::after, .yta-edge-y2::after { content: \"\"; position: absolute; top: 3px; left: 50%; transform: translateX(-50%); height: 3px; width: 42px; border-radius: 99px; background: var(--accent); opacity: 0; transition: opacity .18s ease; }\n.yta-edge-y:hover::after, .yta-edge-y2:hover::after, #yta-panel.resizing .yta-edge-y::after, #yta-panel.resizing .yta-edge-y2::after { opacity: .85; }\n#yta-panel[data-pos=\"tr\"] .yta-edge-y, #yta-panel[data-pos=\"tl\"] .yta-edge-y, #yta-panel[data-custom-pos=\"1\"] .yta-edge-y { top: auto; bottom: -4px; }\n#yta-panel[data-pos=\"tr\"] .yta-edge-y2, #yta-panel[data-pos=\"tl\"] .yta-edge-y2, #yta-panel[data-custom-pos=\"1\"] .yta-edge-y2 { top: -4px; bottom: auto; }\n#yta-panel:not([data-custom-pos=\"1\"]) .yta-edge-x2, #yta-panel:not([data-custom-pos=\"1\"]) .yta-edge-y2 { display: none; }\n.yta-sizepresets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }\n.yta-sizepresets button { padding: 7px 3px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 600 10.5px/1.15 var(--ff); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-sizepresets button:hover { border-color: var(--accent); color: var(--accent); }\n.yta-sizepresets button.on { background: var(--chip); border-color: var(--accent); color: var(--chip-fg); }\n#yta-panel.resizing, #yta-panel.resizing *, #yta-panel.dragging, #yta-panel.dragging * { transition: none !important; user-select: none; -webkit-user-select: none; }\n\n@property --glow-now { syntax: \"<color>\"; inherits: true; initial-value: #8b7cff; }\n@property --yta-gk { syntax: \"<number>\"; inherits: false; initial-value: 1; }\n@property --yta-ox { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n@property --yta-oy { syntax: \"<length>\"; inherits: false; initial-value: 0px; }\n#yta-panel { transition: --glow-now 1.6s linear; }\n#yta-panel[data-glow=\"on\"]::after {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow:\n    0 0 calc(24px * var(--yta-gk)) calc(1px * var(--yta-gk)) color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--yta-gk) * 70%), transparent),\n    var(--yta-ox) var(--yta-oy) calc(64px * var(--yta-gk)) 3px color-mix(in srgb, var(--glow-now) calc(var(--glow-lvl, .6) * var(--yta-gk) * 44%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out infinite;\n}\n\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"drift\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-drift 22s linear infinite; }\n@keyframes yta-breathe { 0%, 100% { --yta-gk: calc(1 - var(--gamp, .1)); } 50% { --yta-gk: calc(1 + var(--gamp, .1) * .7); } }\n@keyframes yta-drift { 0%, 100% { --yta-ox: 0px; --yta-oy: -9px; } 25% { --yta-ox: 11px; --yta-oy: 0px; } 50% { --yta-ox: 0px; --yta-oy: 9px; } 75% { --yta-ox: -11px; --yta-oy: 0px; } }\n\n#yta-panel.yta-tswap, #yta-panel.yta-tswap *:not(.yta-thumb):not(svg):not(svg *) {\n  transition: background-color .26s ease, color .26s ease, border-color .26s ease, box-shadow .26s ease, border-radius .26s ease !important;\n}\n\n@keyframes yta-twinkle { from { opacity: .22; } to { opacity: .95; } }\n\n@keyframes yta-meteor { 0%, 92% { opacity: 0; transform: translate(0, 0) rotate(-35deg); } 93% { opacity: .9; } 100% { opacity: 0; transform: translate(-96px, 66px) rotate(-35deg); } }\n\n.yta-cards .yta-card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }\n\n.yta-tabrow { position: relative; z-index: 3; display: flex; align-items: stretch; gap: 8px; margin: 4px 0 0; padding: 0 var(--padx) 2px; transition: box-shadow .35s ease; }\n.yta-tabrow .yta-tabs { flex: 1; min-width: 0; margin: 0; }\n.yta-sub { position: relative; z-index: 3; }\n.yta-clip.scrolled .yta-tabrow, .yta-clip.scrolled .yta-sub { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-gear2 {\n  position: relative; flex: none; width: 38px; min-height: 36px; padding: 0; border: 0; cursor: pointer;\n  display: grid; place-items: center; color: var(--muted); background: var(--surface); box-shadow: var(--sh-in);\n  border-radius: calc(var(--rc) + 3px);\n}\n\n.yta-gear2:hover { color: var(--accent); background: var(--chip); }\n.yta-gear2.on { color: var(--accent); background: var(--chip); }\n.yta-gring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; transition: transform .43s var(--spring); }\n.yta-gear2:hover .yta-gring { transform: rotate(60deg); }\n.yta-gring svg { animation: yta-spin360 14s linear infinite; }\n.yta-gear2:hover .yta-gring svg, .yta-gear2.on .yta-gring svg { animation-duration: 5s; }\n.yta-gdot { position: absolute; inset: -6px; border-radius: 50%; animation: yta-spin360 4.2s linear infinite; pointer-events: none; }\n.yta-gdot::before { content: \"\"; position: absolute; top: 0; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px 1px var(--accent); }\n.yta-gear2.press .yta-gring { animation: yta-gear-press .56s var(--ios); }\n@keyframes yta-spin360 { to { transform: rotate(360deg); } }\n@keyframes yta-gear-press { 0% { transform: scale(1) rotate(0); } 30% { transform: scale(.78) rotate(-40deg); } 100% { transform: scale(1) rotate(360deg); } }\n\n.yta-scrim { position: absolute; inset: 0; z-index: 36; background: rgba(8, 8, 18, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); visibility: hidden; transition: background .3s var(--ease), visibility 0s .3s; }\n.yta-clip.drawer-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-sheet {\n  position: absolute; z-index: 38; inset: 0; width: 100%; display: flex; flex-direction: column; min-height: 0;\n  background: var(--bg); color: var(--fg); border-radius: 0;\n  transform: translateX(102%); visibility: hidden; transition: transform .36s var(--ios), visibility 0s .36s;\n}\n.yta-clip.drawer-open .yta-sheet { transform: none; visibility: visible; transition: transform .41s var(--ios), visibility 0s 0s; }\n.yta-sheethead { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 8px var(--padx); transition: box-shadow .35s ease; position: relative; z-index: 2; }\n.yta-sheet.scrolled .yta-sheethead { box-shadow: 0 12px 14px -12px rgba(0, 0, 0, .55); }\n.yta-sheettitle { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }\n.yta-sheettitle svg { color: var(--accent); animation: none; }\n.yta-clip.drawer-open .yta-sheettitle svg { animation: yta-spin360 10s linear infinite; }\n#yta-panel:not(.open) .yta-gring svg, #yta-panel:not(.open) .yta-gdot { animation-play-state: paused; }\n.yta-sheetbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px var(--padx) 16px; scrollbar-width: thin; }\n.yta-sheetfoot { padding: 10px var(--padx) 14px; border-top: 1px solid var(--line); }\n\n.yta-x svg { transition: transform .34s var(--spring); }\n.yta-x:hover svg { transform: rotate(90deg); }\n\n.yta-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n.yta-collapse > div { overflow: hidden; min-height: 0; }\n.yta-collapse.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-chipgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 4px; }\n\n.yta-keys { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }\n.yta-krow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--rc); background: var(--surface); transition: background .25s ease; }\n.yta-klabel { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.25; }\n.yta-kctl { display: flex; align-items: center; gap: 8px; flex: none; }\n.yta-num { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--muted); font-size: 12px; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-num:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-num input { width: 46px; border: 0; background: none; color: var(--fg); font: inherit; font-weight: 600; text-align: right; outline: none; }\n.yta-keywrap { display: flex; align-items: center; gap: 4px; }\n.yta-keycap { min-width: 84px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); cursor: pointer; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 2px 0 var(--line); }\n.yta-keycap.empty { color: var(--muted); font-weight: 500; }\n.yta-keycap.capturing { border-color: var(--accent); color: var(--accent); animation: yta-keyprobe 1.4s ease-in-out infinite; }\n@keyframes yta-keyprobe { 0%, 100% { border-color: var(--accent); } 50% { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); } }\n.yta-keyclear { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease; }\n.yta-keyclear:hover { background: var(--err-bg); color: var(--err-fg); transform: rotate(90deg); }\n\n#yta-hud, #yta-toast { --ios: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.28, .64, 1); --ease: cubic-bezier(.22, 1, .36, 1); }\n#yta-hud {\n  --hbg: rgba(22, 22, 30, .78); --hfg: #f3f3f8; --hmuted: rgba(255, 255, 255, .55); --hline: rgba(255, 255, 255, .14);\n  --hbtn: rgba(255, 255, 255, .08); --hbtnh: rgba(255, 255, 255, .16); --hshadow: 0 16px 44px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);\n  position: absolute; z-index: 2147482999;\n  opacity: 0; visibility: hidden; scale: .92; pointer-events: none; user-select: none; -webkit-user-select: none;\n  transition: opacity .34s var(--ease), scale .34s var(--spring), visibility 0s .34s;\n}\n#yta-hud * { box-sizing: border-box; }\n#yta-hud[data-where=\"page\"] { position: fixed; }\n#yta-hud.show { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }\n#yta-hud[data-hs=\"light\"] { --hbg: rgba(255, 255, 255, .86); --hfg: #16161c; --hmuted: rgba(0, 0, 0, .5); --hline: rgba(0, 0, 0, .1); --hbtn: rgba(0, 0, 0, .06); --hbtnh: rgba(0, 0, 0, .12); --hshadow: 0 14px 38px rgba(0, 0, 0, .24); }\n#yta-hud[data-hs=\"solid\"] { --hbg: var(--accent, #6c5ce7); --hfg: #fff; --hmuted: rgba(255, 255, 255, .78); --hline: rgba(255, 255, 255, .26); --hbtn: rgba(255, 255, 255, .18); --hbtnh: rgba(255, 255, 255, .3); --hshadow: 0 14px 38px color-mix(in srgb, var(--accent, #6c5ce7) 45%, transparent); }\n#yta-hud[data-hs=\"text\"] { --hbg: transparent; --hline: transparent; --hshadow: none; --hbtn: rgba(0, 0, 0, .35); --hbtnh: rgba(0, 0, 0, .5); }\n#yta-hud[data-hs=\"text\"] .yta-hud-box { -webkit-backdrop-filter: none; backdrop-filter: none; }\n#yta-hud[data-hs=\"text\"] .yta-hud-val { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .6); }\n#yta-hud[data-hs=\"neon\"] { --hbg: rgba(10, 10, 20, .82); --hline: color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); --hshadow: 0 0 22px color-mix(in srgb, var(--accent, #8b7cff) 50%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 22%, transparent); }\n#yta-hud[data-hs=\"neon\"] .yta-hud-val { color: color-mix(in srgb, var(--accent, #8b7cff) 55%, #fff); text-shadow: 0 0 14px color-mix(in srgb, var(--accent, #8b7cff) 75%, transparent); }\n.yta-hud-box {\n  position: relative; zoom: var(--hs, 1); width: 252px; padding: 8px 10px 10px; border-radius: 18px; color: var(--hfg);\n  font: 13px/1.3 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif));\n  background: var(--hbg); border: 1px solid var(--hline); box-shadow: var(--hshadow);\n  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);\n  transition: box-shadow .3s var(--ease), background-color .3s ease, border-radius .28s var(--ios), padding .28s var(--ios), width .28s var(--ios);\n}\n#yta-hud.dragging .yta-hud-box { box-shadow: 0 26px 60px rgba(0, 0, 0, .55), 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 60%, transparent); }\n#yta-hud.dragging { scale: 1.03; transition: scale .3s var(--spring); }\n.yta-hud-head { display: flex; align-items: center; gap: 4px; cursor: grab; }\n.yta-hud-head:active { cursor: grabbing; }\n.yta-hud-drag { display: grid; place-items: center; width: 22px; height: 28px; color: var(--hmuted); transition: width .25s var(--ios), opacity .3s ease; }\n.yta-hud-val { display: inline-flex; align-items: baseline; padding: .1em .22em; border: 0; border-radius: .3em; background: none; color: var(--hfg); cursor: text; font: 700 var(--hfs, 26px)/1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; font-feature-settings: \"tnum\" 1, \"lnum\" 1; transition: background .2s ease, transform .28s var(--spring); }\n.yta-hud-val:hover { background: var(--hbtn); }\n.yta-hud-val:active { transform: scale(.96); }\n.yta-n { display: inline-block; }\n.yta-xm { display: inline-block; margin-left: .05em; font-size: .8em; font-weight: 700; line-height: 1; transform: translateY(calc(var(--xdy, 0) * -1em)); }\n.yta-hud-val.tick .yta-n, #yta-toast.tick .yta-n { animation: yta-rate-tick .34s var(--ease); }\n@keyframes yta-rate-tick { from { transform: translateY(-.16em); opacity: .5; } to { transform: none; opacity: 1; } }\n.yta-hud-in { width: 5.2em; height: 1.8em; padding: 0 8px; border: 1px solid var(--accent, #8b7cff); border-radius: 8px; background: var(--hbtn); color: var(--hfg); font: 700 18px/1 var(--hf, system-ui); outline: none; }\n.yta-grow { flex: 1; }\n.yta-hib { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--hmuted); cursor: pointer; transition: transform .28s var(--spring), background .2s ease, color .2s ease, opacity .3s ease; }\n.yta-hib:hover { background: var(--hbtnh); color: var(--hfg); }\n.yta-hib:active { transform: scale(.92); }\n.yta-hib.on { color: var(--accent, #8b7cff); }\n.yta-hib.st { display: none; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.st { display: grid; }\n#yta-hud[data-mode=\"mini\"] .yta-hib.ed { display: none; }\n.yta-hud-row { display: flex; align-items: center; gap: 8px; max-height: 70px; margin-top: 8px; overflow: hidden; transition: max-height .31s var(--ios), opacity .3s ease, margin .31s var(--ios); }\n#yta-hud[data-mode=\"mini\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-hud-row { max-height: 0; margin-top: 0; opacity: 0; pointer-events: none; }\n#yta-hud[data-mode=\"mini\"] .yta-collapse, #yta-hud[data-mode=\"pill\"] .yta-collapse { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }\n.yta-hud-row.act { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.yta-hb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; min-height: 44px; padding: 5px 2px; border: 0; border-radius: 12px; background: var(--hbtn); color: var(--hfg); cursor: pointer; font: 600 12px/1 var(--hf, var(--ff, system-ui)); transition: transform .28s var(--spring), background .2s ease; }\n.yta-hb:hover { background: var(--hbtnh); }\n.yta-hb:active { transform: scale(.95); transition-duration: .09s; }\n.yta-hud-row:not(.act) .yta-hb { width: 34px; min-height: 34px; height: 34px; padding: 0; }\n.yta-hud-row:not(.act) .yta-hb span, .yta-hud-row:not(.act) .yta-hb kbd { display: none; }\n.yta-hb.cur { background: color-mix(in srgb, var(--accent, #8b7cff) 38%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #8b7cff) 70%, transparent); }\n.yta-hb kbd { min-height: 9px; color: var(--hmuted); font: 500 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-hud-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 6px; border-radius: 6px; outline: none; background: linear-gradient(90deg, var(--accent, #8b7cff) var(--p, 40%), var(--hbtnh) var(--p, 40%)); }\n.yta-hud-range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: pointer; transition: transform .35s var(--spring); }\n.yta-hud-range:active::-webkit-slider-thumb { transform: scale(1.2); }\n.yta-hud-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }\n.yta-hud-f { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: var(--hmuted); }\n#yta-hud .yta-num { background: var(--hbtn); border-color: var(--hline); color: var(--hmuted); }\n#yta-hud .yta-num input { width: 100%; color: var(--hfg); }\n#yta-hud .yta-collapse { transition: grid-template-rows .31s var(--ios), opacity .25s ease; }\n\n#yta-hud[data-mode=\"pill\"] .yta-hud-box { width: auto; padding: calc(var(--hfs, 26px) * .2) calc(var(--hfs, 26px) * .42); border-radius: 999px; cursor: grab; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-drag, #yta-hud[data-mode=\"pill\"] .yta-hud-head > :not(.yta-hud-val):not(.yta-hud-in) { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-row, #yta-hud[data-mode=\"pill\"] .yta-collapse { display: none; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val { padding: 0; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-val:hover { background: none; }\n\n.yta-hud-rs { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--hmuted); cursor: nwse-resize; opacity: 0; touch-action: none; transition: opacity .25s ease; }\n.yta-hud-rs svg { transform: none; }\n#yta-hud:hover .yta-hud-rs, #yta-hud.resizing .yta-hud-rs { opacity: .75; }\n.yta-hud-rs:hover { opacity: 1 !important; color: var(--accent, #8b7cff); }\n#yta-hud.resizing, #yta-hud.resizing * { transition: none !important; }\n\n#yta-toast {\n  position: absolute; left: 50%; top: 16%; z-index: 2147482998; translate: -50% 0; display: inline-flex; align-items: center; white-space: nowrap; padding: .3em .8em; border-radius: 999px; pointer-events: none; opacity: 0;\n  color: #fff; font: 700 26px/1.1 var(--hf, var(--ff, system-ui, -apple-system, \"Segoe UI\", sans-serif)); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums;\n  background: rgba(18, 18, 24, .8); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 30px rgba(0, 0, 0, .4);\n}\n#yta-toast[data-where=\"page\"] { position: fixed; top: 20%; }\n#yta-toast[data-kind=\"fwd\"], #yta-toast[data-kind=\"back\"] { background: color-mix(in srgb, var(--accent, #8b7cff) 55%, rgba(18, 18, 24, .85)); }\n#yta-toast.show { opacity: 1; animation: yta-toast .95s var(--ease) both; }\n@keyframes yta-toast { 0% { opacity: 0; transform: translateY(10px); scale: .85; } 16% { opacity: 1; transform: none; scale: 1.04; } 26% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); scale: .98; } }\n#yta-hud[data-anim=\"off\"], #yta-hud[data-anim=\"off\"] *, #yta-toast[data-anim=\"off\"] { animation: none !important; transition: none !important; }\n\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"orbit\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-orbit 7s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-busy=\"0\"][data-gstyle=\"spectrum\"]::after { animation: yta-breathe var(--gper, 7s) ease-in-out infinite, yta-spectrum 22s linear infinite; }\n#yta-panel[data-glow=\"on\"][data-glow-mode=\"dynamic\"][data-gstyle=\"wave\"]::before {\n  content: \"\"; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;\n  box-shadow: 0 0 calc(54px * var(--yta-gk)) 3px color-mix(in srgb, var(--glow-alt, #8b7cff) calc(var(--glow-lvl, .6) * var(--yta-gk) * 48%), transparent);\n  animation: yta-breathe var(--gper, 7s) ease-in-out calc(var(--gper, 7s) / -2) infinite;\n}\n@keyframes yta-orbit {\n  0%, 100% { --yta-ox: 0px; --yta-oy: -17px; } 12.5% { --yta-ox: 12px; --yta-oy: -12px; } 25% { --yta-ox: 17px; --yta-oy: 0px; } 37.5% { --yta-ox: 12px; --yta-oy: 12px; }\n  50% { --yta-ox: 0px; --yta-oy: 17px; } 62.5% { --yta-ox: -12px; --yta-oy: 12px; } 75% { --yta-ox: -17px; --yta-oy: 0px; } 87.5% { --yta-ox: -12px; --yta-oy: -12px; }\n}\n@keyframes yta-spectrum { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }\n\n.yta-send.ready { transform: scale(1.08); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); }\n.yta-stopi { fill: currentColor; }\n.yta-foot textarea { transition: border-color .25s ease, box-shadow .35s ease; }\n.yta-foot textarea:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-line { transition: background .2s ease, transform .25s var(--spring); }\n.yta-line:hover { transform: translateX(3px); }\n.yta-line:active { transform: scale(.985); transition-duration: .08s; }\n.yta-line.flash { animation: yta-flash .56s ease; }\n.yta-line.flash .yta-ts { animation: yta-popin .34s var(--spring) both; }\n@keyframes yta-flash { 0% { background: color-mix(in srgb, var(--accent) 34%, transparent); } 100% { background: transparent; } }\n.yta-globe.spin svg { animation: yta-spin360 .43s var(--ios); }\n.yta-ib.yta-globe:hover:not(:disabled) svg { animation: yta-tilt .34s ease; }\n@keyframes yta-tilt { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 60% { transform: rotate(10deg); } }\n.yta-title:hover svg { animation: yta-tilt .37s ease; }\n@keyframes yta-out { to { opacity: 0; transform: translateX(-26px) scale(.94); } }\n.yta-err.yta-enter { animation: yta-shake .37s var(--ios) both; }\n@keyframes yta-shake { 0% { opacity: 0; transform: translateX(-12px); } 25% { opacity: 1; transform: translateX(9px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } 100% { opacity: 1; transform: none; } }\n.yta-retry { display: inline-flex; align-items: center; margin: 8px 0 0 10px; padding: 5px 12px; border: 0; border-radius: 999px; cursor: pointer; background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 inherit; }\n.yta-card { position: relative; }\n.yta-card::after { content: \"\u2713\"; position: absolute; top: 5px; right: 5px; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); font-size: 10px; font-weight: 800; scale: 0; transition: scale .31s var(--spring); }\n.yta-card.on::after { scale: 1; }\n\n.yta-range input[type=\"range\"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 6px; outline: none; accent-color: initial; background: linear-gradient(90deg, var(--accent) var(--p, 50%), var(--line) var(--p, 50%)); }\n.yta-range input[type=\"range\"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid rgba(0, 0, 0, .08); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; transition: transform .24s var(--spring), box-shadow .25s ease; }\n.yta-range input[type=\"range\"]:active::-webkit-slider-thumb { transform: scale(1.2); box-shadow: 0 5px 14px rgba(0, 0, 0, .38); }\n.yta-wt { background: linear-gradient(90deg, var(--muted) 30%, var(--fg) 50%, var(--muted) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: yta-shimmer 2.2s linear infinite; }\n@keyframes yta-shimmer { to { background-position: -220% 0; } }\n.yta-sizebadge { position: absolute; z-index: 30; left: 50%; top: 50%; translate: -50% -50%; padding: 6px 13px; border-radius: 999px; pointer-events: none; opacity: 0; scale: .85; background: rgba(15, 15, 22, .82); color: #fff; font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; transition: opacity .2s ease, scale .25s var(--spring); }\n.yta-sizebadge.show { opacity: 1; scale: 1; }\n\n.yta-bubble.yta-enter { animation: yta-pop .31s var(--ease) both; }\n@keyframes yta-pop { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }\n.yta-blk { animation: yta-blk .28s var(--ease) both; }\n@keyframes yta-blk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }\n@keyframes yta-in-fwd { from { opacity: 0; transform: translateX(24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-back { from { opacity: 0; transform: translateX(-24px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }\n@keyframes yta-in-right { from { opacity: 0; transform: translateX(22px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }\n\n.yta-head, .yta-tabrow, .yta-sub, .yta-body, .yta-foot { transition: transform .41s var(--ios), filter .41s var(--ios), box-shadow .35s ease; }\n.yta-clip.drawer-open > .yta-head, .yta-clip.drawer-open > .yta-tabrow, .yta-clip.drawer-open > .yta-sub, .yta-clip.drawer-open > .yta-body, .yta-clip.drawer-open > .yta-foot { transform: translateX(-18px) scale(.985); filter: brightness(.88); }\n\n.yta-wait { display: flex; align-items: center; gap: 8px; }\n.yta-dots { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 2px; }\n.yta-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: yta-dot 1.2s ease-in-out infinite; }\n.yta-dots i:nth-child(2) { animation-delay: .15s; }\n.yta-dots i:nth-child(3) { animation-delay: .3s; }\n@keyframes yta-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }\n\n.yta-modewrap { flex: 0 0 100%; min-width: 0; }\n.yta-modewrap .yta-modes { width: 100%; }\n.yta-modehint { min-height: 16px; padding: 5px 4px 0; color: var(--muted); font-size: 11.5px; line-height: 1.3; }\n.yta-modehint.swap { animation: yta-hint .26s var(--ease); }\n@keyframes yta-hint { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }\n\n#yta-panel button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }\n.yta-tabs button:hover:not(.on) { color: var(--fg); }\n.yta-chipq:hover { transform: translateY(-1px); }\n.yta-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }\n\n#yta-panel[data-anim=\"soft\"], #yta-hud[data-anim=\"soft\"], #yta-btn[data-anim=\"soft\"], #yta-toast[data-anim=\"soft\"] { --spring: cubic-bezier(.22, 1, .36, 1); }\n#yta-panel[data-anim=\"soft\"] .yta-gdot, #yta-panel[data-anim=\"soft\"] .yta-gring svg, #yta-panel[data-anim=\"soft\"] .yta-wt, #yta-panel[data-anim=\"soft\"] .yta-sheettitle svg { animation: none; }\n#yta-panel[data-anim=\"soft\"] .yta-err.yta-enter { animation: yta-pop .3s var(--ease) both; }\n#yta-panel[data-anim=\"soft\"] .yta-line:hover { transform: none; }\n#yta-panel[data-anim=\"soft\"] .yta-clip.drawer-open > * { filter: none; }\n\n.yta-grp {\n  margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); overflow: hidden;\n  transition: border-color .35s var(--ease), box-shadow .28s var(--ease), background-color .3s ease;\n}\n.yta-clip.drawer-open .yta-grp { animation: yta-in-right .37s var(--ease) both; animation-delay: calc(var(--gi, 0) * 30ms + 50ms); }\n.yta-grp.open { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--accent) 65%, transparent); }\n.yta-grph { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .25s ease, transform .28s var(--spring); }\n.yta-grph:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }\n.yta-grph:active { transform: scale(.992); transition-duration: .08s; }\n.yta-gico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: calc(var(--rc) - 1px); color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); transition: transform .34s var(--spring), background-color .3s ease, color .3s ease; }\n.yta-grp.open .yta-gico { transform: scale(1.06) rotate(-5deg); background: var(--accent); color: var(--accent-fg, #fff); }\n.yta-gtx { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }\n.yta-gt { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }\n.yta-gs { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }\n.yta-gch { flex: none; color: var(--muted); transition: transform .34s var(--spring), color .25s ease; }\n.yta-grp.open .yta-gch { transform: rotate(180deg); color: var(--accent); }\n.yta-gbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .37s var(--ios); }\n.yta-grp.open .yta-gbody { grid-template-rows: 1fr; }\n.yta-gin { min-height: 0; overflow: hidden; padding: 0 12px; opacity: 0; transition: opacity .35s ease; }\n.yta-grp.open .yta-gin { opacity: 1; transition-delay: .08s; }\n.yta-gpad { padding: 2px 0 14px; }\n.yta-grp .yta-sec { margin-top: 12px; }\n.yta-grp .yta-sec:first-child { margin-top: 4px; }\n.yta-grp.open .yta-sec { animation: yta-rise .34s var(--ease) both; animation-delay: calc(var(--i, 0) * 38ms + 110ms); }\n.yta-colwrap { display: flex; flex-direction: column; gap: 10px; }\n.yta-colwrap .yta-auto { align-self: flex-start; padding: 6px 12px; }\n\n#yta-panel[data-anim=\"soft\"] .yta-grp.open .yta-gico { transform: none; }\n\n.yta-bubble.stream[data-fix]::before { content: attr(data-fix); display: flex; width: fit-content; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 11px; font-weight: 600; animation: yta-fixpulse 1.6s ease-in-out infinite; }\n.yta-bubble.stream[data-fix] > :not(.yta-caret) { opacity: .6; transition: opacity .3s ease; }\n@keyframes yta-fixpulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }\n\n#yta-btn.gulp { animation: yta-gulp .37s var(--spring); }\n@keyframes yta-gulp { 0% { transform: scale(1); } 32% { transform: scale(1.24); } 62% { transform: scale(.94); } 100% { transform: scale(1); } }\n\n.yta-onb { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 10px; }\n.yta-onb-hero { display: flex; align-items: flex-start; gap: 12px; }\n.yta-onb-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--accent-fg, #fff); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #22d3ee)); box-shadow: 0 8px 20px -8px var(--accent); animation: yta-popin .5s var(--spring) both; }\n.yta-onb-title { font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }\n.yta-onb-sub { margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }\n.yta-onb-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }\n.yta-onb-step { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); animation: yta-rise .4s var(--ease) both; animation-delay: calc(var(--i, 1) * 60ms); }\n.yta-onb-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--accent-fg, #fff); background: var(--accent); font-size: 12px; font-weight: 800; }\n.yta-onb-sb { display: flex; flex: 1; flex-direction: column; gap: 9px; min-width: 0; }\n.yta-onb-st { font-size: 13px; line-height: 1.4; }\n.yta-onb-open { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }\n.yta-onb-row { display: flex; flex-wrap: wrap; gap: 8px; }\n.yta-onb-row .yta-onb-in { flex: 1 1 100%; }\n.yta-onb-in { flex: 1; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--rc); outline: none; background: var(--bg); color: var(--fg); font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: border-color .2s ease, box-shadow .3s ease; }\n.yta-onb-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }\n.yta-onb-paste { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); cursor: pointer; font: 600 12.5px/1 inherit; transition: transform .3s var(--spring), background-color .2s ease; }\n.yta-onb-paste:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }\n.yta-onb-paste:active { transform: scale(.95); }\n.yta-onb-status { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 12.5px; line-height: 1.4; }\n.yta-onb-status[data-s=\"error\"] { color: var(--err-fg); }\n.yta-onb-status[data-s=\"ok\"] { color: #22a06b; font-weight: 700; }\n.yta-onb-why { color: var(--muted); font-size: 12px; }\n.yta-onb-why summary { cursor: pointer; }\n.yta-onb-why p { margin: 6px 0 0; line-height: 1.45; }\n.yta-onb-cancel { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }\n.yta-conn { padding: 9px 12px; border-radius: var(--rc); background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; font-weight: 600; }\n.yta-conn[data-m=\"none\"] { background: var(--err-bg); color: var(--err-fg); }\n\n.yta-toolbar { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; }\n.yta-toolbar .yta-tb { position: relative; width: 32px; height: 30px; border-radius: var(--rc); background: var(--surface); box-shadow: var(--sh-raise); }\n.yta-toolbar .yta-tb.on { background: var(--chip); color: var(--accent); }\n.yta-composer { flex: 0 0 100%; display: flex; align-items: flex-end; gap: 6px; }\n\n.yta-frames { flex: 0 0 100%; display: flex; gap: 7px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }\n.yta-frames::-webkit-scrollbar { display: none; }\n.yta-fthumb { position: relative; flex: none; width: 72px; height: 42px; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: #000; }\n.yta-fthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.yta-fts { position: absolute; left: 3px; bottom: 2px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .74); color: #fff; font: 600 9.5px/1.1 ui-monospace, Menlo, Consolas, monospace; }\n.yta-frm { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; cursor: pointer; }\n.yta-frm:hover { background: #dc2626; }\n\n.yta-followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }\n.yta-fchip {\n  text-align: left; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px;\n  background: var(--surface); color: var(--fg); cursor: pointer; font-size: 12px; line-height: 1.3;\n  transition: transform .22s var(--spring), background-color .2s ease, border-color .2s ease, color .2s ease;\n}\n.yta-fchip:hover { background: var(--chip); border-color: transparent; color: var(--chip-fg); transform: translateY(-1px); }\n.yta-fchip:active { transform: scale(.96); }\n\n.yta-tsearch { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }\n.yta-tsbox { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--muted); }\n.yta-tsbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }\n.yta-tsin { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font-size: 12.5px; outline: none; }\n.yta-tsin::placeholder { color: var(--muted); }\n.yta-tscnt { font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent); }\n.yta-tsclr { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); cursor: pointer; }\n.yta-tsb { position: relative; width: 32px; height: 32px; background: var(--surface); }\n.yta-tsb.on { background: var(--chip); color: var(--accent); }\n.yta-ccbadge { position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--accent-fg, #fff); font: 700 9px/13px system-ui, sans-serif; text-align: center; pointer-events: none; }\n.yta-mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 32%, transparent); color: inherit; }\n.yta-line.cur { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }\n\n.yta-selpop {\n  position: absolute; z-index: 15; transform: translate(-50%, 0) scale(.9);\n  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px;\n  border: 0; border-radius: 999px; cursor: pointer;\n  background: var(--accent); color: var(--accent-fg, #fff); font: 600 12px/1 var(--ff);\n  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);\n  opacity: 0; visibility: hidden; pointer-events: none;\n  transition: opacity .16s ease, transform .22s var(--spring), visibility 0s .16s;\n}\n.yta-selpop.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(1); transition-delay: 0s; }\n.yta-selpop:hover { filter: brightness(1.08); }\n\n#yta-cap {\n  position: absolute; left: 50%; bottom: var(--cap-bottom, 11%); z-index: 2147482997; transform: translateX(-50%);\n  max-width: min(var(--cap-maxw, 78%), 920px); padding: 7px 15px; border-radius: var(--cap-rad, 12px);\n  background: rgba(12, 14, 20, var(--cap-bgop, .72)); -webkit-backdrop-filter: blur(var(--cap-blur, 10px)); backdrop-filter: blur(var(--cap-blur, 10px));\n  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 8px 26px rgba(0, 0, 0, .42);\n  color: var(--cap-fg, #ffffff); text-align: center; pointer-events: none; user-select: none;\n  font-family: var(--cap-ff, var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif));\n  opacity: 0; visibility: hidden; transition: opacity .16s ease, visibility 0s .16s;\n}\n#yta-cap[data-where=\"page\"] { position: fixed; bottom: max(76px, var(--cap-bottom, 11%)); }\n#yta-cap.show { opacity: 1; visibility: visible; transition-delay: 0s; }\n#yta-cap.lookup { pointer-events: auto; }\n#yta-cap[data-cstyle=\"dark\"] { background: rgba(6, 7, 11, var(--cap-bgop, .86)); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: rgba(255, 255, 255, .08); }\n#yta-cap[data-cstyle=\"outline\"] { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 3px 8px; }\n#yta-cap[data-cstyle=\"outline\"] .yta-cap-tr, #yta-cap[data-cstyle=\"outline\"] .yta-cap-orig { text-shadow: 0 2px 6px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.98), 1px 1px 0 rgba(0,0,0,.95), -1px -1px 0 rgba(0,0,0,.95); }\n#yta-cap[data-cstyle=\"cinema\"] { background: linear-gradient(180deg, rgba(10, 10, 14, calc(var(--cap-bgop, .72) * .85)), rgba(4, 4, 8, var(--cap-bgop, .72))); border-radius: 6px; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--accent, #60cdff) 70%, transparent); letter-spacing: .015em; }\n#yta-cap[data-cstyle=\"light\"] { background: rgba(248, 250, 252, var(--cap-bgop, .86)); color: var(--cap-fg, #0f172a); border-color: rgba(15, 23, 42, .14); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }\n#yta-cap[data-cstyle=\"light\"] .yta-cap-tr { text-shadow: none; }\n#yta-cap[data-cstyle=\"light\"] .yta-cap-orig { color: rgba(15, 23, 42, .68); }\n.yta-cap-tr {\n  font-size: var(--cap-fs, 18px); font-weight: var(--cap-fw, 600); line-height: 1.36;\n  text-shadow: 0 1px 4px rgba(0, 0, 0, .75);\n  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;\n}\n#yta-cap[data-lines=\"2\"] .yta-cap-tr { -webkit-line-clamp: 2; }\n#yta-cap[data-lines=\"3\"] .yta-cap-tr { -webkit-line-clamp: 3; }\n#yta-cap[data-lines=\"4\"] .yta-cap-tr { -webkit-line-clamp: 4; }\n.yta-cap-orig {\n  margin-top: 4px; font-size: max(11px, calc(var(--cap-fs, 18px) * .76)); color: rgba(255, 255, 255, .76); line-height: 1.3;\n  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 2;\n}\n\n#yta-capbar {\n  position: absolute; left: 50%; top: 14px; z-index: 2147482998; transform: translateX(-50%);\n  display: none; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 999px;\n  background: rgba(14, 16, 24, .54); -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%);\n  border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 6px 22px rgba(0, 0, 0, .34);\n  color: rgba(255, 255, 255, .92); font: 600 11.5px/1 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n  user-select: none; opacity: .55; transition: opacity .2s ease, background-color .2s ease, transform .2s ease;\n}\n#yta-capbar[data-where=\"page\"] { position: fixed; top: 68px; }\n#yta-capbar.show { display: inline-flex; }\n#yta-capbar:hover, #yta-capbar.busy { opacity: 1; background: rgba(14, 16, 24, .82); }\n.html5-video-player.ytp-autohide #yta-capbar:not(:hover):not(.busy) { opacity: .24; }\n.yta-cb-tag { display: inline-flex; align-items: center; gap: 4px; padding: 0 5px 0 3px; color: rgba(255, 255, 255, .72); font-size: 11px; }\n.yta-cb-sep { width: 1px; height: 14px; background: rgba(255, 255, 255, .18); margin: 0 2px; flex: none; }\n.yta-cb-btn {\n  display: inline-flex; align-items: center; justify-content: center; height: 22px; min-width: 26px; padding: 0 7px;\n  border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, .8);\n  font: 600 11px/1 inherit; cursor: pointer; transition: background-color .15s ease, color .15s ease;\n}\n.yta-cb-btn:hover { background: rgba(255, 255, 255, .14); color: #fff; }\n.yta-cb-btn.on { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); font-weight: 700; }\n.yta-cb-btn.ic { width: 22px; min-width: 22px; padding: 0; font-size: 12px; }\n.yta-cb-prog { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent, #60cdff); padding: 0 4px; }\n.yta-cb-prog:empty { display: none; }\n\n.yta-hud-loop {\n  display: none; align-items: center; gap: 5px; margin-top: 7px; padding: 4px 8px;\n  border-radius: 10px; background: color-mix(in srgb, var(--accent, #8b7cff) 26%, transparent);\n  border: 1px solid color-mix(in srgb, var(--accent, #8b7cff) 55%, transparent);\n  font: 600 11.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--hfg);\n}\n.yta-hud-loop.show { display: flex; }\n.yta-hud-looptxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }\n.yta-hib.lpx { width: 20px; height: 20px; border-radius: 6px; }\n#yta-hud[data-mode=\"pill\"] .yta-hud-loop { display: none; }\n.yta-hud-lpbadge {\n  display: none; align-items: center; gap: 3px; margin-left: 5px; padding: 2px 6px; border: 0; border-radius: 999px;\n  background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent); color: var(--hfg);\n  font: 700 10.5px/1 ui-monospace, Menlo, Consolas, monospace; cursor: pointer;\n}\n#yta-hud[data-mode=\"pill\"] .yta-hud-head > .yta-hud-lpbadge.show { display: inline-flex; }\n\n.yta-ytp-loop {\n  position: relative; display: inline-flex !important; align-items: center; justify-content: center;\n  width: 40px; height: 100%; padding: 0; border: 0; background: none; color: #fff; opacity: .88; cursor: pointer;\n  vertical-align: top; transition: opacity .15s ease, color .15s ease;\n}\n.yta-ytp-loop:hover { opacity: 1; }\n.yta-ytp-loop.on { color: var(--accent, #60cdff); opacity: 1; }\n.yta-ytp-loop .yta-ytp-ltag {\n  position: absolute; right: 4px; bottom: 8px; padding: 1px 3px; border-radius: 4px;\n  background: var(--accent, #60cdff); color: var(--accent-fg, #071926);\n  font: 800 8.5px/1 ui-monospace, Consolas, monospace; pointer-events: none; display: none;\n}\n.yta-ytp-loop.on .yta-ytp-ltag { display: block; }\n\n.yta-ytloop-band {\n  position: absolute; top: -1px; bottom: -1px; z-index: 44; pointer-events: none;\n  background: color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n  border-left: 2px solid var(--accent, #60cdff); border-right: 2px solid var(--accent, #60cdff);\n  box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #60cdff) 55%, transparent);\n}\n.yta-ytloop-band.full { border-left: 0; border-right: 0; background: color-mix(in srgb, var(--accent, #60cdff) 24%, transparent); }\n.yta-ytloop-pin {\n  position: absolute; top: -16px; transform: translateX(-50%); padding: 1px 4px; border-radius: 4px;\n  background: var(--accent, #60cdff); color: var(--accent-fg, #071926);\n  font: 800 9px/1.1 ui-monospace, Consolas, monospace; white-space: nowrap;\n}\n.yta-ytloop-pin.a { left: 0; }\n.yta-ytloop-pin.b { left: 100%; }\n.yta-mtlloop {\n  position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; border-radius: 2px;\n  background: color-mix(in srgb, var(--accent, #60cdff) 36%, transparent);\n  border-left: 2px solid var(--accent, #60cdff); border-right: 2px solid var(--accent, #60cdff);\n}\n\n#yta-looppop {\n  position: fixed; left: 20px; top: 80px; z-index: 2147483050;\n  width: var(--lp-w, 400px); height: var(--lp-h, 480px);\n  min-width: min(300px, calc(100vw - 16px)); min-height: min(290px, calc(100vh - 16px));\n  max-width: var(--lp-maxw, calc(100vw - 16px)); max-height: var(--lp-maxh, calc(100vh - 16px));\n  display: none; flex-direction: column; overflow: visible;\n  border-radius: 15px; background: rgba(15, 18, 28, .9); color: #f2f4fa;\n  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);\n  border: 1px solid rgba(255, 255, 255, .17); box-shadow: 0 22px 58px rgba(0, 0, 0, .62);\n  font: 12.5px/1.4 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif); user-select: none;\n}\n#yta-looppop * { box-sizing: border-box; }\n#yta-looppop.show { display: flex; }\n#yta-looppop.resizing, #yta-looppop.resizing *, #yta-looppop.dragging, #yta-looppop.dragging * {\n  transition: none !important; user-select: none; -webkit-user-select: none;\n}\n.yta-lp-shell {\n  position: relative; display: flex; flex-direction: column; width: 100%; height: 100%;\n  min-height: 0; border-radius: inherit; overflow: hidden;\n}\n.yta-lp-head {\n  display: flex; align-items: center; gap: 6px; padding: 9px 10px 8px 12px; flex: none;\n  border-bottom: 1px solid rgba(255, 255, 255, .1); cursor: grab; touch-action: none;\n  background: rgba(255, 255, 255, .03);\n}\n#yta-looppop.dragging .yta-lp-head { cursor: grabbing; }\n.yta-lp-head button { cursor: pointer; }\n.yta-lp-title { font-weight: 700; font-size: 13px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }\n.yta-lp-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-lp-st {\n  font: 600 10.5px/1 ui-monospace, Consolas, monospace; padding: 3px 8px; border-radius: 999px;\n  background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .78); max-width: 165px;\n  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none;\n}\n.yta-lp-st.on { background: color-mix(in srgb, var(--accent, #60cdff) 28%, transparent); color: var(--accent, #60cdff); }\n.yta-lp-top {\n  display: flex; flex-direction: column; gap: 8px; padding: 9px 12px 8px; flex: none;\n  border-bottom: 1px solid rgba(255, 255, 255, .09); background: rgba(255, 255, 255, .02);\n}\n.yta-lp-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 9px; background: rgba(255, 255, 255, .07); }\n.yta-lp-modes button {\n  height: 27px; border: 0; border-radius: 7px; background: none; color: rgba(255, 255, 255, .72);\n  font: 600 11.5px/1 inherit; cursor: pointer; transition: background .15s ease, color .15s ease;\n}\n.yta-lp-modes button:hover { color: #fff; }\n.yta-lp-modes button.on { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); }\n\n.yta-lp-scrubwrap { display: flex; flex-direction: column; gap: 4px; }\n.yta-lp-scrub {\n  position: relative; height: 22px; display: flex; align-items: center; cursor: pointer; touch-action: none;\n}\n.yta-lp-rail {\n  position: relative; width: 100%; height: 6px; border-radius: 99px;\n  background: rgba(255, 255, 255, .15); overflow: visible;\n}\n.yta-lp-range {\n  position: absolute; top: 0; bottom: 0; border-radius: 99px;\n  background: color-mix(in srgb, var(--accent, #60cdff) 55%, transparent);\n  box-shadow: 0 0 10px color-mix(in srgb, var(--accent, #60cdff) 45%, transparent);\n  pointer-events: none;\n}\n.yta-lp-playhead {\n  position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 99px;\n  background: #ffffff; box-shadow: 0 0 6px rgba(255, 255, 255, .85); pointer-events: none; z-index: 3;\n}\n.yta-lp-thumb {\n  position: absolute; top: 50%; width: 16px; height: 16px; margin-left: -8px; margin-top: -8px;\n  border-radius: 50%; border: 2px solid #0b1120; background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926); font: 800 9px/1 ui-monospace, Consolas, monospace;\n  display: grid; place-items: center; cursor: ew-resize; z-index: 4; touch-action: none;\n  box-shadow: 0 2px 8px rgba(0, 0, 0, .55); transition: transform .12s ease;\n}\n.yta-lp-thumb:hover, .yta-lp-thumb.drag { transform: scale(1.18); }\n.yta-lp-smeta {\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  font: 600 10px/1 ui-monospace, Consolas, monospace; color: rgba(255, 255, 255, .64);\n}\n.yta-lp-smeta .yta-lp-dur { color: var(--accent, #60cdff); }\n\n.yta-lp-tabs {\n  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;\n  padding: 6px 12px 0; flex: none;\n}\n.yta-lp-tabs button {\n  height: 27px; padding: 0 4px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px;\n  background: rgba(255, 255, 255, .04); color: rgba(255, 255, 255, .72);\n  font: 600 11px/1 inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n  transition: background .14s ease, color .14s ease, border-color .14s ease;\n}\n.yta-lp-tabs button:hover { color: #fff; background: rgba(255, 255, 255, .1); }\n.yta-lp-tabs button.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 24%, transparent);\n  border-color: var(--accent, #60cdff); color: #fff;\n}\n.yta-lp-body {\n  flex: 1; min-height: 0; padding: 9px 12px 12px; overflow-y: auto;\n  display: flex; flex-direction: column; gap: 9px; scrollbar-width: thin;\n}\n.yta-lp-grid { display: flex; flex-direction: column; gap: 9px; min-height: 0; flex: 1; }\n#yta-looppop.lp-wide .yta-lp-grid.split {\n  display: grid; grid-template-columns: minmax(250px, 1fr) minmax(240px, 1.08fr); gap: 11px; align-items: start;\n}\n.yta-lp-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }\n.yta-lp-box {\n  display: flex; flex-direction: column; gap: 7px; padding: 9px; border-radius: 10px;\n  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .09);\n}\n.yta-lp-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }\n.yta-lp-lbl { width: 16px; font: 800 11.5px/1 ui-monospace, Consolas, monospace; color: var(--accent, #60cdff); text-align: center; flex: none; }\n.yta-lp-in {\n  flex: 1 1 62px; min-width: 54px; height: 27px; padding: 0 7px; border-radius: 7px;\n  border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .34); color: #fff;\n  font: 600 11.5px/1 ui-monospace, Consolas, monospace; outline: none;\n}\n.yta-lp-in:focus, .yta-lp-search:focus, .yta-lp-namein:focus { border-color: var(--accent, #60cdff); }\n.yta-lp-search, .yta-lp-namein {\n  flex: 1; min-width: 0; height: 28px; padding: 0 9px; border-radius: 7px;\n  border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .32); color: #fff;\n  font: 500 11.5px/1 inherit; outline: none;\n}\n.yta-lp-btn {\n  height: 27px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 7px;\n  background: rgba(255, 255, 255, .08); color: #eef2ff; font: 600 11px/1 inherit;\n  cursor: pointer; white-space: nowrap; flex: none;\n}\n.yta-lp-btn:hover { background: rgba(255, 255, 255, .17); border-color: rgba(255, 255, 255, .28); }\n.yta-lp-btn.pri { background: var(--accent, #60cdff); color: var(--accent-fg, #071926); border-color: transparent; }\n.yta-lp-btn.on { background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent); border-color: var(--accent, #60cdff); color: #fff; }\n.yta-lp-btn.sm { height: 23px; padding: 0 6px; font-size: 10.5px; }\n.yta-lp-btn.danger { background: rgba(239, 68, 68, .18); border-color: transparent; color: #fca5a5; }\n.yta-lp-acts { display: flex; flex-wrap: wrap; gap: 5px; }\n.yta-lp-acts .yta-lp-btn { flex: 1 1 auto; }\n.yta-lp-trans { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n.yta-lp-trans .yta-lp-btn { flex: 1 1 auto; text-align: center; }\n.yta-lp-lim { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11px; color: rgba(255, 255, 255, .72); }\n.yta-lp-lim .yta-lp-cnt { margin-left: auto; font: 600 10.5px/1 ui-monospace, Consolas, monospace; color: var(--accent, #60cdff); }\n.yta-lp-sec {\n  display: flex; align-items: center; justify-content: space-between; gap: 6px;\n  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;\n  color: rgba(255, 255, 255, .58); margin-top: 2px;\n}\n.yta-lp-tb { display: flex; align-items: center; gap: 5px; }\n.yta-lp-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; flex: 1; min-height: 76px; }\n.yta-lp-list.compact { max-height: 195px; }\n#yta-looppop.lp-wide .yta-lp-list.compact { max-height: none; }\n.yta-lp-item {\n  display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px;\n  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); cursor: pointer;\n}\n.yta-lp-item:hover { background: rgba(255, 255, 255, .11); border-color: rgba(255, 255, 255, .22); }\n.yta-lp-item.playing { border-color: rgba(255, 255, 255, .32); background: rgba(255, 255, 255, .09); }\n.yta-lp-item.on { background: color-mix(in srgb, var(--accent, #60cdff) 22%, transparent); border-color: var(--accent, #60cdff); }\n.yta-lp-itxt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }\n.yta-lp-itm { font: 600 10px/1 ui-monospace, Consolas, monospace; color: rgba(255, 255, 255, .64); flex: none; }\n.yta-lp-empty { font-size: 11.5px; color: rgba(255, 255, 255, .52); padding: 6px 2px; }\n\n.yta-lp-grip {\n  position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px; z-index: 8;\n  display: grid; place-items: center; color: rgba(255, 255, 255, .48); cursor: nwse-resize; touch-action: none;\n}\n.yta-lp-grip:hover, #yta-looppop.resizing .yta-lp-grip { color: var(--accent, #60cdff); }\n.yta-lp-ex, .yta-lp-exl { position: absolute; top: 20px; bottom: 20px; width: 8px; z-index: 7; cursor: ew-resize; touch-action: none; }\n.yta-lp-ex { right: -4px; }\n.yta-lp-exl { left: -4px; }\n.yta-lp-ey, .yta-lp-eyt { position: absolute; left: 20px; right: 20px; height: 8px; z-index: 7; cursor: ns-resize; touch-action: none; }\n.yta-lp-ey { bottom: -4px; }\n.yta-lp-eyt { top: -4px; }\n.yta-lp-ex::after, .yta-lp-exl::after {\n  content: \"\"; position: absolute; left: 2.5px; top: 50%; transform: translateY(-50%);\n  width: 3px; height: 34px; border-radius: 99px; background: var(--accent, #60cdff); opacity: 0; transition: opacity .15s ease;\n}\n.yta-lp-ey::after, .yta-lp-eyt::after {\n  content: \"\"; position: absolute; top: 2.5px; left: 50%; transform: translateX(-50%);\n  height: 3px; width: 38px; border-radius: 99px; background: var(--accent, #60cdff); opacity: 0; transition: opacity .15s ease;\n}\n.yta-lp-ex:hover::after, .yta-lp-exl:hover::after, .yta-lp-ey:hover::after, .yta-lp-eyt:hover::after,\n#yta-looppop.resizing .yta-lp-ex::after, #yta-looppop.resizing .yta-lp-ey::after { opacity: .85; }\n.yta-lp-sbadge {\n  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 20;\n  padding: 5px 11px; border-radius: 999px; pointer-events: none; opacity: 0;\n  background: rgba(10, 12, 20, .88); color: #fff; font: 600 12px/1 ui-monospace, Consolas, monospace;\n  transition: opacity .15s ease;\n}\n.yta-lp-sbadge.show { opacity: 1; }\n\n.yta-codewrap { margin: 8px 0; border-radius: var(--rc); overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }\n.yta-codehead { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 6%, transparent); }\n.yta-codelang { font: 600 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }\n.yta-codecopy { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }\n.yta-codecopy:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n.yta-codewrap .yta-code { margin: 0; border: 0; border-radius: 0; background: none; }\n\n.yta-tablewrap { margin: 8px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--rc); scrollbar-width: thin; }\n.yta-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.4; }\n.yta-table th, .yta-table td { padding: 6px 9px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; }\n.yta-table th:last-child, .yta-table td:last-child { border-right: 0; }\n.yta-table tr:last-child td { border-bottom: 0; }\n.yta-table thead th { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-weight: 700; white-space: nowrap; }\n.yta-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--fg) 3%, transparent); }\n\n.yta-bubble.user { position: relative; }\n.yta-utxt { white-space: pre-wrap; }\n.yta-uedit {\n  position: absolute; left: -28px; top: 50%; transform: translateY(-50%);\n  width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;\n  background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0;\n  box-shadow: 0 2px 6px rgba(0, 0, 0, .18); transition: opacity .15s ease, color .15s ease, background .15s ease;\n}\n.yta-bubble.user:hover .yta-uedit, .yta-uedit:focus-visible { opacity: 1; }\n.yta-uedit:hover { color: var(--accent); background: var(--bg); }\n.yta-edbox { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }\n.yta-edin { width: 100%; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; background: rgba(0, 0, 0, .18); color: inherit; font: inherit; resize: vertical; outline: none; }\n.yta-edrow { display: flex; justify-content: flex-end; gap: 6px; }\n.yta-edok, .yta-edno { padding: 4px 10px; border: 0; border-radius: 6px; font: 600 11.5px/1.2 inherit; cursor: pointer; }\n.yta-edno { background: rgba(255, 255, 255, .18); color: inherit; }\n.yta-edok { background: var(--bg); color: var(--fg); }\n\n.yta-tracksel { max-width: 108px; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 500 11.5px/1 var(--ff); outline: none; cursor: pointer; }\n.yta-tracksel:focus { border-color: var(--accent); }\n.yta-bkrow { display: flex; gap: 8px; }\n.yta-bkrow .yta-wide { margin-top: 0; flex: 1; }\n\n.yta-ver { font: inherit; background: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 6px; color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }\n.yta-ver:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }\n.yta-ver.has-upd { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }\n\n.yta-updbanner {\n  display: none; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 8px 10px 8px 12px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg); font-size: 12.5px; line-height: 1.3;\n}\n.yta-updbanner.show { display: flex; }\n.yta-updtxt { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-updbtn {\n  padding: 5px 10px; border: 0; border-radius: 7px; background: var(--accent); color: #fff;\n  font: 600 11.5px/1 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-updbtn:hover { filter: brightness(1.08); }\n.yta-updx {\n  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none;\n  color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center;\n}\n.yta-updx:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n\n.yta-updstatus { font-size: 12.5px; line-height: 1.45; color: var(--fg); }\n.yta-updstatus.ok { color: #16a34a; }\n.yta-updstatus.warn { color: var(--accent); font-weight: 600; }\n.yta-updstatus.err { color: #dc2626; }\n.yta-updnotes {\n  margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);\n  background: color-mix(in srgb, var(--fg) 4%, var(--bg)); font-size: 12px; line-height: 1.45;\n  white-space: pre-wrap; max-height: 130px; overflow-y: auto;\n}\n.yta-updrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }\n.yta-updrow .yta-wide { margin-top: 0; flex: 1; min-width: 110px; }\n.yta-wide.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }\n.yta-wide.primary:hover { filter: brightness(1.08); }\n\n.yta-hact { display: flex; align-items: center; gap: 2px; }\n.yta-mbar {\n  display: flex; align-items: center; justify-content: space-between; gap: 8px;\n  margin-bottom: 6px; padding: 0 2px;\n}\n.yta-msel {\n  max-width: 58%; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px;\n  background: var(--surface); color: var(--fg); font: 500 11px/1 ui-monospace, Menlo, Consolas, monospace;\n  outline: none; cursor: pointer;\n}\n.yta-msel:focus { border-color: var(--accent); }\n.yta-usagepill {\n  font: 500 10.5px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted);\n  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;\n}\n\n.yta-inlinebtn {\n  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;\n  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 6px;\n  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--fg);\n  font: 600 11.5px/1.2 var(--ff); cursor: pointer; transition: background .15s ease, color .15s ease;\n}\n.yta-inlinebtn:hover { background: var(--accent); color: #fff; border-color: transparent; }\n.yta-inlinebtn.on { background: var(--accent); color: #fff; border-color: transparent; }\n.yta-inlinebtn.danger { border-color: rgba(220, 38, 38, .35); color: #ef4444; background: rgba(220, 38, 38, .08); }\n.yta-inlinebtn.danger:hover { background: #dc2626; color: #fff; }\n.yta-aisubbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; }\n.yta-aisubbar {\n  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;\n  margin: 0 0 8px; padding: 7px 10px; border-radius: var(--rc);\n  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));\n  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 12px;\n}\n.yta-aisubtag { font-weight: 600; color: var(--accent); }\n\n.yta-pinbar {\n  display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 5px 8px;\n  border-radius: var(--rc); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));\n  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 11.5px;\n}\n.yta-pintxt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); font-weight: 500; }\n.yta-pinact {\n  padding: 3px 8px; border: 0; border-radius: 6px; background: var(--accent); color: #fff;\n  font: 600 11px/1.2 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-pinact:hover { filter: brightness(1.08); }\n\n.yta-presetpop {\n  display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; padding: 7px;\n  border-radius: var(--rc); border: 1px solid var(--line); background: var(--surface);\n}\n.yta-pitem {\n  padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px;\n  background: var(--bg); color: var(--fg); font: 500 11.5px/1.2 var(--ff); cursor: pointer;\n}\n.yta-pitem:hover { border-color: var(--accent); color: var(--accent); }\n.yta-chipcp { border-style: dashed; }\n\n.yta-mic.on { color: #ef4444 !important; background: rgba(239, 68, 68, .16) !important; animation: yta-micpulse 1.1s ease-in-out infinite; }\n@keyframes yta-micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .45); } 50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); } }\n.yta-tts.on { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }\n\n.yta-styleta {\n  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--fg); font: 12.5px/1.45 var(--ff); resize: vertical; outline: none; box-sizing: border-box;\n}\n.yta-styleta:focus { border-color: var(--accent); }\n.yta-cpwrap { display: flex; flex-direction: column; gap: 7px; }\n.yta-cplist { display: flex; flex-direction: column; gap: 6px; }\n.yta-cpitem {\n  display: flex; align-items: flex-start; gap: 6px; padding: 7px 9px;\n  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);\n}\n.yta-cpinf { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }\n.yta-cpinf span { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }\n.yta-cpdel { width: 22px; height: 22px; flex-shrink: 0; }\n.yta-cpin {\n  width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--fg); font: 12.5px/1 var(--ff); outline: none; box-sizing: border-box;\n}\n.yta-cpin:focus { border-color: var(--accent); }\n\n.yta-lib {\n  position: absolute; inset: 0; z-index: 39; display: flex; flex-direction: column;\n  background: var(--bg); transform: translateX(100%); visibility: hidden;\n  transition: transform .36s var(--ios), visibility 0s linear .36s;\n}\n.yta-clip.lib-open .yta-scrim { background: rgba(8, 8, 18, .46); visibility: visible; transition-delay: 0s; }\n.yta-clip.lib-open .yta-lib { transform: none; visibility: visible; transition: transform .38s var(--ios), visibility 0s; }\n.yta-lib .yta-sheettitle svg { animation: none; }\n.yta-libbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px var(--padx) 16px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }\n.yta-libtabs { display: flex; gap: 6px; }\n.yta-libtab {\n  flex: 1; height: 32px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); color: var(--muted); font: 600 12.5px/1 var(--ff); cursor: pointer;\n}\n.yta-libtab.on { background: var(--accent); border-color: transparent; color: #fff; }\n.yta-bmadd { display: flex; gap: 6px; }\n.yta-bmadd .yta-cpin { flex: 1; }\n.yta-liblist { display: flex; flex-direction: column; gap: 8px; }\n.yta-libcard {\n  padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--rc);\n  background: var(--surface); display: flex; flex-direction: column; gap: 5px;\n}\n.yta-libtop { display: flex; align-items: center; gap: 6px; }\n.yta-libname {\n  flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg); text-decoration: none;\n  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\n}\na.yta-libname:hover { color: var(--accent); text-decoration: underline; }\n.yta-libmeta { font-size: 11.5px; color: var(--muted); }\n.yta-libsub { font-size: 12px; line-height: 1.4; color: var(--fg); white-space: pre-wrap; }\n.yta-libacts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }\n\n#yta-cap.lookup .yta-cword { pointer-events: auto; cursor: pointer; border-radius: 4px; padding: 0 2px; transition: background .12s ease, color .12s ease; }\n#yta-cap.lookup .yta-cword:hover { background: rgba(139, 124, 255, .45); color: #fff; text-decoration: underline; }\n#yta-wpop {\n  position: fixed; z-index: 2147483400; transform: translate(-50%, -100%);\n  width: min(300px, 88vw); padding: 10px 12px; border-radius: 12px;\n  background: rgba(20, 21, 28, .96); color: #f4f4f8; border: 1px solid rgba(255, 255, 255, .16);\n  box-shadow: 0 14px 40px rgba(0, 0, 0, .55); backdrop-filter: blur(12px);\n  font: 12.5px/1.45 Roboto, \"Segoe UI\", system-ui, sans-serif;\n  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease;\n}\n#yta-wpop.show { opacity: 1; visibility: visible; pointer-events: auto; }\n.yta-wph { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }\n.yta-wpw { flex: 1; font-size: 14px; color: #a79bff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-wpb {\n  width: 24px; height: 24px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .1);\n  color: #fff; cursor: pointer; display: grid; place-items: center; font-size: 15px; padding: 0;\n}\n.yta-wpb:hover { background: rgba(139, 124, 255, .4); }\n.yta-wpbdy { white-space: pre-wrap; color: #ececf4; }\n.yta-wpbdy.mut { color: #a1a1b0; }\n\n#yta-crop-ov {\n  position: fixed; z-index: 2147483350; cursor: crosshair;\n  background: rgba(8, 10, 20, .38); border: 2px dashed rgba(139, 124, 255, .85); box-sizing: border-box;\n}\n.yta-crophint {\n  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);\n  padding: 5px 12px; border-radius: 99px; background: rgba(15, 16, 24, .88); color: #fff;\n  font: 600 12px/1.2 Roboto, system-ui, sans-serif; pointer-events: none; white-space: nowrap;\n}\n.yta-cropbox {\n  display: none; position: absolute; border: 2px solid #8b7cff;\n  background: rgba(139, 124, 255, .18); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); pointer-events: none;\n}\n\n.yta-sb-mark {\n  position: absolute; top: 0; bottom: 0; z-index: 36; opacity: .82; pointer-events: none; border-radius: 1px;\n}\n.yta-sbskip {\n  position: absolute; right: 16px; bottom: 76px; z-index: 2100;\n  padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px;\n  background: rgba(20, 22, 30, .9); color: #fff; font: 600 13px/1 Roboto, system-ui, sans-serif;\n  cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); backdrop-filter: blur(8px);\n  display: none;\n}\n.yta-sbskip.show { display: inline-flex; align-items: center; gap: 6px; }\n.yta-sbskip:hover { background: #6d5ce8; border-color: transparent; }\n.yta-tundo {\n  margin-left: 8px; padding: 3px 9px; border: 1px solid rgba(255, 255, 255, .38); border-radius: 6px;\n  background: rgba(255, 255, 255, .16); color: #fff; font: 600 12px/1.2 inherit; cursor: pointer; pointer-events: auto;\n}\n.yta-tundo:hover { background: rgba(255, 255, 255, .3); }\n#yta-toast.show:has(.yta-tundo) { animation: none; opacity: 1; pointer-events: auto; }\n\n#yta-panel[data-anim=\"off\"], #yta-panel[data-anim=\"off\"] *, #yta-btn[data-anim=\"off\"],\n#yta-panel[data-anim=\"off\"]::before, #yta-panel[data-anim=\"off\"]::after, #yta-panel[data-anim=\"off\"] *::before, #yta-panel[data-anim=\"off\"] *::after { animation: none !important; transition: none !important; }\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel, #yta-panel * { animation-duration: .01ms !important; transition-duration: .01ms !important; }\n  .yta-spin line { animation-duration: .62s !important; }\n}\n@media (prefers-reduced-motion: reduce) {\n  #yta-panel::after, #yta-panel .yta-clip::before, #yta-panel .yta-clip::after, #yta-panel .yta-head::after { animation: none !important; }\n}\n\n.yta-refrow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--line); }\n.yta-refchip { padding: 3px 8px; border: 1px solid var(--line); border-radius: 99px; background: transparent; color: var(--muted); font: 600 11px/1.2 var(--ff); cursor: pointer; transition: border-color .14s ease, color .14s ease, background .14s ease; }\n.yta-refchip:hover { border-color: var(--accent); color: var(--chip-fg); background: var(--chip); }\n\n#yta-panel {\n  --row-h: 36px;\n  --on-accent: #ffffff;\n  --accent-fg: var(--on-accent);\n  --mono-ff: \"Cascadia Mono\", ui-monospace, Menlo, Consolas, monospace;\n  --serif-ff: Georgia, \"Times New Roman\", serif;\n  --mx: 50%;\n  --my: 18%;\n}\n#yta-panel[data-style] { --accent-fg: var(--on-accent); }\n#yta-panel[data-style] .yta-updbtn,\n#yta-panel[data-style] .yta-wide.primary,\n#yta-panel[data-style] .yta-pinact,\n#yta-panel[data-style] .yta-libtab.on,\n#yta-panel[data-style] .yta-inlinebtn.on,\n#yta-panel[data-style] .yta-inlinebtn:hover,\n#yta-panel[data-style] .yta-grp.open .yta-gico,\n#yta-panel[data-style] .yta-ccbadge,\n#yta-panel[data-style] .yta-selpop,\n#yta-panel[data-style] .yta-onb-ic,\n#yta-panel[data-style] .yta-onb-n { color: var(--on-accent); }\n\n#yta-panel, #yta-panel * { scrollbar-color: color-mix(in srgb, var(--fg) 26%, transparent) transparent; }\n#yta-panel ::-webkit-scrollbar { width: 6px; height: 6px; }\n#yta-panel ::-webkit-scrollbar-track { background: transparent; }\n#yta-panel ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 24%, transparent); border-radius: 99px; }\n#yta-panel ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 55%, transparent); }\n\n#yta-panel .yta-ts, #yta-panel .yta-usagepill, #yta-panel .yta-ver,\n#yta-panel .yta-mval, #yta-panel .yta-mtltime, #yta-panel .yta-chidx { font-variant-numeric: tabular-nums; }\n#yta-panel .yta-clip { display: flex; flex-direction: column; }\n\n.yta-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }\n.yta-tico, .yta-tkey { display: none; flex: none; align-items: center; justify-content: center; }\n.yta-tlbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n\n.yta-chromebar {\n  display: none; align-items: center; justify-content: space-between; gap: 8px;\n  padding: 5px var(--padx); font: 600 10px/1.2 var(--mono-ff); letter-spacing: .07em;\n  text-transform: uppercase; user-select: none; flex: none;\n}\n.yta-cbleft { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-cbdot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }\n.yta-cbdot2 { display: none; width: 6px; height: 6px; border-radius: 50%; background: #F59E0B; flex: none; }\n.yta-cbspark { width: 42px; height: 12px; display: none; flex: none; }\n.yta-cbmid { display: none; color: var(--muted); white-space: nowrap; }\n.yta-cbright { color: var(--muted); white-space: nowrap; }\n\n.yta-uibartop { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }\n.yta-uicol { display: flex; flex-direction: column; gap: 6px; }\n.yta-uicol .yta-sl { margin-bottom: 0; }\n.yta-uicol .yta-seg button { min-width: 40px; height: 28px; padding: 0 9px; font-size: 11.5px; }\n\n.yta-hero {\n  position: relative; padding: 13px 14px; border-radius: var(--r);\n  border: 1px solid var(--line); background: var(--surface);\n  display: flex; flex-direction: column; gap: 8px; overflow: hidden;\n}\n.yta-herotop { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }\n.yta-herobadge {\n  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px;\n  background: var(--chip); color: var(--chip-fg); font: 700 11px/1.2 var(--ff);\n}\n.yta-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }\n.yta-eq i { display: block; width: 2px; border-radius: 1px; background: currentColor; animation: yta-eqb 1.1s ease-in-out infinite; }\n.yta-eq i:nth-child(1) { height: 5px; animation-delay: 0s; }\n.yta-eq i:nth-child(2) { height: 10px; animation-delay: .2s; }\n.yta-eq i:nth-child(3) { height: 7px; animation-delay: .4s; }\n@keyframes yta-eqb { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }\n.yta-herosrc { font: 600 10px/1 var(--mono-ff); color: var(--muted); }\n.yta-herotitle {\n  font-size: 14px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; color: var(--fg);\n  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;\n}\n.yta-heroacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }\n.yta-herobtn {\n  display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: var(--rc);\n  border: 1px solid var(--line); background: var(--bg); color: var(--fg);\n  font: 600 11.5px/1.1 var(--ff); cursor: pointer; transition: transform .15s ease, border-color .15s ease, background .15s ease;\n}\n.yta-herobtn:hover { border-color: var(--accent); transform: translateY(-1px); }\n.yta-herobtn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; }\n.yta-herobtn svg, .yta-cppill svg, .yta-pillbtn svg { flex: none; }\n\n.yta-chips { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }\n.yta-chipq {\n  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;\n  min-height: 64px; padding: 10px 11px !important; text-align: left;\n  border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); color: var(--fg);\n  font: 600 12px/1.32 var(--ff); cursor: pointer; overflow: hidden;\n  transition: transform .18s var(--ease), border-color .18s ease, background .18s ease, box-shadow .18s ease, color .18s ease;\n}\n.yta-chipq:hover { border-color: var(--accent); transform: translateY(-2px); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--fg); }\n.yta-chhead { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }\n.yta-chidx { font: 700 10px/1 var(--mono-ff); color: var(--muted); opacity: .78; }\n.yta-charr { font-size: 12px; color: var(--accent); opacity: .45; transition: transform .18s ease, opacity .18s ease; }\n.yta-chipq:hover .yta-charr { opacity: 1; transform: translateX(3px); }\n.yta-chtxt { display: block; color: inherit; }\n\n.yta-cprow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }\n.yta-cprow::-webkit-scrollbar { display: none; }\n.yta-cppill {\n  flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line);\n  background: transparent; color: var(--muted); font: 600 11px/1.1 var(--ff); cursor: pointer;\n  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;\n}\n.yta-cppill:hover { border-color: var(--accent); color: var(--fg); background: var(--chip); }\n\n.yta-foot { display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 8px 12px 10px !important; border-top: 1px solid var(--line); }\n.yta-foot .yta-primary { flex: none; min-height: 40px; height: 40px; width: 100%; }\n.yta-compbox {\n  display: flex; flex-direction: column; border-radius: calc(var(--rc) + 4px);\n  border: 1px solid var(--line); background: var(--surface);\n  transition: border-color .18s ease, box-shadow .18s ease;\n}\n.yta-compbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }\n.yta-compbox textarea {\n  width: 100%; min-height: 38px; max-height: 140px; padding: 9px 11px 4px; border: 0 !important;\n  background: transparent !important; box-shadow: none !important; color: var(--fg);\n  font: 13px/1.38 var(--ff); resize: none; outline: none;\n}\n.yta-compbar { display: flex; align-items: center; gap: 3px; padding: 3px 6px 6px 7px; }\n.yta-pillbtn {\n  display: inline-flex; align-items: center; gap: 4px; height: 25px; padding: 0 8px;\n  border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--fg);\n  font: 600 11px/1 var(--ff); cursor: pointer; white-space: nowrap; flex: none;\n  transition: border-color .15s ease, background .15s ease;\n}\n.yta-pillbtn:hover { border-color: var(--accent); }\n.yta-pillbtn.on { background: var(--chip); color: var(--chip-fg); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }\n.yta-msel-mini {\n  flex: 1 1 60px; min-width: 0; max-width: 122px; height: 25px; padding: 0 5px;\n  border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--muted);\n  font: 600 10px/1 var(--mono-ff); outline: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis;\n}\n.yta-msel-mini:focus, .yta-msel-mini:hover { border-color: var(--accent); color: var(--fg); }\n.yta-cib {\n  display: inline-flex; align-items: center; justify-content: center; position: relative;\n  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px;\n  background: transparent; color: var(--muted); cursor: pointer; flex: none;\n  transition: background .14s ease, color .14s ease;\n}\n.yta-cib:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }\n.yta-cib.on { color: var(--accent); background: var(--chip); }\n.yta-cib:disabled { opacity: .35; cursor: default; }\n.yta-compbox .yta-send { width: 28px; height: 28px; border-radius: 8px; margin-left: auto; flex: none; }\n.yta-morepop {\n  display: flex; flex-wrap: wrap; gap: 5px; padding: 7px; border-radius: var(--rc);\n  border: 1px solid var(--line); background: var(--bg); box-shadow: 0 8px 24px rgba(0, 0, 0, .25);\n}\n.yta-morepop .yta-pillbtn { height: 27px; padding: 0 9px; font-size: 11px; }\n.yta-footmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 3px; font: 500 10px/1 var(--mono-ff); color: var(--muted); }\n\n.yta-lrcform { display: flex; gap: 6px; margin-top: 8px; }\n.yta-lrcform input {\n  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line);\n  border-radius: var(--rc); background: var(--surface); color: var(--fg); font: 12.5px/1 var(--ff); outline: none;\n}\n.yta-lrcform input:focus { border-color: var(--accent); }\n.yta-lrcform button { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: var(--rc); background: var(--accent); color: var(--on-accent); font: 600 12px/1 var(--ff); cursor: pointer; }\n.yta-birow { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }\n.yta-birow input { accent-color: var(--accent); }\n\n.yta-minitl {\n  display: none; align-items: center; gap: 8px; padding: 5px var(--padx);\n  border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 45%, transparent); flex: none;\n}\n.yta-minitl.show { display: flex; }\n.yta-mtltrack { position: relative; flex: 1; height: 7px; border-radius: 99px; cursor: pointer; background: color-mix(in srgb, var(--fg) 14%, transparent); overflow: visible; }\n.yta-mtlprog { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--accent); pointer-events: none; }\n.yta-mtlsb { position: absolute; top: 0; bottom: 0; border-radius: 2px; opacity: .82; pointer-events: none; }\n.yta-mtlchap { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--bg); opacity: .9; pointer-events: none; }\n.yta-mtlbm { position: absolute; top: -3px; width: 6px; height: 13px; margin-left: -3px; border-radius: 3px; background: #f59e0b; border: 1px solid var(--bg); cursor: pointer; z-index: 3; }\n.yta-mtltip {\n  position: absolute; bottom: 14px; transform: translateX(-50%); padding: 2px 7px; border-radius: 5px;\n  background: var(--fg); color: var(--bg); font: 700 10px/1.3 var(--mono-ff); white-space: nowrap;\n  pointer-events: none; opacity: 0; transition: opacity .12s ease; z-index: 6;\n}\n.yta-mtltrack:hover .yta-mtltip.has { opacity: 1; }\n.yta-mtltime { font: 600 10px/1 var(--mono-ff); color: var(--muted); white-space: nowrap; }\n\n.yta-ametrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 11px; }\n.yta-acard { position: relative; padding: 10px 12px; border-radius: var(--rc); border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 4px; }\n.yta-albl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }\n.yta-mval { font-size: 13.5px; font-weight: 700; color: var(--fg); line-height: 1.25; }\n.yta-musicpill {\n  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 5px 11px;\n  border-radius: 99px; background: var(--chip); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);\n  color: var(--chip-fg); font-size: 12px; font-weight: 600;\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-clip,\n#yta-panel[data-style=\"linear\"] .yta-clip,\n#yta-panel[data-style=\"fluent-2\"] .yta-clip,\n#yta-panel[data-style=\"cad-engineering\"] .yta-clip {\n  display: grid;\n  grid-template-columns: var(--rail-w, 102px) minmax(0, 1fr);\n  grid-template-rows: auto auto auto minmax(0, 1fr) auto;\n  grid-template-areas:\n    \"chrome chrome\"\n    \"head   head\"\n    \"rail   tl\"\n    \"rail   main\"\n    \"footbar footbar\";\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-head,\n#yta-panel[data-style=\"linear\"] .yta-head,\n#yta-panel[data-style=\"fluent-2\"] .yta-head,\n#yta-panel[data-style=\"cad-engineering\"] .yta-head { grid-area: head; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabrow,\n#yta-panel[data-style=\"linear\"] .yta-tabrow,\n#yta-panel[data-style=\"fluent-2\"] .yta-tabrow,\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabrow {\n  grid-area: rail; flex-direction: column; justify-content: space-between; align-items: stretch;\n  gap: 8px; margin: 0; padding: 8px 6px 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabrow::-webkit-scrollbar,\n#yta-panel[data-style=\"linear\"] .yta-tabrow::-webkit-scrollbar,\n#yta-panel[data-style=\"fluent-2\"] .yta-tabrow::-webkit-scrollbar,\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabrow::-webkit-scrollbar { display: none; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs,\n#yta-panel[data-style=\"linear\"] .yta-tabs,\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs,\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs {\n  flex-direction: column; flex: 0 0 auto; gap: 3px; background: none; border: 0; padding: 0; box-shadow: none;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"linear\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-minitl,\n#yta-panel[data-style=\"linear\"] .yta-minitl,\n#yta-panel[data-style=\"fluent-2\"] .yta-minitl,\n#yta-panel[data-style=\"cad-engineering\"] .yta-minitl { grid-area: tl; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-main,\n#yta-panel[data-style=\"linear\"] .yta-main,\n#yta-panel[data-style=\"fluent-2\"] .yta-main,\n#yta-panel[data-style=\"cad-engineering\"] .yta-main { grid-area: main; min-width: 0; min-height: 0; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-gear2,\n#yta-panel[data-style=\"linear\"] .yta-gear2,\n#yta-panel[data-style=\"fluent-2\"] .yta-gear2,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gear2 { width: 100%; height: 34px; min-height: 34px; margin-top: auto; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-compbar,\n#yta-panel[data-style=\"linear\"] .yta-compbar,\n#yta-panel[data-style=\"fluent-2\"] .yta-compbar,\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbar { gap: 2px; padding: 3px 5px 5px; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-msel-mini,\n#yta-panel[data-style=\"linear\"] .yta-msel-mini,\n#yta-panel[data-style=\"fluent-2\"] .yta-msel-mini,\n#yta-panel[data-style=\"cad-engineering\"] .yta-msel-mini { max-width: 78px; font-size: 9.5px; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cib,\n#yta-panel[data-style=\"linear\"] .yta-cib,\n#yta-panel[data-style=\"fluent-2\"] .yta-cib,\n#yta-panel[data-style=\"cad-engineering\"] .yta-cib { width: 24px; height: 24px; }\n\n.yta-studio {\n  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 34;\n  display: none; flex-direction: column; gap: 6px; padding: 9px 10px;\n  border-radius: 14px; background: rgba(12, 16, 26, .93); color: #F4F6FA;\n  border: 1px solid rgba(255, 255, 255, .2);\n  box-shadow: 0 18px 46px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .14);\n  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-studio { bottom: 64px; }\n.yta-studio.open { display: flex; }\n.yta-clip.studio-open .yta-foot { padding-bottom: 118px !important; }\n.yta-sttop { display: flex; align-items: center; gap: 6px; }\n.yta-stnav {\n  width: 24px; height: 24px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 7px;\n  background: rgba(255, 255, 255, .07); color: #FFFFFF; font-size: 10px; cursor: pointer; flex: none;\n  display: grid; place-items: center;\n}\n.yta-stnav:hover { background: rgba(255, 255, 255, .18); }\n.yta-stinfo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; }\n.yta-stcode { font: 700 10px/1 var(--mono-ff); padding: 3px 5px; border-radius: 4px; background: var(--accent); color: var(--on-accent); flex: none; }\n.yta-stname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #FFFFFF; }\n.yta-stbadge { font: 600 9.5px/1 var(--mono-ff); padding: 2px 6px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .2); color: #C8D4E6; flex: none; }\n.yta-stx { width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: #A8B6C8; font-size: 16px; cursor: pointer; display: grid; place-items: center; flex: none; }\n.yta-stx:hover { background: rgba(255, 255, 255, .14); color: #FFFFFF; }\n.yta-strail { display: flex; gap: 5px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }\n.yta-strail::-webkit-scrollbar { display: none; }\n.yta-stchip {\n  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px;\n  border-radius: 99px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);\n  color: #D2DCEB; font: 700 10px/1 var(--mono-ff); cursor: pointer;\n  transition: background .14s ease, border-color .14s ease, transform .14s ease;\n}\n.yta-stchip:hover { background: rgba(255, 255, 255, .16); color: #FFFFFF; }\n.yta-stchip.on { background: #FFFFFF; color: #0B1220; border-color: #FFFFFF; }\n.yta-stchip.committed:not(.on) { border-style: dashed; border-color: rgba(255, 255, 255, .45); }\n.yta-stdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }\n.yta-stact { display: flex; align-items: center; gap: 6px; }\n.yta-stbtn {\n  height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, .2);\n  background: rgba(255, 255, 255, .08); color: #F4F6FA; font: 600 11px/1 var(--ff); cursor: pointer; white-space: nowrap;\n}\n.yta-stbtn:hover:not(:disabled) { background: rgba(255, 255, 255, .18); }\n.yta-stbtn.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 700; }\n.yta-stbtn:disabled { opacity: .4; cursor: default; }\n\n#yta-panel[data-effects=\"reduced\"],\n#yta-panel[data-effects=\"reduced\"] .yta-sheet,\n#yta-panel[data-effects=\"reduced\"] .yta-lib {\n  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;\n  box-shadow: 0 8px 24px rgba(0, 0, 0, .28) !important;\n}\n#yta-panel[data-motion=\"reduced\"], #yta-panel[data-motion=\"reduced\"] * {\n  animation-duration: .01ms !important; transition-duration: .01ms !important;\n}\n@media (forced-colors: active) {\n  #yta-panel, #yta-panel .yta-grp, #yta-panel .yta-gcard, #yta-panel .yta-acard, #yta-panel .yta-hero {\n    border: 1px solid CanvasText !important; background: Canvas !important; color: CanvasText !important;\n  }\n  #yta-panel button:focus-visible, #yta-panel .yta-gcard:focus-visible { outline: 2px solid Highlight !important; }\n}\n#yta-panel button:focus-visible, #yta-panel select:focus-visible, #yta-panel input:focus-visible, #yta-panel textarea:focus-visible {\n  outline: 2px solid var(--accent); outline-offset: 2px;\n}\n#yta-panel .yta-compbox textarea:focus-visible { outline: none; }\n\n.yta-galgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; margin-top: 8px; }\n.yta-gcard {\n  display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;\n  border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface);\n  color: var(--fg); cursor: pointer; position: relative;\n  transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;\n}\n.yta-gcard:hover { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); transform: translateY(-2px); }\n.yta-gcard.active { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }\n.yta-gcard.previewing { border-style: dashed; border-color: var(--accent); }\n.yta-gthumb { position: relative; width: 100%; border-radius: 7px; overflow: hidden; }\n.yta-gmini { width: 100%; height: auto; display: block; border-radius: 7px; border: 1px solid rgba(128, 128, 128, .22); }\n.yta-ghead { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.2; }\n.yta-gcode { font: 700 9.5px/1 var(--mono-ff); padding: 2px 5px; border-radius: 4px; background: var(--chip); color: var(--chip-fg); flex-shrink: 0; }\n.yta-gname { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.yta-gtag {\n  position: absolute; left: 6px; bottom: 6px;\n  font: 700 8.5px/1 var(--mono-ff); padding: 3px 6px; border-radius: 4px;\n  background: rgba(8, 12, 20, .78); color: #F1F5F9; border: 1px solid rgba(255, 255, 255, .2);\n  backdrop-filter: blur(4px);\n}\n.yta-gbadge {\n  position: absolute; top: 6px; right: 6px;\n  font: 700 9.5px/1 var(--ff); padding: 3px 7px; border-radius: 99px;\n  background: var(--accent); color: var(--on-accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .35);\n}\n.yta-gdesc { font-size: 11px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n\n.yta-prevbar {\n  display: none; align-items: center; gap: 6px; flex-wrap: wrap;\n  padding: 9px 12px; border-top: 1px solid var(--line);\n  background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-size: 12px;\n}\n.yta-prevbar.show { display: flex; }\n.yta-prevtxt { flex: 1; min-width: 110px; font-weight: 600; color: var(--fg); }\n.yta-prevbar button { padding: 6px 10px; border-radius: 7px; font: 600 11px/1.1 var(--ff); cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }\n.yta-prevbar button.apply { background: var(--accent); color: var(--on-accent); border-color: transparent; }\n\n#yta-cap.karaoke { max-width: min(var(--cap-maxw, 84%), 860px); }\n#yta-cap.karaoke .yta-cap-tr { font-size: calc(var(--cap-fs, 18px) + 2px); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, .85); }\n.yta-cap-next { margin-top: 4px; font-size: max(11px, calc(var(--cap-fs, 18px) * .74)); line-height: 1.3; color: rgba(255, 255, 255, .64); font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, .75); display: none; }\n#yta-cap.karaoke .yta-cap-next.has { display: block; }\n\n.yta-splitcol { display: none; }\n.yta-main { display: flex; flex: 1; min-height: 0; width: 100%; flex-direction: column; overflow: hidden; }\n.yta-maincol { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; min-height: 0; }\n#yta-panel.wide-split .yta-main { flex-direction: row; }\n#yta-panel.wide-split .yta-splitcol {\n  display: flex; flex-direction: column; width: 40%; min-width: 240px; max-width: 460px;\n  border-right: 1px solid var(--line); overflow-y: auto; padding: 10px 12px;\n  background: color-mix(in srgb, var(--surface) 45%, transparent); scrollbar-width: thin;\n}\n#yta-panel.wide-split .yta-splitcol:empty { display: none !important; }\n#yta-panel.wide-split .yta-splithead { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }\n\n.yta-cmd {\n  position: absolute; inset: 0; z-index: 45; display: none; align-items: flex-start; justify-content: center;\n  padding: 48px 14px 14px; background: rgba(8, 10, 18, .6); backdrop-filter: blur(5px);\n}\n.yta-cmd.open { display: flex; }\n.yta-cmdbox {\n  width: 100%; max-width: 400px; max-height: 78%; display: flex; flex-direction: column;\n  border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); color: var(--fg);\n  box-shadow: 0 24px 64px rgba(0, 0, 0, .58); overflow: hidden;\n}\n.yta-cmdin { width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 500 13.5px/1.2 var(--ff); outline: none; box-sizing: border-box; }\n.yta-cmdlist { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }\n.yta-cmditem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--fg); text-align: left; font: 500 12.5px/1.25 var(--ff); cursor: pointer; }\n.yta-cmditem:hover, .yta-cmditem.sel { background: var(--chip); color: var(--chip-fg); }\n.yta-cmdcat { font: 600 10px/1 var(--mono-ff); color: var(--muted); text-transform: uppercase; }\n.yta-subexprow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }\n\n#yta-panel {\n  --mouse-x: 50%;\n  --mouse-y: 20%;\n  --mx: 50%;\n  --my: 20%;\n  --t-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  --t-dur: 220ms;\n  --mono-ff: \"JetBrains Mono\", \"Cascadia Mono\", ui-monospace, Menlo, Consolas, monospace;\n  --serif-ff: \"Instrument Serif\", Georgia, \"Times New Roman\", serif;\n  --sans-ff: \"Plus Jakarta Sans\", Inter, \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  --round-ff: \"Nunito\", \"Plus Jakarta Sans\", \"Segoe UI\", system-ui, sans-serif;\n}\n\n.yta-ambient,\n.yta-noise {\n  display: none;\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  border-radius: inherit;\n  overflow: hidden;\n}\n.yta-ambient { z-index: 0; }\n.yta-noise { z-index: 0; }\n\n.yta-ambient .yta-orb {\n  position: absolute;\n  display: block;\n  border-radius: 50%;\n  filter: blur(75px);\n  opacity: 0.35;\n  will-change: transform;\n}\n\n.yta-clip > .yta-chromebar,\n.yta-clip > .yta-head,\n.yta-clip > .yta-tabrow,\n.yta-clip > .yta-minitl,\n.yta-clip > .yta-main {\n  position: relative;\n  z-index: 2;\n}\n\n#yta-panel .yta-body { overflow-x: hidden; }\n\n#yta-panel[data-effects=\"reduced\"] .yta-ambient,\n#yta-panel[data-effects=\"reduced\"] .yta-noise {\n  display: none !important;\n}\n#yta-panel[data-motion=\"reduced\"] .yta-ambient .yta-orb {\n  animation: none !important;\n}\n\n#yta-panel[data-style=\"glassmorphism\"],\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"dark\"] {\n  --bg: #070B14;\n  --glass-pane: rgba(255, 255, 255, 0.065);\n  --glass-elev: rgba(255, 255, 255, 0.11);\n  --glass-well: rgba(0, 0, 0, 0.24);\n  --glass-rim-hi: rgba(255, 255, 255, 0.34);\n  --glass-rim-lo: rgba(255, 255, 255, 0.08);\n  --glass-inset: rgba(255, 255, 255, 0.42);\n  --glass-spot: rgba(255, 255, 255, 0.15);\n  --surface: rgba(255, 255, 255, 0.065);\n  --fg: #F8FAFC;\n  --muted: #94A3B8;\n  --line: rgba(255, 255, 255, 0.14);\n  --accent: #38BDF8;\n  --on-accent: #041A2B;\n  --accent-fg: #041A2B;\n  --link: #7DD3FC;\n  --chip: rgba(56, 189, 248, 0.16);\n  --chip-fg: #BAE6FD;\n  --err-bg: rgba(248, 113, 113, 0.16);\n  --err-fg: #FCA5A5;\n  --r: 18px; --rb: 18px; --rc: 10px; --rchip: 999px; --padx: 15px; --row-h: 38px;\n  --ff: var(--sans-ff);\n  --t-ease: cubic-bezier(0.22, 1, 0.36, 1);\n  --t-dur: 280ms;\n  background: #070B14;\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: 0 28px 72px rgba(2, 6, 16, 0.68), inset 0 1px 1px var(--glass-inset);\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);\n}\n\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] {\n  --bg: #E8EFFA;\n  --glass-pane: rgba(255, 255, 255, 0.56);\n  --glass-elev: rgba(255, 255, 255, 0.78);\n  --glass-well: rgba(255, 255, 255, 0.48);\n  --glass-rim-hi: rgba(255, 255, 255, 0.92);\n  --glass-rim-lo: rgba(15, 23, 42, 0.11);\n  --glass-inset: rgba(255, 255, 255, 0.95);\n  --glass-spot: rgba(2, 132, 199, 0.12);\n  --surface: rgba(255, 255, 255, 0.56);\n  --fg: #0F172A;\n  --muted: #475569;\n  --line: rgba(15, 23, 42, 0.11);\n  --accent: #0284C7;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0369A1;\n  --chip: rgba(2, 132, 199, 0.12);\n  --chip-fg: #0369A1;\n  --err-bg: rgba(220, 38, 38, 0.1);\n  --err-fg: #B91C1C;\n  background: #E8EFFA;\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), inset 0 1px 1px var(--glass-inset);\n  text-shadow: none;\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient { display: block; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient .o1 {\n  width: 260px; height: 260px; top: -18px; left: -24px;\n  background: radial-gradient(circle, #38BDF8 0%, #2563EB 58%, transparent 100%);\n  opacity: 0.44;\n  animation: yta-orb-a 16s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient .o2 {\n  width: 250px; height: 250px; bottom: -16px; right: -22px;\n  background: radial-gradient(circle, #A78BFA 0%, #6366F1 60%, transparent 100%);\n  opacity: 0.42;\n  animation: yta-orb-b 20s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-ambient .o3 {\n  width: 220px; height: 220px; top: 34%; left: 26%;\n  background: radial-gradient(circle, #22D3EE 0%, #0EA5E9 58%, transparent 100%);\n  opacity: 0.34;\n  animation: yta-orb-a 24s ease-in-out -6s infinite alternate-reverse;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-ambient .o1 {\n  background: radial-gradient(circle, #0EA5E9 0%, #3B82F6 62%, transparent 100%);\n  opacity: 0.52;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-ambient .o2 {\n  background: radial-gradient(circle, #8B5CF6 0%, #6366F1 62%, transparent 100%);\n  opacity: 0.46;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-ambient .o3 {\n  background: radial-gradient(circle, #06B6D4 0%, #38BDF8 62%, transparent 100%);\n  opacity: 0.42;\n}\n@keyframes yta-orb-a {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(28px, 24px) scale(1.09); }\n}\n@keyframes yta-orb-b {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(-26px, -22px) scale(1.08); }\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-noise {\n  display: block;\n  opacity: 0.025;\n  background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E\");\n  background-repeat: repeat;\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-head {\n  margin: 10px 10px 4px;\n  padding: 8px 10px 8px 14px;\n  border-radius: 16px;\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: inset 0 1px 1px var(--glass-inset);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabrow { margin: 2px 10px 4px; padding: 0; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabs {\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  border-radius: 14px;\n  padding: 3px;\n  box-shadow: inset 0 1px 1px var(--glass-inset);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"glassmorphism\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--glass-elev);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  border-radius: 11px;\n  color: var(--fg);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 4px 12px rgba(0, 0, 0, 0.14);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-gear2 {\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(20px) saturate(185%);\n  backdrop-filter: blur(20px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  border-radius: 14px;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-minitl {\n  margin: 2px 10px;\n  border-radius: 12px;\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(20px) saturate(180%);\n  backdrop-filter: blur(20px) saturate(180%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-hero,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq,\n#yta-panel[data-style=\"glassmorphism\"] .yta-acard,\n#yta-panel[data-style=\"glassmorphism\"] .yta-bubble.bot,\n#yta-panel[data-style=\"glassmorphism\"] .yta-grp {\n  position: relative;\n  border-radius: 18px;\n  background: var(--glass-pane);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 10px 28px rgba(0, 0, 0, 0.16);\n  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease;\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-hero::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-acard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(280px circle at var(--mouse-x) var(--mouse-y), var(--glass-spot), transparent 65%);\n  transition: opacity 240ms ease;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"glassmorphism\"] .yta-acard.yta-lit::after { opacity: 1; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq:hover {\n  transform: translateY(-2px);\n  background: var(--glass-elev);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 14px 32px rgba(0, 0, 0, 0.22);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-chipq:active,\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn:active,\n#yta-panel[data-style=\"glassmorphism\"] .yta-primary:active {\n  transform: scale(0.985);\n  box-shadow: inset 0 1px 1px var(--glass-inset), 0 4px 12px rgba(0, 0, 0, 0.18);\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn,\n#yta-panel[data-style=\"glassmorphism\"] .yta-primary,\n#yta-panel[data-style=\"glassmorphism\"] .yta-send {\n  border-radius: 10px;\n  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, filter 200ms ease;\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn:not(.pri) {\n  background: var(--glass-elev);\n  border-top: 1px solid var(--glass-rim-hi);\n  border-left: 1px solid var(--glass-rim-hi);\n  border-right: 1px solid var(--glass-rim-lo);\n  border-bottom: 1px solid var(--glass-rim-lo);\n  box-shadow: inset 0 1px 1px var(--glass-inset);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"glassmorphism\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"glassmorphism\"] .yta-send.ready,\n#yta-panel[data-style=\"glassmorphism\"] .yta-bubble.user {\n  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, #FFFFFF 12%), var(--accent));\n  color: var(--on-accent);\n  font-weight: 700;\n  border: 1px solid rgba(255, 255, 255, 0.35);\n  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 8px 24px color-mix(in srgb, var(--accent) 36%, transparent);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-cppill,\n#yta-panel[data-style=\"glassmorphism\"] .yta-herobadge,\n#yta-panel[data-style=\"glassmorphism\"] .yta-pillbtn,\n#yta-panel[data-style=\"glassmorphism\"] .yta-msel-mini {\n  border-radius: 999px;\n  background: var(--glass-pane);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-foot { border-top: 0; padding: 4px 10px 10px !important; }\n#yta-panel[data-style=\"glassmorphism\"] .yta-compbox,\n#yta-panel[data-style=\"glassmorphism\"] .yta-lrcform input,\n#yta-panel[data-style=\"glassmorphism\"] .yta-tsbox,\n#yta-panel[data-style=\"glassmorphism\"] .yta-cpin {\n  border-radius: 14px;\n  background: var(--glass-well);\n  -webkit-backdrop-filter: blur(22px) saturate(185%);\n  backdrop-filter: blur(22px) saturate(185%);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.14);\n}\n#yta-panel[data-style=\"glassmorphism\"] .yta-compbox:focus-within {\n  border-color: var(--accent);\n  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2), 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-cbspark,\n#yta-panel[data-style=\"glassmorphism\"] .yta-mtlprog {\n  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5));\n}\n\n#yta-panel[data-style=\"glassmorphism\"] .yta-sheet,\n#yta-panel[data-style=\"glassmorphism\"] .yta-lib {\n  background: rgba(7, 11, 20, 0.92);\n  -webkit-backdrop-filter: blur(28px) saturate(185%);\n  backdrop-filter: blur(28px) saturate(185%);\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-sheet,\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"] .yta-lib {\n  background: rgba(232, 239, 250, 0.94);\n}\n#yta-panel[data-style=\"glassmorphism\"][data-effects=\"reduced\"] {\n  background: #0D172B !important;\n  --glass-pane: #152238;\n  --glass-elev: #1D2E4B;\n  --glass-well: #0A1221;\n}\n#yta-panel[data-style=\"glassmorphism\"][data-mode=\"light\"][data-effects=\"reduced\"] {\n  background: #E8EFFA !important;\n  --glass-pane: #FFFFFF;\n  --glass-elev: #F8FAFC;\n  --glass-well: #F1F5F9;\n}\n\n#yta-panel[data-style=\"modern-minimalism\"],\n#yta-panel[data-style=\"modern-minimalism\"][data-mode=\"light\"] {\n  --bg: #FFFFFF;\n  --surface: #F7F7F5;\n  --fg: #111111;\n  --muted: #6E6E68;\n  --line: #E5E5E0;\n  --accent: #1D4ED8;\n  --ink-btn: #111111;\n  --ink-btn-fg: #FFFFFF;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #1D4ED8;\n  --chip: #F7F7F5;\n  --chip-fg: #111111;\n  --err-bg: #FEF2F2;\n  --err-fg: #991B1B;\n  --r: 3px; --rb: 2px; --rc: 2px; --rchip: 2px; --padx: 26px; --row-h: 46px;\n  --shadow: none;\n  --sh-on: none; --sh-in: none; --sh-raise: none;\n  --ff: var(--sans-ff);\n  background: #FFFFFF;\n  border: 1px solid #E5E5E0;\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n#yta-panel[data-style=\"modern-minimalism\"][data-mode=\"dark\"] {\n  --bg: #0D0D0D;\n  --surface: #151515;\n  --fg: #F5F5F0;\n  --muted: #8A8A82;\n  --line: #262626;\n  --accent: #60A5FA;\n  --ink-btn: #F5F5F0;\n  --ink-btn-fg: #0D0D0D;\n  --on-accent: #0D0D0D;\n  --accent-fg: #0D0D0D;\n  --link: #60A5FA;\n  --chip: #151515;\n  --chip-fg: #F5F5F0;\n  --err-bg: #261414;\n  --err-fg: #FCA5A5;\n  background: #0D0D0D;\n  border: 1px solid #262626;\n  box-shadow: none !important;\n}\n\n#yta-panel[data-style=\"modern-minimalism\"]::before,\n#yta-panel[data-style=\"modern-minimalism\"]::after {\n  display: none !important;\n  box-shadow: none !important;\n}\n#yta-panel[data-style=\"modern-minimalism\"] *,\n#yta-panel[data-style=\"modern-minimalism\"] *::before,\n#yta-panel[data-style=\"modern-minimalism\"] *::after {\n  box-shadow: none !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send.ready,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-gcard:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-line:hover {\n  transform: none !important;\n}\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-head {\n  padding: 18px 18px 8px var(--padx);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-title > span:nth-child(2) {\n  font-family: var(--serif-ff);\n  font-size: 19px;\n  font-weight: 700;\n  letter-spacing: -0.03em;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-body {\n  padding: 18px var(--padx);\n}\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herosrc,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-albl,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-h,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-sl {\n  font-family: var(--sans-ff);\n  font-size: 10px;\n  font-weight: 600;\n  text-transform: uppercase;\n  letter-spacing: 0.14em;\n  color: var(--muted);\n}\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs {\n  background: none;\n  padding: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  gap: 10px;\n  overflow-x: auto;\n  scrollbar-width: none;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs::-webkit-scrollbar { display: none; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button {\n  position: relative;\n  flex: none;\n  padding: 9px 0 11px;\n  border-radius: 0;\n  font-size: 12.5px;\n  font-weight: 500;\n  color: var(--muted);\n  transition: color 180ms cubic-bezier(0.25, 0.1, 0.25, 1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button::after {\n  content: \"\";\n  position: absolute;\n  left: 0; right: 0; bottom: -1px;\n  height: 2px;\n  background: var(--accent);\n  transform: scaleX(0);\n  transform-origin: left center;\n  transition: transform 180ms cubic-bezier(0.25, 0.1, 0.25, 1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button:hover::after,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button.on::after {\n  transform: scaleX(1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tabs button.on {\n  color: var(--fg);\n  font-weight: 700;\n}\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-minitl {\n  background: none;\n  border-bottom: 1px solid var(--line);\n  padding: 9px var(--padx);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-mtltrack { height: 2px; border-radius: 0; background: var(--line); }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-mtlprog { border-radius: 0; }\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-hero {\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  padding: 6px 0 18px;\n  gap: 10px;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobadge {\n  padding: 0;\n  background: none;\n  border-radius: 0;\n  color: var(--accent);\n  font-size: 10px;\n  text-transform: uppercase;\n  letter-spacing: 0.14em;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herotitle {\n  font-family: var(--serif-ff);\n  font-size: 21px;\n  line-height: 1.22;\n  font-weight: 700;\n  letter-spacing: -0.03em;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 0;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq {\n  position: relative;\n  flex-direction: row;\n  align-items: center;\n  min-height: 48px;\n  padding: 12px 0 !important;\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  font-size: 13.5px;\n  font-weight: 500;\n  transition: border-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms ease;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq::after {\n  content: \"\";\n  position: absolute;\n  left: 0; right: 0; bottom: -1px;\n  height: 1.5px;\n  background: var(--fg);\n  transform: scaleX(0);\n  transform-origin: left center;\n  transition: transform 180ms cubic-bezier(0.25, 0.1, 0.25, 1);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq:hover {\n  background: transparent;\n  color: var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chipq:hover::after { transform: scaleX(1); }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chhead { width: auto; gap: 12px; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chidx {\n  font-family: var(--serif-ff);\n  font-style: italic;\n  font-size: 13.5px;\n  color: var(--accent);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-chtxt { flex: 1; padding: 0 12px; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-charr { order: 3; color: var(--fg); }\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-acard {\n  background: var(--surface);\n  border: 0;\n  border-top: 1px solid var(--line);\n  border-radius: 2px;\n  padding: 13px 14px;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-bubble.bot {\n  background: none;\n  padding: 8px 0 14px;\n  border-radius: 0;\n  border-bottom: 1px solid var(--line);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-bubble.user {\n  background: var(--surface);\n  color: var(--fg);\n  border: 1px solid var(--line);\n  border-radius: 2px;\n}\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send {\n  border-radius: 2px;\n  transition: background-color 180ms cubic-bezier(0.25, 0.1, 0.25, 1), color 180ms ease, border-color 180ms ease;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send.ready {\n  background: var(--ink-btn);\n  color: var(--ink-btn-fg);\n  border: 1px solid var(--ink-btn);\n  font-weight: 600;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn.pri:hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-primary:not(.ghost):hover,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-send.ready:hover {\n  background: transparent;\n  color: var(--ink-btn);\n  border-color: var(--ink-btn);\n  filter: none;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn:not(.pri) {\n  background: transparent;\n  color: var(--fg);\n  border: 1px solid var(--line);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-herobtn:not(.pri):hover {\n  border-color: var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cppill {\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n  padding: 6px 4px;\n  background: transparent;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cppill:hover {\n  background: transparent;\n  border-bottom-color: var(--fg);\n  color: var(--fg);\n}\n\n#yta-panel[data-style=\"modern-minimalism\"] .yta-foot {\n  border-top: 1px solid var(--line);\n  background: var(--bg);\n  padding: 10px var(--padx) 14px !important;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbox,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-lrcform input,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tsbox,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cpin {\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n  border-radius: 0;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbox:focus-within,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-lrcform input:focus,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-tsbox:focus-within,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-cpin:focus {\n  border-bottom: 2px solid var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbox textarea { padding-left: 0; padding-right: 0; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-compbar { padding-left: 0; padding-right: 0; }\n#yta-panel[data-style=\"modern-minimalism\"] .yta-pillbtn,\n#yta-panel[data-style=\"modern-minimalism\"] .yta-msel-mini {\n  border-radius: 2px;\n  border: 1px solid var(--line);\n  background: transparent;\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-pillbtn.on {\n  background: var(--surface);\n  border-color: var(--fg);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-grp {\n  border-radius: 2px;\n  background: transparent;\n  border: 0;\n  border-bottom: 1px solid var(--line);\n}\n#yta-panel[data-style=\"modern-minimalism\"] .yta-gcard {\n  border-radius: 3px;\n  background: var(--bg);\n  border: 1px solid var(--line);\n}\n\n#yta-panel[data-style=\"neumorphism\"],\n#yta-panel[data-style=\"neumorphism\"][data-mode=\"light\"] {\n  --neu-base: #E6EBF2;\n  --neu-light: #FFFFFF;\n  --neu-dark: #C5CDD9;\n  --neu-edge: rgba(255, 255, 255, 0.28);\n  --bg: #E6EBF2;\n  --surface: #E6EBF2;\n  --fg: #2D3748;\n  --muted: #5A677A;\n  --line: rgba(45, 55, 72, 0.08);\n  --accent: #3B82F6;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #2563EB;\n  --chip: rgba(59, 130, 246, 0.12);\n  --chip-fg: #2563EB;\n  --err-bg: #E6EBF2;\n  --err-fg: #C53030;\n  --r: 20px; --rb: 20px; --rc: 14px; --rchip: 999px; --padx: 18px; --row-h: 42px;\n  --ff: var(--round-ff);\n  --sh-raise: 7px 7px 14px var(--neu-dark), -7px -7px 14px var(--neu-light);\n  --sh-hover: 9px 9px 18px var(--neu-dark), -9px -9px 18px var(--neu-light);\n  --sh-in: inset 5px 5px 10px var(--neu-dark), inset -5px -5px 10px var(--neu-light);\n  --sh-sm: 4px 4px 8px var(--neu-dark), -4px -4px 8px var(--neu-light);\n  --sh-sm-in: inset 3px 3px 6px var(--neu-dark), inset -3px -3px 6px var(--neu-light);\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: 16px 16px 34px rgba(145, 160, 182, 0.56), -12px -12px 28px rgba(255, 255, 255, 0.92);\n}\n\n#yta-panel[data-style=\"neumorphism\"][data-mode=\"dark\"] {\n  --neu-base: #242830;\n  --neu-light: #2E333D;\n  --neu-dark: #1A1D23;\n  --neu-edge: rgba(255, 255, 255, 0.05);\n  --bg: #242830;\n  --surface: #242830;\n  --fg: #E2E8F0;\n  --muted: #94A3B8;\n  --line: rgba(226, 232, 240, 0.07);\n  --accent: #60A5FA;\n  --on-accent: #0B192C;\n  --accent-fg: #0B192C;\n  --link: #93C5FD;\n  --chip: rgba(96, 165, 250, 0.14);\n  --chip-fg: #93C5FD;\n  --err-bg: #242830;\n  --err-fg: #FCA5A5;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: 16px 16px 36px rgba(10, 12, 16, 0.72), -10px -10px 26px rgba(54, 60, 72, 0.45);\n}\n\n#yta-panel[data-style=\"neumorphism\"]::after {\n  display: none !important;\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"neumorphism\"] .yta-gear2 {\n  border-radius: 50%;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-sm);\n  transition: box-shadow 140ms ease-in-out, color 140ms ease;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib:hover,\n#yta-panel[data-style=\"neumorphism\"] .yta-gear2:hover { box-shadow: var(--sh-raise); }\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-head .yta-ib.on,\n#yta-panel[data-style=\"neumorphism\"] .yta-gear2.on {\n  box-shadow: var(--sh-sm-in);\n  color: var(--accent);\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-tabs {\n  background: var(--neu-base);\n  box-shadow: var(--sh-in);\n  padding: 5px;\n  border-radius: 999px;\n  border: 0;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"neumorphism\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm);\n  border: 1px solid var(--neu-edge);\n  border-radius: 999px;\n  color: var(--accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-minitl { border-bottom: 0; background: none; }\n#yta-panel[data-style=\"neumorphism\"] .yta-mtltrack {\n  height: 10px;\n  border-radius: 999px;\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm-in);\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-body { padding: 14px 18px 18px; }\n#yta-panel[data-style=\"neumorphism\"] .yta-chips { gap: 13px; }\n#yta-panel[data-style=\"neumorphism\"] .yta-hero,\n#yta-panel[data-style=\"neumorphism\"] .yta-chipq,\n#yta-panel[data-style=\"neumorphism\"] .yta-acard,\n#yta-panel[data-style=\"neumorphism\"] .yta-bubble.bot,\n#yta-panel[data-style=\"neumorphism\"] .yta-grp,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard {\n  border-radius: 20px;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-raise);\n  transition: box-shadow 140ms ease-in-out, color 140ms ease;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-chipq:hover,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard:hover {\n  box-shadow: var(--sh-hover);\n  transform: none;\n  background: var(--neu-base);\n  border-color: var(--neu-edge);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-chipq:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-grp.open,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard.active,\n#yta-panel[data-style=\"neumorphism\"] .yta-gcard:active {\n  box-shadow: var(--sh-in);\n  transform: none;\n  color: var(--accent);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-err {\n  background: var(--neu-base);\n  box-shadow: var(--sh-in);\n  border-radius: 16px;\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary {\n  border-radius: 14px;\n  transition: box-shadow 140ms ease-in-out, color 140ms ease;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"neumorphism\"] .yta-primary.ghost,\n#yta-panel[data-style=\"neumorphism\"] .yta-wide:not(.primary) {\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-sm);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary.ghost:hover { box-shadow: var(--sh-raise); transform: none; }\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn:not(.pri):active,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary.ghost:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-wide.on { box-shadow: var(--sh-sm-in); color: var(--accent); }\n#yta-panel[data-style=\"neumorphism\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"neumorphism\"] .yta-primary:not(.ghost) {\n  background: var(--accent);\n  color: var(--on-accent);\n  border: 1px solid rgba(255, 255, 255, 0.22);\n  box-shadow: var(--sh-sm);\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-cprow { padding: 10px 6px 12px; margin: -6px -6px 0; }\n#yta-panel[data-style=\"neumorphism\"] .yta-cppill {\n  border-radius: 999px;\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: var(--sh-sm);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-cppill:hover { box-shadow: var(--sh-raise); color: var(--accent); }\n#yta-panel[data-style=\"neumorphism\"] .yta-cppill:active { box-shadow: var(--sh-sm-in); }\n\n#yta-panel[data-style=\"neumorphism\"] .yta-foot { border-top: 0; }\n#yta-panel[data-style=\"neumorphism\"] .yta-compbox,\n#yta-panel[data-style=\"neumorphism\"] .yta-lrcform input,\n#yta-panel[data-style=\"neumorphism\"] .yta-tsbox,\n#yta-panel[data-style=\"neumorphism\"] .yta-cpin,\n#yta-panel[data-style=\"neumorphism\"] .yta-styleta {\n  border-color: transparent;\n  background: var(--neu-base);\n  box-shadow: var(--sh-in);\n  border-radius: 18px;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn,\n#yta-panel[data-style=\"neumorphism\"] .yta-msel-mini,\n#yta-panel[data-style=\"neumorphism\"] .yta-cib {\n  border: 1px solid var(--neu-edge);\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-cib { border-radius: 50%; }\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn,\n#yta-panel[data-style=\"neumorphism\"] .yta-msel-mini { border-radius: 999px; }\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn.on,\n#yta-panel[data-style=\"neumorphism\"] .yta-pillbtn:active,\n#yta-panel[data-style=\"neumorphism\"] .yta-cib.on,\n#yta-panel[data-style=\"neumorphism\"] .yta-cib:active {\n  box-shadow: var(--sh-sm-in);\n  color: var(--accent);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-compbox .yta-send {\n  border-radius: 50%;\n  width: 32px; height: 32px;\n  box-shadow: var(--sh-sm);\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-switch {\n  background: var(--neu-base);\n  border: 0;\n  box-shadow: var(--sh-sm-in);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-switch .yta-knob {\n  background: var(--neu-base);\n  box-shadow: 2px 2px 5px var(--neu-dark), -2px -2px 5px var(--neu-light);\n  display: grid;\n  place-items: center;\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-switch.on {\n  background: var(--neu-base);\n  box-shadow: var(--sh-sm-in);\n}\n#yta-panel[data-style=\"neumorphism\"] .yta-switch.on .yta-knob::after {\n  content: \"\";\n  width: 6px; height: 6px;\n  border-radius: 50%;\n  background: var(--accent);\n  box-shadow: 0 0 6px var(--accent);\n}\n\n#yta-panel[data-style=\"neumorphism\"] .yta-body,\n#yta-panel[data-style=\"neumorphism\"] .yta-sheetbody,\n#yta-panel[data-style=\"neumorphism\"] .yta-libbody {\n  scrollbar-width: auto;\n}\n#yta-panel[data-style=\"neumorphism\"] ::-webkit-scrollbar { width: 8px; height: 8px; }\n#yta-panel[data-style=\"neumorphism\"] ::-webkit-scrollbar-track {\n  background: var(--neu-base);\n  box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"neumorphism\"] ::-webkit-scrollbar-thumb {\n  background: var(--neu-base);\n  border: 1px solid var(--neu-edge);\n  box-shadow: 2px 2px 4px var(--neu-dark), -2px -2px 4px var(--neu-light);\n  border-radius: 999px;\n}\n\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-hero,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-chipq,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-acard,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-compbox,\n#yta-panel[data-style=\"neumorphism\"][data-effects=\"reduced\"] .yta-grp {\n  box-shadow: none !important;\n  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent) !important;\n}\n\n#yta-panel[data-style=\"bento-grid\"],\n#yta-panel[data-style=\"bento-grid\"][data-mode=\"dark\"] {\n  --bg: #0A0B0E;\n  --surface: #14161B;\n  --tile-hi: #1B1F27;\n  --tile-inner: rgba(255, 255, 255, 0.08);\n  --fg: #F8FAFC;\n  --muted: #94A3B8;\n  --line: rgba(255, 255, 255, 0.09);\n  --accent: #10B981;\n  --on-accent: #041E15;\n  --accent-fg: #041E15;\n  --hero-tile-bg: linear-gradient(155deg, #10B981 0%, #059669 100%);\n  --hero-tile-fg: #FFFFFF;\n  --link: #34D399;\n  --chip: rgba(16, 185, 129, 0.16);\n  --chip-fg: #34D399;\n  --err-bg: rgba(239, 68, 68, 0.14);\n  --err-fg: #FCA5A5;\n  --r: 22px; --rb: 22px; --rc: 12px; --rchip: 999px; --padx: 12px; --row-h: 36px;\n  --ff: var(--sans-ff);\n  background: #0A0B0E;\n  border: 1px solid rgba(255, 255, 255, 0.1);\n  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);\n}\n\n#yta-panel[data-style=\"bento-grid\"][data-mode=\"light\"] {\n  --bg: #F1F3F6;\n  --surface: #FFFFFF;\n  --tile-hi: #F8FAFC;\n  --tile-inner: rgba(255, 255, 255, 0.9);\n  --fg: #0F172A;\n  --muted: #525F73;\n  --line: rgba(15, 23, 42, 0.09);\n  --accent: #059669;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --hero-tile-bg: linear-gradient(155deg, #059669 0%, #047857 100%);\n  --hero-tile-fg: #FFFFFF;\n  --link: #047857;\n  --chip: rgba(5, 150, 105, 0.11);\n  --chip-fg: #047857;\n  --err-bg: rgba(220, 38, 38, 0.08);\n  --err-fg: #B91C1C;\n  background: #F1F3F6;\n  border: 1px solid rgba(15, 23, 42, 0.1);\n  box-shadow: 0 20px 54px rgba(15, 23, 42, 0.14);\n}\n\n#yta-panel[data-style=\"bento-grid\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs {\n  gap: 5px;\n  padding: 4px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  border-radius: 16px;\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--accent);\n  color: var(--on-accent);\n  border-radius: 12px;\n  font-weight: 700;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-tabs button.on { color: var(--on-accent); font-weight: 700; }\n#yta-panel[data-style=\"bento-grid\"] .yta-minitl { background: none; border-bottom: 0; padding: 6px var(--padx) 2px; }\n\n#yta-panel[data-style=\"bento-grid\"] .yta-hero {\n  border-radius: 22px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n  padding: 14px 15px;\n}\n\n#yta-panel[data-style=\"bento-grid\"] .yta-chips {\n  grid-template-columns: 1.18fr 1fr;\n  grid-template-rows: auto auto auto;\n  gap: 10px;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq {\n  border-radius: 22px;\n  min-height: 66px;\n  padding: 13px 14px !important;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 200ms ease, box-shadow 200ms ease;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:hover {\n  transform: scale(1.015);\n  border-color: var(--accent);\n  box-shadow: inset 0 1px 0 var(--tile-inner), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:active {\n  transform: scale(0.985);\n}\n\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) {\n  grid-column: 1;\n  grid-row: 1 / 3;\n  min-height: 142px;\n  padding: 16px !important;\n  background: var(--hero-tile-bg);\n  color: var(--hero-tile-fg);\n  border-color: transparent;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 26px color-mix(in srgb, var(--accent) 28%, transparent);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) .yta-chidx {\n  font-size: 32px;\n  font-weight: 700;\n  line-height: 1;\n  letter-spacing: -0.04em;\n  color: var(--hero-tile-fg);\n  opacity: 0.94;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) .yta-charr {\n  font-size: 16px;\n  color: var(--hero-tile-fg);\n  opacity: 0.85;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(1) .yta-chtxt {\n  font-size: 13.5px;\n  font-weight: 700;\n  line-height: 1.28;\n  color: var(--hero-tile-fg);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(2) { grid-column: 2; grid-row: 1; }\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(3) {\n  grid-column: 2; grid-row: 2;\n  background: var(--tile-hi);\n  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(4) {\n  grid-column: 1 / -1; grid-row: 3;\n  flex-direction: row; align-items: center;\n  min-height: 48px; padding: 10px 15px !important;\n  background: var(--surface);\n  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(4) .yta-chhead { width: auto; gap: 10px; }\n#yta-panel[data-style=\"bento-grid\"] .yta-chipq:nth-child(4) .yta-chtxt { flex: 1; padding: 0 8px; }\n\n#yta-panel[data-style=\"bento-grid\"] .yta-ametrics { gap: 10px; }\n#yta-panel[data-style=\"bento-grid\"] .yta-acard {\n  border-radius: 22px;\n  padding: 13px 15px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 200ms ease;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:hover { transform: scale(1.015); border-color: var(--accent); }\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:first-child {\n  grid-column: span 2;\n  background: var(--hero-tile-bg);\n  color: var(--hero-tile-fg);\n  border-color: transparent;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:first-child .yta-albl { color: rgba(255, 255, 255, 0.86); }\n#yta-panel[data-style=\"bento-grid\"] .yta-acard:first-child .yta-mval {\n  color: #FFFFFF;\n  font-size: 30px;\n  font-weight: 700;\n  line-height: 1.1;\n  letter-spacing: -0.04em;\n  font-variant-numeric: tabular-nums;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-acard .yta-mval {\n  font-size: 22px;\n  font-weight: 700;\n  line-height: 1.15;\n  letter-spacing: -0.04em;\n  font-variant-numeric: tabular-nums;\n}\n\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary,\n#yta-panel[data-style=\"bento-grid\"] .yta-send {\n  border-radius: 12px;\n  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 180ms ease;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary:hover { transform: scale(1.015); }\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn:active,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary:active { transform: scale(0.985); }\n#yta-panel[data-style=\"bento-grid\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"bento-grid\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"bento-grid\"] .yta-send.ready,\n#yta-panel[data-style=\"bento-grid\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-foot { border-top: 0; padding: 4px 12px 10px !important; }\n#yta-panel[data-style=\"bento-grid\"] .yta-compbox {\n  border-radius: 22px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 var(--tile-inner);\n}\n#yta-panel[data-style=\"bento-grid\"] .yta-gcard { border-radius: 18px; }\n\n#yta-panel[data-style=\"futuristic-hud\"],\n#yta-panel[data-style=\"futuristic-hud\"][data-mode=\"dark\"] {\n  --rail-w: 58px;\n  --bg: #03090C;\n  --surface: rgba(0, 229, 255, 0.045);\n  --hud-panel-solid: #07161E;\n  --fg: #E0F7FA;\n  --muted: #72AEBA;\n  --line: rgba(0, 229, 255, 0.34);\n  --accent: #00E5FF;\n  --hud-amber: #FFB000;\n  --on-accent: #021318;\n  --accent-fg: #021318;\n  --link: #00E5FF;\n  --chip: rgba(0, 229, 255, 0.14);\n  --chip-fg: #00E5FF;\n  --err-bg: rgba(255, 176, 0, 0.14);\n  --err-fg: #FFB000;\n  --hud-scan: rgba(0, 229, 255, 0.028);\n  --hud-dot: rgba(0, 229, 255, 0.11);\n  --hud-glow: rgba(0, 229, 255, 0.35);\n  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 11px; --row-h: 34px;\n  --ff: var(--mono-ff);\n  background:\n    repeating-linear-gradient(0deg, var(--hud-scan) 0px, var(--hud-scan) 1px, transparent 1px, transparent 3px),\n    radial-gradient(var(--hud-dot) 1px, transparent 1px),\n    #03090C;\n  background-size: 100% 100%, 16px 16px, auto;\n  border: 1px solid rgba(0, 229, 255, 0.56);\n  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.16), 0 24px 56px rgba(0, 0, 0, 0.78);\n}\n\n#yta-panel[data-style=\"futuristic-hud\"][data-mode=\"light\"] {\n  --bg: #EBF5F7;\n  --surface: rgba(0, 120, 140, 0.06);\n  --hud-panel-solid: #DFEEF2;\n  --fg: #052C33;\n  --muted: #3A6D77;\n  --line: rgba(0, 122, 140, 0.36);\n  --accent: #007A8C;\n  --hud-amber: #B45309;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #007A8C;\n  --chip: rgba(0, 122, 140, 0.12);\n  --chip-fg: #005B69;\n  --err-bg: rgba(180, 83, 9, 0.12);\n  --err-fg: #9A3412;\n  --hud-scan: rgba(0, 122, 140, 0.035);\n  --hud-dot: rgba(0, 122, 140, 0.13);\n  --hud-glow: rgba(0, 122, 140, 0.28);\n  background:\n    repeating-linear-gradient(0deg, var(--hud-scan) 0px, var(--hud-scan) 1px, transparent 1px, transparent 3px),\n    radial-gradient(var(--hud-dot) 1px, transparent 1px),\n    #EBF5F7;\n  background-size: 100% 100%, 16px 16px, auto;\n  border: 1px solid rgba(0, 122, 140, 0.58);\n  box-shadow: 0 18px 44px rgba(5, 44, 51, 0.18);\n}\n\n#yta-panel[data-style=\"futuristic-hud\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"futuristic-hud\"],\n#yta-panel[data-style=\"futuristic-hud\"] *,\n#yta-panel[data-style=\"futuristic-hud\"] *::before,\n#yta-panel[data-style=\"futuristic-hud\"] *::after {\n  border-radius: 0px !important;\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chromebar {\n  grid-area: chrome;\n  display: flex;\n  background: var(--hud-panel-solid);\n  border-bottom: 1px solid var(--accent);\n  color: var(--accent);\n  font-family: var(--mono-ff);\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cbmid {\n  display: inline;\n  color: var(--hud-amber);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-head {\n  border-bottom: 1px solid var(--line);\n  padding: 7px 10px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herobadge,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herosrc,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-albl,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-sl {\n  font-family: var(--mono-ff);\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-title > span:nth-child(2) {\n  font-size: 12px;\n  color: var(--accent);\n  font-weight: 700;\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabrow {\n  background: var(--hud-panel-solid);\n  border-right: 1px solid var(--line);\n  padding: 8px 4px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs { gap: 6px; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button {\n  flex-direction: column;\n  gap: 3px;\n  padding: 7px 2px;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  color: var(--muted);\n  transition: all 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tico { display: inline-flex; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tlbl { display: none; }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button::after {\n  content: attr(data-short);\n  font: 700 8.5px/1 var(--mono-ff);\n  letter-spacing: 0.06em;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button:hover {\n  border-color: var(--accent);\n  color: var(--fg);\n  box-shadow: 0 0 12px var(--hud-glow);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button.on {\n  background: color-mix(in srgb, var(--accent) 22%, transparent) !important;\n  border-color: var(--accent);\n  color: var(--fg);\n  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);\n  box-shadow: 0 0 14px var(--hud-glow) !important;\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-compbox,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cmdbox {\n  position: relative;\n  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);\n  border: 1px solid var(--line);\n  background:\n    linear-gradient(135deg, var(--accent) 0px, var(--accent) 9.6px, transparent 10px),\n    linear-gradient(-45deg, var(--accent) 0px, var(--accent) 9.6px, transparent 10px),\n    var(--hud-panel-solid);\n  transition: border-color 80ms cubic-bezier(0.1, 0.9, 0.2, 1), box-shadow 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero:hover,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq:hover,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard:hover {\n  border-color: var(--accent);\n  box-shadow: 0 0 15px var(--hud-glow);\n  transform: none;\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard::before {\n  content: \"\";\n  position: absolute;\n  right: 4px; top: 4px;\n  width: 8px; height: 8px;\n  border-right: 2px solid var(--accent);\n  border-top: 2px solid var(--accent);\n  box-shadow: 0 0 6px var(--hud-glow);\n  pointer-events: none;\n  transition: transform 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard::after {\n  content: \"\";\n  position: absolute;\n  left: 4px; bottom: 4px;\n  width: 8px; height: 8px;\n  border-left: 2px solid var(--accent);\n  border-bottom: 2px solid var(--accent);\n  box-shadow: 0 0 6px var(--hud-glow);\n  pointer-events: none;\n  transition: transform 80ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero:hover::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq:hover::before,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard:hover::before { transform: translate(2px, -2px); }\n#yta-panel[data-style=\"futuristic-hud\"] .yta-hero:hover::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-acard:hover::after { transform: translate(-2px, 2px); }\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herosrc {\n  color: var(--hud-amber);\n  font-weight: 700;\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"futuristic-hud\"] .yta-send.ready,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-family: var(--mono-ff);\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-herobtn:not(.pri) {\n  border: 1px solid var(--line);\n  background: var(--surface);\n  text-transform: uppercase;\n  letter-spacing: 0.06em;\n  font-size: 10.5px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cppill,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-pillbtn,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-msel-mini {\n  font-family: var(--mono-ff);\n  font-size: 10px;\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n  border: 1px solid var(--line);\n  background: var(--hud-panel-solid);\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch {\n  background: var(--hud-panel-solid);\n  border: 1px solid var(--line);\n  height: 22px;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch .yta-knob {\n  top: 2px; left: 2px;\n  width: 16px; height: 16px;\n  background: var(--muted);\n  transition: transform 80ms linear, background 80ms linear;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch.on {\n  border-color: var(--accent);\n  background: color-mix(in srgb, var(--accent) 16%, var(--hud-panel-solid));\n  box-shadow: 0 0 10px var(--hud-glow);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-switch.on .yta-knob {\n  transform: translateX(20px);\n  background: var(--accent);\n  box-shadow: 0 0 8px var(--accent);\n}\n\n#yta-panel[data-style=\"futuristic-hud\"] .yta-cbspark polyline {\n  stroke-linejoin: miter;\n  stroke-linecap: square;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-sheet,\n#yta-panel[data-style=\"futuristic-hud\"] .yta-lib {\n  background: var(--bg);\n}\n\n#yta-panel[data-style=\"industrial\"],\n#yta-panel[data-style=\"industrial\"][data-mode=\"light\"] {\n  --bg: #D8DCE0;\n  --ind-panel: #E4E7EB;\n  --ind-lcd: #14191D;\n  --ind-lcd-fg: #38F28B;\n  --ind-lcd-amber: #FFB800;\n  --ind-lcd-muted: #7B919E;\n  --ind-bevel-hi: rgba(255, 255, 255, 0.58);\n  --ind-bevel-left: rgba(255, 255, 255, 0.36);\n  --ind-bevel-lo: rgba(0, 0, 0, 0.45);\n  --ind-bevel-rt: rgba(0, 0, 0, 0.35);\n  --ind-key-shadow: #1A1D21;\n  --ind-engrave: 0 1px 0 rgba(255, 255, 255, 0.45);\n  --surface: #E4E7EB;\n  --fg: #1A1D21;\n  --muted: #4D5560;\n  --line: rgba(26, 29, 33, 0.24);\n  --accent: #FF4F00;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #D94100;\n  --chip: rgba(255, 79, 0, 0.14);\n  --chip-fg: #B83700;\n  --err-bg: rgba(255, 79, 0, 0.14);\n  --err-fg: #B83700;\n  --r: 6px; --rb: 3px; --rc: 3px; --rchip: 3px; --padx: 12px; --row-h: 36px;\n  --ff: \"IBM Plex Mono\", \"DIN Alternate\", \"Bahnschrift\", var(--mono-ff);\n  background:\n    \n    radial-gradient(circle at 10px 10px, #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) 10px, #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    radial-gradient(circle at 10px calc(100% - 10px), #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #4B535D 0 1px, #9AA3AE 1.2px 3px, #2B3036 3.5px, transparent 4.2px),\n    linear-gradient(180deg, #E2E6EA 0%, #D8DCE0 46%, #CBD1D7 100%);\n  border-top: 2px solid var(--ind-bevel-hi);\n  border-left: 2px solid var(--ind-bevel-left);\n  border-bottom: 3px solid var(--ind-bevel-lo);\n  border-right: 3px solid var(--ind-bevel-rt);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 22px 48px rgba(10, 14, 20, 0.42);\n}\n\n#yta-panel[data-style=\"industrial\"][data-mode=\"dark\"] {\n  --bg: #1C1E21;\n  --ind-panel: #26292E;\n  --ind-lcd: #0B0E11;\n  --ind-lcd-fg: #4ADE80;\n  --ind-lcd-amber: #FF9E2C;\n  --ind-lcd-muted: #6C7D8A;\n  --ind-bevel-hi: rgba(255, 255, 255, 0.16);\n  --ind-bevel-left: rgba(255, 255, 255, 0.1);\n  --ind-bevel-lo: rgba(0, 0, 0, 0.72);\n  --ind-bevel-rt: rgba(0, 0, 0, 0.56);\n  --ind-key-shadow: #090B0D;\n  --ind-engrave: 0 -1px 0 rgba(0, 0, 0, 0.6);\n  --surface: #26292E;\n  --fg: #E5E7EB;\n  --muted: #9CA3AF;\n  --line: rgba(255, 255, 255, 0.12);\n  --accent: #FF8A00;\n  --on-accent: #120B02;\n  --accent-fg: #120B02;\n  --link: #FFA438;\n  --chip: rgba(255, 138, 0, 0.16);\n  --chip-fg: #FFB04D;\n  --err-bg: rgba(255, 138, 0, 0.16);\n  --err-fg: #FFB04D;\n  background:\n    radial-gradient(circle at 10px 10px, #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) 10px, #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    radial-gradient(circle at 10px calc(100% - 10px), #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #111316 0 1px, #474D57 1.2px 3px, #090B0D 3.5px, transparent 4.2px),\n    linear-gradient(180deg, #22252A 0%, #1C1E21 55%, #16181B 100%);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 56px rgba(0, 0, 0, 0.72);\n}\n\n#yta-panel[data-style=\"industrial\"]::after { display: none !important; }\n#yta-panel[data-style=\"industrial\"] .yta-noise {\n  display: block;\n  opacity: 0.032;\n  background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E\");\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-chromebar {\n  display: flex;\n  background: var(--ind-lcd);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  color: var(--ind-lcd-fg);\n  padding: 6px 20px;\n  font-family: var(--ff);\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"industrial\"] .yta-cbdot {\n  background: #22C55E;\n  box-shadow: 0 0 7px #22C55E;\n}\n#yta-panel[data-style=\"industrial\"] .yta-cbdot2 {\n  display: block;\n  background: var(--accent);\n  box-shadow: 0 0 6px var(--accent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-cbmid {\n  display: inline;\n  color: var(--ind-lcd-amber);\n}\n#yta-panel[data-style=\"industrial\"] .yta-chromebar .yta-cbright {\n  color: var(--ind-lcd-muted);\n}\n#yta-panel[data-style=\"industrial\"] .yta-chromebar::after {\n  content: \"\";\n  width: 34px;\n  height: 10px;\n  margin-left: 8px;\n  flex: none;\n  border-radius: 1px;\n  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 2px, transparent 2px 5px);\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-head {\n  position: relative;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  padding: 10px 12px 9px 14px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"industrial\"] .yta-sl,\n#yta-panel[data-style=\"industrial\"] .yta-h {\n  font-family: var(--ff);\n  text-transform: uppercase;\n  letter-spacing: 0.09em;\n  font-weight: 700;\n  text-shadow: var(--ind-engrave);\n}\n#yta-panel[data-style=\"industrial\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"industrial\"] .yta-gear2 {\n  border-radius: 3px;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 2px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-head .yta-ib:active,\n#yta-panel[data-style=\"industrial\"] .yta-gear2:active {\n  transform: translateY(2px);\n  box-shadow: 0 1px 0 var(--ind-key-shadow);\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-tabs {\n  background: color-mix(in srgb, var(--bg) 78%, #000 22%);\n  border: 1px solid var(--ind-bevel-lo);\n  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.34);\n  border-radius: 3px;\n  padding: 4px;\n  gap: 4px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"industrial\"] .yta-tabs button {\n  border-radius: 3px;\n  background: var(--ind-panel);\n  color: var(--fg);\n  font-family: var(--ff);\n  font-size: 11px;\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-tabs button:active {\n  transform: translateY(2px);\n  box-shadow: 0 1px 0 var(--ind-key-shadow);\n}\n#yta-panel[data-style=\"industrial\"] .yta-tabs button.on {\n  background: var(--accent) !important;\n  color: var(--on-accent) !important;\n  border-top-color: rgba(255, 255, 255, 0.4);\n  border-bottom-color: rgba(0, 0, 0, 0.55);\n  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 1px 0 var(--ind-key-shadow) !important;\n  transform: translateY(1px);\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-minitl {\n  margin: 6px var(--padx) 0;\n  padding: 6px 10px;\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.6);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n}\n#yta-panel[data-style=\"industrial\"] .yta-mtltrack {\n  height: 6px;\n  border-radius: 2px;\n  background: rgba(255, 255, 255, 0.1);\n}\n#yta-panel[data-style=\"industrial\"] .yta-mtlprog {\n  border-radius: 2px;\n  background: var(--ind-lcd-fg);\n  box-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-fg) 65%, transparent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-mtltime {\n  color: var(--ind-lcd-fg);\n  text-shadow: 0 0 6px color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-hero {\n  border-radius: 3px;\n  padding: 0;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herotop {\n  background: var(--ind-lcd);\n  padding: 7px 11px 4px;\n  border-bottom: 1px solid rgba(255, 255, 255, 0.08);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobadge {\n  border-radius: 2px;\n  background: rgba(56, 242, 139, 0.14);\n  border: 1px solid color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);\n  color: var(--ind-lcd-fg);\n  text-transform: uppercase;\n  font-family: var(--ff);\n  font-size: 10px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-herosrc {\n  color: var(--ind-lcd-amber);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"industrial\"] .yta-herotitle {\n  background: var(--ind-lcd);\n  color: #ECFDF5;\n  padding: 4px 11px 9px;\n  margin: -8px 0 0;\n  font-family: var(--ff);\n  font-size: 12.5px;\n  line-height: 1.35;\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.65);\n}\n#yta-panel[data-style=\"industrial\"] .yta-heroacts {\n  padding: 8px 10px 10px;\n  gap: 7px;\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-acard {\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.72);\n  border-bottom: 1px solid var(--ind-bevel-hi);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n  color: var(--ind-lcd-fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-acard .yta-albl {\n  color: var(--ind-lcd-muted);\n  font-family: var(--ff);\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"industrial\"] .yta-acard .yta-mval {\n  color: var(--ind-lcd-fg);\n  font-family: var(--ff);\n  font-size: 16px;\n  text-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-fg) 45%, transparent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-acard:nth-child(2n) .yta-mval {\n  color: var(--ind-lcd-amber);\n  text-shadow: 0 0 8px color-mix(in srgb, var(--ind-lcd-amber) 45%, transparent);\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-chipq,\n#yta-panel[data-style=\"industrial\"] .yta-grp,\n#yta-panel[data-style=\"industrial\"] .yta-gcard {\n  border-radius: 3px;\n  background: var(--ind-panel);\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 var(--ind-bevel-hi);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out, border-color 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-chipq:hover {\n  transform: none;\n  border-top-color: var(--accent);\n}\n#yta-panel[data-style=\"industrial\"] .yta-chipq:active,\n#yta-panel[data-style=\"industrial\"] .yta-gcard:active {\n  transform: translateY(2px);\n  box-shadow: 0 1px 0 var(--ind-key-shadow);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn,\n#yta-panel[data-style=\"industrial\"] .yta-primary,\n#yta-panel[data-style=\"industrial\"] .yta-cppill,\n#yta-panel[data-style=\"industrial\"] .yta-pillbtn,\n#yta-panel[data-style=\"industrial\"] .yta-msel-mini,\n#yta-panel[data-style=\"industrial\"] .yta-send {\n  border-radius: 3px;\n  font-family: var(--ff);\n  font-weight: 700;\n  border-top: 1px solid var(--ind-bevel-hi);\n  border-left: 1px solid var(--ind-bevel-left);\n  border-bottom: 2px solid var(--ind-bevel-lo);\n  border-right: 2px solid var(--ind-bevel-rt);\n  box-shadow: 0 3px 0 var(--ind-key-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);\n  transition: transform 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"industrial\"] .yta-cppill {\n  background: var(--ind-panel);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"industrial\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"industrial\"] .yta-send.ready,\n#yta-panel[data-style=\"industrial\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  text-transform: uppercase;\n  letter-spacing: 0.06em;\n  border-top-color: rgba(255, 255, 255, 0.42);\n  border-left-color: rgba(255, 255, 255, 0.25);\n  border-bottom-color: rgba(0, 0, 0, 0.55);\n  border-right-color: rgba(0, 0, 0, 0.45);\n  box-shadow: 0 3px 0 #111111, inset 0 1px 0 rgba(255, 255, 255, 0.3);\n}\n#yta-panel[data-style=\"industrial\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"industrial\"] .yta-primary:hover { transform: none; }\n#yta-panel[data-style=\"industrial\"] .yta-herobtn:active,\n#yta-panel[data-style=\"industrial\"] .yta-primary:active,\n#yta-panel[data-style=\"industrial\"] .yta-cppill:active,\n#yta-panel[data-style=\"industrial\"] .yta-send:active {\n  transform: translateY(2px) !important;\n  box-shadow: 0 1px 0 #111111 !important;\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-foot {\n  background: var(--bg);\n  border-top: 2px solid var(--ind-bevel-lo);\n  box-shadow: inset 0 1px 0 var(--ind-bevel-hi);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox {\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.72);\n  border-bottom-color: var(--ind-bevel-hi);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox textarea {\n  color: #ECFDF5;\n  caret-color: var(--ind-lcd-fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox textarea::placeholder {\n  color: var(--ind-lcd-muted);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-pillbtn,\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-msel-mini {\n  background: var(--ind-panel);\n  color: var(--fg);\n  box-shadow: 0 2px 0 #0B0E11, inset 0 1px 0 var(--ind-bevel-hi);\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-cib {\n  color: var(--ind-lcd-muted);\n  border-radius: 3px;\n}\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-cib:hover,\n#yta-panel[data-style=\"industrial\"] .yta-compbox .yta-cib.on {\n  color: var(--ind-lcd-fg);\n  background: rgba(56, 242, 139, 0.14);\n}\n\n#yta-panel[data-style=\"industrial\"] .yta-switch {\n  width: 48px;\n  height: 24px;\n  border-radius: 3px;\n  background: var(--ind-lcd);\n  border: 1px solid rgba(0, 0, 0, 0.72);\n  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch::before {\n  content: \"\";\n  position: absolute;\n  left: 6px;\n  top: 50%;\n  width: 5px;\n  height: 5px;\n  margin-top: -2.5px;\n  border-radius: 50%;\n  background: #334155;\n  transition: background 60ms ease-out, box-shadow 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch.on::before {\n  background: var(--ind-lcd-fg);\n  box-shadow: 0 0 6px var(--ind-lcd-fg);\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch .yta-knob {\n  top: 2px;\n  left: 2px;\n  width: 18px;\n  height: 18px;\n  border-radius: 2px;\n  background:\n    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 3px),\n    linear-gradient(180deg, #CFD6DD, #9AA3AE);\n  border: 1px solid rgba(0, 0, 0, 0.55);\n  box-shadow: 0 2px 0 #0B0E11, inset 0 1px 0 rgba(255, 255, 255, 0.55);\n  transition: transform 60ms ease-out;\n}\n#yta-panel[data-style=\"industrial\"] .yta-switch.on .yta-knob {\n  transform: translateX(24px);\n  background:\n    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),\n    linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #FFF), var(--accent));\n}\n#yta-panel[data-style=\"industrial\"] .yta-sheet,\n#yta-panel[data-style=\"industrial\"] .yta-lib {\n  background: var(--bg);\n}\n\n#yta-panel[data-style=\"monochrome\"],\n#yta-panel[data-style=\"monochrome\"][data-mode=\"dark\"] {\n  --mono-canvas: #000000;\n  --mono-ink: #FFFFFF;\n  --bg: #000000;\n  --surface: #000000;\n  --fg: #FFFFFF;\n  --muted: #FFFFFF;\n  --line: #FFFFFF;\n  --accent: #FFFFFF;\n  --on-accent: #000000;\n  --accent-fg: #000000;\n  --link: #FFFFFF;\n  --chip: #000000;\n  --chip-fg: #FFFFFF;\n  --err-bg: #FFFFFF;\n  --err-fg: #000000;\n  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 14px; --row-h: 38px;\n  --ff: \"Helvetica Neue\", \"Inter\", Arial, sans-serif;\n  background: #000000;\n  border: 2px solid #FFFFFF;\n  box-shadow: 6px 6px 0px #FFFFFF;\n}\n\n#yta-panel[data-style=\"monochrome\"][data-mode=\"light\"] {\n  --mono-canvas: #FFFFFF;\n  --mono-ink: #000000;\n  --bg: #FFFFFF;\n  --surface: #FFFFFF;\n  --fg: #000000;\n  --muted: #000000;\n  --line: #000000;\n  --accent: #000000;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #000000;\n  --chip: #FFFFFF;\n  --chip-fg: #000000;\n  --err-bg: #000000;\n  --err-fg: #FFFFFF;\n  background: #FFFFFF;\n  border: 2px solid #000000;\n  box-shadow: 6px 6px 0px #000000;\n}\n\n#yta-panel[data-style=\"monochrome\"]::before,\n#yta-panel[data-style=\"monochrome\"]::after {\n  display: none !important;\n  box-shadow: none !important;\n}\n#yta-panel[data-style=\"monochrome\"],\n#yta-panel[data-style=\"monochrome\"] *,\n#yta-panel[data-style=\"monochrome\"] *::before,\n#yta-panel[data-style=\"monochrome\"] *::after {\n  border-radius: 0px !important;\n  transition: none !important;\n  animation-duration: 0.01ms !important;\n  animation-delay: 0s !important;\n  -webkit-backdrop-filter: none !important;\n  backdrop-filter: none !important;\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-head {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  border-bottom: 2px solid var(--mono-ink);\n  padding: 11px 12px 11px 14px;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"monochrome\"] .yta-head .yta-ver {\n  color: var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-head .yta-ib:hover {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  outline: 2px solid var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-title > span:nth-child(2) {\n  text-transform: uppercase;\n  letter-spacing: 0.14em;\n  font-weight: 900;\n  font-size: 14px;\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-tabrow {\n  margin: 0;\n  padding: 0;\n  gap: 0;\n  border-bottom: 2px solid var(--mono-ink);\n  background: var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-tabs {\n  background: var(--mono-canvas);\n  padding: 0;\n  gap: 0;\n  box-shadow: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-tabs .yta-thumb { display: none !important; }\n#yta-panel[data-style=\"monochrome\"] .yta-tabs button {\n  padding: 10px 0;\n  font-size: 11.5px;\n  font-weight: 900;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n  color: var(--mono-ink);\n  border-right: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-tabs button:hover,\n#yta-panel[data-style=\"monochrome\"] .yta-tabs button.on {\n  background: var(--mono-ink) !important;\n  color: var(--mono-canvas) !important;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-gear2 {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  border: 0;\n  width: 38px;\n  height: 36px;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-gear2:hover {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-minitl {\n  background: var(--mono-canvas);\n  border-bottom: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-mtltrack {\n  height: 8px;\n  background: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-mtlprog {\n  background: var(--mono-ink);\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-hero,\n#yta-panel[data-style=\"monochrome\"] .yta-acard,\n#yta-panel[data-style=\"monochrome\"] .yta-compbox,\n#yta-panel[data-style=\"monochrome\"] .yta-grp,\n#yta-panel[data-style=\"monochrome\"] .yta-gcard,\n#yta-panel[data-style=\"monochrome\"] .yta-cmdbox {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  border: 2px solid var(--mono-ink);\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobadge {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  font-weight: 900;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herotitle {\n  font-weight: 900;\n  font-size: 16px;\n  letter-spacing: -0.02em;\n  text-align: left;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-albl,\n#yta-panel[data-style=\"monochrome\"] .yta-sl {\n  font-weight: 900;\n  letter-spacing: 0.1em;\n  text-transform: uppercase;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-mval {\n  font-weight: 900;\n  font-size: 20px;\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 0;\n  border: 2px solid var(--mono-ink);\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq {\n  flex-direction: row;\n  align-items: center;\n  min-height: 46px;\n  padding: 10px 12px !important;\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  border: 0;\n  border-bottom: 2px solid var(--mono-ink);\n  box-shadow: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:last-child { border-bottom: 0; }\n#yta-panel[data-style=\"monochrome\"] .yta-chhead { width: auto; gap: 10px; }\n#yta-panel[data-style=\"monochrome\"] .yta-chidx {\n  font-size: 18px;\n  font-weight: 900;\n  color: var(--mono-ink);\n  opacity: 1;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chtxt {\n  flex: 1;\n  padding: 0 10px;\n  font-weight: 800;\n  text-align: left;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-charr {\n  order: 3;\n  font-size: 16px;\n  font-weight: 900;\n  color: var(--mono-ink);\n  opacity: 1;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:hover {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  transform: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:hover .yta-chidx,\n#yta-panel[data-style=\"monochrome\"] .yta-chipq:hover .yta-charr {\n  color: var(--mono-canvas);\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn,\n#yta-panel[data-style=\"monochrome\"] .yta-primary,\n#yta-panel[data-style=\"monochrome\"] .yta-cppill,\n#yta-panel[data-style=\"monochrome\"] .yta-pillbtn,\n#yta-panel[data-style=\"monochrome\"] .yta-msel-mini,\n#yta-panel[data-style=\"monochrome\"] .yta-send {\n  border: 2px solid var(--mono-ink);\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  font-weight: 900;\n  text-transform: uppercase;\n  letter-spacing: 0.06em;\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"monochrome\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"monochrome\"] .yta-send.ready,\n#yta-panel[data-style=\"monochrome\"] .yta-bubble.user {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"monochrome\"] .yta-cppill:hover,\n#yta-panel[data-style=\"monochrome\"] .yta-pillbtn:hover {\n  background: var(--mono-ink);\n  color: var(--mono-canvas);\n  transform: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn.pri:hover,\n#yta-panel[data-style=\"monochrome\"] .yta-primary:not(.ghost):hover,\n#yta-panel[data-style=\"monochrome\"] .yta-send.ready:hover {\n  background: var(--mono-canvas);\n  color: var(--mono-ink);\n  filter: none;\n  transform: none;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-herobtn:active,\n#yta-panel[data-style=\"monochrome\"] .yta-primary:active,\n#yta-panel[data-style=\"monochrome\"] .yta-cppill:active {\n  transform: translate(2px, 2px) !important;\n  box-shadow: 2px 2px 0px var(--mono-ink) !important;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-pillbtn,\n#yta-panel[data-style=\"monochrome\"] .yta-msel-mini,\n#yta-panel[data-style=\"monochrome\"] .yta-send {\n  box-shadow: 2px 2px 0px var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-foot {\n  border-top: 2px solid var(--mono-ink);\n  background: var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-bubble.bot {\n  background: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n  box-shadow: 4px 4px 0px var(--mono-ink);\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-switch {\n  width: 56px;\n  height: 26px;\n  background: var(--mono-canvas);\n  border: 2px solid var(--mono-ink);\n  box-shadow: 3px 3px 0px var(--mono-ink);\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-switch .yta-knob { display: none !important; }\n#yta-panel[data-style=\"monochrome\"] .yta-switch::after {\n  content: \"[ OFF ]\";\n  font: 900 10px/1 var(--mono-ff);\n  color: var(--mono-ink);\n  letter-spacing: 0.04em;\n}\n#yta-panel[data-style=\"monochrome\"] .yta-switch.on {\n  background: var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-switch.on::after {\n  content: \"[ ON ]\";\n  color: var(--mono-canvas);\n}\n\n#yta-panel[data-style=\"monochrome\"] .yta-body,\n#yta-panel[data-style=\"monochrome\"] .yta-sheetbody,\n#yta-panel[data-style=\"monochrome\"] .yta-libbody {\n  scrollbar-width: auto;\n}\n#yta-panel[data-style=\"monochrome\"] ::-webkit-scrollbar { width: 10px; height: 10px; }\n#yta-panel[data-style=\"monochrome\"] ::-webkit-scrollbar-track {\n  background: var(--mono-canvas);\n  border-left: 2px solid var(--mono-ink);\n}\n#yta-panel[data-style=\"monochrome\"] ::-webkit-scrollbar-thumb {\n  background: var(--mono-ink);\n  border: 2px solid var(--mono-canvas);\n}\n#yta-panel[data-style=\"monochrome\"] .yta-sheet,\n#yta-panel[data-style=\"monochrome\"] .yta-lib {\n  background: var(--mono-canvas);\n}\n\n#yta-panel[data-style=\"linear\"],\n#yta-panel[data-style=\"linear\"][data-mode=\"dark\"] {\n  --rail-w: 124px;\n  --bg: #08090A;\n  --lin-rail: #050607;\n  --surface: #101114;\n  --lin-elev: #18191E;\n  --lin-bdr-top: rgba(255, 255, 255, 0.14);\n  --lin-bdr-btm: rgba(255, 255, 255, 0.03);\n  --lin-spot: rgba(255, 255, 255, 0.065);\n  --lin-aura: rgba(94, 106, 210, 0.14);\n  --fg: #F7F8F8;\n  --muted: #8A8F98;\n  --line: rgba(255, 255, 255, 0.08);\n  --accent: #5E6AD2;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #9BA4F8;\n  --chip: rgba(94, 106, 210, 0.18);\n  --chip-fg: #B8BFFF;\n  --err-bg: rgba(239, 68, 68, 0.14);\n  --err-fg: #FCA5A5;\n  --r: 10px; --rb: 10px; --rc: 6px; --rchip: 6px; --padx: 12px; --row-h: 32px;\n  --ff: Inter, \"Plus Jakarta Sans\", -apple-system, \"Segoe UI\", sans-serif;\n  background:\n    radial-gradient(ellipse 70% 34% at 62% 0%, var(--lin-aura), transparent 72%),\n    #08090A;\n  border: 1px solid rgba(255, 255, 255, 0.11);\n  box-shadow: 0 26px 68px rgba(0, 0, 0, 0.76), inset 0 1px 0 rgba(255, 255, 255, 0.12);\n}\n\n#yta-panel[data-style=\"linear\"][data-mode=\"light\"] {\n  --bg: #F9FAFB;\n  --lin-rail: #F3F4F6;\n  --surface: #FFFFFF;\n  --lin-elev: #F3F4F6;\n  --lin-bdr-top: rgba(17, 24, 39, 0.13);\n  --lin-bdr-btm: rgba(17, 24, 39, 0.05);\n  --lin-spot: rgba(79, 70, 229, 0.06);\n  --lin-aura: rgba(79, 70, 229, 0.08);\n  --fg: #111827;\n  --muted: #6B7280;\n  --line: rgba(17, 24, 39, 0.09);\n  --accent: #4F46E5;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #4F46E5;\n  --chip: rgba(79, 70, 229, 0.1);\n  --chip-fg: #4338CA;\n  --err-bg: rgba(220, 38, 38, 0.08);\n  --err-fg: #B91C1C;\n  background:\n    radial-gradient(ellipse 70% 34% at 62% 0%, var(--lin-aura), transparent 72%),\n    #F9FAFB;\n  border: 1px solid rgba(17, 24, 39, 0.11);\n  box-shadow: 0 22px 54px rgba(17, 24, 39, 0.12), inset 0 1px 0 #FFFFFF;\n}\n\n#yta-panel[data-style=\"linear\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"linear\"] .yta-head {\n  background: var(--lin-rail);\n  border-bottom: 1px solid var(--line);\n  padding: 9px 10px 9px 12px;\n}\n#yta-panel[data-style=\"linear\"] .yta-title {\n  letter-spacing: -0.02em;\n  font-weight: 600;\n}\n#yta-panel[data-style=\"linear\"] .yta-tabrow {\n  background: var(--lin-rail);\n  border-right: 1px solid var(--line);\n  padding: 10px 7px;\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button {\n  position: relative;\n  justify-content: flex-start;\n  gap: 5px;\n  padding: 7px 6px;\n  border-radius: 6px;\n  font-size: 11px;\n  font-weight: 500;\n  letter-spacing: -0.02em;\n  color: var(--muted);\n  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease, box-shadow 150ms ease;\n}\n#yta-panel[data-style=\"linear\"] .yta-tico { display: inline-flex; opacity: 0.78; }\n#yta-panel[data-style=\"linear\"] .yta-tlbl { flex: 1; text-align: left; }\n#yta-panel[data-style=\"linear\"] .yta-tkey {\n  display: inline-grid;\n  place-items: center;\n  width: 16px;\n  height: 16px;\n  border-radius: 4px;\n  border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);\n  background: color-mix(in srgb, var(--fg) 4%, transparent);\n  box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 8%, transparent);\n  font: 600 9px/1 var(--mono-ff);\n  color: var(--muted);\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button:hover {\n  background: color-mix(in srgb, var(--fg) 5%, transparent);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button.on {\n  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;\n  color: var(--fg);\n  font-weight: 600;\n  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent) !important;\n}\n#yta-panel[data-style=\"linear\"] .yta-tabs button.on .yta-tico { color: var(--accent); opacity: 1; }\n#yta-panel[data-style=\"linear\"] .yta-tabs button.on .yta-tkey {\n  border-color: color-mix(in srgb, var(--accent) 45%, transparent);\n  color: var(--fg);\n}\n\n#yta-panel[data-style=\"linear\"] .yta-hero,\n#yta-panel[data-style=\"linear\"] .yta-acard,\n#yta-panel[data-style=\"linear\"] .yta-compbox,\n#yta-panel[data-style=\"linear\"] .yta-grp,\n#yta-panel[data-style=\"linear\"] .yta-gcard {\n  position: relative;\n  border-radius: 10px;\n  border: 1px solid transparent;\n  background:\n    linear-gradient(180deg, var(--lin-elev) 0%, var(--surface) 100%) padding-box,\n    linear-gradient(180deg, var(--lin-bdr-top) 0%, var(--lin-bdr-btm) 100%) border-box;\n  box-shadow: inset 0 1px 0 color-mix(in srgb, #FFFFFF 8%, transparent);\n  transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), background 150ms ease, box-shadow 150ms ease;\n}\n#yta-panel[data-style=\"linear\"] .yta-hero::after,\n#yta-panel[data-style=\"linear\"] .yta-chipq::after,\n#yta-panel[data-style=\"linear\"] .yta-acard::after,\n#yta-panel[data-style=\"linear\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(220px circle at var(--mouse-x) var(--mouse-y), var(--lin-spot), transparent 70%);\n  transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n#yta-panel[data-style=\"linear\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"linear\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"linear\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"linear\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"linear\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n\n#yta-panel[data-style=\"linear\"] .yta-herotitle {\n  letter-spacing: -0.02em;\n  font-weight: 600;\n}\n\n#yta-panel[data-style=\"linear\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 4px;\n}\n#yta-panel[data-style=\"linear\"] .yta-chipq {\n  position: relative;\n  flex-direction: row;\n  align-items: center;\n  min-height: 36px;\n  padding: 7px 10px !important;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background:\n    linear-gradient(180deg, var(--surface) 0%, var(--surface) 100%) padding-box,\n    linear-gradient(180deg, var(--lin-bdr-top) 0%, var(--lin-bdr-btm) 100%) border-box;\n  font-weight: 500;\n  font-size: 12px;\n  letter-spacing: -0.015em;\n  transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;\n}\n#yta-panel[data-style=\"linear\"] .yta-chhead { width: auto; }\n#yta-panel[data-style=\"linear\"] .yta-chtxt { flex: 1; padding: 0 8px; }\n#yta-panel[data-style=\"linear\"] .yta-chipq:hover {\n  transform: none;\n  background:\n    linear-gradient(180deg, var(--lin-elev) 0%, var(--surface) 100%) padding-box,\n    linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, var(--lin-bdr-top)) 0%, var(--lin-bdr-btm) 100%) border-box;\n}\n\n#yta-panel[data-style=\"linear\"] .yta-herobtn,\n#yta-panel[data-style=\"linear\"] .yta-primary,\n#yta-panel[data-style=\"linear\"] .yta-cppill,\n#yta-panel[data-style=\"linear\"] .yta-pillbtn,\n#yta-panel[data-style=\"linear\"] .yta-msel-mini,\n#yta-panel[data-style=\"linear\"] .yta-send {\n  border-radius: 6px;\n  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n#yta-panel[data-style=\"linear\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"linear\"] .yta-cppill,\n#yta-panel[data-style=\"linear\"] .yta-pillbtn,\n#yta-panel[data-style=\"linear\"] .yta-msel-mini {\n  background: var(--lin-elev);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"linear\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"linear\"] .yta-cppill:hover {\n  border-color: color-mix(in srgb, var(--fg) 22%, transparent);\n  transform: none;\n}\n#yta-panel[data-style=\"linear\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"linear\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"linear\"] .yta-send.ready,\n#yta-panel[data-style=\"linear\"] .yta-bubble.user {\n  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #FFFFFF 15%) 0%, var(--accent) 100%);\n  color: #FFFFFF;\n  border: 1px solid color-mix(in srgb, var(--accent) 70%, #FFFFFF 30%);\n  font-weight: 600;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 12px color-mix(in srgb, var(--accent) 42%, transparent);\n}\n#yta-panel[data-style=\"linear\"] .yta-compbox:focus-within {\n  box-shadow: 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);\n}\n#yta-panel[data-style=\"linear\"] .yta-sheet,\n#yta-panel[data-style=\"linear\"] .yta-lib {\n  background: var(--bg);\n}\n\n#yta-panel[data-style=\"fluent-2\"],\n#yta-panel[data-style=\"fluent-2\"][data-mode=\"light\"] {\n  --rail-w: 114px;\n  --bg: #F3F3F3;\n  --fl-mica: rgba(243, 243, 243, 0.9);\n  --fl-card: rgba(255, 255, 255, 0.72);\n  --fl-sheet: rgba(255, 255, 255, 0.82);\n  --fl-stroke: rgba(0, 0, 0, 0.08);\n  --fl-stroke-btm: rgba(0, 0, 0, 0.18);\n  --fl-reveal: rgba(0, 103, 192, 0.14);\n  --surface: rgba(255, 255, 255, 0.72);\n  --fg: #1A1A1A;\n  --muted: #5C5C5C;\n  --line: rgba(0, 0, 0, 0.09);\n  --accent: #0067C0;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0067C0;\n  --chip: rgba(0, 103, 192, 0.11);\n  --chip-fg: #0055A0;\n  --err-bg: rgba(196, 43, 28, 0.1);\n  --err-fg: #C42B1C;\n  --r: 8px; --rb: 8px; --rc: 4px; --rchip: 4px; --padx: 14px; --row-h: 38px;\n  --ff: \"Segoe UI Variable\", \"Segoe UI\", system-ui, -apple-system, sans-serif;\n  background:\n    radial-gradient(ellipse 80% 50% at 15% 5%, rgba(0, 103, 192, 0.08), transparent 65%),\n    radial-gradient(ellipse 70% 50% at 88% 92%, rgba(96, 205, 255, 0.09), transparent 65%),\n    var(--fl-mica);\n  -webkit-backdrop-filter: blur(32px) saturate(135%);\n  backdrop-filter: blur(32px) saturate(135%);\n  border: 1px solid var(--fl-stroke);\n  border-bottom-color: var(--fl-stroke-btm);\n  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);\n}\n\n#yta-panel[data-style=\"fluent-2\"][data-mode=\"dark\"] {\n  --bg: #202020;\n  --fl-mica: rgba(32, 32, 32, 0.9);\n  --fl-card: rgba(43, 43, 43, 0.8);\n  --fl-sheet: rgba(39, 39, 39, 0.86);\n  --fl-stroke: rgba(255, 255, 255, 0.08);\n  --fl-stroke-btm: rgba(0, 0, 0, 0.28);\n  --fl-reveal: rgba(96, 205, 255, 0.18);\n  --surface: rgba(43, 43, 43, 0.8);\n  --fg: #FFFFFF;\n  --muted: #B8B8B8;\n  --line: rgba(255, 255, 255, 0.09);\n  --accent: #60CDFF;\n  --on-accent: #002033;\n  --accent-fg: #002033;\n  --link: #7DD8FF;\n  --chip: rgba(96, 205, 255, 0.15);\n  --chip-fg: #7DD8FF;\n  --err-bg: rgba(255, 153, 164, 0.14);\n  --err-fg: #FF99A4;\n  background:\n    radial-gradient(ellipse 80% 50% at 15% 5%, rgba(96, 205, 255, 0.08), transparent 65%),\n    radial-gradient(ellipse 70% 50% at 88% 92%, rgba(0, 103, 192, 0.12), transparent 65%),\n    var(--fl-mica);\n  box-shadow: 0 24px 58px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.3);\n}\n\n#yta-panel[data-style=\"fluent-2\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"fluent-2\"] .yta-head { padding: 10px 10px 6px 14px; }\n#yta-panel[data-style=\"fluent-2\"] .yta-title { font-weight: 600; }\n#yta-panel[data-style=\"fluent-2\"] .yta-tabrow {\n  background: transparent;\n  padding: 6px 6px 10px;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button {\n  position: relative;\n  justify-content: flex-start;\n  gap: 6px;\n  padding: 8px 6px 8px 11px;\n  border-radius: 4px;\n  font-size: 12px;\n  font-weight: 400;\n  color: var(--muted);\n  transition: background-color 167ms cubic-bezier(0.1, 0.9, 0.2, 1), color 167ms ease;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tico { display: inline-flex; }\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button:hover {\n  background: color-mix(in srgb, var(--fg) 5%, transparent);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button.on {\n  background: var(--fl-card) !important;\n  color: var(--fg);\n  font-weight: 600;\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button.on::before {\n  content: \"\";\n  position: absolute;\n  left: 2px;\n  top: 50%;\n  transform: translateY(-50%);\n  width: 3px;\n  height: 16px;\n  border-radius: 999px;\n  background: var(--accent);\n  transition: height 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-tabs button.on:active::before {\n  height: 10px;\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-minitl {\n  background: var(--fl-sheet);\n  border-top: 1px solid var(--fl-stroke);\n  border-left: 1px solid var(--fl-stroke);\n  border-top-left-radius: 8px;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-main {\n  background: var(--fl-sheet);\n  border-left: 1px solid var(--fl-stroke);\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-hero,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard,\n#yta-panel[data-style=\"fluent-2\"] .yta-grp,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard {\n  position: relative;\n  border-radius: 8px;\n  background: var(--fl-card);\n  border: 1px solid var(--fl-stroke);\n  border-bottom-color: var(--fl-stroke-btm);\n  transition: background-color 167ms cubic-bezier(0.1, 0.9, 0.2, 1), border-color 167ms ease;\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-hero::before,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard::before,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard.active::before {\n  content: \"\";\n  position: absolute;\n  left: 3px;\n  top: 10px;\n  bottom: 10px;\n  width: 3px;\n  border-radius: 999px;\n  background: var(--accent);\n  transition: transform 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-hero { padding-left: 16px; }\n#yta-panel[data-style=\"fluent-2\"] .yta-acard { padding-left: 15px; }\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard.active:active::before {\n  transform: scaleY(0.6);\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-hero::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(190px circle at var(--mouse-x) var(--mouse-y), var(--fl-reveal), transparent 68%);\n  transition: opacity 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"fluent-2\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-chipq:hover {\n  transform: none;\n  border-color: color-mix(in srgb, var(--accent) 45%, var(--fl-stroke));\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-herobtn,\n#yta-panel[data-style=\"fluent-2\"] .yta-primary,\n#yta-panel[data-style=\"fluent-2\"] .yta-cppill,\n#yta-panel[data-style=\"fluent-2\"] .yta-pillbtn,\n#yta-panel[data-style=\"fluent-2\"] .yta-msel-mini,\n#yta-panel[data-style=\"fluent-2\"] .yta-send {\n  border-radius: 4px;\n  transition: all 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"fluent-2\"] .yta-cppill,\n#yta-panel[data-style=\"fluent-2\"] .yta-pillbtn,\n#yta-panel[data-style=\"fluent-2\"] .yta-msel-mini {\n  background: var(--fl-card);\n  border: 1px solid var(--fl-stroke);\n  border-bottom-color: var(--fl-stroke-btm);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"fluent-2\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"fluent-2\"] .yta-send.ready,\n#yta-panel[data-style=\"fluent-2\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 600;\n  border: 1px solid rgba(255, 255, 255, 0.12);\n  border-bottom-color: rgba(0, 0, 0, 0.25);\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox {\n  position: relative;\n  border-radius: 4px;\n  background: var(--fl-card);\n  border: 1px solid var(--fl-stroke);\n  border-bottom: 2px solid var(--fl-stroke-btm);\n  overflow: hidden;\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox::after {\n  content: \"\";\n  position: absolute;\n  left: 6px;\n  right: 6px;\n  bottom: 0;\n  height: 3px;\n  border-radius: 999px;\n  background: var(--accent);\n  transform: scaleX(0);\n  transition: transform 167ms cubic-bezier(0.1, 0.9, 0.2, 1);\n  pointer-events: none;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox:focus-within {\n  box-shadow: none;\n  border-bottom-color: transparent;\n}\n#yta-panel[data-style=\"fluent-2\"] .yta-compbox:focus-within::after {\n  transform: scaleX(1);\n}\n\n#yta-panel[data-style=\"fluent-2\"] .yta-sheet,\n#yta-panel[data-style=\"fluent-2\"] .yta-lib {\n  background: var(--bg);\n}\n#yta-panel[data-style=\"fluent-2\"][data-effects=\"reduced\"] {\n  background: var(--bg) !important;\n}\n\n#yta-panel[data-style=\"spatial-glass\"],\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"dark\"] {\n  --bg: rgba(128, 128, 136, 0.28);\n  --sp-glass: rgba(128, 128, 136, 0.28);\n  --sp-card: rgba(255, 255, 255, 0.12);\n  --sp-elev: rgba(255, 255, 255, 0.16);\n  --sp-dock: rgba(255, 255, 255, 0.16);\n  --sp-gaze: rgba(255, 255, 255, 0.28);\n  --sp-rim-hi: rgba(255, 255, 255, 0.58);\n  --sp-rim-lo: rgba(0, 0, 0, 0.28);\n  --surface: rgba(255, 255, 255, 0.12);\n  --fg: #FFFFFF;\n  --muted: rgba(255, 255, 255, 0.68);\n  --line: rgba(255, 255, 255, 0.24);\n  --accent: #FFFFFF;\n  --on-accent: #1C1C1E;\n  --accent-fg: #1C1C1E;\n  --link: #FFFFFF;\n  --chip: rgba(255, 255, 255, 0.18);\n  --chip-fg: #FFFFFF;\n  --err-bg: rgba(255, 69, 58, 0.22);\n  --err-fg: #FFD2CF;\n  --r: 26px; --rb: 18px; --rc: 999px; --rchip: 999px; --padx: 18px; --row-h: 42px;\n  --ff: -apple-system, \"SF Pro Display\", \"SF Pro Text\", \"Segoe UI\", system-ui, sans-serif;\n  background:\n    linear-gradient(160deg, rgba(160, 170, 190, 0.24) 0%, rgba(128, 128, 136, 0.28) 55%, rgba(62, 68, 82, 0.42) 100%),\n    rgba(28, 32, 42, 0.52);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n  border: 1.5px solid rgba(255, 255, 255, 0.42);\n  box-shadow:\n    0 28px 56px rgba(0, 0, 0, 0.38),\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo);\n}\n\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"] {\n  --bg: rgba(240, 240, 245, 0.56);\n  --sp-glass: rgba(240, 240, 245, 0.56);\n  --sp-card: rgba(255, 255, 255, 0.58);\n  --sp-elev: rgba(255, 255, 255, 0.75);\n  --sp-dock: rgba(255, 255, 255, 0.68);\n  --sp-gaze: rgba(255, 255, 255, 0.72);\n  --sp-rim-hi: rgba(255, 255, 255, 0.92);\n  --sp-rim-lo: rgba(0, 0, 0, 0.14);\n  --surface: rgba(255, 255, 255, 0.58);\n  --fg: #1C1C1E;\n  --muted: rgba(28, 28, 30, 0.65);\n  --line: rgba(28, 28, 30, 0.13);\n  --accent: #1C1C1E;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #007AFF;\n  --chip: rgba(28, 28, 30, 0.1);\n  --chip-fg: #1C1C1E;\n  --err-bg: rgba(255, 59, 48, 0.12);\n  --err-fg: #C71F16;\n  background:\n    linear-gradient(160deg, rgba(255, 255, 255, 0.68) 0%, rgba(240, 240, 245, 0.56) 100%);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n  border: 1.5px solid rgba(255, 255, 255, 0.85);\n  box-shadow:\n    0 28px 56px rgba(15, 23, 42, 0.18),\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo);\n}\n\n#yta-panel[data-style=\"spatial-glass\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient { display: block; }\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient .o1 {\n  width: 240px; height: 240px; top: -40px; left: 10%;\n  background: radial-gradient(circle, rgba(255, 255, 255, 0.42), rgba(147, 197, 253, 0.22), transparent 72%);\n  opacity: 0.34;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient .o2 {\n  width: 220px; height: 220px; bottom: -30px; right: 4%;\n  background: radial-gradient(circle, rgba(196, 181, 253, 0.34), rgba(96, 165, 250, 0.18), transparent 72%);\n  opacity: 0.28;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-ambient .o3 { display: none; }\n\n#yta-panel[data-style=\"spatial-glass\"] .yta-head {\n  order: 1;\n  padding: 14px 14px 6px 20px;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-title { font-weight: 600; letter-spacing: -0.015em; }\n#yta-panel[data-style=\"spatial-glass\"] .yta-minitl {\n  order: 2;\n  border-bottom: 0;\n  background: none;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-main {\n  order: 3;\n  min-height: 0;\n  overflow: hidden;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-body {\n  padding-bottom: 14px;\n}\n\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabrow {\n  order: 5;\n  margin: 4px auto 12px;\n  padding: 4px 6px;\n  width: calc(100% - 26px);\n  border-radius: 999px;\n  background: var(--sp-dock);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n  border: 1px solid var(--line);\n  box-shadow:\n    0 14px 34px rgba(0, 0, 0, 0.26),\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs {\n  background: none;\n  border: 0;\n  box-shadow: none;\n  padding: 0;\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs button {\n  border-radius: 999px;\n  font-weight: 500;\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), color 200ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs:not(.has-thumb) button.on {\n  border-radius: 999px;\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 600;\n  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-tabs button.on {\n  color: var(--on-accent);\n  font-weight: 600;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-gear2,\n#yta-panel[data-style=\"spatial-glass\"] .yta-head .yta-ib {\n  border-radius: 999px;\n  background: var(--sp-card);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0.5px var(--sp-rim-hi);\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 220ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-gear2:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-head .yta-ib:hover {\n  transform: scale(1.06);\n  background: var(--sp-elev);\n}\n\n#yta-panel[data-style=\"spatial-glass\"] .yta-hero,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard,\n#yta-panel[data-style=\"spatial-glass\"] .yta-compbox,\n#yta-panel[data-style=\"spatial-glass\"] .yta-grp,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard {\n  position: relative;\n  border-radius: 18px;\n  background: var(--sp-card);\n  -webkit-backdrop-filter: blur(36px) saturate(200%);\n  backdrop-filter: blur(36px) saturate(200%);\n  border: 1px solid var(--line);\n  box-shadow:\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo),\n    0 10px 28px rgba(0, 0, 0, 0.14);\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 260ms ease, box-shadow 260ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-hero::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(240px circle at var(--mouse-x) var(--mouse-y), var(--sp-gaze), transparent 65%);\n  transition: opacity 260ms cubic-bezier(0.25, 1, 0.5, 1);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-chipq:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-acard:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-gcard:hover {\n  background: var(--sp-elev);\n  transform: scale(1.025);\n  box-shadow:\n    inset 0 1.5px 1px var(--sp-rim-hi),\n    inset 0 -1px 1px var(--sp-rim-lo),\n    0 18px 36px rgba(0, 0, 0, 0.24);\n}\n\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn,\n#yta-panel[data-style=\"spatial-glass\"] .yta-primary,\n#yta-panel[data-style=\"spatial-glass\"] .yta-cppill,\n#yta-panel[data-style=\"spatial-glass\"] .yta-pillbtn,\n#yta-panel[data-style=\"spatial-glass\"] .yta-msel-mini,\n#yta-panel[data-style=\"spatial-glass\"] .yta-send,\n#yta-panel[data-style=\"spatial-glass\"] .yta-cib {\n  border-radius: 999px;\n  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), background-color 240ms ease;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"spatial-glass\"] .yta-primary:hover {\n  transform: scale(1.025);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"spatial-glass\"] .yta-cppill,\n#yta-panel[data-style=\"spatial-glass\"] .yta-pillbtn,\n#yta-panel[data-style=\"spatial-glass\"] .yta-msel-mini {\n  background: var(--sp-card);\n  border: 1px solid var(--line);\n  box-shadow: inset 0 1px 0.5px var(--sp-rim-hi);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"spatial-glass\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"spatial-glass\"] .yta-send.ready,\n#yta-panel[data-style=\"spatial-glass\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 600;\n  border: 1px solid transparent;\n  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-foot {\n  border-top: 0;\n  padding-bottom: 4px !important;\n}\n#yta-panel[data-style=\"spatial-glass\"] .yta-sheet,\n#yta-panel[data-style=\"spatial-glass\"] .yta-lib {\n  background: rgba(24, 28, 38, 0.9);\n  -webkit-backdrop-filter: blur(44px) saturate(200%);\n  backdrop-filter: blur(44px) saturate(200%);\n}\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"] .yta-sheet,\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"] .yta-lib {\n  background: rgba(240, 240, 245, 0.92);\n}\n#yta-panel[data-style=\"spatial-glass\"][data-effects=\"reduced\"] {\n  background: #1C2029 !important;\n  --sp-card: #272D39;\n  --sp-elev: #313847;\n  --sp-dock: #272D39;\n}\n#yta-panel[data-style=\"spatial-glass\"][data-mode=\"light\"][data-effects=\"reduced\"] {\n  background: #ECEEF2 !important;\n  --sp-card: #FFFFFF;\n  --sp-elev: #FFFFFF;\n  --sp-dock: #FFFFFF;\n}\n\n#yta-panel[data-style=\"cad-engineering\"],\n#yta-panel[data-style=\"cad-engineering\"][data-mode=\"dark\"] {\n  --rail-w: 108px;\n  --bg: #1A1D22;\n  --cad-panel: #21252B;\n  --cad-head: #14171C;\n  --cad-grid: rgba(226, 232, 240, 0.055);\n  --cad-axis: rgba(0, 210, 255, 0.16);\n  --cad-orange: #FF9F1C;\n  --surface: #21252B;\n  --fg: #E2E8F0;\n  --muted: #8E9AAB;\n  --line: #323842;\n  --accent: #00D2FF;\n  --on-accent: #071921;\n  --accent-fg: #071921;\n  --link: #38DCFF;\n  --chip: rgba(0, 210, 255, 0.14);\n  --chip-fg: #66E3FF;\n  --err-bg: rgba(255, 159, 28, 0.14);\n  --err-fg: #FFB347;\n  --r: 2px; --rb: 2px; --rc: 2px; --rchip: 2px; --padx: 10px; --row-h: 28px;\n  --ff: \"Bahnschrift\", \"Segoe UI\", system-ui, sans-serif;\n  background: #1A1D22;\n  border: 1px solid #323842;\n  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);\n}\n\n#yta-panel[data-style=\"cad-engineering\"][data-mode=\"light\"] {\n  --bg: #E9ECEF;\n  --cad-panel: #F4F6F8;\n  --cad-head: #DDE2E7;\n  --cad-grid: rgba(30, 41, 59, 0.065);\n  --cad-axis: rgba(0, 102, 204, 0.16);\n  --cad-orange: #D97706;\n  --surface: #F4F6F8;\n  --fg: #1E293B;\n  --muted: #526071;\n  --line: #C6CDD5;\n  --accent: #0066CC;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0055AA;\n  --chip: rgba(0, 102, 204, 0.11);\n  --chip-fg: #0055AA;\n  --err-bg: rgba(217, 119, 6, 0.12);\n  --err-fg: #B45309;\n  background: #E9ECEF;\n  border: 1px solid #B0B8C2;\n  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);\n}\n\n#yta-panel[data-style=\"cad-engineering\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"cad-engineering\"],\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-chipq,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard,\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbox,\n#yta-panel[data-style=\"cad-engineering\"] .yta-herobtn,\n#yta-panel[data-style=\"cad-engineering\"] .yta-primary,\n#yta-panel[data-style=\"cad-engineering\"] .yta-cppill,\n#yta-panel[data-style=\"cad-engineering\"] .yta-pillbtn,\n#yta-panel[data-style=\"cad-engineering\"] .yta-msel-mini,\n#yta-panel[data-style=\"cad-engineering\"] .yta-send,\n#yta-panel[data-style=\"cad-engineering\"] .yta-grp,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard,\n#yta-panel[data-style=\"cad-engineering\"] .yta-switch,\n#yta-panel[data-style=\"cad-engineering\"] .yta-switch .yta-knob {\n  border-radius: 2px;\n}\n\n#yta-panel[data-style=\"cad-engineering\"] .yta-head {\n  background: var(--cad-head);\n  border-bottom: 1px solid var(--line);\n  padding: 6px 10px;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-head .yta-ib { width: 26px; height: 26px; border-radius: 2px; }\n#yta-panel[data-style=\"cad-engineering\"] .yta-title > span:nth-child(2) {\n  font-size: 12.5px;\n  font-weight: 700;\n  letter-spacing: 0.02em;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-chromebar {\n  grid-area: footbar;\n  display: flex;\n  background: var(--cad-head);\n  border-top: 1px solid var(--line);\n  color: var(--accent);\n  font-family: var(--mono-ff);\n  font-variant-numeric: tabular-nums;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-cbmid {\n  display: inline;\n  color: var(--cad-orange);\n}\n\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabrow {\n  background: var(--cad-head);\n  border-right: 1px solid var(--line);\n  padding: 8px 6px;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs {\n  position: relative;\n  padding-left: 10px;\n  border-left: 1px solid var(--line);\n  gap: 3px;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button {\n  position: relative;\n  justify-content: flex-start;\n  height: 27px;\n  padding: 4px 6px;\n  border-radius: 2px;\n  border: 1px solid transparent;\n  font: 600 11px/1 var(--mono-ff);\n  color: var(--muted);\n  transition: border-color 60ms linear, background-color 60ms linear, color 60ms linear;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button::before {\n  content: \"\";\n  position: absolute;\n  left: -11px;\n  top: 50%;\n  width: 9px;\n  height: 1px;\n  background: var(--line);\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button:hover {\n  border-color: var(--accent);\n  color: var(--fg);\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-tabs button.on {\n  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;\n  border-color: var(--accent);\n  color: var(--fg);\n}\n\n#yta-panel[data-style=\"cad-engineering\"] .yta-body {\n  background-color: var(--bg);\n  background-image:\n    linear-gradient(to right, var(--cad-grid) 1px, transparent 1px),\n    linear-gradient(to bottom, var(--cad-grid) 1px, transparent 1px),\n    linear-gradient(to right, var(--cad-axis) 1px, transparent 1px);\n  background-size: 20px 20px, 20px 20px, 100px 100px;\n}\n\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-chipq,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard {\n  position: relative;\n  background-color: var(--cad-panel);\n  border: 1px solid var(--line);\n  transition: border-color 60ms linear, background-color 60ms linear;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard {\n  border-left: 2px solid var(--accent);\n}\n\n#yta-panel[data-style=\"cad-engineering\"] .yta-hero,\n#yta-panel[data-style=\"cad-engineering\"] .yta-chipq:hover,\n#yta-panel[data-style=\"cad-engineering\"] .yta-acard:hover,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard:hover,\n#yta-panel[data-style=\"cad-engineering\"] .yta-gcard.active {\n  border-color: var(--accent);\n  transform: none;\n  background-image:\n    linear-gradient(var(--accent), var(--accent)),\n    linear-gradient(var(--accent), var(--accent)),\n    linear-gradient(var(--accent), var(--accent)),\n    linear-gradient(var(--accent), var(--accent));\n  background-size: 4px 4px, 4px 4px, 4px 4px, 4px 4px;\n  background-position: top left, top right, bottom left, bottom right;\n  background-repeat: no-repeat;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-chidx,\n#yta-panel[data-style=\"cad-engineering\"] .yta-mval,\n#yta-panel[data-style=\"cad-engineering\"] .yta-herosrc,\n#yta-panel[data-style=\"cad-engineering\"] .yta-mtltime {\n  font-family: var(--mono-ff);\n  font-variant-numeric: tabular-nums;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-herosrc { color: var(--cad-orange); }\n\n#yta-panel[data-style=\"cad-engineering\"] .yta-herobtn {\n  height: 27px;\n  padding: 0 9px;\n  font-size: 11px;\n  transition: border-color 60ms linear;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"cad-engineering\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"cad-engineering\"] .yta-send.ready,\n#yta-panel[data-style=\"cad-engineering\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbox {\n  background: var(--cad-panel);\n  border: 1px solid var(--line);\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-compbox:focus-within {\n  border-color: var(--accent);\n  box-shadow: none;\n}\n#yta-panel[data-style=\"cad-engineering\"] .yta-sheet,\n#yta-panel[data-style=\"cad-engineering\"] .yta-lib {\n  background: var(--bg);\n}\n\n#yta-panel[data-style=\"scientific-telemetry\"],\n#yta-panel[data-style=\"scientific-telemetry\"][data-mode=\"dark\"] {\n  --bg: #111217;\n  --tel-panel: #181B1F;\n  --tel-hdr: #1E2228;\n  --tel-green: #73BF69;\n  --tel-blue: #5794F2;\n  --tel-amber: #FADE2A;\n  --tel-red: #F2495C;\n  --surface: #181B1F;\n  --fg: #CCCCDC;\n  --muted: #8E929B;\n  --line: #2C3235;\n  --accent: #73BF69;\n  --on-accent: #09180B;\n  --accent-fg: #09180B;\n  --link: #5794F2;\n  --chip: rgba(115, 191, 105, 0.14);\n  --chip-fg: #73BF69;\n  --err-bg: rgba(242, 73, 92, 0.14);\n  --err-fg: #F2495C;\n  --r: 3px; --rb: 3px; --rc: 3px; --rchip: 3px; --padx: 10px; --row-h: 34px;\n  --ff: Inter, \"Segoe UI\", system-ui, sans-serif;\n  background: #111217;\n  border: 1px solid #2C3235;\n  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);\n}\n\n#yta-panel[data-style=\"scientific-telemetry\"][data-mode=\"light\"] {\n  --bg: #F4F5F7;\n  --tel-panel: #FFFFFF;\n  --tel-hdr: #F8F9FA;\n  --tel-green: #2F9E44;\n  --tel-blue: #1C7ED6;\n  --tel-amber: #D97706;\n  --tel-red: #E03131;\n  --surface: #FFFFFF;\n  --fg: #1F2937;\n  --muted: #6B7280;\n  --line: #DCE1E6;\n  --accent: #2F9E44;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #1C7ED6;\n  --chip: rgba(47, 158, 68, 0.11);\n  --chip-fg: #237A34;\n  --err-bg: rgba(224, 49, 49, 0.1);\n  --err-fg: #C92A2A;\n  background: #F4F5F7;\n  border: 1px solid #DCE1E6;\n  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.12);\n}\n\n#yta-panel[data-style=\"scientific-telemetry\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chromebar {\n  display: flex;\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  color: var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cbdot {\n  background: var(--tel-green);\n  box-shadow: 0 0 6px var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cbspark { display: block; }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cbmid {\n  display: inline;\n  color: var(--tel-blue);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs {\n  background: var(--tel-hdr);\n  border: 1px solid var(--line);\n  border-radius: 3px;\n  padding: 2px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs button {\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 11px;\n  border-radius: 2px;\n  transition: color 120ms ease, background-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--tel-panel);\n  border-bottom: 2px solid var(--tel-green);\n  border-radius: 2px;\n  color: var(--fg);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-mtltrack {\n  height: 11px;\n  border-radius: 2px;\n  background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 22%, transparent) 0 1px, transparent 1px 14px);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-mtlprog { border-radius: 2px; }\n\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-hero {\n  padding: 0;\n  border-radius: 3px;\n  background: var(--tel-panel);\n  border: 1px solid var(--line);\n  border-top: 2px solid var(--tel-green);\n  transition: border-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-hero:hover { border-color: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herotop {\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  padding: 6px 10px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herobadge {\n  border-radius: 2px;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 10px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herosrc {\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  color: var(--tel-blue);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herotitle {\n  padding: 5px 10px 0;\n  font-size: 13.5px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-heroacts { padding: 4px 10px 10px; }\n\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chips,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-ametrics {\n  gap: 8px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq {\n  padding: 0 !important;\n  border-radius: 3px;\n  background: var(--tel-panel);\n  border: 1px solid var(--line);\n  transition: border-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chhead {\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  padding: 5px 9px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chidx {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  color: var(--muted);\n  opacity: 1;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chidx::before {\n  content: \"\";\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:nth-child(2) .yta-chidx::before { background: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:nth-child(3) .yta-chidx::before { background: var(--tel-amber); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:nth-child(4) .yta-chidx::before { background: var(--tel-red); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq .yta-chtxt {\n  padding: 8px 9px 10px;\n  font-size: 12px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-chipq:hover {\n  transform: none;\n  border-color: var(--tel-blue);\n  background: var(--tel-panel);\n}\n\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard {\n  padding: 0;\n  gap: 0;\n  border-radius: 3px;\n  background: var(--tel-panel);\n  border: 1px solid var(--line);\n  overflow: hidden;\n  transition: border-color 120ms ease;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:hover { border-color: var(--tel-green); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard .yta-albl {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  background: var(--tel-hdr);\n  border-bottom: 1px solid var(--line);\n  padding: 5px 9px;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 9.5px;\n  color: var(--muted);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard .yta-albl::before {\n  content: \"\";\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: var(--tel-green);\n  flex: none;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(2) .yta-albl::before { background: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(3) .yta-albl::before { background: var(--tel-amber); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(4) .yta-albl::before { background: var(--tel-red); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard .yta-mval {\n  padding: 10px 10px;\n  text-align: right;\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 17px;\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n  color: var(--tel-green);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(2) .yta-mval { color: var(--tel-blue); }\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-acard:nth-child(3) .yta-mval { color: var(--tel-amber); }\n\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herobtn,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-primary,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cppill,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-pillbtn,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-msel-mini,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-compbox,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-send {\n  border-radius: 3px;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-cppill,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-pillbtn,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-msel-mini {\n  font-family: \"Roboto Mono\", var(--mono-ff);\n  font-size: 10px;\n  background: var(--tel-hdr);\n  border-color: var(--line);\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-send.ready,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-bubble.user {\n  background: var(--tel-green);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-sheet,\n#yta-panel[data-style=\"scientific-telemetry\"] .yta-lib {\n  background: var(--bg);\n}\n\n#yta-panel[data-style=\"shadcn-ui\"],\n#yta-panel[data-style=\"shadcn-ui\"][data-mode=\"light\"] {\n  --bg: #FFFFFF;\n  --sh-card: #FFFFFF;\n  --sh-muted: #F4F4F5;\n  --sh-ring: #18181B;\n  --surface: #FFFFFF;\n  --fg: #09090B;\n  --muted: #71717A;\n  --line: #E4E4E7;\n  --accent: #18181B;\n  --on-accent: #FAFAFA;\n  --accent-fg: #FAFAFA;\n  --link: #09090B;\n  --chip: #F4F4F5;\n  --chip-fg: #09090B;\n  --err-bg: #FEF2F2;\n  --err-fg: #DC2626;\n  --r: 8px; --rb: 8px; --rc: 6px; --rchip: 999px; --padx: 16px; --row-h: 36px;\n  --ff: \"Geist\", Inter, \"Segoe UI\", system-ui, sans-serif;\n  background: #FFFFFF;\n  border: 1px solid #E4E4E7;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 14px 36px rgba(0, 0, 0, 0.08);\n}\n\n#yta-panel[data-style=\"shadcn-ui\"][data-mode=\"dark\"] {\n  --bg: #09090B;\n  --sh-card: #09090B;\n  --sh-muted: #27272A;\n  --sh-ring: #D4D4D8;\n  --surface: #09090B;\n  --fg: #FAFAFA;\n  --muted: #A1A1AA;\n  --line: #27272A;\n  --accent: #FAFAFA;\n  --on-accent: #09090B;\n  --accent-fg: #09090B;\n  --link: #FAFAFA;\n  --chip: #27272A;\n  --chip-fg: #FAFAFA;\n  --err-bg: rgba(239, 68, 68, 0.14);\n  --err-fg: #F87171;\n  background: #09090B;\n  border: 1px solid #27272A;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 20px 52px rgba(0, 0, 0, 0.65);\n}\n\n#yta-panel[data-style=\"shadcn-ui\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"shadcn-ui\"] .yta-title,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herotitle,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-mval {\n  letter-spacing: -0.015em;\n  font-weight: 600;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-albl,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-sl {\n  font-weight: 500;\n  color: var(--muted);\n}\n\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs {\n  background: var(--sh-muted);\n  border: 1px solid var(--line);\n  border-radius: 8px;\n  padding: 3px;\n  box-shadow: none;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs button {\n  border-radius: 6px;\n  font-weight: 500;\n  transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--bg);\n  border: 1px solid var(--line);\n  border-radius: 6px;\n  color: var(--fg);\n  font-weight: 600;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n}\n\n#yta-panel[data-style=\"shadcn-ui\"] .yta-hero,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-chipq,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-acard,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-grp,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-gcard {\n  border-radius: 8px;\n  background: var(--sh-card);\n  border: 1px solid var(--line);\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-chipq:hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-gcard:hover {\n  background: var(--sh-muted);\n  border-color: var(--line);\n  transform: none;\n}\n\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-primary,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-send,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-pillbtn,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-msel-mini {\n  border-radius: 6px;\n  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobadge,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-cppill {\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"shadcn-ui\"] .yta-cppill,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-pillbtn,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-msel-mini {\n  background: var(--bg);\n  border: 1px solid var(--line);\n  color: var(--fg);\n  font-weight: 500;\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn:not(.pri):hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-cppill:hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-pillbtn:hover {\n  background: var(--sh-muted);\n  border-color: var(--line);\n  transform: none;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"shadcn-ui\"] .yta-send.ready,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  border: 1px solid var(--accent);\n  font-weight: 500;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-herobtn.pri:hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-primary:not(.ghost):hover,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-send.ready:hover {\n  opacity: 0.9;\n  filter: none;\n  transform: none;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox {\n  background: var(--bg);\n  border: 1px solid var(--line);\n  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);\n}\n\n#yta-panel[data-style=\"shadcn-ui\"] button:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] select:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] input:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-gcard:focus-visible,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox:focus-within {\n  outline: none !important;\n  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sh-ring) !important;\n}\n#yta-panel[data-style=\"shadcn-ui\"] .yta-compbox textarea:focus-visible {\n  outline: none !important;\n  box-shadow: none !important;\n}\n\n#yta-panel[data-style=\"shadcn-ui\"] .yta-sheet,\n#yta-panel[data-style=\"shadcn-ui\"] .yta-lib {\n  background: var(--bg);\n}\n\n#yta-panel[data-style=\"blueprint\"],\n#yta-panel[data-style=\"blueprint\"][data-mode=\"dark\"] {\n  --bg: #0B2545;\n  --bp-sheet: #081C36;\n  --bp-card: rgba(11, 37, 69, 0.84);\n  --bp-grid-min: rgba(255, 255, 255, 0.05);\n  --bp-grid-maj: rgba(255, 255, 255, 0.13);\n  --bp-bloom: rgba(100, 181, 246, 0.18);\n  --bp-hover-bdr: #FFFFFF;\n  --surface: rgba(8, 28, 54, 0.86);\n  --fg: #E8F1F8;\n  --muted: #9AC6EC;\n  --line: rgba(100, 181, 246, 0.45);\n  --accent: #64B5F6;\n  --on-accent: #071930;\n  --accent-fg: #071930;\n  --link: #90CAF9;\n  --chip: rgba(100, 181, 246, 0.16);\n  --chip-fg: #E8F1F8;\n  --err-bg: rgba(248, 113, 113, 0.16);\n  --err-fg: #FCA5A5;\n  --r: 0px; --rb: 0px; --rc: 0px; --rchip: 0px; --padx: 14px; --row-h: 34px;\n  --ff: \"Space Mono\", \"IBM Plex Mono\", var(--mono-ff);\n  background-color: #0B2545;\n  background-image:\n    linear-gradient(var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(var(--bp-grid-min) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-min) 1px, transparent 1px);\n  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;\n  border: 2px solid rgba(232, 241, 248, 0.78);\n  box-shadow:\n    inset 0 0 0 4px #0B2545,\n    inset 0 0 0 5.5px rgba(100, 181, 246, 0.55),\n    0 24px 60px rgba(2, 10, 24, 0.72);\n}\n\n#yta-panel[data-style=\"blueprint\"][data-mode=\"light\"] {\n  --bg: #E6F0FA;\n  --bp-sheet: #DCEAF8;\n  --bp-card: rgba(230, 240, 250, 0.88);\n  --bp-grid-min: rgba(10, 46, 92, 0.06);\n  --bp-grid-maj: rgba(10, 46, 92, 0.15);\n  --bp-bloom: rgba(59, 130, 246, 0.14);\n  --bp-hover-bdr: #0A2E5C;\n  --surface: rgba(220, 234, 248, 0.88);\n  --fg: #0A2E5C;\n  --muted: #3A608F;\n  --line: rgba(59, 130, 246, 0.48);\n  --accent: #3B82F6;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #1D4ED8;\n  --chip: rgba(59, 130, 246, 0.13);\n  --chip-fg: #0A2E5C;\n  --err-bg: rgba(220, 38, 38, 0.1);\n  --err-fg: #B91C1C;\n  background-color: #E6F0FA;\n  background-image:\n    linear-gradient(var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(var(--bp-grid-min) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-min) 1px, transparent 1px);\n  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;\n  border: 2px solid #0A2E5C;\n  box-shadow:\n    inset 0 0 0 4px #E6F0FA,\n    inset 0 0 0 5.5px rgba(59, 130, 246, 0.55),\n    0 20px 50px rgba(10, 46, 92, 0.16);\n}\n\n#yta-panel[data-style=\"blueprint\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"blueprint\"],\n#yta-panel[data-style=\"blueprint\"] *,\n#yta-panel[data-style=\"blueprint\"] *::before,\n#yta-panel[data-style=\"blueprint\"] *::after {\n  border-radius: 0px !important;\n}\n\n#yta-panel[data-style=\"blueprint\"] .yta-head {\n  order: 1;\n  padding: 14px 14px 8px;\n  border-bottom: 1px dashed var(--line);\n}\n#yta-panel[data-style=\"blueprint\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"blueprint\"] .yta-albl,\n#yta-panel[data-style=\"blueprint\"] .yta-sl,\n#yta-panel[data-style=\"blueprint\"] .yta-herobadge {\n  font-family: var(--ff);\n  text-transform: uppercase;\n  letter-spacing: 0.09em;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabrow { order: 2; }\n#yta-panel[data-style=\"blueprint\"] .yta-tabs {\n  background: var(--bp-sheet);\n  border: 1px solid var(--line);\n  padding: 2px;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabs button {\n  font-family: var(--ff);\n  font-size: 10.5px;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n  transition: background-color 120ms linear, border-color 120ms linear;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"blueprint\"] .yta-tabs:not(.has-thumb) button.on {\n  background: var(--accent);\n  color: var(--on-accent);\n  font-weight: 700;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-tabs button.on { color: var(--on-accent); }\n#yta-panel[data-style=\"blueprint\"] .yta-minitl {\n  order: 3;\n  border-bottom: 1px dashed var(--line);\n  background: transparent;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-main { order: 4; }\n\n#yta-panel[data-style=\"blueprint\"] .yta-chromebar {\n  order: 5;\n  display: grid;\n  grid-template-columns: 1.3fr 1.1fr 0.9fr;\n  padding: 0;\n  gap: 0;\n  margin: 0 7px 7px;\n  background: var(--bp-sheet);\n  border: 1.5px solid var(--line);\n  color: var(--fg);\n  font-family: var(--ff);\n}\n#yta-panel[data-style=\"blueprint\"] .yta-cbleft,\n#yta-panel[data-style=\"blueprint\"] .yta-cbmid,\n#yta-panel[data-style=\"blueprint\"] .yta-cbright {\n  display: flex;\n  align-items: center;\n  padding: 5px 7px;\n  font-size: 9px;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-cbmid {\n  border-left: 1px solid var(--line);\n  border-right: 1px solid var(--line);\n  color: var(--accent);\n  justify-content: center;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-cbright {\n  justify-content: flex-end;\n  color: var(--muted);\n}\n\n#yta-panel[data-style=\"blueprint\"] .yta-hero,\n#yta-panel[data-style=\"blueprint\"] .yta-chipq,\n#yta-panel[data-style=\"blueprint\"] .yta-acard,\n#yta-panel[data-style=\"blueprint\"] .yta-compbox,\n#yta-panel[data-style=\"blueprint\"] .yta-grp,\n#yta-panel[data-style=\"blueprint\"] .yta-gcard {\n  position: relative;\n  background: var(--bp-card);\n  border: 1px dashed var(--line);\n  transition: border-color 120ms linear, background-color 120ms linear, box-shadow 120ms linear;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-hero:hover,\n#yta-panel[data-style=\"blueprint\"] .yta-chipq:hover,\n#yta-panel[data-style=\"blueprint\"] .yta-acard:hover,\n#yta-panel[data-style=\"blueprint\"] .yta-gcard:hover {\n  border: 1px dashed var(--bp-hover-bdr);\n  background: color-mix(in srgb, var(--bp-card) 82%, var(--accent) 18%);\n  box-shadow: 0 0 16px var(--bp-bloom);\n  transform: none;\n}\n\n#yta-panel[data-style=\"blueprint\"] .yta-chidx {\n  position: relative;\n  display: inline-grid;\n  place-items: center;\n  min-width: 22px;\n  height: 20px;\n  padding: 0 3px;\n  border: 1px solid var(--accent);\n  color: var(--accent);\n  opacity: 1;\n  font-size: 9.5px;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-chidx::after {\n  content: \"\";\n  position: absolute;\n  left: 100%;\n  top: 50%;\n  width: 14px;\n  border-top: 1px dashed var(--line);\n}\n\n#yta-panel[data-style=\"blueprint\"] .yta-foot {\n  border-top: 1px dashed var(--line);\n  background: transparent;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"blueprint\"] .yta-cppill,\n#yta-panel[data-style=\"blueprint\"] .yta-pillbtn,\n#yta-panel[data-style=\"blueprint\"] .yta-msel-mini {\n  border: 1px dashed var(--line);\n  background: var(--bp-sheet);\n  color: var(--fg);\n  font-family: var(--ff);\n  font-size: 10px;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"blueprint\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"blueprint\"] .yta-send.ready,\n#yta-panel[data-style=\"blueprint\"] .yta-bubble.user {\n  background: var(--accent);\n  color: var(--on-accent);\n  border: 1px solid var(--accent);\n  font-family: var(--ff);\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n}\n#yta-panel[data-style=\"blueprint\"] .yta-sheet,\n#yta-panel[data-style=\"blueprint\"] .yta-lib {\n  background-color: var(--bg);\n  background-image:\n    linear-gradient(var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-maj) 1px, transparent 1px),\n    linear-gradient(var(--bp-grid-min) 1px, transparent 1px),\n    linear-gradient(90deg, var(--bp-grid-min) 1px, transparent 1px);\n  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;\n}\n#yta-panel[data-style=\"blueprint\"][data-effects=\"reduced\"] {\n  background-image: none !important;\n}\n\n#yta-panel[data-style=\"aurora-gradient\"],\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"dark\"] {\n  --bg: #06070B;\n  --aur-card: rgba(12, 14, 22, 0.82);\n  --aur-card-solid: #0D101B;\n  --aur-spot: rgba(139, 92, 246, 0.16);\n  --aur-rim: linear-gradient(135deg, rgba(139, 92, 246, 0.58), rgba(6, 182, 212, 0.28), rgba(236, 72, 153, 0.48));\n  --aur-rim-hover: linear-gradient(315deg, rgba(16, 185, 129, 0.72), rgba(139, 92, 246, 0.75), rgba(236, 72, 153, 0.72));\n  --aur-title-grad: linear-gradient(135deg, #38BDF8 0%, #C4B5FD 50%, #F472B6 100%);\n  --surface: rgba(12, 14, 22, 0.82);\n  --fg: #F8FAFC;\n  --muted: #A6B0C6;\n  --line: rgba(139, 92, 246, 0.24);\n  --accent: #A78BFA;\n  --on-accent: #090714;\n  --accent-fg: #090714;\n  --link: #C4B5FD;\n  --chip: rgba(139, 92, 246, 0.18);\n  --chip-fg: #DDD6FE;\n  --err-bg: rgba(236, 72, 153, 0.16);\n  --err-fg: #F9A8D4;\n  --r: 16px; --rb: 16px; --rc: 12px; --rchip: 999px; --padx: 15px; --row-h: 38px;\n  --ff: var(--sans-ff);\n  background: #06070B;\n  border: 1px solid rgba(139, 92, 246, 0.36);\n  box-shadow: 0 26px 72px rgba(6, 4, 22, 0.78), 0 0 28px rgba(139, 92, 246, 0.2);\n}\n\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] {\n  --bg: #F6F7FB;\n  --aur-card: rgba(255, 255, 255, 0.85);\n  --aur-card-solid: #FFFFFF;\n  --aur-spot: rgba(139, 92, 246, 0.11);\n  --aur-rim: linear-gradient(135deg, rgba(139, 92, 246, 0.45), rgba(6, 182, 212, 0.32), rgba(236, 72, 153, 0.42));\n  --aur-rim-hover: linear-gradient(315deg, rgba(16, 185, 129, 0.65), rgba(139, 92, 246, 0.68), rgba(236, 72, 153, 0.65));\n  --aur-title-grad: linear-gradient(135deg, #0284C7 0%, #6D28D9 52%, #DB2777 100%);\n  --surface: rgba(255, 255, 255, 0.85);\n  --fg: #0F172A;\n  --muted: #475569;\n  --line: rgba(139, 92, 246, 0.22);\n  --accent: #7C3AED;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #6D28D9;\n  --chip: rgba(124, 58, 237, 0.11);\n  --chip-fg: #5B21B6;\n  --err-bg: rgba(219, 39, 119, 0.1);\n  --err-fg: #BE185D;\n  background: #F6F7FB;\n  border: 1px solid rgba(139, 92, 246, 0.28);\n  box-shadow: 0 22px 58px rgba(76, 29, 149, 0.14);\n}\n\n#yta-panel[data-style=\"aurora-gradient\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient { display: block; }\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient .o1 {\n  width: 270px; height: 240px; top: -40px; left: -35px;\n  background: radial-gradient(circle, #10B981 0%, #06B6D4 55%, transparent 100%);\n  opacity: 0.36;\n  animation: yta-aur-a 15s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient .o2 {\n  width: 260px; height: 260px; top: 18%; right: -45px;\n  background: radial-gradient(circle, #8B5CF6 0%, #EC4899 58%, transparent 100%);\n  opacity: 0.4;\n  animation: yta-aur-b 18s ease-in-out infinite alternate;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-ambient .o3 {\n  width: 240px; height: 200px; bottom: -30px; left: 16%;\n  background: radial-gradient(circle, #06B6D4 0%, #8B5CF6 60%, transparent 100%);\n  opacity: 0.32;\n  animation: yta-aur-a 21s ease-in-out -4s infinite alternate-reverse;\n}\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] .yta-ambient .o1 { opacity: 0.3; }\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] .yta-ambient .o2 { opacity: 0.28; }\n#yta-panel[data-style=\"aurora-gradient\"][data-mode=\"light\"] .yta-ambient .o3 { opacity: 0.24; }\n@keyframes yta-aur-a {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(26px, 20px) scale(1.1); }\n}\n@keyframes yta-aur-b {\n  from { transform: translate(0, 0) scale(1); }\n  to { transform: translate(-24px, 26px) scale(1.08); }\n}\n\n#yta-panel[data-style=\"aurora-gradient\"] .yta-title > span:nth-child(2),\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herotitle {\n  background: var(--aur-title-grad);\n  -webkit-background-clip: text;\n  background-clip: text;\n  color: transparent;\n}\n\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs {\n  border-radius: 999px;\n  padding: 3px;\n  background: var(--aur-card);\n  border: 1px solid var(--line);\n  -webkit-backdrop-filter: blur(18px);\n  backdrop-filter: blur(18px);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs:not(.has-thumb) button.on {\n  border-radius: 999px;\n  background: linear-gradient(135deg, #10B981 0%, #06B6D4 35%, #8B5CF6 70%, #EC4899 100%);\n  color: #FFFFFF;\n  font-weight: 700;\n  box-shadow: 0 4px 18px rgba(139, 92, 246, 0.42);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-tabs button.on { color: #FFFFFF; font-weight: 700; }\n\n#yta-panel[data-style=\"aurora-gradient\"] .yta-hero,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-compbox,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-grp,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard {\n  position: relative;\n  border-radius: 16px;\n  border: 1px solid transparent;\n  background:\n    linear-gradient(var(--aur-card-solid), var(--aur-card-solid)) padding-box,\n    var(--aur-rim) border-box;\n  -webkit-backdrop-filter: blur(16px);\n  backdrop-filter: blur(16px);\n  transition: box-shadow 350ms cubic-bezier(0.22, 1, 0.36, 1), transform 350ms cubic-bezier(0.22, 1, 0.36, 1), background 350ms ease;\n}\n\n#yta-panel[data-style=\"aurora-gradient\"] .yta-hero::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  border-radius: inherit;\n  pointer-events: none;\n  opacity: 0;\n  background: radial-gradient(240px circle at var(--mouse-x) var(--mouse-y), var(--aur-spot), transparent 65%);\n  transition: opacity 350ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-hero.yta-lit::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq:hover::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq.yta-lit::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard.yta-lit::after,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard:hover::after {\n  opacity: 1;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-chipq:hover,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-acard:hover,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-gcard:hover {\n  background:\n    linear-gradient(var(--aur-card-solid), var(--aur-card-solid)) padding-box,\n    var(--aur-rim-hover) border-box;\n  box-shadow: 0 0 24px rgba(139, 92, 246, 0.32);\n  transform: translateY(-2px);\n}\n\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herobtn,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-primary,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-send {\n  border-radius: 12px;\n  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 350ms ease;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-cppill,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-pillbtn,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-msel-mini,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herobadge {\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"aurora-gradient\"] .yta-send.ready,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-bubble.user {\n  background: linear-gradient(135deg, #06B6D4 0%, #8B5CF6 52%, #EC4899 100%);\n  color: #FFFFFF;\n  border: 0;\n  font-weight: 700;\n  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.38);\n}\n#yta-panel[data-style=\"aurora-gradient\"] .yta-foot { border-top: 0; }\n#yta-panel[data-style=\"aurora-gradient\"] .yta-sheet,\n#yta-panel[data-style=\"aurora-gradient\"] .yta-lib {\n  background: var(--bg);\n}\n#yta-panel[data-style=\"aurora-gradient\"][data-effects=\"reduced\"] {\n  background: var(--bg) !important;\n}\n\n#yta-panel[data-style=\"ios\"],\n#yta-panel[data-style=\"ios\"][data-mode=\"light\"] {\n  --bg: #F2F2F7;\n  --ios-card: #FFFFFF;\n  --ios-elev: #FFFFFF;\n  --ios-hdr: rgba(249, 249, 249, 0.78);\n  --ios-sep: rgba(60, 60, 67, 0.22);\n  --ios-fill: rgba(120, 120, 128, 0.12);\n  --ios-seg-bg: rgba(118, 118, 128, 0.12);\n  --ios-seg-pill: #FFFFFF;\n  --ios-blue: #007AFF;\n  --ios-green: #34C759;\n  --ios-red: #FF3B30;\n  --ios-tint-bg: rgba(0, 122, 255, 0.12);\n  --ios-sw-off: #E9E9EA;\n  --ios-grab: rgba(60, 60, 67, 0.28);\n  --surface: #FFFFFF;\n  --fg: #000000;\n  --muted: #8E8E93;\n  --line: rgba(60, 60, 67, 0.22);\n  --accent: #007AFF;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #007AFF;\n  --chip: rgba(0, 122, 255, 0.12);\n  --chip-fg: #007AFF;\n  --err-bg: rgba(255, 59, 48, 0.12);\n  --err-fg: #FF3B30;\n  --r: 20px; --rb: 14px; --rc: 12px; --rchip: 999px; --padx: 16px; --row-h: 44px;\n  --ff: -apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"SF Pro Text\", Inter, system-ui, sans-serif;\n  background: #F2F2F7;\n  border: 0.5px solid rgba(60, 60, 67, 0.18);\n  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06);\n}\n\n#yta-panel[data-style=\"ios\"][data-mode=\"dark\"] {\n  --bg: #000000;\n  --ios-card: #1C1C1E;\n  --ios-elev: #2C2C2E;\n  --ios-hdr: rgba(28, 28, 30, 0.78);\n  --ios-sep: rgba(84, 84, 88, 0.65);\n  --ios-fill: rgba(120, 120, 128, 0.24);\n  --ios-seg-bg: rgba(118, 118, 128, 0.24);\n  --ios-seg-pill: #636366;\n  --ios-blue: #0A84FF;\n  --ios-green: #30D158;\n  --ios-red: #FF453A;\n  --ios-tint-bg: rgba(10, 132, 255, 0.18);\n  --ios-sw-off: #39393D;\n  --ios-grab: rgba(235, 235, 245, 0.34);\n  --surface: #1C1C1E;\n  --fg: #FFFFFF;\n  --muted: #8E8E93;\n  --line: rgba(84, 84, 88, 0.65);\n  --accent: #0A84FF;\n  --on-accent: #FFFFFF;\n  --accent-fg: #FFFFFF;\n  --link: #0A84FF;\n  --chip: rgba(10, 132, 255, 0.18);\n  --chip-fg: #0A84FF;\n  --err-bg: rgba(255, 69, 58, 0.18);\n  --err-fg: #FF453A;\n  background: #000000;\n  border: 0.5px solid rgba(255, 255, 255, 0.14);\n  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78);\n}\n\n#yta-panel[data-style=\"ios\"]::after { display: none !important; }\n\n#yta-panel[data-style=\"ios\"] .yta-head,\n#yta-panel[data-style=\"ios\"] .yta-sheethead {\n  position: relative;\n  padding-top: 18px;\n  background: var(--ios-hdr);\n  -webkit-backdrop-filter: blur(24px) saturate(180%);\n  backdrop-filter: blur(24px) saturate(180%);\n  border-bottom: 0.5px solid var(--ios-sep);\n}\n#yta-panel[data-style=\"ios\"] .yta-head::before,\n#yta-panel[data-style=\"ios\"] .yta-sheethead::before {\n  content: \"\";\n  position: absolute;\n  top: 6px;\n  left: 50%;\n  transform: translateX(-50%);\n  width: 36px;\n  height: 5px;\n  border-radius: 999px;\n  background: var(--ios-grab);\n  pointer-events: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-title > span:nth-child(2) {\n  font-size: 17px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n}\n#yta-panel[data-style=\"ios\"] .yta-head .yta-ib,\n#yta-panel[data-style=\"ios\"] .yta-gear2 {\n  border-radius: 999px;\n  color: var(--ios-blue);\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-head .yta-ib:hover,\n#yta-panel[data-style=\"ios\"] .yta-gear2:hover {\n  background: var(--ios-fill);\n}\n#yta-panel[data-style=\"ios\"] .yta-head .yta-ib:active,\n#yta-panel[data-style=\"ios\"] .yta-gear2:active {\n  transform: scale(0.97);\n}\n\n#yta-panel[data-style=\"ios\"] .yta-tabrow {\n  padding: 8px var(--padx) 4px;\n  background: var(--bg);\n}\n#yta-panel[data-style=\"ios\"] .yta-tabs,\n#yta-panel[data-style=\"ios\"] .yta-seg {\n  background: var(--ios-seg-bg);\n  border: 0;\n  border-radius: 999px;\n  padding: 2.5px;\n  box-shadow: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-tabs button,\n#yta-panel[data-style=\"ios\"] .yta-seg button {\n  border-radius: 999px;\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--fg);\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-tabs .yta-thumb,\n#yta-panel[data-style=\"ios\"] .yta-seg .yta-thumb,\n#yta-panel[data-style=\"ios\"] .yta-tabs:not(.has-thumb) button.on,\n#yta-panel[data-style=\"ios\"] .yta-seg:not(.has-thumb) button.on {\n  background: var(--ios-seg-pill);\n  border-radius: 999px;\n  color: var(--fg);\n  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);\n  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 320ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-minitl {\n  background: transparent;\n  border-bottom: 0;\n  padding: 4px var(--padx) 4px;\n}\n#yta-panel[data-style=\"ios\"] .yta-mtltrack {\n  height: 5px;\n  border-radius: 999px;\n  background: var(--ios-fill);\n}\n\n#yta-panel[data-style=\"ios\"] .yta-hero,\n#yta-panel[data-style=\"ios\"] .yta-acard,\n#yta-panel[data-style=\"ios\"] .yta-grp,\n#yta-panel[data-style=\"ios\"] .yta-gcard,\n#yta-panel[data-style=\"ios\"] .yta-bubble.bot {\n  border-radius: 14px;\n  background: var(--ios-card);\n  border: 0;\n  box-shadow: none;\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-herotitle {\n  font-size: 16px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n  line-height: 1.25;\n}\n#yta-panel[data-style=\"ios\"] .yta-sl,\n#yta-panel[data-style=\"ios\"] .yta-albl {\n  font-size: 12px;\n  font-weight: 500;\n  text-transform: uppercase;\n  letter-spacing: 0.02em;\n  color: #8E8E93;\n}\n#yta-panel[data-style=\"ios\"] .yta-mval {\n  font-size: 20px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n  font-variant-numeric: tabular-nums;\n}\n\n#yta-panel[data-style=\"ios\"] .yta-chips {\n  grid-template-columns: 1fr;\n  gap: 0;\n  background: var(--ios-card);\n  border-radius: 14px;\n  overflow: hidden;\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq {\n  position: relative;\n  flex-direction: row;\n  align-items: center;\n  min-height: 46px;\n  padding: 11px 16px !important;\n  background: transparent;\n  border: 0;\n  border-radius: 0;\n  font-size: 14.5px;\n  font-weight: 400;\n  transition: background-color 180ms cubic-bezier(0.32, 0.72, 0, 1), transform 180ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq:not(:last-child)::after {\n  content: \"\";\n  position: absolute;\n  left: 16px;\n  right: 0;\n  bottom: 0;\n  height: 0.5px;\n  background: var(--ios-sep);\n  pointer-events: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq:hover {\n  background: var(--ios-fill);\n  transform: none;\n}\n#yta-panel[data-style=\"ios\"] .yta-chipq:active {\n  transform: scale(0.97);\n}\n#yta-panel[data-style=\"ios\"] .yta-chhead { width: auto; gap: 10px; }\n#yta-panel[data-style=\"ios\"] .yta-chidx {\n  color: var(--ios-blue);\n  font-family: var(--ff);\n  font-weight: 600;\n  font-size: 12px;\n  opacity: 0.9;\n}\n#yta-panel[data-style=\"ios\"] .yta-chtxt { flex: 1; padding: 0 10px; }\n#yta-panel[data-style=\"ios\"] .yta-charr { order: 3; color: #8E8E93; opacity: 0.7; }\n\n#yta-panel[data-style=\"ios\"] .yta-herobtn,\n#yta-panel[data-style=\"ios\"] .yta-primary {\n  border-radius: 12px;\n  font-weight: 600;\n  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease, background-color 180ms ease;\n}\n#yta-panel[data-style=\"ios\"] .yta-herobtn:not(.pri),\n#yta-panel[data-style=\"ios\"] .yta-primary.ghost,\n#yta-panel[data-style=\"ios\"] .yta-cppill,\n#yta-panel[data-style=\"ios\"] .yta-pillbtn {\n  background: var(--ios-tint-bg);\n  color: var(--ios-blue);\n  border: 0;\n}\n#yta-panel[data-style=\"ios\"] .yta-herobtn.pri,\n#yta-panel[data-style=\"ios\"] .yta-primary:not(.ghost),\n#yta-panel[data-style=\"ios\"] .yta-send.ready,\n#yta-panel[data-style=\"ios\"] .yta-bubble.user {\n  background: var(--ios-blue);\n  color: #FFFFFF;\n  border: 0;\n  font-weight: 600;\n}\n#yta-panel[data-style=\"ios\"] .yta-herobtn:hover,\n#yta-panel[data-style=\"ios\"] .yta-primary:hover { transform: none; opacity: 0.92; }\n#yta-panel[data-style=\"ios\"] .yta-herobtn:active,\n#yta-panel[data-style=\"ios\"] .yta-primary:active,\n#yta-panel[data-style=\"ios\"] .yta-cppill:active,\n#yta-panel[data-style=\"ios\"] .yta-gcard:active {\n  transform: scale(0.97) !important;\n}\n#yta-panel[data-style=\"ios\"] .yta-cppill,\n#yta-panel[data-style=\"ios\"] .yta-pillbtn,\n#yta-panel[data-style=\"ios\"] .yta-msel-mini,\n#yta-panel[data-style=\"ios\"] .yta-send {\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"ios\"] .yta-msel-mini {\n  background: var(--ios-fill);\n  border: 0;\n  color: var(--fg);\n}\n\n#yta-panel[data-style=\"ios\"] .yta-foot {\n  background: var(--ios-hdr);\n  -webkit-backdrop-filter: blur(24px) saturate(180%);\n  backdrop-filter: blur(24px) saturate(180%);\n  border-top: 0.5px solid var(--ios-sep);\n}\n#yta-panel[data-style=\"ios\"] .yta-compbox {\n  border-radius: 18px;\n  background: var(--ios-card);\n  border: 0.5px solid var(--ios-sep);\n}\n#yta-panel[data-style=\"ios\"] .yta-compbox:focus-within {\n  border-color: var(--ios-blue);\n  box-shadow: 0 0 0 3px var(--ios-tint-bg);\n}\n\n#yta-panel[data-style=\"ios\"] .yta-switch {\n  width: 51px;\n  height: 31px;\n  border-radius: 999px;\n  border: 0;\n  background: var(--ios-sw-off);\n  transition: background-color 320ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-switch .yta-knob {\n  top: 2px;\n  left: 2px;\n  width: 27px;\n  height: 27px;\n  border-radius: 999px;\n  background: #FFFFFF;\n  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.16);\n  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 200ms cubic-bezier(0.32, 0.72, 0, 1);\n}\n#yta-panel[data-style=\"ios\"] .yta-switch.on {\n  background: var(--ios-green);\n}\n#yta-panel[data-style=\"ios\"] .yta-switch.on .yta-knob {\n  transform: translateX(20px);\n}\n\n#yta-panel[data-style=\"ios\"] .yta-switch:active .yta-knob {\n  width: 31px;\n}\n#yta-panel[data-style=\"ios\"] .yta-switch.on:active .yta-knob {\n  transform: translateX(16px);\n}\n\n#yta-panel[data-style=\"ios\"] .yta-body,\n#yta-panel[data-style=\"ios\"] .yta-sheetbody,\n#yta-panel[data-style=\"ios\"] .yta-libbody {\n  scrollbar-width: auto;\n}\n#yta-panel[data-style=\"ios\"] ::-webkit-scrollbar { width: 4px; height: 4px; }\n#yta-panel[data-style=\"ios\"] ::-webkit-scrollbar-track { background: transparent; }\n#yta-panel[data-style=\"ios\"] ::-webkit-scrollbar-thumb {\n  background: rgba(142, 142, 147, 0.42);\n  border-radius: 999px;\n}\n#yta-panel[data-style=\"ios\"] .yta-sheet,\n#yta-panel[data-style=\"ios\"] .yta-lib {\n  background: var(--bg);\n  border-radius: 20px;\n}\n#yta-panel[data-style=\"ios\"] .yta-gcard.active {\n  box-shadow: 0 0 0 2px var(--ios-blue);\n}\n\n#yta-looppop,\n#yta-capbar,\n#yta-shadow,\n#yta-wpop {\n  --fl-ease: cubic-bezier(0.23, 1, 0.32, 1);\n  --fl-bg: rgba(13, 16, 25, 0.88);\n  --fl-bg-strong: rgba(13, 16, 25, 0.94);\n  --fl-surface: rgba(255, 255, 255, 0.06);\n  --fl-surface-hi: rgba(255, 255, 255, 0.13);\n  --fl-well: rgba(0, 0, 0, 0.34);\n  --fl-fg: #f4f7fc;\n  --fl-muted: rgba(226, 232, 240, 0.68);\n  --fl-line: rgba(255, 255, 255, 0.11);\n  --fl-border: rgba(255, 255, 255, 0.17);\n  --fl-rim: rgba(255, 255, 255, 0.28);\n  --fl-shadow: 0 24px 64px rgba(0, 0, 0, 0.64), 0 4px 16px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--fl-rim);\n  --fl-rad: 16px;\n  --fl-rad-sm: 8px;\n  --fl-blur: blur(22px) saturate(165%);\n  --fl-danger-bg: rgba(239, 68, 68, 0.18);\n  --fl-danger-fg: #fca5a5;\n  --fl-speak: #34d399;\n  --fl-speak-fg: #032219;\n  --fl-speak-bg: rgba(16, 185, 129, 0.18);\n  --fl-thumb-ring: #0b1120;\n  --fl-playhead: #ffffff;\n  --fl-playhead-glow: rgba(255, 255, 255, 0.8);\n}\n\n#yta-looppop[data-mode=\"light\"],\n#yta-capbar[data-mode=\"light\"],\n#yta-shadow[data-mode=\"light\"],\n#yta-wpop[data-mode=\"light\"] {\n  --fl-bg: rgba(248, 250, 253, 0.93);\n  --fl-bg-strong: rgba(255, 255, 255, 0.97);\n  --fl-surface: rgba(15, 23, 42, 0.048);\n  --fl-surface-hi: rgba(15, 23, 42, 0.095);\n  --fl-well: rgba(15, 23, 42, 0.055);\n  --fl-fg: #0f172a;\n  --fl-muted: #526074;\n  --fl-line: rgba(15, 23, 42, 0.1);\n  --fl-border: rgba(15, 23, 42, 0.16);\n  --fl-rim: rgba(255, 255, 255, 0.94);\n  --fl-shadow: 0 22px 52px rgba(15, 23, 42, 0.18), 0 3px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 var(--fl-rim);\n  --fl-danger-bg: rgba(220, 38, 38, 0.12);\n  --fl-danger-fg: #b91c1c;\n  --fl-speak: #059669;\n  --fl-speak-fg: #ffffff;\n  --fl-speak-bg: rgba(5, 150, 105, 0.14);\n  --fl-thumb-ring: #ffffff;\n  --fl-playhead: #0f172a;\n  --fl-playhead-glow: rgba(15, 23, 42, 0.35);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"glassmorphism\"] {\n  --accent: #38bdf8; --accent-fg: #041a2b;\n  --fl-bg: rgba(10, 18, 34, 0.78);\n  --fl-bg-strong: rgba(12, 22, 42, 0.88);\n  --fl-border: rgba(148, 210, 255, 0.28);\n  --fl-rim: rgba(255, 255, 255, 0.42);\n  --fl-rad: 18px;\n  --fl-blur: blur(26px) saturate(185%);\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"glassmorphism\"][data-mode=\"light\"] {\n  --accent: #0284c7; --accent-fg: #ffffff;\n  --fl-bg: rgba(236, 244, 255, 0.84);\n  --fl-bg-strong: rgba(244, 249, 255, 0.94);\n  --fl-border: rgba(2, 132, 199, 0.22);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"modern-minimalism\"] {\n  --accent: #1d4ed8; --accent-fg: #ffffff;\n  --fl-bg: #ffffff;\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #f7f7f5;\n  --fl-surface-hi: #efefeb;\n  --fl-well: #f7f7f5;\n  --fl-fg: #111111;\n  --fl-muted: #6e6e68;\n  --fl-line: #e5e5e0;\n  --fl-border: #d8d8d0;\n  --fl-shadow: none;\n  --fl-rad: 4px;\n  --fl-rad-sm: 2px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"modern-minimalism\"][data-mode=\"dark\"] {\n  --accent: #60a5fa; --accent-fg: #0d0d0d;\n  --fl-bg: #0d0d0d;\n  --fl-bg-strong: #0d0d0d;\n  --fl-surface: #171717;\n  --fl-surface-hi: #222222;\n  --fl-well: #151515;\n  --fl-fg: #f5f5f0;\n  --fl-muted: #8a8a82;\n  --fl-line: #262626;\n  --fl-border: #333333;\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"neumorphism\"] {\n  --accent: #1853a1; --accent-fg: #ffffff;\n  --fl-bg: #e4ebf2;\n  --fl-bg-strong: #e4ebf2;\n  --fl-surface: #dce5ee;\n  --fl-surface-hi: #d3dfeb;\n  --fl-well: #d8e1ec;\n  --fl-fg: #172c43;\n  --fl-muted: #4c6278;\n  --fl-line: rgba(23, 44, 67, 0.1);\n  --fl-border: rgba(255, 255, 255, 0.72);\n  --fl-shadow: 10px 10px 26px rgba(140, 159, 180, 0.52), -8px -8px 22px rgba(255, 255, 255, 0.85);\n  --fl-rad: 20px;\n  --fl-rad-sm: 10px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"neumorphism\"][data-mode=\"dark\"] {\n  --accent: #60a5fa; --accent-fg: #0b1320;\n  --fl-bg: #1e242e;\n  --fl-bg-strong: #1e242e;\n  --fl-surface: #252c38;\n  --fl-surface-hi: #2d3645;\n  --fl-well: #171c24;\n  --fl-fg: #e8eef6;\n  --fl-muted: #93a3b8;\n  --fl-line: rgba(255, 255, 255, 0.08);\n  --fl-border: rgba(255, 255, 255, 0.08);\n  --fl-shadow: 12px 12px 28px rgba(7, 10, 16, 0.75), -6px -6px 18px rgba(45, 56, 74, 0.35);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"bento-grid\"] {\n  --accent: #7ce8c1; --accent-fg: #07221a;\n  --fl-bg: rgba(12, 15, 22, 0.94);\n  --fl-bg-strong: #0c0f16;\n  --fl-surface: #171d29;\n  --fl-surface-hi: #202838;\n  --fl-rad: 18px;\n  --fl-rad-sm: 10px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"bento-grid\"][data-mode=\"light\"] {\n  --accent: #059669; --accent-fg: #ffffff;\n  --fl-bg: rgba(246, 248, 251, 0.96);\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #ffffff;\n  --fl-surface-hi: #edf2f7;\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"futuristic-hud\"] {\n  --accent: #00e5ff; --accent-fg: #021318;\n  --fl-bg: rgba(4, 13, 18, 0.94);\n  --fl-bg-strong: #040d12;\n  --fl-surface: rgba(0, 229, 255, 0.06);\n  --fl-surface-hi: rgba(0, 229, 255, 0.14);\n  --fl-well: rgba(0, 12, 18, 0.72);\n  --fl-fg: #e0f7fa;\n  --fl-muted: #72aeba;\n  --fl-line: rgba(0, 229, 255, 0.28);\n  --fl-border: rgba(0, 229, 255, 0.62);\n  --fl-shadow: 0 0 0 1px rgba(0, 229, 255, 0.18), 0 22px 54px rgba(0, 0, 0, 0.78);\n  --fl-rad: 0px;\n  --fl-rad-sm: 0px;\n  --fl-blur: blur(10px);\n  font-family: \"JetBrains Mono\", \"Cascadia Mono\", ui-monospace, Consolas, monospace;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"futuristic-hud\"][data-mode=\"light\"] {\n  --accent: #007a8c; --accent-fg: #ffffff;\n  --fl-bg: rgba(235, 245, 247, 0.96);\n  --fl-bg-strong: #ebf5f7;\n  --fl-fg: #052c33;\n  --fl-muted: #3a6d77;\n  --fl-line: rgba(0, 122, 140, 0.3);\n  --fl-border: rgba(0, 122, 140, 0.62);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"industrial\"] {\n  --accent: #ff4f00; --accent-fg: #ffffff;\n  --fl-bg: rgba(216, 220, 224, 0.96);\n  --fl-bg-strong: #d8dce0;\n  --fl-surface: #e4e7eb;\n  --fl-surface-hi: #edf0f3;\n  --fl-well: #c9cfd6;\n  --fl-fg: #1a1d21;\n  --fl-muted: #4d5560;\n  --fl-line: rgba(26, 29, 33, 0.16);\n  --fl-border: rgba(26, 29, 33, 0.28);\n  --fl-rad: 6px;\n  --fl-rad-sm: 4px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"industrial\"][data-mode=\"dark\"] {\n  --accent: #ff5c1a; --accent-fg: #120905;\n  --fl-bg: rgba(28, 31, 36, 0.96);\n  --fl-bg-strong: #1c1f24;\n  --fl-surface: #262a31;\n  --fl-surface-hi: #303640;\n  --fl-well: #14171b;\n  --fl-fg: #eef1f5;\n  --fl-muted: #9aa3b0;\n  --fl-line: rgba(255, 255, 255, 0.12);\n  --fl-border: rgba(255, 255, 255, 0.2);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"monochrome\"] {\n  --accent: #000000; --accent-fg: #ffffff;\n  --fl-bg: #ffffff;\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #ffffff;\n  --fl-surface-hi: #f0f0f0;\n  --fl-well: #f5f5f5;\n  --fl-fg: #000000;\n  --fl-muted: #333333;\n  --fl-line: #000000;\n  --fl-border: #000000;\n  --fl-shadow: 4px 4px 0 #000000;\n  --fl-rad: 0px;\n  --fl-rad-sm: 0px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"monochrome\"][data-mode=\"dark\"] {\n  --accent: #ffffff; --accent-fg: #000000;\n  --fl-bg: #000000;\n  --fl-bg-strong: #000000;\n  --fl-surface: #0a0a0a;\n  --fl-surface-hi: #1c1c1c;\n  --fl-well: #111111;\n  --fl-fg: #ffffff;\n  --fl-muted: #cccccc;\n  --fl-line: #ffffff;\n  --fl-border: #ffffff;\n  --fl-shadow: 4px 4px 0 #ffffff;\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"linear\"] {\n  --accent: #5e6ad2; --accent-fg: #ffffff;\n  --fl-bg: rgba(11, 12, 15, 0.93);\n  --fl-bg-strong: #0b0c0f;\n  --fl-surface: rgba(255, 255, 255, 0.045);\n  --fl-surface-hi: rgba(255, 255, 255, 0.095);\n  --fl-border: rgba(255, 255, 255, 0.12);\n  --fl-rim: rgba(255, 255, 255, 0.22);\n  --fl-rad: 11px;\n  --fl-rad-sm: 7px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"linear\"][data-mode=\"light\"] {\n  --fl-bg: rgba(250, 250, 252, 0.95);\n  --fl-bg-strong: #ffffff;\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"fluent-2\"] {\n  --accent: #60cdff; --accent-fg: #071926;\n  --fl-rad: 10px;\n  --fl-rad-sm: 6px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"fluent-2\"][data-mode=\"light\"] {\n  --accent: #0067c0; --accent-fg: #ffffff;\n  --fl-bg: rgba(243, 243, 243, 0.92);\n  --fl-bg-strong: rgba(255, 255, 255, 0.96);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"spatial-glass\"] {\n  --accent: #ffffff; --accent-fg: #1c1c1e;\n  --fl-bg: rgba(44, 48, 60, 0.72);\n  --fl-bg-strong: rgba(44, 48, 60, 0.84);\n  --fl-border: rgba(255, 255, 255, 0.3);\n  --fl-rim: rgba(255, 255, 255, 0.52);\n  --fl-rad: 24px;\n  --fl-rad-sm: 12px;\n  --fl-blur: blur(34px) saturate(195%);\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"spatial-glass\"][data-mode=\"light\"] {\n  --accent: #1c1c1e; --accent-fg: #ffffff;\n  --fl-bg: rgba(242, 244, 248, 0.82);\n  --fl-bg-strong: rgba(252, 253, 255, 0.92);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"cad-engineering\"] {\n  --accent: #00d2ff; --accent-fg: #071921;\n  --fl-bg: rgba(26, 29, 34, 0.96);\n  --fl-bg-strong: #1a1d22;\n  --fl-surface: #21252b;\n  --fl-surface-hi: #2b313a;\n  --fl-line: rgba(0, 210, 255, 0.2);\n  --fl-border: rgba(0, 210, 255, 0.42);\n  --fl-rad: 2px;\n  --fl-rad-sm: 2px;\n  --fl-blur: none;\n  font-family: \"JetBrains Mono\", \"Cascadia Mono\", ui-monospace, Consolas, monospace;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"cad-engineering\"][data-mode=\"light\"] {\n  --accent: #0284c7; --accent-fg: #ffffff;\n  --fl-bg: rgba(241, 245, 249, 0.97);\n  --fl-bg-strong: #f1f5f9;\n  --fl-surface: #ffffff;\n  --fl-surface-hi: #e2e8f0;\n  --fl-border: rgba(2, 132, 199, 0.4);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"scientific-telemetry\"] {\n  --accent: #73bf69; --accent-fg: #09180b;\n  --fl-bg: rgba(17, 18, 23, 0.96);\n  --fl-bg-strong: #111217;\n  --fl-surface: #181b1f;\n  --fl-surface-hi: #22262d;\n  --fl-border: rgba(115, 191, 105, 0.34);\n  --fl-rad: 4px;\n  --fl-rad-sm: 3px;\n  --fl-blur: none;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"scientific-telemetry\"][data-mode=\"light\"] {\n  --accent: #16a34a; --accent-fg: #ffffff;\n  --fl-bg: rgba(248, 250, 252, 0.97);\n  --fl-bg-strong: #ffffff;\n  --fl-border: rgba(22, 163, 74, 0.32);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop):is([data-style=\"shadcn-ui\"], [data-style=\"shadcn\"]) {\n  --accent: #fafafa; --accent-fg: #09090b;\n  --fl-bg: rgba(9, 9, 11, 0.94);\n  --fl-bg-strong: #09090b;\n  --fl-surface: #18181b;\n  --fl-surface-hi: #27272a;\n  --fl-border: #27272a;\n  --fl-rad: 10px;\n  --fl-rad-sm: 6px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop):is([data-style=\"shadcn-ui\"], [data-style=\"shadcn\"])[data-mode=\"light\"] {\n  --accent: #18181b; --accent-fg: #fafafa;\n  --fl-bg: rgba(255, 255, 255, 0.97);\n  --fl-bg-strong: #ffffff;\n  --fl-surface: #f4f4f5;\n  --fl-surface-hi: #e4e4e7;\n  --fl-border: #e4e4e7;\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"blueprint\"] {\n  --accent: #64b5f6; --accent-fg: #071930;\n  --fl-bg: rgba(11, 37, 69, 0.95);\n  --fl-bg-strong: #0b2545;\n  --fl-surface: rgba(8, 28, 54, 0.88);\n  --fl-surface-hi: rgba(100, 181, 246, 0.18);\n  --fl-well: rgba(6, 20, 40, 0.8);\n  --fl-fg: #e8f1f8;\n  --fl-muted: #9ac6ec;\n  --fl-line: rgba(100, 181, 246, 0.4);\n  --fl-border: rgba(232, 241, 248, 0.78);\n  --fl-shadow: inset 0 0 0 3px #0b2545, inset 0 0 0 4px rgba(100, 181, 246, 0.48), 0 22px 54px rgba(2, 10, 24, 0.72);\n  --fl-rad: 0px;\n  --fl-rad-sm: 0px;\n  --fl-blur: none;\n  font-family: \"Space Mono\", \"IBM Plex Mono\", \"JetBrains Mono\", ui-monospace, Consolas, monospace;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"blueprint\"][data-mode=\"light\"] {\n  --accent: #2563eb; --accent-fg: #ffffff;\n  --fl-bg: rgba(230, 240, 250, 0.96);\n  --fl-bg-strong: #e6f0fa;\n  --fl-surface: rgba(220, 234, 248, 0.92);\n  --fl-surface-hi: rgba(59, 130, 246, 0.16);\n  --fl-well: rgba(208, 226, 245, 0.85);\n  --fl-fg: #0a2e5c;\n  --fl-muted: #3a608f;\n  --fl-line: rgba(59, 130, 246, 0.4);\n  --fl-border: #0a2e5c;\n  --fl-shadow: inset 0 0 0 3px #e6f0fa, inset 0 0 0 4px rgba(59, 130, 246, 0.48), 0 18px 44px rgba(10, 46, 92, 0.18);\n}\n#yta-looppop[data-style=\"blueprint\"],\n#yta-shadow[data-style=\"blueprint\"] {\n  background-image:\n    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),\n    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);\n  background-size: 24px 24px;\n}\n#yta-looppop[data-style=\"blueprint\"][data-mode=\"light\"],\n#yta-shadow[data-style=\"blueprint\"][data-mode=\"light\"] {\n  background-image:\n    linear-gradient(rgba(10, 46, 92, 0.08) 1px, transparent 1px),\n    linear-gradient(90deg, rgba(10, 46, 92, 0.08) 1px, transparent 1px);\n  background-size: 24px 24px;\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"aurora-gradient\"] {\n  --accent: #a78bfa; --accent-fg: #090714;\n  --fl-bg: rgba(9, 11, 19, 0.88);\n  --fl-bg-strong: rgba(9, 11, 19, 0.95);\n  --fl-border: rgba(167, 139, 250, 0.42);\n  --fl-shadow: 0 24px 66px rgba(6, 4, 22, 0.78), 0 0 26px rgba(139, 92, 246, 0.22), inset 0 1px 0 rgba(244, 114, 182, 0.32);\n  --fl-rad: 16px;\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"aurora-gradient\"][data-mode=\"light\"] {\n  --accent: #7c3aed; --accent-fg: #ffffff;\n  --fl-bg: rgba(247, 246, 253, 0.92);\n  --fl-bg-strong: rgba(255, 255, 255, 0.96);\n  --fl-border: rgba(124, 58, 237, 0.3);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"ios\"] {\n  --accent: #007aff; --accent-fg: #ffffff;\n  --fl-bg: rgba(246, 246, 250, 0.88);\n  --fl-bg-strong: rgba(255, 255, 255, 0.95);\n  --fl-surface: rgba(255, 255, 255, 0.84);\n  --fl-surface-hi: rgba(120, 120, 128, 0.14);\n  --fl-well: rgba(118, 118, 128, 0.12);\n  --fl-fg: #000000;\n  --fl-muted: #6e6e73;\n  --fl-line: rgba(60, 60, 67, 0.18);\n  --fl-border: rgba(60, 60, 67, 0.16);\n  --fl-rad: 20px;\n  --fl-rad-sm: 10px;\n  --fl-blur: blur(28px) saturate(185%);\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-style=\"ios\"][data-mode=\"dark\"] {\n  --accent: #0a84ff; --accent-fg: #ffffff;\n  --fl-bg: rgba(24, 24, 27, 0.86);\n  --fl-bg-strong: rgba(28, 28, 30, 0.94);\n  --fl-surface: rgba(44, 44, 46, 0.78);\n  --fl-surface-hi: rgba(72, 72, 74, 0.86);\n  --fl-well: rgba(118, 118, 128, 0.24);\n  --fl-fg: #ffffff;\n  --fl-muted: #98989f;\n  --fl-line: rgba(84, 84, 88, 0.56);\n  --fl-border: rgba(255, 255, 255, 0.16);\n}\n\n:is(#yta-looppop, #yta-capbar, #yta-shadow, #yta-wpop)[data-effects=\"reduced\"] {\n  --fl-blur: none;\n  background-color: var(--fl-bg-strong) !important;\n}\n\n:is(#yta-looppop, #yta-shadow, #yta-wpop):is([data-style=\"futuristic-hud\"], [data-style=\"blueprint\"], [data-style=\"monochrome\"]),\n:is(#yta-looppop, #yta-shadow, #yta-wpop):is([data-style=\"futuristic-hud\"], [data-style=\"blueprint\"], [data-style=\"monochrome\"]) * {\n  border-radius: 0px !important;\n}\n\n#yta-looppop {\n  border-radius: var(--fl-rad);\n  background-color: var(--fl-bg);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  box-shadow: var(--fl-shadow);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n  transition: opacity 180ms var(--fl-ease), transform 180ms var(--fl-ease), box-shadow 220ms var(--fl-ease);\n}\n#yta-looppop::before {\n  content: \"\";\n  position: absolute;\n  left: 14%;\n  right: 14%;\n  top: 0;\n  height: 2px;\n  border-radius: 99px;\n  background: linear-gradient(90deg, transparent, var(--accent, #60cdff), transparent);\n  opacity: 0;\n  pointer-events: none;\n  z-index: 6;\n  transition: opacity 220ms var(--fl-ease);\n}\n#yta-looppop.is-active::before { opacity: 0.92; }\n#yta-looppop .yta-lp-head {\n  border-bottom: 1px solid var(--fl-line);\n  background: var(--fl-surface);\n}\n#yta-looppop .yta-lp-top {\n  border-bottom: 1px solid var(--fl-line);\n  background: transparent;\n}\n#yta-looppop .yta-lp-st {\n  background: var(--fl-surface-hi);\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n#yta-looppop .yta-lp-st.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 22%, transparent);\n  color: var(--accent, #60cdff);\n  border: 1px solid color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n}\n#yta-looppop .yta-lp-st.speak {\n  background: var(--fl-speak-bg);\n  color: var(--fl-speak);\n  border: 1px solid color-mix(in srgb, var(--fl-speak) 46%, transparent);\n}\n#yta-looppop .yta-lp-modes {\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  background: var(--fl-well);\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n}\n#yta-looppop .yta-lp-modes button {\n  color: var(--fl-muted);\n  border-radius: var(--fl-rad-sm);\n  transition: background-color 150ms var(--fl-ease), color 150ms var(--fl-ease), transform 110ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-modes button:hover { color: var(--fl-fg); }\n#yta-looppop .yta-lp-modes button:active { transform: scale(0.96); }\n#yta-looppop .yta-lp-modes button.on {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent, #60cdff) 36%, transparent);\n}\n\n#yta-looppop .yta-lp-rail {\n  height: 7px;\n  background: var(--fl-surface-hi);\n}\n#yta-looppop .yta-lp-range {\n  background: linear-gradient(\n    90deg,\n    color-mix(in srgb, var(--accent, #60cdff) 80%, transparent),\n    color-mix(in srgb, var(--accent, #60cdff) 52%, transparent)\n  );\n  box-shadow: 0 0 12px color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n}\n#yta-looppop .yta-lp-chtick {\n  position: absolute;\n  top: -1px;\n  bottom: -1px;\n  width: 2px;\n  margin-left: -1px;\n  background: var(--fl-muted);\n  opacity: 0.45;\n  border-radius: 1px;\n  pointer-events: none;\n  z-index: 1;\n}\n#yta-looppop .yta-lp-playhead {\n  background: var(--fl-playhead);\n  box-shadow: 0 0 8px var(--fl-playhead-glow);\n}\n#yta-looppop .yta-lp-thumb {\n  border-color: var(--fl-thumb-ring);\n  width: 17px;\n  height: 17px;\n  margin-left: -8.5px;\n  margin-top: -8.5px;\n  transition: transform 130ms var(--fl-ease), box-shadow 150ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-smeta {\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n#yta-looppop .yta-lp-tabs {\n  display: flex;\n  gap: 4px;\n}\n#yta-looppop .yta-lp-tabs button {\n  flex: 1 1 auto;\n  min-width: 0;\n  padding: 0 5px;\n  font-size: 10.8px;\n  border-color: var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-surface);\n  color: var(--fl-muted);\n  transition: background-color 140ms var(--fl-ease), color 140ms var(--fl-ease), border-color 140ms var(--fl-ease);\n}\n\n#yta-looppop .yta-lp-grid {\n  flex: 0 0 auto;\n  min-height: auto;\n}\n#yta-looppop .yta-lp-col {\n  flex: 0 0 auto;\n  min-height: auto;\n}\n#yta-looppop .yta-lp-box {\n  flex: 0 0 auto;\n}\n#yta-looppop .yta-lp-tabs button:hover {\n  color: var(--fl-fg);\n  background: var(--fl-surface-hi);\n}\n#yta-looppop .yta-lp-tabs button.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 20%, var(--fl-surface));\n  border-color: var(--accent, #60cdff);\n  color: var(--fl-fg);\n  font-weight: 700;\n}\n\n#yta-looppop .yta-lp-box {\n  background: var(--fl-surface);\n  border-color: var(--fl-line);\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n}\n#yta-looppop .yta-lp-in,\n#yta-looppop .yta-lp-search,\n#yta-looppop .yta-lp-namein {\n  border-color: var(--fl-border);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-well);\n  color: var(--fl-fg);\n  font-variant-numeric: tabular-nums;\n  transition: border-color 140ms var(--fl-ease), background-color 140ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-in::placeholder,\n#yta-looppop .yta-lp-search::placeholder,\n#yta-looppop .yta-lp-namein::placeholder {\n  color: var(--fl-muted);\n}\n#yta-looppop .yta-lp-btn {\n  border-color: var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-surface);\n  color: var(--fl-fg);\n  transition: background-color 130ms var(--fl-ease), border-color 130ms var(--fl-ease), transform 100ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-btn:hover {\n  background: var(--fl-surface-hi);\n  border-color: var(--fl-border);\n}\n#yta-looppop .yta-lp-btn:active { transform: scale(0.96); }\n#yta-looppop .yta-lp-btn.pri {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n  font-weight: 700;\n}\n#yta-looppop .yta-lp-btn.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 24%, var(--fl-surface));\n  border-color: var(--accent, #60cdff);\n  color: var(--fl-fg);\n  font-weight: 700;\n}\n#yta-looppop .yta-lp-btn.danger {\n  background: var(--fl-danger-bg);\n  border-color: transparent;\n  color: var(--fl-danger-fg);\n}\n#yta-looppop .yta-lp-lim { color: var(--fl-muted); font-variant-numeric: tabular-nums; }\n#yta-looppop .yta-lp-sec { color: var(--fl-muted); }\n#yta-looppop .yta-lp-empty { color: var(--fl-muted); }\n#yta-looppop .yta-lp-grip { color: var(--fl-muted); }\n#yta-looppop .yta-lp-item {\n  position: relative;\n  background: var(--fl-surface);\n  border-color: var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  transition: background-color 130ms var(--fl-ease), border-color 130ms var(--fl-ease);\n}\n#yta-looppop .yta-lp-item:hover {\n  background: var(--fl-surface-hi);\n  border-color: var(--fl-border);\n}\n#yta-looppop .yta-lp-item.playing {\n  border-color: color-mix(in srgb, var(--accent, #60cdff) 50%, var(--fl-line));\n  box-shadow: inset 3px 0 0 var(--accent, #60cdff);\n}\n#yta-looppop .yta-lp-item.on {\n  background: color-mix(in srgb, var(--accent, #60cdff) 20%, var(--fl-surface));\n  border-color: var(--accent, #60cdff);\n}\n#yta-looppop .yta-lp-itm {\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n#yta-looppop .yta-lp-sbadge {\n  background: var(--fl-bg-strong);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  box-shadow: var(--fl-shadow);\n}\n\n#yta-capbar {\n  z-index: 2147483002;\n  background: color-mix(in srgb, var(--fl-bg) 84%, transparent);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n  border: 1px solid var(--fl-border);\n  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 var(--fl-rim);\n  color: var(--fl-fg);\n  opacity: 0.72;\n  transition: opacity 180ms var(--fl-ease), background-color 180ms var(--fl-ease), transform 180ms var(--fl-ease);\n}\n#yta-capbar:hover,\n#yta-capbar.busy {\n  opacity: 1;\n  background: var(--fl-bg-strong);\n}\n#yta-capbar .yta-cb-tag { color: var(--fl-muted); }\n#yta-capbar .yta-cb-sep { background: var(--fl-line); }\n#yta-capbar .yta-cb-btn {\n  color: var(--fl-muted);\n  transition: background-color 140ms var(--fl-ease), color 140ms var(--fl-ease), transform 100ms var(--fl-ease);\n}\n#yta-capbar .yta-cb-btn:hover {\n  background: var(--fl-surface-hi);\n  color: var(--fl-fg);\n}\n#yta-capbar .yta-cb-btn:active { transform: scale(0.94); }\n#yta-capbar .yta-cb-btn.on {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n}\n#yta-capbar .yta-cb-btn.sh-on {\n  background: var(--fl-speak);\n  color: var(--fl-speak-fg);\n}\n\n#yta-cap .yta-cword {\n  border-radius: 4px;\n  padding: 0 2px;\n  transition: background-color 130ms ease, color 130ms ease;\n}\n@media (hover: hover) and (pointer: fine) {\n  #yta-cap .yta-cword:hover {\n    background: color-mix(in srgb, var(--accent, #60cdff) 32%, transparent);\n    text-decoration: underline;\n    text-decoration-color: var(--accent, #60cdff);\n    text-underline-offset: 3px;\n  }\n}\n\n#yta-wpop {\n  background: var(--fl-bg-strong);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  border-radius: calc(var(--fl-rad-sm) + 4px);\n  box-shadow: var(--fl-shadow);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n}\n#yta-wpop .yta-wpw { color: var(--accent, #6d5ce8); }\n#yta-wpop .yta-wpb { background: var(--fl-surface-hi); color: var(--fl-fg); }\n#yta-wpop .yta-wpb:hover { background: color-mix(in srgb, var(--accent, #6d5ce8) 28%, var(--fl-surface-hi)); }\n#yta-wpop .yta-wpbdy { color: var(--fl-fg); }\n#yta-wpop .yta-wpbdy.mut { color: var(--fl-muted); }\n\n#yta-shadow {\n  position: absolute;\n  left: 50%;\n  bottom: 72px;\n  transform: translateX(-50%) translateY(8px) scale(0.97);\n  z-index: 2147482999;\n  width: min(640px, calc(100% - 28px));\n  max-width: calc(100vw - 24px);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  padding: 12px 14px 11px;\n  border-radius: var(--fl-rad);\n  background: var(--fl-bg);\n  color: var(--fl-fg);\n  border: 1px solid var(--fl-border);\n  box-shadow: var(--fl-shadow);\n  -webkit-backdrop-filter: var(--fl-blur);\n  backdrop-filter: var(--fl-blur);\n  font: 13px/1.45 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n  user-select: none;\n  opacity: 0;\n  visibility: hidden;\n  pointer-events: none;\n  transition: opacity 180ms var(--fl-ease), transform 180ms var(--fl-ease), visibility 0s 180ms, border-color 180ms var(--fl-ease);\n}\n#yta-shadow[data-where=\"page\"] { position: fixed; bottom: 84px; }\n#yta-shadow.show {\n  opacity: 1;\n  visibility: visible;\n  pointer-events: auto;\n  transform: translateX(-50%) translateY(0) scale(1);\n  transition-delay: 0s;\n}\n#yta-shadow[data-phase=\"speak\"] {\n  border-color: color-mix(in srgb, var(--fl-speak) 68%, var(--fl-border));\n}\n.yta-sh-top {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n.yta-sh-phase {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 10px;\n  border-radius: 999px;\n  font: 700 11px/1 ui-monospace, Menlo, Consolas, monospace;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  background: color-mix(in srgb, var(--accent, #60cdff) 20%, var(--fl-surface));\n  color: var(--accent, #60cdff);\n  border: 1px solid color-mix(in srgb, var(--accent, #60cdff) 42%, transparent);\n  font-variant-numeric: tabular-nums;\n}\n#yta-shadow[data-phase=\"speak\"] .yta-sh-phase {\n  background: var(--fl-speak-bg);\n  color: var(--fl-speak);\n  border-color: color-mix(in srgb, var(--fl-speak) 52%, transparent);\n}\n#yta-shadow[data-phase=\"paused\"] .yta-sh-phase {\n  background: var(--fl-surface-hi);\n  color: var(--fl-muted);\n  border-color: var(--fl-line);\n}\n.yta-sh-wave {\n  display: inline-flex;\n  align-items: flex-end;\n  gap: 2px;\n  height: 11px;\n}\n.yta-sh-wave i {\n  display: block;\n  width: 2.5px;\n  height: 4px;\n  border-radius: 2px;\n  background: currentColor;\n  animation: yta-eq 880ms ease-in-out infinite alternate;\n}\n.yta-sh-wave i:nth-child(2) { animation-delay: 180ms; height: 9px; }\n.yta-sh-wave i:nth-child(3) { animation-delay: 360ms; height: 6px; }\n#yta-shadow[data-phase=\"paused\"] .yta-sh-wave i { animation: none; height: 4px; }\n@keyframes yta-eq {\n  from { transform: scaleY(0.45); }\n  to { transform: scaleY(1.15); }\n}\n.yta-sh-meta {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  margin-left: auto;\n  font: 600 11px/1 ui-monospace, Consolas, monospace;\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n.yta-sh-pill {\n  padding: 3px 7px;\n  border-radius: 999px;\n  background: var(--fl-surface);\n  border: 1px solid var(--fl-line);\n  color: var(--fl-fg);\n}\n.yta-sh-text {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  padding: 8px 10px;\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n  background: var(--fl-surface);\n  border: 1px solid var(--fl-line);\n}\n.yta-sh-orig {\n  font-size: 16px;\n  font-weight: 700;\n  line-height: 1.38;\n  color: var(--fl-fg);\n  user-select: text;\n}\n.yta-sh-tr {\n  font-size: 13px;\n  line-height: 1.38;\n  color: var(--fl-muted);\n  user-select: text;\n}\n.yta-sh-tr:empty { display: none; }\n.yta-sh-progwrap {\n  width: 100%;\n  height: 4px;\n  border-radius: 99px;\n  background: var(--fl-surface-hi);\n  overflow: hidden;\n}\n.yta-sh-prog {\n  width: 100%;\n  height: 100%;\n  transform-origin: left center;\n  transform: scaleX(0);\n  background: var(--accent, #60cdff);\n  border-radius: inherit;\n  transition: transform 90ms linear, background-color 180ms var(--fl-ease);\n}\n#yta-shadow[data-phase=\"speak\"] .yta-sh-prog {\n  background: var(--fl-speak);\n}\n.yta-sh-ctrl {\n  display: flex;\n  align-items: center;\n  gap: 5px;\n  flex-wrap: wrap;\n}\n.yta-sh-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  height: 28px;\n  padding: 0 9px;\n  border: 1px solid var(--fl-line);\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-surface);\n  color: var(--fl-fg);\n  font: 600 11.5px/1 inherit;\n  cursor: pointer;\n  transition: background-color 130ms var(--fl-ease), border-color 130ms var(--fl-ease), transform 100ms var(--fl-ease);\n}\n.yta-sh-btn:hover { background: var(--fl-surface-hi); border-color: var(--fl-border); }\n.yta-sh-btn:active { transform: scale(0.95); }\n.yta-sh-btn.pri {\n  background: var(--accent, #60cdff);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n  font-weight: 700;\n}\n.yta-sh-btn.danger {\n  margin-left: auto;\n  background: var(--fl-danger-bg);\n  color: var(--fl-danger-fg);\n  border-color: transparent;\n}\n\n.yta-lp-shhero {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 10px;\n  border-radius: calc(var(--fl-rad-sm) + 2px);\n  background: color-mix(in srgb, var(--fl-speak) 10%, var(--fl-surface));\n  border: 1px solid color-mix(in srgb, var(--fl-speak) 32%, var(--fl-line));\n}\n.yta-lp-shorig { font-size: 13px; font-weight: 700; color: var(--fl-fg); line-height: 1.38; }\n.yta-lp-shtr { font-size: 11.5px; color: var(--fl-muted); line-height: 1.35; }\n.yta-lp-shstat {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font: 600 10.5px/1 ui-monospace, Consolas, monospace;\n  color: var(--fl-muted);\n  font-variant-numeric: tabular-nums;\n}\n\n#yta-panel :is(button, input, select, textarea):focus-visible,\n#yta-looppop :is(button, input):focus-visible,\n#yta-shadow button:focus-visible,\n#yta-capbar button:focus-visible {\n  outline: 2px solid var(--accent, #60cdff);\n  outline-offset: 2px;\n}\n.yta-bkstats {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-bottom: 8px;\n}\n.yta-bkpill {\n  display: inline-flex;\n  align-items: center;\n  gap: 4px;\n  padding: 4px 8px;\n  border-radius: var(--rchip, 999px);\n  background: var(--chip, rgba(99, 102, 241, 0.14));\n  color: var(--chip-fg, var(--fg));\n  font: 600 11px/1 ui-monospace, Consolas, monospace;\n  font-variant-numeric: tabular-nums;\n}\n.yta-bkmode {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-bottom: 8px;\n  font-size: 11.5px;\n  color: var(--muted);\n}\n\n.yta-sh-diff {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 4px;\n  padding: 6px 8px;\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-well);\n  border: 1px solid var(--fl-line);\n  font-size: 12px;\n  line-height: 1.4;\n}\n.yta-sh-diff:empty { display: none; }\n.yta-sh-score {\n  font: 700 11px/1 ui-monospace, Consolas, monospace;\n  padding: 3px 7px;\n  border-radius: 999px;\n  background: color-mix(in srgb, var(--fl-speak) 20%, transparent);\n  color: var(--fl-speak);\n  margin-right: 4px;\n}\n.yta-sh-score.mid {\n  background: rgba(251, 191, 36, 0.2);\n  color: #fbbf24;\n}\n.yta-sh-score.low {\n  background: var(--fl-danger-bg);\n  color: var(--fl-danger-fg);\n}\n.yta-sh-w {\n  padding: 1px 5px;\n  border-radius: 5px;\n  font-weight: 600;\n}\n.yta-sh-w.match { background: rgba(16, 185, 129, 0.2); color: #34d399; }\n.yta-sh-w.close { background: rgba(251, 191, 36, 0.22); color: #fbbf24; }\n.yta-sh-w.miss { background: rgba(239, 68, 68, 0.2); color: #f87171; text-decoration: line-through; }\n#yta-shadow[data-mode=\"light\"] .yta-sh-w.match { color: #047857; }\n#yta-shadow[data-mode=\"light\"] .yta-sh-w.close { color: #92400e; }\n#yta-shadow[data-mode=\"light\"] .yta-sh-w.miss { color: #b91c1c; }\n#yta-shadow[data-mode=\"light\"] .yta-sh-score.mid { background: rgba(217, 119, 6, 0.16); color: #92400e; }\n.yta-sh-btn.rec-on {\n  background: #ef4444;\n  color: #ffffff;\n  border-color: transparent;\n  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);\n}\n\n.yta-aud-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  font-size: 11.5px;\n}\n.yta-aud-row input[type=\"range\"] {\n  flex: 1;\n  accent-color: var(--accent, #60cdff);\n}\n.yta-aud-eqgrid {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 4px;\n  margin-top: 4px;\n}\n.yta-aud-band {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 2px;\n  padding: 4px 3px;\n  border-radius: var(--fl-rad-sm);\n  background: var(--fl-well);\n  border: 1px solid var(--fl-line);\n  font: 600 9.5px/1 ui-monospace, Consolas, monospace;\n  color: var(--fl-muted);\n}\n.yta-aud-band input[type=\"range\"] {\n  width: 100%;\n  height: 14px;\n  margin: 1px 0;\n  accent-color: var(--accent, #60cdff);\n}\n.yta-aud-val {\n  color: var(--fl-fg);\n  font-variant-numeric: tabular-nums;\n}\n\n.yta-mtlheat {\n  position: absolute;\n  inset: -6px 0 0 0;\n  width: 100%;\n  height: calc(100% + 6px);\n  pointer-events: none;\n  z-index: 0;\n  overflow: visible;\n}\n.yta-mtlheat-area {\n  fill: var(--accent, #60cdff);\n  opacity: 0.2;\n}\n.yta-mtlheat-line {\n  fill: none;\n  stroke: var(--accent, #60cdff);\n  stroke-width: 1.4;\n  opacity: 0.72;\n}\n\n.yta-vc-stats {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 6px;\n  margin-bottom: 8px;\n}\n.yta-vc-stat {\n  padding: 7px 8px;\n  border-radius: var(--rbtn, 9px);\n  background: var(--surface2, rgba(128, 128, 128, 0.1));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  text-align: center;\n}\n.yta-vc-sk { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }\n.yta-vc-sv { font: 700 14px/1.2 ui-monospace, Consolas, monospace; color: var(--fg); margin-top: 2px; font-variant-numeric: tabular-nums; }\n.yta-vc-card {\n  padding: 14px 12px;\n  border-radius: var(--rcard, 12px);\n  background: var(--surface2, rgba(128, 128, 128, 0.1));\n  border: 1px solid var(--accent, #60cdff);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  margin-bottom: 10px;\n}\n.yta-vc-word { font-size: 18px; font-weight: 800; color: var(--fg); }\n.yta-vc-ctx { font-size: 12px; color: var(--muted); font-style: italic; line-height: 1.4; }\n.yta-vc-ans {\n  padding: 9px 10px;\n  border-radius: var(--rbtn, 8px);\n  background: var(--bg, rgba(0, 0, 0, 0.2));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  font-size: 13px;\n  color: var(--fg);\n  line-height: 1.45;\n}\n.yta-vc-rates {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 5px;\n}\n.yta-vc-rates button {\n  padding: 7px 4px;\n  border-radius: var(--rbtn, 8px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: var(--surface, transparent);\n  color: var(--fg);\n  font: 700 11.5px/1 inherit;\n  cursor: pointer;\n}\n.yta-vc-rates button.r-again { border-color: rgba(239, 68, 68, 0.5); color: #f87171; }\n.yta-vc-rates button.r-hard { border-color: rgba(251, 191, 36, 0.5); color: #fbbf24; }\n.yta-vc-rates button.r-good { border-color: rgba(52, 211, 153, 0.5); color: #34d399; }\n.yta-vc-rates button.r-easy { border-color: var(--accent, #60cdff); color: var(--accent, #60cdff); }\n#yta-panel[data-mode=\"light\"] .yta-vc-rates button.r-again { color: #b91c1c; }\n#yta-panel[data-mode=\"light\"] .yta-vc-rates button.r-hard { color: #92400e; }\n#yta-panel[data-mode=\"light\"] .yta-vc-rates button.r-good { color: #047857; }\n\n#yta-mindmap {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483490;\n  display: none;\n  place-items: center;\n  padding: 18px;\n  background: rgba(6, 10, 18, 0.72);\n  backdrop-filter: blur(8px);\n  -webkit-backdrop-filter: blur(8px);\n  font: 13px/1.45 var(--ff, Roboto, \"Segoe UI\", system-ui, sans-serif);\n}\n#yta-mindmap.show { display: grid; }\n.yta-mm-box {\n  width: min(980px, 95vw);\n  max-height: 88vh;\n  display: flex;\n  flex-direction: column;\n  border-radius: 16px;\n  background: var(--bg, #111622);\n  color: var(--fg, #f1f5f9);\n  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));\n  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);\n  overflow: hidden;\n}\n.yta-mm-head {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 11px 14px;\n  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));\n  background: var(--surface, rgba(255, 255, 255, 0.04));\n}\n.yta-mm-head strong { font-size: 14px; margin-right: auto; }\n.yta-mm-head button {\n  padding: 6px 11px;\n  border-radius: 8px;\n  border: 1px solid rgba(148, 163, 184, 0.28);\n  background: rgba(255, 255, 255, 0.08);\n  color: var(--fg, #f1f5f9);\n  font: 600 12px/1 inherit;\n  cursor: pointer;\n  transition: background-color 140ms ease, border-color 140ms ease;\n}\n.yta-mm-head button:hover {\n  background: rgba(56, 189, 248, 0.2);\n  border-color: #38bdf8;\n}\n#yta-mindmap[data-mode=\"light\"] .yta-mm-box {\n  background: #ffffff;\n  color: #0f172a;\n  border-color: rgba(15, 23, 42, 0.16);\n}\n#yta-mindmap[data-mode=\"light\"] .yta-mm-head {\n  background: #f8fafc;\n  border-bottom-color: rgba(15, 23, 42, 0.12);\n}\n#yta-mindmap[data-mode=\"light\"] .yta-mm-head button {\n  background: #f1f5f9;\n  color: #0f172a;\n  border-color: rgba(15, 23, 42, 0.18);\n}\n#yta-mindmap:is([data-style=\"futuristic-hud\"], [data-style=\"monochrome\"], [data-style=\"blueprint\"]) .yta-mm-box,\n#yta-mindmap:is([data-style=\"futuristic-hud\"], [data-style=\"monochrome\"], [data-style=\"blueprint\"]) .yta-mm-head button {\n  border-radius: 0px !important;\n}\n#yta-mindmap[data-style=\"cad-engineering\"] .yta-mm-box,\n#yta-mindmap[data-style=\"cad-engineering\"] .yta-mm-head button {\n  border-radius: 2px;\n}\n.yta-mm-stage {\n  flex: 1;\n  min-height: 220px;\n  overflow: auto;\n  padding: 14px;\n  display: flex;\n  align-items: flex-start;\n  justify-content: flex-start;\n}\n.yta-mm-svg { display: block; max-width: none; }\n.yta-mm-node.click:hover rect:first-of-type { filter: brightness(1.18); }\n\n.yta-ctxbar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-bottom: 8px;\n}\n\n.yta-ao {\n  display: flex;\n  flex-direction: column;\n  gap: 7px;\n  padding-bottom: 4px;\n}\n.yta-ao-svg { flex: none; display: inline-block; }\n\n.yta-ao-hero {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 8px 10px;\n  border-radius: var(--rcard, 13px);\n  background: var(--surface, rgba(128, 128, 128, 0.08));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  transition: border-color 160ms ease;\n}\n.yta-ao-hero.is-on {\n  border-color: color-mix(in srgb, var(--accent, #38bdf8) 46%, var(--line, transparent));\n}\n.yta-ao-hero.is-bypass {\n  border-style: dashed;\n  border-color: #f59e0b;\n}\n.yta-ao-htop {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n}\n.yta-ao-stbox {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  flex: 1;\n}\n.yta-ao-led {\n  width: 7px;\n  height: 7px;\n  border-radius: 50%;\n  flex: none;\n  background: var(--muted);\n  opacity: 0.45;\n}\n.yta-ao-led.on {\n  background: #10b981;\n  opacity: 1;\n  box-shadow: 0 0 7px rgba(16, 185, 129, 0.7);\n}\n.yta-ao-led.warn {\n  background: #f59e0b;\n  opacity: 1;\n}\n.yta-ao-stname {\n  font: 700 12.5px/1.2 inherit;\n  color: var(--fg);\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.yta-ao-dbpill {\n  font: 600 10px/1 ui-monospace, Consolas, monospace;\n  color: var(--muted);\n  padding: 2px 5px;\n  border-radius: 5px;\n  background: var(--bg, rgba(0, 0, 0, 0.08));\n  font-variant-numeric: tabular-nums;\n  flex: none;\n}\n.yta-ao-hacts {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  flex: none;\n}\n.yta-ao-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  height: 24px;\n  padding: 0 8px;\n  border-radius: var(--rbtn, 8px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.22));\n  background: var(--surface, rgba(128, 128, 128, 0.08));\n  color: var(--fg);\n  font: 600 11px/1 inherit;\n  cursor: pointer;\n  transition: border-color 140ms ease, background-color 140ms ease;\n}\n.yta-ao-pill:hover:not(:disabled) { border-color: var(--accent, #38bdf8); }\n.yta-ao-pill:disabled { opacity: 0.4; cursor: default; }\n.yta-ao-pill.on {\n  background: var(--accent, #38bdf8);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n}\n.yta-ao-pill.warn {\n  background: rgba(245, 158, 11, 0.18);\n  border-color: #f59e0b;\n  color: #d97706;\n}\n.yta-ao-pill.danger {\n  background: rgba(239, 68, 68, 0.12);\n  border-color: transparent;\n  color: #ef4444;\n}\n\n.yta-ao-visrow {\n  display: grid;\n  grid-template-columns: 1fr auto;\n  gap: 7px;\n  align-items: stretch;\n}\n.yta-ao-vis {\n  display: grid;\n  grid-template-columns: 1fr 56px;\n  gap: 7px;\n  align-items: center;\n  padding: 4px 7px;\n  border-radius: var(--rbtn, 9px);\n  background: color-mix(in srgb, var(--fg) 6%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n}\n.yta-ao-canvas { width: 100%; height: 22px; display: block; }\n.yta-ao-lr { display: flex; flex-direction: column; gap: 3px; }\n.yta-ao-mrow { display: flex; align-items: center; gap: 4px; }\n.yta-ao-mlbl { font: 700 8.5px/1 ui-monospace, Consolas, monospace; color: var(--muted); width: 8px; }\n.yta-ao-mbar { flex: 1; height: 4px; border-radius: 99px; background: var(--surface, rgba(128, 128, 128, 0.22)); overflow: hidden; }\n.yta-ao-mfill { height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0.08); border-radius: inherit; background: var(--accent, #38bdf8); transition: transform 70ms linear; will-change: transform; }\n.yta-ao-scanbtn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 5px;\n  padding: 0 11px;\n  border-radius: var(--rbtn, 9px);\n  border: 0;\n  background: var(--accent, #38bdf8);\n  color: var(--accent-fg, #071926);\n  font: 700 11.5px/1 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: filter 140ms ease, transform 100ms ease;\n}\n.yta-ao-scanbtn:hover:not(:disabled) { filter: brightness(1.08); }\n.yta-ao-scanbtn:active:not(:disabled) { transform: scale(0.97); }\n.yta-ao-scanbtn:disabled { opacity: 0.7; cursor: default; }\n.yta-ao-sprog { height: 3px; border-radius: 99px; background: var(--bg, rgba(128, 128, 128, 0.2)); overflow: hidden; }\n.yta-ao-sfill { height: 100%; background: var(--accent, #38bdf8); transition: width 80ms linear; }\n\n.yta-ao-subnav {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 3px;\n  padding: 3px;\n  border-radius: var(--rbtn, 10px);\n  background: color-mix(in srgb, var(--fg) 7%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n}\n.yta-ao-subbtn {\n  height: 25px;\n  border: 1px solid transparent;\n  border-radius: calc(var(--rbtn, 10px) - 2px);\n  background: transparent;\n  color: var(--muted);\n  font: 600 11.5px/1 inherit;\n  cursor: pointer;\n  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;\n}\n.yta-ao-subbtn:hover { color: var(--fg); }\n.yta-ao-subbtn.on {\n  background: var(--surface, #ffffff);\n  border-color: var(--line, rgba(128, 128, 128, 0.18));\n  color: var(--fg);\n  font-weight: 700;\n  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);\n}\n\n.yta-ao-pane {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.yta-ao-metabar,\n.yta-ao-sech {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n}\n.yta-ao-metalbl {\n  font: 700 11.5px/1.2 inherit;\n  color: var(--muted);\n  letter-spacing: 0.01em;\n}\n.yta-ao-tag {\n  font: 600 10px/1 ui-monospace, Consolas, monospace;\n  padding: 3px 7px;\n  border-radius: var(--rchip, 999px);\n  background: var(--surface, rgba(128, 128, 128, 0.12));\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n  color: var(--muted);\n}\n.yta-ao-hint {\n  font-size: 12px;\n  color: var(--muted);\n  padding: 10px 12px;\n  border-radius: var(--rcard, 11px);\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n  border: 1px dashed var(--line, rgba(128, 128, 128, 0.22));\n  line-height: 1.45;\n}\n\n.yta-ao-diags {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n}\n.yta-ao-diag {\n  font: 600 10px/1.15 inherit;\n  padding: 3px 7px;\n  border-radius: var(--rchip, 999px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: var(--surface, transparent);\n  color: var(--fg);\n}\n.yta-ao-diag.sev-high { background: rgba(220, 38, 38, 0.14); border-color: rgba(220, 38, 38, 0.36); color: #b91c1c; }\n.yta-ao-diag.sev-medium { background: rgba(217, 119, 6, 0.16); border-color: rgba(217, 119, 6, 0.38); color: #92400e; }\n.yta-ao-diag.sev-ok { background: rgba(5, 150, 105, 0.14); border-color: rgba(5, 150, 105, 0.36); color: #047857; }\n#yta-panel[data-mode=\"dark\"] .yta-ao-diag.sev-high { color: #fca5a5; }\n#yta-panel[data-mode=\"dark\"] .yta-ao-diag.sev-medium { color: #fcd34d; }\n#yta-panel[data-mode=\"dark\"] .yta-ao-diag.sev-ok { color: #6ee7b7; }\n\n.yta-ao-sets {\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n}\n.yta-ao-setcard {\n  display: grid;\n  grid-template-columns: 1fr auto;\n  align-items: center;\n  gap: 10px;\n  text-align: left;\n  padding: 7px 10px;\n  border-radius: var(--rcard, 12px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n  color: var(--fg);\n  cursor: pointer;\n  transition: border-color 140ms ease, background-color 140ms ease;\n}\n.yta-ao-setcard:hover { border-color: var(--accent, #38bdf8); }\n.yta-ao-setcard.auto {\n  border-color: color-mix(in srgb, var(--accent, #38bdf8) 46%, var(--line, transparent));\n  background: color-mix(in srgb, var(--accent, #38bdf8) 7%, var(--surface, transparent));\n}\n.yta-ao-setcard.on {\n  border-color: var(--accent, #38bdf8);\n  box-shadow: inset 3px 0 0 var(--accent, #38bdf8);\n  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, var(--surface, transparent));\n}\n.yta-ao-setmain { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n.yta-ao-sethead { display: flex; align-items: center; gap: 6px; color: var(--fg); }\n.yta-ao-sethead .yta-ao-svg:first-child { opacity: 0.78; flex: none; }\n.yta-ao-setcard.on .yta-ao-sethead .yta-ao-svg { color: var(--accent, #38bdf8); opacity: 1; }\n.yta-ao-setname { font: 700 12.5px/1.2 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-setdesc { font: 400 11px/1.3 inherit; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-setspec { font: 600 9.5px/1.2 ui-monospace, Consolas, monospace; color: var(--muted); opacity: 0.85; margin-top: 1px; }\n.yta-ao-setr { flex: none; display: flex; align-items: center; color: var(--accent, #38bdf8); }\n.yta-ao-eqmini { width: 54px; height: 18px; display: block; }\n\n.yta-ao-cats { display: flex; gap: 4px; }\n.yta-ao-cat {\n  height: 22px;\n  padding: 0 8px;\n  border-radius: var(--rchip, 999px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));\n  background: transparent;\n  color: var(--muted);\n  font: 600 10.5px/1 inherit;\n  cursor: pointer;\n}\n.yta-ao-cat.on {\n  background: var(--accent, #38bdf8);\n  color: var(--accent-fg, #071926);\n  border-color: transparent;\n}\n.yta-ao-pgrid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 6px;\n}\n.yta-ao-pcard {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  text-align: left;\n  padding: 8px 9px;\n  border-radius: var(--rbtn, 10px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.18));\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n  color: var(--fg);\n  cursor: pointer;\n  transition: border-color 140ms ease, background-color 140ms ease;\n}\n.yta-ao-pcard:hover { border-color: var(--accent, #38bdf8); }\n.yta-ao-pcard.on {\n  border-color: var(--accent, #38bdf8);\n  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, var(--surface, transparent));\n  box-shadow: inset 2.5px 0 0 var(--accent, #38bdf8);\n}\n.yta-ao-ptop { display: flex; align-items: center; gap: 5px; color: var(--fg); }\n.yta-ao-ptop .yta-ao-svg:first-child { opacity: 0.76; flex: none; }\n.yta-ao-pcard.on .yta-ao-ptop .yta-ao-svg { color: var(--accent, #38bdf8); opacity: 1; }\n.yta-ao-ptop .yta-ao-svg:last-child:not(:first-child) { margin-left: auto; color: var(--accent, #38bdf8); }\n.yta-ao-pname { font: 700 11.8px/1.2 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-pdesc { font: 400 10.5px/1.25 inherit; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n\n.yta-ao-scoperow {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding-top: 2px;\n}\n.yta-ao-seg {\n  display: inline-flex;\n  gap: 2px;\n  padding: 2px;\n  border-radius: var(--rbtn, 8px);\n  background: color-mix(in srgb, var(--fg) 7%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n  flex: 1;\n  min-width: 0;\n}\n.yta-ao-segb {\n  flex: 1;\n  min-width: 0;\n  height: 24px;\n  padding: 0 6px;\n  border: 1px solid transparent;\n  border-radius: calc(var(--rbtn, 8px) - 2px);\n  background: transparent;\n  color: var(--muted);\n  font: 600 10.5px/1 inherit;\n  cursor: pointer;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.yta-ao-segb.on {\n  background: var(--surface, #ffffff);\n  border-color: var(--line, rgba(128, 128, 128, 0.18));\n  color: var(--fg);\n  font-weight: 700;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);\n}\n\n.yta-ao-procard {\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  padding: 7px 9px;\n  border-radius: var(--rcard, 12px);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.18));\n  background: var(--surface, rgba(128, 128, 128, 0.06));\n}\n.yta-ao-srow {\n  display: grid;\n  grid-template-columns: 114px 1fr 48px;\n  align-items: center;\n  gap: 6px;\n}\n.yta-ao-slbl { font: 600 11px/1.2 inherit; color: var(--muted); flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.yta-ao-sval { font: 700 10.5px/1 ui-monospace, Consolas, monospace; color: var(--fg); text-align: right; font-variant-numeric: tabular-nums; }\n.yta-ao-srow input[type=\"range\"] { width: 100%; accent-color: var(--accent, #38bdf8); }\n.yta-ao-eq8 {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 4px;\n}\n.yta-ao-eqcell {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 1px;\n  padding: 4px 3px;\n  border-radius: var(--rbtn, 7px);\n  background: color-mix(in srgb, var(--fg) 5%, transparent);\n  border: 1px solid var(--line, rgba(128, 128, 128, 0.15));\n}\n.yta-ao-eqf { font: 700 9.5px/1 ui-monospace, Consolas, monospace; color: var(--muted); }\n.yta-ao-eqv { font: 700 10px/1 ui-monospace, Consolas, monospace; color: var(--fg); font-variant-numeric: tabular-nums; }\n.yta-ao-eqcell input[type=\"range\"] { width: 100%; height: 14px; accent-color: var(--accent, #38bdf8); }\n.yta-ao-tools { display: flex; flex-wrap: wrap; gap: 5px; }\n.yta-ao-scopefoot {\n  padding-top: 6px;\n  margin-top: 2px;\n  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.16));\n}\n\n#yta-panel:not([data-style=\"futuristic-hud\"]) .yta-tabs button[data-tab=\"audio\"].ao-live .yta-tlbl::after {\n  content: \"\";\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: #10b981;\n  margin-left: 4px;\n  vertical-align: middle;\n  box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button[data-tab=\"audio\"].ao-live .yta-tico {\n  position: relative;\n}\n#yta-panel[data-style=\"futuristic-hud\"] .yta-tabs button[data-tab=\"audio\"].ao-live .yta-tico::after {\n  content: \"\";\n  position: absolute;\n  top: -2px;\n  right: -4px;\n  width: 5px;\n  height: 5px;\n  background: #10b981;\n  box-shadow: 0 0 6px rgba(16, 185, 129, 0.9);\n}\n\n@media (hover: hover) and (pointer: fine) {\n  #yta-looppop .yta-lp-thumb:hover,\n  #yta-looppop .yta-lp-thumb.drag {\n    transform: scale(1.18);\n    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #60cdff) 28%, transparent), 0 2px 8px rgba(0, 0, 0, 0.45);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #yta-looppop,\n  #yta-capbar,\n  #yta-shadow,\n  #yta-shadow * {\n    animation: none !important;\n    transition-duration: 0.01ms !important;\n  }\n  #yta-shadow.show { transform: translateX(-50%); }\n}\n:is(#yta-looppop, #yta-capbar, #yta-shadow)[data-motion=\"reduced\"],\n:is(#yta-looppop, #yta-capbar, #yta-shadow)[data-motion=\"reduced\"] * {\n  animation: none !important;\n  transition-duration: 0.01ms !important;\n}\n";
   if (typeof GM_addStyle === "function") GM_addStyle(YTA_CSS);
   else {
     const st = document.createElement("style");
@@ -279,6 +285,15 @@
   function openSettingsModal() {
     const existing = document.getElementById("yta-umodal");
     if (existing) { existing.remove(); return; }
+    const isLight = (() => {
+      const t = GM_getValue("theme");
+      if (t === "light") return true;
+      if (t === "dark") return false;
+      return !document.documentElement.hasAttribute("dark") && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    })();
+    const C = isLight
+      ? { bg: "#ffffff", fg: "#121722", mut: "#5e6a7e", inp: "#f4f6fb", bdr: "rgba(15,23,42,.15)", gBg: "#eef1f7", gFg: "#121722", preBg: "#f4f6fb", preFg: "#121722", dBg: "rgba(220,38,38,.12)", dFg: "#b91c1c" }
+      : { bg: "#1c1d22", fg: "#f1f1f5", mut: "#9a9aa6", inp: "#262830", bdr: "rgba(255,255,255,.16)", gBg: "#2d2f39", gFg: "#ffffff", preBg: "#131418", preFg: "#e5e7eb", dBg: "rgba(248,113,113,.18)", dFg: "#fca5a5" };
     const mk = (tag, css, text) => {
       const n = document.createElement(tag);
       if (css) n.style.cssText = css;
@@ -287,17 +302,17 @@
     };
     const ov = mk("div", "position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.55);display:grid;place-items:center;font:14px/1.45 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(4px);");
     ov.id = "yta-umodal";
-    const card = mk("div", "width:min(510px,92vw);max-height:86vh;overflow:auto;background:#1c1d22;color:#f1f1f5;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);");
-    const inpCss = "width:100%;margin-top:5px;padding:9px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#262830;color:#fff;font:inherit;box-sizing:border-box;";
-    const lblCss = "display:block;margin-top:13px;font-weight:600;font-size:13px;";
-    const btnCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
-    const ghostCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:#2d2f39;color:#fff;";
-    const dangerCss = "padding:9px 14px;border:0;border-radius:9px;font:600 13px/1 inherit;cursor:pointer;background:rgba(248,113,113,.18);color:#fca5a5;";
+    const card = mk("div", `width:min(540px,94vw);max-height:88vh;overflow:auto;background:${C.bg};color:${C.fg};border:1px solid ${C.bdr};border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.55);`);
+    const inpCss = `width:100%;margin-top:5px;padding:9px 11px;border:1px solid ${C.bdr};border-radius:9px;background:${C.inp};color:${C.fg};font:inherit;box-sizing:border-box;`;
+    const lblCss = "display:block;margin-top:12px;font-weight:600;font-size:13px;";
+    const btnCss = "padding:8px 13px;border:0;border-radius:9px;font:600 12.5px/1 inherit;cursor:pointer;background:#6d5ce8;color:#fff;";
+    const ghostCss = `padding:8px 12px;border:1px solid ${C.bdr};border-radius:9px;font:600 12.5px/1 inherit;cursor:pointer;background:${C.gBg};color:${C.gFg};`;
+    const dangerCss = `padding:8px 12px;border:0;border-radius:9px;font:600 12.5px/1 inherit;cursor:pointer;background:${C.dBg};color:${C.dFg};`;
 
     const hdr = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;");
-    const closeBtn = mk("button", "background:none;border:0;color:#aaa;font-size:20px;cursor:pointer;", "×");
+    const closeBtn = mk("button", `background:none;border:0;color:${C.mut};font-size:20px;cursor:pointer;`, "×");
     closeBtn.id = "ytau-close";
-    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API sozlamalari (v10.1.0)"), closeBtn);
+    hdr.append(mk("b", "font-size:17px;", "YT Assistant — API & Sync (v10.2.0)"), closeBtn);
 
     const addField = (label, id, type, ph, hintNode) => {
       card.append(mk("label", lblCss, label));
@@ -309,8 +324,8 @@
     };
 
     card.append(hdr);
-    const keyHint = mk("small", "color:#9a9aa6;display:block;margin-top:4px;", "Kalit: ");
-    const keyLink = mk("a", "color:#8b7cff;", "aistudio.google.com/apikey");
+    const keyHint = mk("small", `color:${C.mut};display:block;margin-top:4px;`, "Kalit: ");
+    const keyLink = mk("a", "color:#6d5ce8;", "aistudio.google.com/apikey");
     keyLink.href = "https://aistudio.google.com/apikey"; keyLink.target = "_blank"; keyLink.rel = "noopener";
     keyHint.append(keyLink);
 
@@ -318,9 +333,17 @@
     const inModel = addField("Asosiy model", "ytau-model", "text", "gemini-4-hydrogen");
     const inFb = addField("Zaxira modellar (vergul bilan)", "ytau-fb", "text", "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite");
 
+    card.append(mk("label", lblCss, "Asosiy AI ustuvorligi"));
+    const selEng = mk("select", inpCss);
+    selEng.id = "ytau-eng";
+    [["gemini", "Avval Gemini 4 → Bepul tashqi havza"], ["alt", "Avval Bepul tashqi havza → Gemini"]].forEach(([v, txt]) => {
+      const o = document.createElement("option"); o.value = v; o.textContent = txt; selEng.append(o);
+    });
+    card.append(selEng);
+
     const preRow = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;");
     const addPre = (lbl, base, mod, note) => {
-      const b = mk("button", "padding:6px 9px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#23252b;color:#ececf1;font:600 11.5px/1 inherit;cursor:pointer;", lbl);
+      const b = mk("button", `padding:6px 9px;border:1px solid ${C.bdr};border-radius:8px;background:${C.gBg};color:${C.gFg};font:600 11.5px/1 inherit;cursor:pointer;`, lbl);
       b.onclick = () => { inAb.value = base; inAm.value = mod; stEl.textContent = note; setTimeout(() => { if (stEl.textContent === note) stEl.textContent = ""; }, 3800); };
       preRow.append(b);
     };
@@ -334,25 +357,48 @@
     addPre("OpenRouter Free", "https://openrouter.ai/api/v1", "openrouter/free", "OpenRouter Free tanlandi");
     addPre("Ollama Lokal", "http://localhost:11434/v1", "qwen3:8b", "Lokal Ollama tanlandi (kalit shart emas)");
 
-    const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;");
+    const poolActs = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;");
+    const btnAddPool = mk("button", ghostCss, "+ Havzaga qo'shish");
+    const btnAltMods = mk("button", ghostCss, "Provayder modellari");
+    const btnResetCd = mk("button", ghostCss, "Limit blokini tozalash");
+    poolActs.append(btnAddPool, btnAltMods, btnResetCd);
+    const poolBox = mk("div", "display:flex;flex-direction:column;gap:5px;margin-top:8px;");
+    card.append(poolActs, poolBox);
+
+    const row = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;");
     const btnSave = mk("button", btnCss, "Saqlash"); btnSave.id = "ytau-save";
     const btnTest = mk("button", ghostCss, "Tekshirish"); btnTest.id = "ytau-test";
-    const btnModels = mk("button", ghostCss, "Mavjud modellar"); btnModels.id = "ytau-models";
+    const btnModels = mk("button", ghostCss, "Gemini modellari"); btnModels.id = "ytau-models";
     const btnUpd = mk("button", ghostCss, "Yangilanish"); btnUpd.id = "ytau-upd";
-    const stEl = mk("span", "color:#4ade80;font-size:12.5px;"); stEl.id = "ytau-st";
+    const stEl = mk("span", "color:#22c55e;font-size:12.5px;font-weight:600;"); stEl.id = "ytau-st";
     row.append(btnSave, btnTest, btnModels, btnUpd, stEl);
 
-    const row2 = mk("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;");
+    card.append(mk("div", `margin-top:14px;padding-top:10px;border-top:1px solid ${C.bdr};font-weight:700;font-size:13px;`, "Bulut Sinxronlash (GitHub Gist)"));
+    const inGhTok = addField("GitHub Token (gist ruxsati)", "ytau-ghtok", "password", "ghp_... / github_pat_...");
+    const inGist = addField("Shaxsiy Gist ID (ixtiyoriy)", "ytau-gist", "text", "bo'sh = avtomatik yaratiladi");
+    const cloudRow = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;");
+    const btnCSave = mk("button", ghostCss, "Token saqlash");
+    const btnCClear = mk("button", dangerCss, "Token o'chirish");
+    const btnCPush = mk("button", btnCss, "☁ Push");
+    const btnCPull = mk("button", ghostCss, "⬇ Pull (Merge)");
+    cloudRow.append(btnCSave, btnCClear, btnCPush, btnCPull);
+    card.append(cloudRow);
+
+    const row2 = mk("div", `display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid ${C.bdr};align-items:center;`);
     const btnClear = mk("button", dangerCss, "Keshni tozalash");
     const btnExp = mk("button", ghostCss, "Eksport (.json)");
+    const selImpMode = mk("select", `padding:7px 8px;border:1px solid ${C.bdr};border-radius:8px;background:${C.inp};color:${C.fg};font:12px inherit;`);
+    [["merge", "Merge"], ["replace", "Replace"]].forEach(([v, txt]) => {
+      const o = document.createElement("option"); o.value = v; o.textContent = txt; selImpMode.append(o);
+    });
     const btnImp = mk("button", ghostCss, "Import (.json)");
     const btnDiag = mk("button", ghostCss, "Diagnostika");
     const impFile = mk("input", "display:none;");
     impFile.type = "file"; impFile.accept = "application/json,.json";
-    row2.append(btnClear, btnExp, btnImp, btnDiag, impFile);
+    row2.append(btnClear, btnExp, selImpMode, btnImp, btnDiag, impFile);
 
     const chips = mk("div", "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"); chips.id = "ytau-chips";
-    const out = mk("pre", "white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:#131418;font:12px/1.45 ui-monospace,Consolas,monospace;display:none;max-height:220px;overflow:auto;"); out.id = "ytau-out";
+    const out = mk("pre", `white-space:pre-wrap;margin:10px 0 0;padding:10px;border-radius:9px;background:${C.preBg};color:${C.preFg};border:1px solid ${C.bdr};font:12px/1.45 ui-monospace,Consolas,monospace;display:none;max-height:220px;overflow:auto;`); out.id = "ytau-out";
     card.append(row, row2, chips, out);
 
     ov.append(card);
@@ -360,24 +406,78 @@
     ov.addEventListener("mousedown", (e) => { if (e.target === ov) ov.remove(); });
     document.documentElement.append(ov);
 
+    let usPool = [];
+    const renderUsPool = () => {
+      poolBox.replaceChildren();
+      usPool.forEach((p, idx) => {
+        const r = mk("div", `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:${C.inp};border:1px solid ${C.bdr};font-size:12px;`);
+        r.append(mk("span", "", `#${idx + 1} [${p.label || "Alt"}] ${p.model}`));
+        const del = mk("button", dangerCss, "×");
+        del.style.padding = "4px 8px";
+        del.onclick = async () => { usPool.splice(idx, 1); renderUsPool(); await doSave(); };
+        r.append(del);
+        poolBox.append(r);
+      });
+    };
+
     closeBtn.onclick = () => ov.remove();
-    storage.get(["apiKey", "model", "fallbacks", "altBase", "altKey", "altModel"]).then((s) => {
+    storage.get(["apiKey", "model", "fallbacks", "primaryEngine", "altBase", "altKey", "altModel", "altProviders", "cloudSyncGistId"]).then((s) => {
       inKey.value = s.apiKey || "";
       inModel.value = s.model || "gemini-4-hydrogen";
       inFb.value = s.fallbacks == null ? "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite" : s.fallbacks;
+      selEng.value = s.primaryEngine === "alt" ? "alt" : "gemini";
       inAb.value = s.altBase || "";
       inAk.value = s.altKey || "";
       inAm.value = s.altModel || "";
+      inGist.value = s.cloudSyncGistId || "";
+      usPool = Array.isArray(s.altProviders) ? s.altProviders.slice(0, 5) : [];
+      renderUsPool();
     });
     const doSave = () => storage.set({
       apiKey: inKey.value.trim(),
       model: inModel.value.trim() || "gemini-4-hydrogen",
       fallbacks: inFb.value.trim(),
+      primaryEngine: selEng.value === "alt" ? "alt" : "gemini",
       altBase: inAb.value.trim(),
       altKey: inAk.value.trim(),
       altModel: inAm.value.trim(),
+      altProviders: usPool,
       blocked: {},
     });
+    btnAddPool.onclick = async () => {
+      const base = inAb.value.trim().replace(/\/+$/, "");
+      const key = inAk.value.trim();
+      const model = inAm.value.trim();
+      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(base);
+      if (!base || !model || (!key && !isLocal)) { stEl.textContent = "Base URL, kalit va model kiriting"; return; }
+      if (usPool.length >= 5) { stEl.textContent = "Maksimum 5 ta"; return; }
+      let lbl = "Alt";
+      try { lbl = new URL(base).hostname.replace(/^www\./, "").split(".")[0]; } catch (_) {}
+      usPool.push({ id: "p" + Date.now().toString(36), label: lbl, base, key, model, enabled: true });
+      inAb.value = ""; inAk.value = ""; inAm.value = "";
+      renderUsPool();
+      await doSave();
+      stEl.textContent = "Havzaga qo'shildi";
+    };
+    btnAltMods.onclick = async () => {
+      const base = inAb.value.trim(), key = inAk.value.trim();
+      if (!base) { stEl.textContent = "Base URL kiriting"; return; }
+      chips.replaceChildren(); out.style.display = "block"; out.textContent = "Yuklanmoqda…";
+      const r = await sendInternalMessage({ v: 2, op: "ai.listAltModels", payload: { base, key } }, true);
+      const data = r && r.ok ? r.data : null;
+      if (data && Array.isArray(data.models) && data.models.length) {
+        out.textContent = `${data.models.length} ta model:`;
+        data.models.forEach((m) => {
+          const b = mk("button", `padding:5px 9px;border:1px solid ${C.bdr};border-radius:7px;background:${C.inp};color:${C.fg};font:11.5px ui-monospace,monospace;cursor:pointer;`, m);
+          b.onclick = () => { inAm.value = m; stEl.textContent = m; };
+          chips.append(b);
+        });
+      } else out.textContent = "XATO: " + ((data && data.error) || (r && r.error && r.error.message) || "topilmadi");
+    };
+    btnResetCd.onclick = async () => {
+      await sendInternalMessage({ v: 2, op: "ai.resetCooldowns" }, true);
+      stEl.textContent = "Limit bloklari tozalandi";
+    };
     btnSave.onclick = async () => {
       await doSave();
       stEl.textContent = "Saqlandi";
@@ -398,7 +498,7 @@
       if (r && r.models) {
         out.textContent = `${r.models.length} ta model (bosish: asosiy, Shift+bosish: zaxira):`;
         r.models.forEach((m) => {
-          const b = mk("button", "padding:5px 9px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:#262830;color:#fff;font:11.5px ui-monospace,monospace;cursor:pointer;", m);
+          const b = mk("button", `padding:5px 9px;border:1px solid ${C.bdr};border-radius:7px;background:${C.inp};color:${C.fg};font:11.5px ui-monospace,monospace;cursor:pointer;`, m);
           b.onclick = (e) => {
             if (e.shiftKey) {
               const list = inFb.value.split(",").map((x) => x.trim()).filter(Boolean);
@@ -411,6 +511,35 @@
           chips.append(b);
         });
       } else out.textContent = "XATO: " + ((r && r.error) || "javob yo'q");
+    };
+    btnCSave.onclick = async () => {
+      const p = { gistId: inGist.value.trim() };
+      if (inGhTok.value.trim()) p.token = inGhTok.value.trim();
+      const r = await sendInternalMessage({ v: 2, op: "cloud.configure", payload: p }, true);
+      inGhTok.value = "";
+      stEl.textContent = r && r.ok ? "Cloud saqlandi" : "Xato";
+    };
+    btnCClear.onclick = async () => {
+      await sendInternalMessage({ v: 2, op: "cloud.configure", payload: { token: "" } }, true);
+      inGhTok.value = "";
+      stEl.textContent = "Token o'chirildi";
+    };
+    btnCPush.onclick = async () => {
+      const tok = inGhTok.value.trim(), gid = inGist.value.trim();
+      if (tok || gid) await sendInternalMessage({ v: 2, op: "cloud.configure", payload: { ...(tok ? { token: tok } : {}), gistId: gid } }, true);
+      inGhTok.value = "";
+      out.style.display = "block"; out.textContent = "Gist ga yuklanmoqda…";
+      const r = await sendInternalMessage({ v: 2, op: "cloud.push" }, true);
+      if (r && r.ok && r.data) { inGist.value = r.data.gistId || inGist.value; out.textContent = `OK — Gist: ${r.data.gistId}`; stEl.textContent = "Push OK"; }
+      else out.textContent = "Push xatosi: " + ((r && r.error && r.error.message) || "xato");
+    };
+    btnCPull.onclick = async () => {
+      const tok = inGhTok.value.trim(), gid = inGist.value.trim();
+      if (tok || gid) await sendInternalMessage({ v: 2, op: "cloud.configure", payload: { ...(tok ? { token: tok } : {}), gistId: gid } }, true);
+      inGhTok.value = "";
+      out.style.display = "block"; out.textContent = "Gist dan yuklanmoqda…";
+      const r = await sendInternalMessage({ v: 2, op: "cloud.pull", payload: { mode: selImpMode.value, gistId: gid || undefined } }, true);
+      out.textContent = r && r.ok && r.data ? `OK — ${r.data.importedKeys} kalit (${r.data.mode})` : "Pull xatosi: " + ((r && r.error && r.error.message) || "xato");
     };
     btnUpd.onclick = async () => {
       out.style.display = "block"; out.textContent = "Tekshirilmoqda...";
@@ -439,7 +568,7 @@
       const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "yt-assistant-settings.json";
+      a.download = "yt-assistant-backup-v10.2.0.json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       stEl.textContent = "Eksport qilindi";
@@ -452,7 +581,7 @@
       if (!f) return;
       try {
         const parsed = JSON.parse(await f.text());
-        const r = await sendInternalMessage({ v: 2, op: "storage.import", payload: { data: parsed } }, true);
+        const r = await sendInternalMessage({ v: 2, op: "storage.import", payload: { data: parsed, mode: selImpMode.value } }, true);
         if (!r || !r.ok) throw new Error((r && r.error && r.error.message) || "Import xatosi");
         stEl.textContent = `Import (${r.data.importedKeys})`;
         setTimeout(() => (stEl.textContent = ""), 3000);
@@ -482,7 +611,7 @@
     },
     runtime: {
       lastError: null,
-      getManifest: () => ({ version: "10.1.0" }),
+      getManifest: () => ({ version: "10.2.0" }),
       getPlatformInfo: (cb) => { if (cb) cb({ os: "win" }); },
       openOptionsPage: openSettingsModal,
       onMessage: {
@@ -634,9 +763,9 @@
 
   function getCurVersion() {
     try {
-      return (chrome && chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "7.1.0";
+      return (chrome && chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "10.2.0";
     } catch (_) {
-      return "7.1.0";
+      return "10.2.0";
     }
   }
 
@@ -1315,6 +1444,19 @@
       for (const k of Object.keys(all)) {
         if (CACHE_PREFIX.test(k) || SECRET_KEYS.has(k) || k.startsWith("_")) continue;
         if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos" || k === "vocab" || k === "studyStats") continue;
+        if (k === "altBase" && typeof all[k] === "string" && all[k].trim()) {
+          try {
+            const u = new URL(all[k].trim());
+            u.username = "";
+            u.password = "";
+            u.search = "";
+            u.hash = "";
+            settings[k] = u.href.replace(/\/+$/, "");
+          } catch (_) {
+            settings[k] = all[k];
+          }
+          continue;
+        }
         settings[k] = all[k];
       }
       const savedLoops = all.savedLoops && typeof all.savedLoops === "object" && !Array.isArray(all.savedLoops) ? all.savedLoops : {};
@@ -1352,10 +1494,36 @@
       if (!data || typeof data !== "object" || Array.isArray(data)) {
         throw new KernelError(ERR.VALIDATION, "Noto'g'ri sozlamalar JSON formati.");
       }
+      const BLOCKED_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+      const stripProtoKeys = (obj) => {
+        if (!obj || typeof obj !== "object" || Array.isArray(obj)) return obj;
+        const out = {};
+        for (const key of Object.keys(obj)) {
+          if (BLOCKED_PROTO_KEYS.has(key)) continue;
+          out[key] = obj[key];
+        }
+        return out;
+      };
+      const normalizePinEntry = (item) => {
+        if (typeof item === "string" && item.trim()) return item.trim();
+        if (item && typeof item === "object" && typeof item.vid === "string" && item.vid.trim()) {
+          return {
+            vid: item.vid.trim().slice(0, 32),
+            title: String(item.title || "").slice(0, 240),
+            channel: String(item.channel || "").slice(0, 120),
+            summary: String(item.summary || "").slice(0, 4000),
+            savedAt: Number(item.savedAt) || Date.now(),
+          };
+        }
+        return null;
+      };
+      const pinKeyOf = (item) => (typeof item === "string" ? item : item && item.vid ? item.vid : "");
+
       const clean = {};
       for (const k of Object.keys(data)) {
+        if (BLOCKED_PROTO_KEYS.has(k)) continue;
         if (!CACHE_PREFIX.test(k) && !SECRET_KEYS.has(k) && !k.startsWith("_") && k !== "library") {
-          clean[k] = data[k];
+          clean[k] = data[k] && typeof data[k] === "object" && !Array.isArray(data[k]) ? stripProtoKeys(data[k]) : data[k];
         }
       }
       const rawLoops = parsed && parsed.savedLoops && typeof parsed.savedLoops === "object" && !Array.isArray(parsed.savedLoops) ? parsed.savedLoops : null;
@@ -1367,17 +1535,54 @@
       const rawStudy = lib.studyStats && typeof lib.studyStats === "object" && !Array.isArray(lib.studyStats) ? lib.studyStats : null;
 
       if (mode === "merge") {
-        const cur = (await get(["savedLoops", "bookmarks", "videoIndex", "pinnedVideos", "vocab", "studyStats"], "local")) || {};
+        const cur = (await get(["savedLoops", "bookmarks", "videoIndex", "pinnedVideos", "vocab", "studyStats", "customPrompts", "chSpeeds", "audioChModes", "corePolicy"], "local")) || {};
+        if (clean.customPrompts && Array.isArray(clean.customPrompts) && Array.isArray(cur.customPrompts)) {
+          const map = new Map();
+          for (const p of [...cur.customPrompts, ...clean.customPrompts]) {
+            if (!p || typeof p !== "object") continue;
+            const k = String(p.id || p.title || p.label || "").trim().toLowerCase();
+            if (k) map.set(k, p);
+          }
+          clean.customPrompts = [...map.values()].slice(0, 40);
+        }
+        if (clean.chSpeeds && typeof clean.chSpeeds === "object" && !Array.isArray(clean.chSpeeds)) {
+          const mergedSpeeds = { ...(cur.chSpeeds && typeof cur.chSpeeds === "object" ? cur.chSpeeds : {}), ...clean.chSpeeds };
+          const entries = Object.entries(mergedSpeeds).slice(-100);
+          clean.chSpeeds = Object.fromEntries(entries);
+        }
+        if (clean.audioChModes && typeof clean.audioChModes === "object" && !Array.isArray(clean.audioChModes)) {
+          const mergedChAudio = { ...(cur.audioChModes && typeof cur.audioChModes === "object" ? cur.audioChModes : {}), ...clean.audioChModes };
+          const entries = Object.entries(mergedChAudio).slice(-80);
+          clean.audioChModes = Object.fromEntries(entries);
+        }
+        if (clean.corePolicy && typeof clean.corePolicy === "object" && cur.corePolicy && typeof cur.corePolicy === "object") {
+          // Never allow an imported backup in merge mode to silently weaken local security protections
+          const rank = { strict: 2, standard: 1, permissive: 0 };
+          const curMode = cur.corePolicy.globalMode || "standard";
+          const incMode = clean.corePolicy.globalMode || curMode;
+          clean.corePolicy = {
+            schemaVersion: 1,
+            globalMode: (rank[curMode] ?? 1) >= (rank[incMode] ?? 1) ? curMode : incMode,
+            protectSensitiveSites: cur.corePolicy.protectSensitiveSites !== false || clean.corePolicy.protectSensitiveSites !== false,
+            rules: {
+              ...stripProtoKeys(clean.corePolicy.rules || {}),
+              ...stripProtoKeys(cur.corePolicy.rules || {}),
+            },
+          };
+        }
         if (rawLoops) {
           const mergedLoops = { ...(cur.savedLoops && typeof cur.savedLoops === "object" ? cur.savedLoops : {}) };
           for (const [vid, list] of Object.entries(rawLoops)) {
-            if (!Array.isArray(list)) continue;
+            if (BLOCKED_PROTO_KEYS.has(vid) || !Array.isArray(list)) continue;
             const base = Array.isArray(mergedLoops[vid]) ? mergedLoops[vid].slice() : [];
             for (const it of list) {
               if (!it || typeof it !== "object" || !isFinite(Number(it.a)) || !isFinite(Number(it.b))) continue;
               const dup = base.findIndex((x) => Math.abs(x.a - it.a) < 0.5 && Math.abs(x.b - it.b) < 0.5);
-              if (dup >= 0) base[dup] = { ...base[dup], ...it };
-              else base.push(it);
+              if (dup >= 0) {
+                const prevTs = Number(base[dup].createdAt) || 0;
+                const incTs = Number(it.createdAt) || 0;
+                if (incTs >= prevTs) base[dup] = { ...base[dup], ...it };
+              } else base.push(it);
             }
             mergedLoops[vid] = base.slice(0, 20);
           }
@@ -1386,7 +1591,7 @@
         if (rawBms) {
           const mergedBms = { ...(cur.bookmarks && typeof cur.bookmarks === "object" ? cur.bookmarks : {}) };
           for (const [vid, list] of Object.entries(rawBms)) {
-            if (!Array.isArray(list)) continue;
+            if (BLOCKED_PROTO_KEYS.has(vid) || !Array.isArray(list)) continue;
             const base = Array.isArray(mergedBms[vid]) ? mergedBms[vid].slice() : [];
             for (const bm of list) {
               if (!bm || typeof bm !== "object") continue;
@@ -1398,11 +1603,18 @@
           clean.bookmarks = mergedBms;
         }
         if (rawVidx) {
-          clean.videoIndex = { ...(cur.videoIndex && typeof cur.videoIndex === "object" ? cur.videoIndex : {}), ...rawVidx };
+          clean.videoIndex = { ...(cur.videoIndex && typeof cur.videoIndex === "object" ? cur.videoIndex : {}), ...stripProtoKeys(rawVidx) };
         }
         if (rawPins) {
-          const setPins = new Set([...(Array.isArray(cur.pinnedVideos) ? cur.pinnedVideos : []), ...rawPins.filter((x) => typeof x === "string")]);
-          clean.pinnedVideos = [...setPins].slice(0, 3);
+          const pinMap = new Map();
+          for (const item of [...(Array.isArray(cur.pinnedVideos) ? cur.pinnedVideos : []), ...rawPins]) {
+            const norm = normalizePinEntry(item);
+            if (!norm) continue;
+            const pk = pinKeyOf(norm);
+            if (!pk) continue;
+            if (!pinMap.has(pk) || typeof pinMap.get(pk) === "string") pinMap.set(pk, norm);
+          }
+          clean.pinnedVideos = [...pinMap.values()].slice(0, 3);
         }
         if (rawVocab) {
           const map = new Map();
@@ -1419,7 +1631,7 @@
           const baseDays = (cur.studyStats && cur.studyStats.days && typeof cur.studyStats.days === "object") ? { ...cur.studyStats.days } : {};
           const incDays = (rawStudy.days && typeof rawStudy.days === "object") ? rawStudy.days : {};
           for (const [dk, row] of Object.entries(incDays)) {
-            if (!row || typeof row !== "object") continue;
+            if (BLOCKED_PROTO_KEYS.has(dk) || !row || typeof row !== "object") continue;
             if (!baseDays[dk]) baseDays[dk] = { ...row };
             else {
               baseDays[dk] = {
@@ -1429,17 +1641,23 @@
               };
             }
           }
+          const curCount = Number(cur.studyStats && cur.studyStats.scoreCount) || 0;
+          const incCount = Number(rawStudy.scoreCount) || 0;
+          const curSum = Number(cur.studyStats && cur.studyStats.scoreSum) || 0;
+          const incSum = Number(rawStudy.scoreSum) || 0;
+          // Keep consistent (scoreSum, scoreCount) pair so avgScore = scoreSum / scoreCount stays valid
+          const useInc = incCount > curCount || (incCount === curCount && incSum > curSum);
           clean.studyStats = {
             days: baseDays,
-            scoreSum: Math.max(Number(cur.studyStats && cur.studyStats.scoreSum) || 0, Number(rawStudy.scoreSum) || 0),
-            scoreCount: Math.max(Number(cur.studyStats && cur.studyStats.scoreCount) || 0, Number(rawStudy.scoreCount) || 0),
+            scoreSum: useInc ? incSum : curSum,
+            scoreCount: useInc ? incCount : curCount,
           };
         }
       } else {
-        if (rawLoops) clean.savedLoops = rawLoops;
-        if (rawBms) clean.bookmarks = rawBms;
-        if (rawVidx) clean.videoIndex = rawVidx;
-        if (rawPins) clean.pinnedVideos = rawPins.slice(0, 3);
+        if (rawLoops) clean.savedLoops = stripProtoKeys(rawLoops);
+        if (rawBms) clean.bookmarks = stripProtoKeys(rawBms);
+        if (rawVidx) clean.videoIndex = stripProtoKeys(rawVidx);
+        if (rawPins) clean.pinnedVideos = rawPins.map(normalizePinEntry).filter(Boolean).slice(0, 3);
         if (rawVocab) clean.vocab = rawVocab.slice(0, 600);
         if (rawStudy) clean.studyStats = rawStudy;
       }
@@ -1538,7 +1756,8 @@
     /^login\.live\.com$/i,
     /^appleid\.apple\.com$/i,
     /^id\.apple\.com$/i,
-    /(^|\.)(1password|bitwarden|lastpass|dashlane|keepersecurity|proton\.me)\./i,
+    /(^|\.)(1password|bitwarden|lastpass|dashlane|keepersecurity)\./i,
+    /(^|\.)proton\.me$/i,
     /(^|\.)(paypal|stripe|wise|revolut|chase|bankofamerica|wellsfargo|citibank|hsbc|sberbank|tbank|tinkoff|click\.uz|payme\.uz|uzum\.bank)\b/i,
     /^(vault|auth|sso|oauth|signin|checkout|billing|pay|onlinebank)\./i,
   ];
@@ -1549,7 +1768,7 @@
     "core:write": { permissions: [], trust: "extension" },
     "ai:invoke": { permissions: [], trust: "any" },
     "site:read": { permissions: [], trust: "any" },
-    "tab:observe": { permissions: [], optionalPermissions: ["tabs"], trust: "any" },
+    "tab:observe": { permissions: [], optionalPermissions: ["tabs"], trust: "extension" },
     "tab:control": { permissions: ["tabs"], trust: "extension" },
     "page:script": { permissions: ["scripting"], requiresHost: true, trust: "extension" },
     "system:update": { permissions: [], trust: "any" },
@@ -2056,10 +2275,28 @@
         const info = {};
         if (entry.periodInMinutes > 0) info.periodInMinutes = Math.max(1, entry.periodInMinutes);
         if (entry.delayInMinutes > 0) info.delayInMinutes = Math.max(0.5, entry.delayInMinutes);
-        try {
-          chrome.alarms.create(alarmName, info);
-        } catch (e) {
-          kernel.logger.warn("scheduler", `Failed to schedule alarm ${entry.name}`, e);
+        const createSafe = () => {
+          try {
+            chrome.alarms.create(alarmName, info);
+          } catch (e) {
+            kernel.logger.warn("scheduler", `Failed to schedule alarm ${entry.name}`, e);
+          }
+        };
+        // Never reset an active periodic MV3 alarm timer on every Service Worker wake-up
+        if (typeof chrome.alarms.get === "function") {
+          try {
+            Promise.resolve(chrome.alarms.get(alarmName))
+              .then((existing) => {
+                if (!existing || (info.periodInMinutes && existing.periodInMinutes !== info.periodInMinutes)) {
+                  createSafe();
+                }
+              })
+              .catch(createSafe);
+          } catch (_) {
+            createSafe();
+          }
+        } else {
+          createSafe();
         }
       } else if (entry.periodInMinutes > 0) {
         // Userscript fallback: bounded interval
@@ -2281,10 +2518,15 @@
         const snap = await storage.getOne(SESSION_TABS_KEY, null, "session");
         if (snap && Array.isArray(snap.tabs)) {
           for (const rec of snap.tabs) {
-            if (rec && typeof rec.tabId === "number") tabs.set(rec.tabId, rec);
+            if (!rec || typeof rec.tabId !== "number") continue;
+            const live = tabs.get(rec.tabId);
+            // Never overwrite fresher tab events received during SW wake-up
+            if (!live || (Number(rec.updatedAt) || 0) > (Number(live.updatedAt) || 0)) {
+              tabs.set(rec.tabId, rec);
+            }
           }
-          if (typeof snap.activeTabId === "number") activeTabId = snap.activeTabId;
-          if (typeof snap.activeWindowId === "number") activeWindowId = snap.activeWindowId;
+          if (activeTabId == null && typeof snap.activeTabId === "number") activeTabId = snap.activeTabId;
+          if (activeWindowId == null && typeof snap.activeWindowId === "number") activeWindowId = snap.activeWindowId;
         }
       } catch (_) {}
     }
@@ -2578,13 +2820,23 @@
         });
       }
       const tabId = params.tabId != null ? Number(params.tabId) : activeTabId;
-      const targetRec = tabId != null ? tabs.get(tabId) : null;
-      if (targetRec && targetRec.url) {
-        const verdict = policy.evaluateUrl(targetRec.url, "tab:control");
+      let targetRec = tabId != null ? tabs.get(tabId) : null;
+      let targetUrl = (targetRec && targetRec.url) || "";
+      if (!targetUrl && tabId != null && chrome && chrome.tabs && typeof chrome.tabs.get === "function") {
+        try {
+          const liveTab = await chrome.tabs.get(tabId);
+          if (liveTab && (liveTab.url || liveTab.pendingUrl)) {
+            targetUrl = liveTab.url || liveTab.pendingUrl || "";
+            targetRec = upsertTab(tabId, { url: targetUrl, title: liveTab.title || "", windowId: liveTab.windowId }, "chrome");
+          }
+        } catch (_) {}
+      }
+      if (targetUrl) {
+        const verdict = policy.evaluateUrl(targetUrl, "tab:control");
         if (!verdict.allowed) {
           throw new KernelError(ERR.POLICY_DENIED, `Bu sahifada tab boshqaruvi cheklangan (${verdict.reason}).`, {
             reason: verdict.reason,
-            host: targetRec.host,
+            host: (targetRec && targetRec.host) || verdict.info.host,
           });
         }
       }
@@ -2645,7 +2897,13 @@
         throw new KernelError(ERR.VALIDATION, "Noto'g'ri skript fayl yo'li.");
       }
       const rec = tabs.get(tabId);
-      const url = (rec && rec.url) || "";
+      let url = (rec && rec.url) || "";
+      if (!url && chrome && chrome.tabs && typeof chrome.tabs.get === "function") {
+        try {
+          const liveTab = await chrome.tabs.get(tabId);
+          if (liveTab && (liveTab.url || liveTab.pendingUrl)) url = liveTab.url || liveTab.pendingUrl || "";
+        } catch (_) {}
+      }
       if (url) {
         const verdict = policy.evaluateUrl(url, "page:script");
         if (!verdict.allowed) {
@@ -2653,6 +2911,10 @@
             reason: verdict.reason,
           });
         }
+      } else if (policy.getPolicy().globalMode === "strict") {
+        throw new KernelError(ERR.POLICY_DENIED, "Strict rejimda noma'lum sahifaga skript kiritish taqiqlangan.", {
+          reason: "strict_mode_unknown_url",
+        });
       }
       const permCheck = await policy.hasPermissions(["scripting"], url ? [policy.classifyUrl(url).origin + "/*"] : []);
       if (!permCheck.ok || !hasChromeScriptingApi()) {
@@ -3018,6 +3280,7 @@
     CONSTANTS,
     ERR,
     KernelError,
+    friendlyError,
     kernel,
     storage,
     scheduler,
@@ -3581,7 +3844,7 @@
               messages: payloadMsgs,
             }),
           },
-          { timeoutMs: 75000, signal: ctx.signal, circuitBreaker: false }
+          { timeoutMs: stream ? ctx.firstByteMs || CONSTANTS.FIRST_BYTE_MS : 75000, signal: ctx.signal, circuitBreaker: false }
         );
 
         const { res, resetTimer } = handle;
@@ -3606,7 +3869,8 @@
         }
 
         const ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
-        if (!stream || !ct.includes("event-stream") || !res.body) {
+        // Allow null-body buffered SSE (e.g., userscript gmFetch / proxies) to flow through http.readSse
+        if (!stream || (!ct.includes("event-stream") && res.body)) {
           const data = await res.json().catch(() => ({}));
           const msgObj = data.choices && data.choices[0] && data.choices[0].message;
           const rawContent = (msgObj && msgObj.content) || "";
@@ -3625,8 +3889,16 @@
         }
 
         let usage = null;
-        const stripper = createThinkStripper((piece) => ctx.onDelta(piece));
-        await http.readSse(res, {
+        let emitted = false;
+        let thinkStartedAt = 0;
+        let thoughtNotified = false;
+        const maxThinkMs = Number(ctx.maxThinkMs) || CONSTANTS.MAX_THINK_SILENCE_MS || 32000;
+        const stripper = createThinkStripper((piece) => {
+          thinkStartedAt = 0;
+          emitted = true;
+          ctx.onDelta(piece);
+        });
+        const sseRes = await http.readSse(res, {
           mode: "line",
           idleMs: CONSTANTS.IDLE_MS,
           resetTimer,
@@ -3639,6 +3911,11 @@
             } catch (_) {
               return;
             }
+            if (data.error) {
+              const e = new Error((data.error && data.error.message) || "Oqim xatosi");
+              e.apiErr = data;
+              throw e;
+            }
             if (data.usage) {
               const u = data.usage;
               usage = {
@@ -3648,18 +3925,59 @@
               };
             }
             const delta = data.choices && data.choices[0] && data.choices[0].delta;
-            // Ignore separate reasoning_content / reasoning deltas; stream clean content through <think> stripper
             const piece = (delta && delta.content) || "";
-            if (piece) stripper.push(piece);
+            if (piece) {
+              stripper.push(piece);
+            } else if (delta && (delta.reasoning_content || delta.reasoning) && !emitted) {
+              if (!thinkStartedAt) thinkStartedAt = Date.now();
+              if (!thoughtNotified) {
+                thoughtNotified = true;
+                if (typeof ctx.onStatus === "function") ctx.onStatus({ stage: "thinking", model: cfg.model });
+              }
+              if (Date.now() - thinkStartedAt > maxThinkMs) {
+                const e = new Error(`${cfg.model}: fikrlash juda cho'zildi.`);
+                e.thinkTimeout = true;
+                try { handle && handle.abort && handle.abort(); } catch (_) {}
+                throw e;
+              }
+            }
           },
         });
 
+        // Buffered non-SSE JSON fallback when res.body was null
+        if (!sseRes.streamed && sseRes.raw) {
+          try {
+            const data = JSON.parse(sseRes.raw);
+            if (data.error) {
+              return { error: data.error.message || "Zaxira provayder xatosi", model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base) };
+            }
+            const msgObj = data.choices && data.choices[0] && data.choices[0].message;
+            const rawContent = (msgObj && msgObj.content) || "";
+            if (rawContent) stripper.push(rawContent);
+          } catch (_) {}
+        }
+
         const text = stripper.flush();
         if (!text) {
-          return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat" };
+          return { error: "Zaxira provayder bo'sh javob qaytardi.", model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base) };
         }
         return { text, sources: [], model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base), usage };
       } catch (e) {
+        if (e && e.thinkTimeout) {
+          return { error: e.message || `${cfg.model}: fikrlash juda cho'zildi.`, timeout: true, thinkTimeout: true, model: cfg.model, provider: "openai-compat", providerLabel: cfg.label || hostLabel(cfg.base) };
+        }
+        if (e && e.apiErr) {
+          const msg = (e.apiErr.error && e.apiErr.error.message) || "Zaxira provayder oqim xatosi";
+          const code = Number(e.apiErr.error && e.apiErr.error.code) || 0;
+          return {
+            error: msg,
+            model: cfg.model,
+            provider: "openai-compat",
+            providerLabel: cfg.label || hostLabel(cfg.base),
+            quota: code === 429 || /rate\s*limit|quota/i.test(msg),
+            busy: code === 502 || code === 503 || code === 504,
+          };
+        }
         if (e && e.name === "AbortError" && (e.externalAbort || (ctx.signal && ctx.signal.aborted))) {
           return { error: "Bekor qilindi", cancelled: true };
         }
@@ -3668,8 +3986,10 @@
             e && e.name === "AbortError"
               ? "Zaxira provayder javob bermadi."
               : "Zaxira provayderga ulanib bo'lmadi: " + (e && e.message ? e.message : String(e)),
+          timeout: !!(e && e.name === "AbortError"),
           model: cfg.model,
           provider: "openai-compat",
+          providerLabel: cfg.label || hostLabel(cfg.base),
         };
       } finally {
         if (handle) handle.cleanup();
@@ -3849,6 +4169,7 @@
 
     async function resetCooldowns() {
       searchBlockedUntil = 0;
+      await storage.remove("_bgSearchBlockedUntil", "session").catch(() => {});
       await storage.set({ blocked: {} }, "local");
       kernel.logger.info("ai", "Model cooldowns reset");
       return { ok: true, cleared: true };
@@ -4099,15 +4420,21 @@
         }
 
         let altLast = { error: "Zaxira provayder javob bermadi." };
-        for (const cfgItem of activeList) {
+        for (let aiIdx = 0; aiIdx < activeList.length; aiIdx++) {
+          if (aiIdx > 0 && Date.now() >= deadline - 6000) break;
+          const cfgItem = activeList[aiIdx];
+          const remMs = Math.max(10000, deadline - Date.now());
+          cx.firstByteMs = Math.min(aiIdx === 0 ? CONSTANTS.FIRST_BYTE_MS : 22000, remMs);
+          cx.maxThinkMs = Math.min(Number(ctx.maxThinkMs) || CONSTANTS.MAX_THINK_SILENCE_MS || 32000, remMs);
+          emitStatus({ stage: aiIdx > 0 ? "fallback" : "model", model: `${cfgItem.label}:${cfgItem.model}` });
           triedModels.push(`${cfgItem.label}:${cfgItem.model}`);
           reset();
           let a = await prov.invoke({ cfg: cfgItem, system, messages, maxOut, frames: imgInput }, cx);
-          if (!a.text && !a.cancelled && imgInput && /image|vision|multimodal|content|unsupported/i.test(a.error || "")) {
+          if (!a.text && !a.cancelled && imgInput && Date.now() < deadline - 6000 && /image|vision|multimodal|content|unsupported/i.test(a.error || "")) {
             reset();
             a = await prov.invoke({ cfg: cfgItem, system, messages, maxOut, frames: null }, cx);
           }
-          if (!a.text && !a.cancelled && a.tpm) {
+          if (!a.text && !a.cancelled && a.tpm && Date.now() < deadline - 6000) {
             const comp = compactPayloadForTpm(system, messages, 1);
             reset();
             a = await prov.invoke({ cfg: cfgItem, system: comp.system, messages: comp.messages, maxOut, frames: null }, cx);
@@ -4140,6 +4467,13 @@
         const a = await runAltPool();
         if (a.text || a.cancelled) return a;
         last = a;
+      }
+
+      if (search && !searchBlockedUntil) {
+        try {
+          const persisted = Number(await storage.getOne("_bgSearchBlockedUntil", 0, "session")) || 0;
+          if (persisted > Date.now()) searchBlockedUntil = persisted;
+        } catch (_) {}
       }
 
       const gemProv = registry.get("gemini");
@@ -4218,6 +4552,7 @@
             useSearch = false;
             if (last.searchQuota || (last.quota && last.quotaKind === "zero")) {
               searchBlockedUntil = Date.now() + 30 * 60 * 1000;
+              storage.set({ _bgSearchBlockedUntil: searchBlockedUntil }, "session").catch(() => {});
             }
             kernel.logger.info("ai", `Stripping google_search on ${m} and retrying`, { reason: last.error });
             last = await call();
@@ -4721,6 +5056,7 @@
         if (!msg || msg.type !== "ask") return;
         try {
           await kernel.boot();
+          checkPayloadBudget(msg);
           const senderInfo = await policy.assertAuthorized({ sender: port.sender, capability: "ai:invoke" });
           const rl = policy.checkRateLimit(`stream:ask:${senderInfo.tabId != null ? senderInfo.tabId : senderInfo.trust}`, {
             capacity: 20,
@@ -4748,7 +5084,8 @@
 
     function handleSupervisorPort(port) {
       const senderInfo = policy.classifySender(port.sender);
-      if (senderInfo.trust === "external") {
+      // Supervisor port carries cross-tab URLs, titles, and user selections — restrict strictly to trusted extension pages
+      if (senderInfo.trust !== "extension" && senderInfo.trust !== "internal") {
         try {
           port.disconnect();
         } catch (_) {}
@@ -4816,11 +5153,22 @@
           activeTasks.set(taskId, ac);
           try {
             await kernel.boot();
+            checkPayloadBudget(msg);
             const sInfo = await policy.assertAuthorized({ sender: port.sender, capability: "ai:invoke" });
+            const rl = policy.checkRateLimit(`stream:supervisor:${sInfo.trust}`, {
+              capacity: 20,
+              refillPerSec: 0.5,
+            });
+            if (!rl.allowed) {
+              throw new KernelError(ERR.RATE_LIMITED, "So'rovlar juda tez yuborilmoqda. Biroz kuting.", {
+                retryAfterMs: rl.retryAfterMs,
+              }, true);
+            }
             const r = await ai.ask(msg.payload || {}, sInfo.tabId, {
               signal: ac.signal,
               onDelta: (text) => post({ v: 2, kind: "delta", id: taskId, text }),
               onReset: () => post({ v: 2, kind: "reset", id: taskId }),
+              onStatus: (st) => post({ v: 2, kind: "status", id: taskId, ...(st || {}) }),
             });
             post({ v: 2, kind: "done", id: taskId, ...ok(r) });
           } catch (e) {
@@ -4852,6 +5200,7 @@
       dispatchLegacy,
       handleRuntimeMessage,
       handleRuntimeConnect,
+      hasSupervisorClients: () => supervisorPorts.size > 0,
       async health() {
         return {
           ok: true,
@@ -5212,506 +5561,6 @@
 })();
 
 
-// YT Assistant Backend Kernel — 11-module-supervisor.js
-// Browser-Wide Supervisor Module: Context Menus, Side Panel bridge, Cross-Site Page Reader,
-// Multi-Tab Extraction, Duplicate Tab Cleaner, and Universal HTML5 Video Speed HUD injector.
-(() => {
-  "use strict";
-
-  const BG =
-    typeof __YTA_BG_SCOPE !== "undefined"
-      ? __YTA_BG_SCOPE
-      : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
-
-  const { ERR, KernelError, kernel, storage, policy, tabs } = BG;
-
-  const PENDING_ACTION_KEY = "_bgPendingSupervisorAction";
-  const MENU_IDS = Object.freeze({
-    ROOT: "yta_root",
-    EXPLAIN: "yta_explain",
-    TRANSLATE: "yta_translate",
-    SUMMARIZE: "yta_summarize",
-    FACTCHECK: "yta_factcheck",
-    OPEN_PANEL: "yta_open_panel",
-    TOGGLE_SPEED: "yta_toggle_speed",
-  });
-
-  // Injected into target webpage via chrome.scripting.executeScript (must be 100% self-contained!)
-  function domExtractReadablePage(maxChars) {
-    const cap = Math.max(2000, Math.min(80000, Number(maxChars) || 24000));
-    const sel = (() => {
-      try {
-        return String(window.getSelection ? window.getSelection().toString() : "").trim().slice(0, 8000);
-      } catch (_) {
-        return "";
-      }
-    })();
-    const metaDesc =
-      (document.querySelector('meta[name="description"], meta[property="og:description"]') || {}).content || "";
-    const headings = [...document.querySelectorAll("h1, h2, h3")]
-      .map((h) => (h.innerText || h.textContent || "").replace(/\s+/g, " ").trim())
-      .filter((t) => t.length >= 2 && t.length <= 160)
-      .slice(0, 24);
-
-    // Prefer semantic article/main container when substantial
-    const candidates = [
-      document.querySelector("article"),
-      document.querySelector("main"),
-      document.querySelector('[role="main"]'),
-      document.body,
-    ].filter(Boolean);
-
-    let bestText = "";
-    for (const root of candidates) {
-      const clone = root.cloneNode(true);
-      clone
-        .querySelectorAll("script, style, noscript, svg, template, iframe, nav, footer, aside, [hidden], [aria-hidden='true']")
-        .forEach((n) => n.remove());
-      const raw = (clone.innerText || clone.textContent || "")
-        .replace(/\r/g, "")
-        .replace(/[ \t]+/g, " ")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim();
-      if (raw.length >= 350 || root === document.body) {
-        bestText = raw;
-        break;
-      }
-    }
-
-    const videos = [...document.querySelectorAll("video")];
-    const isYouTube = /(^|\.)youtube\.com$/i.test(location.hostname);
-    return {
-      url: location.href,
-      host: location.hostname,
-      title: document.title || location.hostname,
-      lang: document.documentElement.lang || "",
-      description: String(metaDesc).trim().slice(0, 600),
-      selection: sel,
-      headings,
-      text: bestText.slice(0, cap),
-      textTruncated: bestText.length > cap,
-      totalChars: bestText.length,
-      videoCount: videos.length,
-      isYouTube,
-    };
-  }
-
-  function hasContextMenusApi() {
-    try {
-      return !!(
-        typeof chrome !== "undefined" &&
-        chrome.contextMenus &&
-        typeof chrome.contextMenus.create === "function" &&
-        chrome.contextMenus.onClicked
-      );
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function hasSidePanelApi() {
-    try {
-      return !!(typeof chrome !== "undefined" && chrome.sidePanel && typeof chrome.sidePanel.open === "function");
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function hasScriptingApi() {
-    try {
-      return !!(typeof chrome !== "undefined" && chrome.scripting && typeof chrome.scripting.executeScript === "function");
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function normalizeUrlForDup(rawUrl) {
-    try {
-      const u = new URL(String(rawUrl || ""));
-      u.hash = "";
-      return u.href.replace(/\/$/, "");
-    } catch (_) {
-      return String(rawUrl || "").trim();
-    }
-  }
-
-  function createSupervisorModule() {
-    let menuListenerHooked = false;
-    let menusBuilt = false;
-
-    async function setPendingAction(act) {
-      const payload = { ...act, id: BG.uid("act"), createdAt: Date.now() };
-      await storage.set({ [PENDING_ACTION_KEY]: payload }, "session");
-      kernel.bus.emit("supervisor.action", payload);
-      return payload;
-    }
-
-    async function consumePendingAction() {
-      const cur = await storage.getOne(PENDING_ACTION_KEY, null, "session");
-      if (cur) await storage.remove(PENDING_ACTION_KEY, "session");
-      // Drop stale actions older than 2 minutes
-      if (cur && Date.now() - (cur.createdAt || 0) > 120000) return null;
-      return cur;
-    }
-
-    async function resolveTargetTab(tabId) {
-      if (typeof tabId === "number" && tabId >= 0) {
-        if (chrome && chrome.tabs && typeof chrome.tabs.get === "function") {
-          try {
-            const t = await chrome.tabs.get(tabId);
-            if (t) return t;
-          } catch (_) {}
-        }
-        const rec = tabs.getTab(tabId);
-        if (rec) return { id: rec.tabId, url: rec.url, title: rec.title };
-        return { id: tabId, url: "", title: "" };
-      }
-      if (chrome && chrome.tabs && typeof chrome.tabs.query === "function") {
-        try {
-          const active = await chrome.tabs.query({ active: true, currentWindow: true });
-          if (active && active[0]) return active[0];
-        } catch (_) {}
-      }
-      const list = await tabs.listTabs({ activeOnly: true });
-      if (list && list[0]) return { id: list[0].tabId, url: list[0].url, title: list[0].title };
-      return null;
-    }
-
-    async function extractPage({ tabId = null, maxChars = 24000 } = {}) {
-      const target = await resolveTargetTab(tabId);
-      if (!target || typeof target.id !== "number") {
-        throw new KernelError(ERR.NOT_FOUND, "Faol tab topilmadi.");
-      }
-      const url = target.url || "";
-      if (url) {
-        const verdict = policy.evaluateUrl(url, "site:read");
-        if (!verdict.allowed) {
-          throw new KernelError(ERR.POLICY_DENIED, `Bu sahifani o'qish taqiqlangan (${verdict.reason}).`, {
-            reason: verdict.reason,
-            host: verdict.info.host,
-          });
-        }
-        if (verdict.info.category === "restricted") {
-          throw new KernelError(ERR.POLICY_DENIED, "Brauzerning ichki sahifasini (chrome://) o'qib bo'lmaydi.", {
-            reason: "restricted_origin",
-          });
-        }
-      }
-      if (!hasScriptingApi()) {
-        throw new KernelError(ERR.PERMISSION_MISSING, "Sahifani o'qish uchun 'scripting' API mavjud emas.", {
-          missingPermissions: ["scripting"],
-        });
-      }
-      try {
-        const res = await chrome.scripting.executeScript({
-          target: { tabId: target.id },
-          func: domExtractReadablePage,
-          args: [maxChars],
-        });
-        const snap = res && res[0] && res[0].result;
-        if (!snap) throw new KernelError(ERR.INTERNAL, "Sahifa matnini o'qib bo'lmadi.");
-        tabs.upsertTab(
-          target.id,
-          {
-            url: snap.url,
-            title: snap.title,
-            context: { extractedAt: Date.now(), videoCount: snap.videoCount, chars: snap.totalChars },
-          },
-          "chrome"
-        );
-        return { tabId: target.id, ...snap };
-      } catch (e) {
-        const msg = String((e && e.message) || e);
-        if (/Cannot access|permission|host|extensions gallery/i.test(msg)) {
-          const info = policy.classifyUrl(url);
-          throw new KernelError(
-            ERR.PERMISSION_MISSING,
-            "Bu saytni o'qish uchun brauzer ruxsati kerak (Yon paneldagi 'Ruxsat berish' tugmasini bosing).",
-            {
-              missingOrigins: info.origin ? [info.origin + "/*"] : ["https://*/*"],
-              raw: msg,
-            }
-          );
-        }
-        throw e instanceof KernelError ? e : new KernelError(ERR.INTERNAL, msg);
-      }
-    }
-
-    async function extractMultiTab({ tabIds = [], maxCharsPerTab = 8500 } = {}) {
-      if (!Array.isArray(tabIds) || !tabIds.length) {
-        throw new KernelError(ERR.VALIDATION, "Kamida 1 ta tab tanlang.");
-      }
-      const uniqueIds = [...new Set(tabIds.map(Number).filter((n) => Number.isFinite(n) && n >= 0))].slice(0, 6);
-      const settled = await Promise.all(
-        uniqueIds.map(async (id) => {
-          try {
-            const page = await extractPage({ tabId: id, maxChars: maxCharsPerTab });
-            return { ok: true, tabId: id, page };
-          } catch (e) {
-            return {
-              ok: false,
-              tabId: id,
-              error: e instanceof KernelError ? e.toJSON() : { code: ERR.INTERNAL, message: String(e && e.message ? e.message : e) },
-            };
-          }
-        })
-      );
-      return {
-        requested: uniqueIds.length,
-        succeeded: settled.filter((x) => x.ok).length,
-        items: settled,
-      };
-    }
-
-    async function findDuplicates() {
-      const list = await tabs.listTabs({ includeRestricted: false, refresh: true });
-      const byUrl = new Map();
-      for (const t of list) {
-        if (!t.url) continue;
-        const norm = normalizeUrlForDup(t.url);
-        if (!byUrl.has(norm)) byUrl.set(norm, []);
-        byUrl.get(norm).push(t);
-      }
-      const groups = [];
-      let extraCount = 0;
-      for (const [normUrl, arr] of byUrl.entries()) {
-        if (arr.length < 2) continue;
-        // Keep active or pinned tab first, otherwise lowest tabId
-        arr.sort((a, b) => Number(b.active) - Number(a.active) || Number(b.pinned) - Number(a.pinned) || a.tabId - b.tabId);
-        const keep = arr[0];
-        const dupes = arr.slice(1);
-        extraCount += dupes.length;
-        groups.push({ url: normUrl, title: keep.title, keepTabId: keep.tabId, duplicateTabIds: dupes.map((d) => d.tabId) });
-      }
-      return { duplicateGroups: groups.length, extraCount, groups };
-    }
-
-    async function closeDuplicates() {
-      const check = await policy.hasPermissions(["tabs"]);
-      if (!check.ok || !chrome || !chrome.tabs || typeof chrome.tabs.remove !== "function") {
-        throw new KernelError(ERR.PERMISSION_MISSING, "Dublikat tablar tozalash uchun 'tabs' ruxsati kerak.", {
-          missingPermissions: ["tabs"],
-        });
-      }
-      const found = await findDuplicates();
-      const toClose = [];
-      for (const g of found.groups) {
-        for (const id of g.duplicateTabIds) toClose.push(id);
-      }
-      if (toClose.length) await chrome.tabs.remove(toClose);
-      return { closed: toClose.length, closedTabIds: toClose };
-    }
-
-    async function toggleUniversalSpeed({ tabId = null } = {}) {
-      const target = await resolveTargetTab(tabId);
-      if (!target || typeof target.id !== "number") {
-        throw new KernelError(ERR.NOT_FOUND, "Faol tab topilmadi.");
-      }
-      const url = target.url || "";
-      const cls = tabs.classifySite(url);
-      if (cls.siteType === "youtube") {
-        return { ok: true, tabId: target.id, alreadyNative: true, siteType: "youtube" };
-      }
-      if (url) {
-        const verdict = policy.evaluateUrl(url, "page:script");
-        if (!verdict.allowed) {
-          throw new KernelError(ERR.POLICY_DENIED, `Bu sahifada video tezlik pultini ishga tushirish cheklangan (${verdict.reason}).`, {
-            reason: verdict.reason,
-          });
-        }
-      }
-      if (!hasScriptingApi()) {
-        throw new KernelError(ERR.PERMISSION_MISSING, "'scripting' ruxsati kerak.", { missingPermissions: ["scripting"] });
-      }
-      try {
-        await chrome.scripting.executeScript({
-          target: { tabId: target.id },
-          files: ["src/adapters/universal-speed.js"],
-        });
-        return { ok: true, tabId: target.id, injected: true, siteType: cls.siteType };
-      } catch (e) {
-        const msg = String((e && e.message) || e);
-        const info = policy.classifyUrl(url);
-        throw new KernelError(ERR.PERMISSION_MISSING, "Video pultini ulash uchun ushbu saytga ruxsat kerak.", {
-          missingOrigins: info.origin ? [info.origin + "/*"] : ["https://*/*"],
-          raw: msg,
-        });
-      }
-    }
-
-    async function toggleSelectionAi({ tabId = null } = {}) {
-      const target = await resolveTargetTab(tabId);
-      if (!target || typeof target.id !== "number") {
-        throw new KernelError(ERR.NOT_FOUND, "Faol tab topilmadi.");
-      }
-      const url = target.url || "";
-      const cls = tabs.classifySite(url);
-      if (url) {
-        const verdict = policy.evaluateUrl(url, "page:script");
-        if (!verdict.allowed) {
-          throw new KernelError(ERR.POLICY_DENIED, `Bu sahifada Selection AI kapsulasini ishga tushirish cheklangan (${verdict.reason}).`, {
-            reason: verdict.reason,
-          });
-        }
-      }
-      if (!hasScriptingApi()) {
-        throw new KernelError(ERR.PERMISSION_MISSING, "'scripting' ruxsati kerak.", { missingPermissions: ["scripting"] });
-      }
-      try {
-        await chrome.scripting.executeScript({
-          target: { tabId: target.id },
-          files: ["src/adapters/selection-ai.js"],
-        });
-        return { ok: true, tabId: target.id, injected: true, siteType: cls.siteType };
-      } catch (e) {
-        const msg = String((e && e.message) || e);
-        const info = policy.classifyUrl(url);
-        throw new KernelError(ERR.PERMISSION_MISSING, "Selection AI kapsulasi uchun ushbu saytga ruxsat kerak.", {
-          missingOrigins: info.origin ? [info.origin + "/*"] : ["https://*/*"],
-          raw: msg,
-        });
-      }
-    }
-
-    async function handleSelectionAction(payload = {}, sender = null) {
-      const tabId = (sender && sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : null) ?? payload.tabId ?? null;
-      const action = String(payload.action || "explain");
-      const selectionText = String(payload.selectionText || "").trim().slice(0, 6000);
-      if (!selectionText) {
-        throw new KernelError(ERR.VALIDATION, "Belgilangan matn bo'sh.");
-      }
-      if (hasSidePanelApi() && tabId != null) {
-        try {
-          chrome.sidePanel.open({ tabId }).catch(() => {});
-        } catch (_) {}
-      }
-      const saved = await setPendingAction({
-        action,
-        selectionText,
-        pageUrl: payload.pageUrl || (sender && sender.tab && sender.tab.url) || "",
-        pageTitle: payload.pageTitle || (sender && sender.tab && sender.tab.title) || "",
-        tabId,
-        source: "selection-capsule",
-      });
-      return { ok: true, actionId: saved.id };
-    }
-
-    // ---- Context Menus (Synchronous Click Hook + Idempotent Registration) ----
-    function hookContextMenuListener() {
-      if (menuListenerHooked || !hasContextMenusApi()) return;
-      menuListenerHooked = true;
-      chrome.contextMenus.onClicked.addListener((info, tab) => {
-        if (!info || !info.menuItemId) return;
-        const id = String(info.menuItemId);
-        const tabId = tab && typeof tab.id === "number" ? tab.id : null;
-        if (id === MENU_IDS.TOGGLE_SPEED) {
-          kernel.boot().then(() => toggleUniversalSpeed({ tabId })).catch((e) => kernel.logger.warn("supervisor", "toggleUniversalSpeed failed", e));
-          return;
-        }
-        const map = {
-          [MENU_IDS.EXPLAIN]: "explain",
-          [MENU_IDS.TRANSLATE]: "translate",
-          [MENU_IDS.SUMMARIZE]: "summarize",
-          [MENU_IDS.FACTCHECK]: "factcheck",
-          [MENU_IDS.OPEN_PANEL]: "open",
-        };
-        const action = map[id];
-        if (!action) return;
-        // Open Chrome Side Panel synchronously inside user-gesture context!
-        if (hasSidePanelApi() && tabId != null) {
-          try {
-            chrome.sidePanel.open({ tabId }).catch(() => {});
-          } catch (_) {}
-        }
-        kernel
-          .boot()
-          .then(() =>
-            setPendingAction({
-              action,
-              selectionText: String(info.selectionText || "").trim().slice(0, 6000),
-              pageUrl: (tab && tab.url) || info.pageUrl || "",
-              pageTitle: (tab && tab.title) || "",
-              tabId,
-            })
-          )
-          .catch(() => {});
-      });
-    }
-
-    function setupContextMenus() {
-      if (!hasContextMenusApi()) return false;
-      hookContextMenuListener();
-      try {
-        chrome.contextMenus.removeAll(() => {
-          void (chrome.runtime && chrome.runtime.lastError);
-          const safeCreate = (opts) => {
-            try {
-              chrome.contextMenus.create(opts, () => void (chrome.runtime && chrome.runtime.lastError));
-            } catch (_) {}
-          };
-          safeCreate({ id: MENU_IDS.ROOT, title: "YT Assistant AI", contexts: ["page", "selection", "video"] });
-          safeCreate({ id: MENU_IDS.EXPLAIN, parentId: MENU_IDS.ROOT, title: "Tushuntir (Explain)", contexts: ["selection"] });
-          safeCreate({ id: MENU_IDS.TRANSLATE, parentId: MENU_IDS.ROOT, title: "O'zbekchaga tarjima qil", contexts: ["selection"] });
-          safeCreate({ id: MENU_IDS.SUMMARIZE, parentId: MENU_IDS.ROOT, title: "Sahifani xulosa qil", contexts: ["page", "selection"] });
-          safeCreate({ id: MENU_IDS.FACTCHECK, parentId: MENU_IDS.ROOT, title: "Fakt-chek / Tahlil", contexts: ["page", "selection"] });
-          safeCreate({ id: MENU_IDS.TOGGLE_SPEED, parentId: MENU_IDS.ROOT, title: "Video tezlik pultini yoqish", contexts: ["page", "video"] });
-          safeCreate({ id: MENU_IDS.OPEN_PANEL, parentId: MENU_IDS.ROOT, title: "Brauzer Yon Panelini ochish", contexts: ["page", "selection", "video"] });
-          menusBuilt = true;
-        });
-        return true;
-      } catch (e) {
-        kernel.logger.warn("supervisor", "Context menu setup failed", e);
-        return false;
-      }
-    }
-
-    function configureSidePanelBehavior() {
-      if (!hasSidePanelApi() || typeof chrome.sidePanel.setPanelBehavior !== "function") return false;
-      try {
-        chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    return {
-      MENU_IDS,
-      domExtractReadablePage,
-      hookContextMenuListener,
-      setupContextMenus,
-      configureSidePanelBehavior,
-      setPendingAction,
-      consumePendingAction,
-      extractPage,
-      extractMultiTab,
-      findDuplicates,
-      closeDuplicates,
-      toggleUniversalSpeed,
-      toggleSelectionAi,
-      handleSelectionAction,
-      async init() {
-        configureSidePanelBehavior();
-        setupContextMenus();
-      },
-      async health() {
-        return {
-          ok: true,
-          sidePanel: hasSidePanelApi(),
-          contextMenus: hasContextMenusApi() && menusBuilt,
-          scripting: hasScriptingApi(),
-        };
-      },
-    };
-  }
-
-  const supervisor = createSupervisorModule();
-  kernel.registerService("supervisor", supervisor);
-  BG.supervisor = supervisor;
-  BG.createSupervisorModule = createSupervisorModule;
-})();
-
-
 // YT Assistant Backend Kernel — 12-module-cloudsync.js
 // Private GitHub Gist Cloud Sync (Backup v2, 100% secret-free) + lightweight chrome.storage.sync preference mirror.
 (() => {
@@ -5722,12 +5571,13 @@
       ? __YTA_BG_SCOPE
       : (globalThis.__YTA_BG = globalThis.__YTA_BG || Object.create(null));
 
-  const { ERR, KernelError, kernel, storage, http } = BG;
+  const { ERR, KernelError, kernel, storage, http, scheduler } = BG;
 
   const GIST_API = "https://api.github.com/gists";
   const GIST_FILENAME = "yt-assistant-backup-v2.json";
   const TOKEN_KEY = "cloudSyncToken";
   const META_KEY = "_bgCloudSyncMeta";
+  const HOTKEY_SYNC_KEYS = new Set(["keys", "spdStep", "spdPreset", "skipFwd", "skipBack"]);
   const SYNC_PREF_KEYS = [
     "uiLang", "theme", "placement", "iconOpacity",
     "useSearch", "useVision", "useComments",
@@ -5745,7 +5595,16 @@
     "spdStep", "spdPreset", "skipFwd", "skipBack",
     "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos",
     "keys",
+    "audioPermMode", "audioPermRecipe", "audioKeepPerm", "audioPerChannel", "audioChModes",
   ];
+
+  function utf8Bytes(str) {
+    try {
+      return new TextEncoder().encode(String(str || "")).length;
+    } catch (_) {
+      return String(str || "").length * 2;
+    }
+  }
 
   function hasChromeSync() {
     try {
@@ -5807,7 +5666,24 @@
         }
         patch.gistId = cleanId;
       }
-      if (typeof autoSync === "boolean") patch.autoSync = autoSync;
+      if (typeof autoSync === "boolean") {
+        patch.autoSync = autoSync;
+        if (scheduler && typeof scheduler.registerJob === "function") {
+          if (autoSync) {
+            scheduler.registerJob("cloud.autoSync", {
+              periodInMinutes: 60,
+              run: async () => {
+                const st = await getStatus();
+                if (st.configured && st.autoSync) {
+                  await pushToGist().catch((e) => kernel.logger.warn("cloudsync", "Auto-sync push failed", e));
+                }
+              },
+            });
+          } else if (typeof scheduler.unregisterJob === "function") {
+            scheduler.unregisterJob("cloud.autoSync");
+          }
+        }
+      }
       if (Object.keys(patch).length) await saveMeta(patch);
       return getStatus();
     }
@@ -5919,12 +5795,23 @@
       }
       const files = (data && data.files) || {};
       const fileObj = files[GIST_FILENAME] || Object.values(files).find((f) => f && f.filename && f.filename.endsWith(".json"));
-      if (!fileObj || typeof fileObj.content !== "string") {
+      if (!fileObj || (typeof fileObj.content !== "string" && !fileObj.raw_url)) {
         throw new KernelError(ERR.NOT_FOUND, `Gist ichida ${GIST_FILENAME} topilmadi.`);
+      }
+      let rawText = typeof fileObj.content === "string" ? fileObj.content : "";
+      // GitHub Gist API truncates files larger than ~1 MB; fetch complete file from raw_url when truncated
+      if (fileObj.truncated && typeof fileObj.raw_url === "string" && /^https:\/\/gist\.githubusercontent\.com\//i.test(fileObj.raw_url)) {
+        const rawReq = await http.request(fileObj.raw_url, { method: "GET" }, { timeoutMs: 25000 });
+        try {
+          if (!rawReq.res.ok) throw new KernelError(ERR.PROVIDER_ERROR, `Gist raw yuklash xatosi (${rawReq.res.status}).`);
+          rawText = await rawReq.res.text();
+        } finally {
+          rawReq.cleanup();
+        }
       }
       let parsed;
       try {
-        parsed = JSON.parse(fileObj.content);
+        parsed = JSON.parse(rawText);
       } catch (_) {
         throw new KernelError(ERR.VALIDATION, "Gist fayli yaroqli JSON emas.");
       }
@@ -5947,25 +5834,41 @@
         throw new KernelError(ERR.PERMISSION_MISSING, "chrome.storage.sync bu muhitda mavjud emas.");
       }
       if (direction === "pull") {
-        const synced = (await chrome.storage.sync.get("ytaPrefsV1")) || {};
-        const prefs = synced.ytaPrefsV1;
-        if (!prefs || typeof prefs !== "object") {
-          return { ok: true, direction: "pull", count: 0 };
-        }
+        const synced = (await chrome.storage.sync.get(["ytaPrefsV1", "ytaHotkeysV1"])) || {};
+        const prefs = synced.ytaPrefsV1 && typeof synced.ytaPrefsV1 === "object" ? synced.ytaPrefsV1 : {};
+        const hk = synced.ytaHotkeysV1 && typeof synced.ytaHotkeysV1 === "object" ? synced.ytaHotkeysV1 : {};
+        const merged = { ...prefs, ...hk };
         const clean = {};
         for (const k of SYNC_PREF_KEYS) {
-          if (k in prefs) clean[k] = prefs[k];
+          if (k in merged && merged[k] !== undefined) clean[k] = merged[k];
         }
         if (Object.keys(clean).length) await storage.set(clean, "local");
         return { ok: true, direction: "pull", count: Object.keys(clean).length };
       }
       const cur = (await storage.get(SYNC_PREF_KEYS, "local")) || {};
-      const clean = {};
+      const now = Date.now();
+      const hk = { updatedAt: now };
+      const prefs = { updatedAt: now };
       for (const k of SYNC_PREF_KEYS) {
-        if (cur[k] !== undefined) clean[k] = cur[k];
+        if (cur[k] === undefined) continue;
+        if (HOTKEY_SYNC_KEYS.has(k)) hk[k] = cur[k];
+        prefs[k] = cur[k];
       }
-      await chrome.storage.sync.set({ ytaPrefsV1: clean, ytaPrefsAt: Date.now() });
-      return { ok: true, direction: "push", count: Object.keys(clean).length };
+      // Enforce Chrome's 8,192 UTF-8 byte per-item sync quota cleanly (progressive trim of heavy maps only when needed)
+      const MAX_ITEM_BYTES = 7800;
+      const trimOrder = ["audioChModes", "chSpeeds", "customPrompts", "userStyle", "audioPermRecipe"];
+      for (const field of trimOrder) {
+        if (utf8Bytes("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_ITEM_BYTES) break;
+        delete prefs[field];
+      }
+      const payload = {};
+      if (utf8Bytes("ytaHotkeysV1" + JSON.stringify(hk)) <= MAX_ITEM_BYTES) payload.ytaHotkeysV1 = hk;
+      if (utf8Bytes("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_ITEM_BYTES) {
+        payload.ytaPrefsV1 = prefs;
+        payload.ytaPrefsAt = now;
+      }
+      if (Object.keys(payload).length) await chrome.storage.sync.set(payload);
+      return { ok: true, direction: "push", count: Math.max(0, Object.keys(prefs).length - 1) };
     }
 
     return {
@@ -5976,9 +5879,23 @@
       pushToGist,
       pullFromGist,
       syncChromePrefs,
+      async init() {
+        const st = await getStatus();
+        if (st.configured && st.autoSync && scheduler && typeof scheduler.registerJob === "function") {
+          scheduler.registerJob("cloud.autoSync", {
+            periodInMinutes: 60,
+            run: async () => {
+              const cur = await getStatus();
+              if (cur.configured && cur.autoSync) {
+                await pushToGist().catch((e) => kernel.logger.warn("cloudsync", "Auto-sync push failed", e));
+              }
+            },
+          });
+        }
+      },
       async health() {
         const st = await getStatus();
-        return { ok: true, configured: st.configured, hasGist: !!st.gistId, chromeSync: st.chromeSyncAvailable };
+        return { ok: true, configured: st.configured, hasGist: !!st.gistId, autoSync: !!st.autoSync, chromeSync: st.chromeSyncAvailable };
       },
     };
   }
@@ -6411,15 +6328,24 @@
   function attachChromeListeners() {
     if (typeof chrome === "undefined" || !chrome) return;
 
-    // 1. Toolbar action opens Side Panel when supported (with Options fallback)
-    if (supervisor && supervisor.configureSidePanelBehavior()) {
-      // Chrome opens sidepanel.html directly on toolbar icon click
-    } else if (chrome.action && chrome.action.onClicked && typeof chrome.action.onClicked.addListener === "function") {
-      chrome.action.onClicked.addListener(() => {
-        try {
-          chrome.runtime.openOptionsPage();
-        } catch (_) {}
-      });
+    // 1. Toolbar action opens Side Panel when supported (with popup/tab Side Panel fallback for Yandex & forks)
+    const hookActionFallback = () => {
+      if (chrome.action && chrome.action.onClicked && typeof chrome.action.onClicked.addListener === "function") {
+        chrome.action.onClicked.addListener((tab) => {
+          const tabId = tab && typeof tab.id === "number" ? tab.id : null;
+          if (supervisor && typeof supervisor.openSidePanelOrFallback === "function") {
+            supervisor.openSidePanelOrFallback(tabId, { allowPopupFallback: true }).catch(() => {});
+          } else {
+            try { chrome.runtime.openOptionsPage(); } catch (_) {}
+          }
+        });
+      }
+    };
+    if (supervisor && typeof supervisor.configureSidePanelBehavior === "function") {
+      const okSync = supervisor.configureSidePanelBehavior(() => hookActionFallback());
+      if (!okSync) hookActionFallback();
+    } else {
+      hookActionFallback();
     }
 
     // 2. Runtime message & port handlers (MUST be registered synchronously in MV3 SW!)
@@ -6441,12 +6367,18 @@
       chrome.commands.onCommand.addListener((command, tab) => {
         const tabId = tab && typeof tab.id === "number" ? tab.id : null;
         if (command === "open-sidepanel") {
-          if (chrome.sidePanel && typeof chrome.sidePanel.open === "function") {
-            const openFor = (id) => { if (id != null) chrome.sidePanel.open({ tabId: id }).catch(() => {}); };
-            if (tabId != null) openFor(tabId);
-            else if (chrome.tabs && typeof chrome.tabs.query === "function") {
-              chrome.tabs.query({ active: true, currentWindow: true }).then((arr) => arr && arr[0] && openFor(arr[0].id)).catch(() => {});
+          const openFor = (id) => {
+            if (supervisor && typeof supervisor.openSidePanelOrFallback === "function") {
+              supervisor.openSidePanelOrFallback(id, { allowPopupFallback: true }).catch(() => {});
+            } else if (chrome.sidePanel && typeof chrome.sidePanel.open === "function" && id != null) {
+              chrome.sidePanel.open({ tabId: id }).catch(() => {});
             }
+          };
+          if (tabId != null) openFor(tabId);
+          else if (chrome.tabs && typeof chrome.tabs.query === "function") {
+            chrome.tabs.query({ active: true, currentWindow: true }).then((arr) => openFor(arr && arr[0] ? arr[0].id : null)).catch(() => openFor(null));
+          } else {
+            openFor(null);
           }
           return;
         }
@@ -6477,11 +6409,14 @@
       }
     }
 
-    // 5. Keep in-memory policy synchronized across storage edits
+    // 5. Keep in-memory policy & localized context menus synchronized across storage edits
     if (chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area === "local" && changes && changes.corePolicy) {
           policy.loadPolicy().catch(() => {});
+        }
+        if (area === "local" && changes && changes.uiLang && supervisor && typeof supervisor.setupContextMenus === "function") {
+          supervisor.setupContextMenus(true);
         }
       });
     }
@@ -6490,7 +6425,10 @@
     if (chrome.runtime && chrome.runtime.onInstalled && typeof chrome.runtime.onInstalled.addListener === "function") {
       chrome.runtime.onInstalled.addListener((details) => {
         kernel.logger.info("kernel", "Extension installed/updated", details);
-        // Auto-recover ALL non-secret user settings, visual styles & hotkeys from chrome.storage.sync if local storage was wiped
+        if (supervisor && typeof supervisor.setupContextMenus === "function") {
+          supervisor.setupContextMenus(true);
+        }
+        // Auto-recover ALL non-secret user settings, visual styles, audio profiles & hotkeys from chrome.storage.sync if local storage was wiped
         if (chrome.storage && chrome.storage.sync && typeof chrome.storage.sync.get === "function") {
           Promise.all([
             storage.get(null, "local"),
@@ -6570,7 +6508,7 @@
   })(bgChrome, gmFetch);
 
   // ---- Load 16-style Preset Catalog ----
-// YT Assistant v5.0 — 15 ta noyob arxitekturaviy UI/UX uslubi katalogi (DiagnoComp D01–D15).
+// YT Assistant v10.2 — 16 ta noyob arxitekturaviy UI/UX uslubi katalogi (DiagnoComp D01–D16).
 // Har bir uslub o'ziga xos kompozitsiya, material, navigatsiya shakli, tipografiya va noyob SVG miniatyurasiga ega.
 (() => {
   "use strict";
@@ -7159,6 +7097,10 @@
     ".yta-cppill",
     ".yta-bubble",
     ".yta-studio",
+    ".yta-ao-hero",
+    ".yta-ao-setcard",
+    ".yta-ao-pcard",
+    ".yta-ao-procard",
     ".theme-card",
     ".settings-card",
     ".btn",
@@ -7190,31 +7132,35 @@
         activeCard.classList.remove("yta-lit");
         activeCard = null;
       }
+      lastTarget = null;
     };
 
     const flush = () => {
       rafId = 0;
+      const target = lastTarget;
+      lastTarget = null;
       if (!isLightingActive()) {
         clearActiveCard();
         return;
       }
+      // Batch ALL geometric reads BEFORE any style writes to prevent forced synchronous layout thrash!
       const pr = panelEl.getBoundingClientRect();
       if (!pr.width || !pr.height) return;
+      const surface = target && target.closest ? target.closest(SURFACE_SELECTOR) : null;
+      const validSurface = !!(surface && panelEl.contains(surface));
+      const sr = validSurface ? surface.getBoundingClientRect() : null;
 
+      // Now perform DOM writes cleanly in one phase
       const px = lastClientX - pr.left;
       const py = lastClientY - pr.top;
       panelEl.style.setProperty("--mouse-x", px.toFixed(1) + "px");
       panelEl.style.setProperty("--mouse-y", py.toFixed(1) + "px");
-      panelEl.style.setProperty("--mx", Math.max(0, Math.min(100, (px / pr.width) * 100)).toFixed(1) + "%");
-      panelEl.style.setProperty("--my", Math.max(0, Math.min(100, (py / pr.height) * 100)).toFixed(1) + "%");
 
-      const surface = lastTarget && lastTarget.closest ? lastTarget.closest(SURFACE_SELECTOR) : null;
-      if (surface && panelEl.contains(surface)) {
+      if (validSurface && sr) {
         if (activeCard && activeCard !== surface) {
           activeCard.classList.remove("yta-lit");
         }
         activeCard = surface;
-        const sr = surface.getBoundingClientRect();
         surface.style.setProperty("--mouse-x", (lastClientX - sr.left).toFixed(1) + "px");
         surface.style.setProperty("--mouse-y", (lastClientY - sr.top).toFixed(1) + "px");
         surface.classList.add("yta-lit");
@@ -7224,7 +7170,11 @@
     };
 
     const onPointerMove = (e) => {
-      if (!isLightingActive()) return;
+      if (e.pointerType === "touch") return;
+      if (!isLightingActive()) {
+        clearActiveCard();
+        return;
+      }
       lastClientX = e.clientX;
       lastClientY = e.clientY;
       lastTarget = e.target;
@@ -7360,7 +7310,8 @@
    * quality: 0 (Again), 3 (Hard), 4 (Good), 5 (Easy).
    */
   function reviewCard(card, quality, nowMs = Date.now()) {
-    const q = clamp(Math.round(Number(quality)), 0, 5);
+    const rawQ = Number(quality);
+    const q = clamp(Math.round(Number.isFinite(rawQ) ? rawQ : 0), 0, 5);
     const cur = createCard(card, nowMs);
     if (!cur) return null;
 
@@ -7402,10 +7353,12 @@
     };
   }
 
-  function getDueCards(cards, nowMs = Date.now()) {
+  function getDueCards(cards, nowMs = Date.now(), opts = {}) {
     if (!Array.isArray(cards)) return [];
+    // Include recently lapsed cards (due within 15 min) when `includeLapsed` is requested so "Again" stays in the active study queue!
+    const graceMs = opts && opts.includeLapsed ? 15 * 60 * 1000 : 0;
     return cards
-      .filter((c) => c && (Number(c.dueAt) || 0) <= nowMs)
+      .filter((c) => c && (Number(c.dueAt) || 0) <= nowMs + graceMs)
       .sort((a, b) => (Number(a.dueAt) || 0) - (Number(b.dueAt) || 0));
   }
 
@@ -7416,8 +7369,19 @@
     return `${m}:${String(r).padStart(2, "0")}`;
   }
 
-  function escTsv(s) {
-    return String(s || "").replace(/\t/g, " ").replace(/\r?\n/g, "<br>").trim();
+  function escTsv(s, isFirstCol = false) {
+    // Escape HTML entities (since #html:true is declared) & quotes so Anki never strips <T>/<div> or misparses CSV quotes
+    let out = String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/\t/g, " ")
+      .replace(/\r?\n/g, "<br>")
+      .trim();
+    // Prevent Anki importer from treating lines starting with '#' (e.g. '#include') as comment directives
+    if (isFirstCol && out.startsWith("#")) out = "&#35;" + out.slice(1);
+    return out;
   }
 
   /**
@@ -7431,14 +7395,15 @@
       "#columns:Front\tBack\tTags",
     ];
     for (const c of list) {
-      const front = escTsv(c.word);
+      const front = escTsv(c.word, true);
       const backParts = [escTsv(c.translation || "—")];
       if (c.context) backParts.push(`<i>${escTsv(c.context)}</i>`);
       if (c.videoId) {
-        const link = `https://www.youtube.com/watch?v=${c.videoId}&t=${Math.floor(c.t || 0)}s`;
+        const safeVid = encodeURIComponent(c.videoId);
+        const link = `https://www.youtube.com/watch?v=${safeVid}&amp;t=${Math.floor(c.t || 0)}s`;
         backParts.push(`<small>[${fmtSec(c.t)}] ${escTsv(c.title || c.videoId)} — ${link}</small>`);
       }
-      const tags = ["YT-Assistant", c.lang ? `lang_${c.lang}` : ""].filter(Boolean).join(" ");
+      const tags = ["YT-Assistant", c.lang ? `lang_${c.lang.replace(/\s+/g, "_")}` : ""].filter(Boolean).join(" ");
       lines.push(`${front}\t${backParts.join("<br>")}\t${tags}`);
     }
     return lines.join("\n") + "\n";
@@ -7465,7 +7430,10 @@
         });
       }
     }
-    return [...byKey.values()].slice(0, MAX_CARDS);
+    // Preserve actively reviewed / newest cards if combined deck exceeds MAX_CARDS
+    return [...byKey.values()]
+      .sort((a, b) => (b.lastReviewedAt || b.createdAt || 0) - (a.lastReviewedAt || a.createdAt || 0))
+      .slice(0, MAX_CARDS);
   }
 
   // ---- Daily Study Analytics & Streak Tracker ----
@@ -7542,7 +7510,12 @@
     if (mode === "replace") return sanitizeStudyStats(inc);
     const a = sanitizeStudyStats(cur);
     const b = sanitizeStudyStats(inc);
-    const out = { days: { ...a.days }, scoreSum: Math.max(a.scoreSum, b.scoreSum), scoreCount: Math.max(a.scoreCount, b.scoreCount) };
+    const useB = b.scoreCount > a.scoreCount || (b.scoreCount === a.scoreCount && b.scoreSum > a.scoreSum);
+    const out = {
+      days: { ...a.days },
+      scoreSum: useB ? b.scoreSum : a.scoreSum,
+      scoreCount: useB ? b.scoreCount : a.scoreCount,
+    };
     for (const [k, d] of Object.entries(b.days)) {
       if (!out.days[k]) out.days[k] = { ...d };
       else {
@@ -7600,6 +7573,16 @@
 
   const isPlainObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const BLOCKED_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+  const stripProto = (obj) => {
+    if (!isPlainObj(obj)) return obj;
+    const out = {};
+    for (const k of Object.keys(obj)) {
+      if (BLOCKED_PROTO_KEYS.has(k)) continue;
+      out[k] = obj[k];
+    }
+    return out;
+  };
 
   function sanitizeSavedLoops(raw) {
     if (!isPlainObj(raw)) return {};
@@ -7640,9 +7623,11 @@
         const t = Number(bm.t);
         if (!isFinite(t) || t < 0) continue;
         clean.push({
-          ...bm,
           t: Math.round(t * 10) / 10,
           note: String(bm.note || bm.text || "").slice(0, 400),
+          ...(bm.text ? { text: String(bm.text).slice(0, 400) } : {}),
+          ...(bm.id ? { id: String(bm.id).slice(0, 48) } : {}),
+          ...(bm.createdAt ? { createdAt: Number(bm.createdAt) || Date.now() } : {}),
         });
         if (clean.length >= 100) break;
       }
@@ -7664,15 +7649,24 @@
 
   function sanitizePinnedVideos(raw) {
     if (!Array.isArray(raw)) return [];
-    const seen = new Set();
-    const out = [];
+    const byId = new Map();
     for (const v of raw) {
-      if (typeof v !== "string" || !v || seen.has(v)) continue;
-      seen.add(v);
-      out.push(v);
-      if (out.length >= 3) break;
+      if (typeof v === "string" && v.trim()) {
+        const id = v.trim().slice(0, 32);
+        if (!byId.has(id)) byId.set(id, id);
+      } else if (isPlainObj(v) && typeof v.vid === "string" && v.vid.trim()) {
+        const id = v.vid.trim().slice(0, 32);
+        byId.set(id, {
+          vid: id,
+          title: String(v.title || "").slice(0, 240),
+          channel: String(v.channel || "").slice(0, 120),
+          summary: String(v.summary || "").slice(0, 4000),
+          savedAt: Number(v.savedAt) || Date.now(),
+        });
+      }
+      if (byId.size >= 3) break;
     }
-    return out;
+    return [...byId.values()];
   }
 
   function sanitizeVocabList(raw) {
@@ -7712,12 +7706,12 @@
     };
   }
 
-  function buildBackupPayload({ version = "9.0.0", settings = {}, savedLoops = {}, bookmarks = {}, videoIndex = {}, pinnedVideos = [], vocab = [], studyStats = null } = {}) {
+  function buildBackupPayload({ version = "10.2.0", settings = {}, savedLoops = {}, bookmarks = {}, videoIndex = {}, pinnedVideos = [], vocab = [], studyStats = null } = {}) {
     const cleanSettings = {};
     if (isPlainObj(settings)) {
       for (const [k, v] of Object.entries(settings)) {
-        if (!k || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
-        cleanSettings[k] = v;
+        if (!k || BLOCKED_PROTO_KEYS.has(k) || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
+        cleanSettings[k] = isPlainObj(v) ? stripProto(v) : v;
       }
     }
     const cleanLoops = sanitizeSavedLoops(savedLoops);
@@ -7771,10 +7765,10 @@
     const cleanSettings = {};
 
     for (const [k, v] of Object.entries(srcSettings)) {
-      if (!k || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
+      if (!k || BLOCKED_PROTO_KEYS.has(k) || k.startsWith("_") || CACHE_PREFIX.test(k) || SECRET_KEYS.has(k)) continue;
       if (k === "savedLoops" || k === "bookmarks" || k === "videoIndex" || k === "pinnedVideos" || k === "library" || k === "vocab" || k === "studyStats") continue;
       if (allowSet && !allowSet.has(k)) continue;
-      cleanSettings[k] = v;
+      cleanSettings[k] = isPlainObj(v) ? stripProto(v) : v;
     }
 
     const rawLoops = isPlainObj(parsed.savedLoops)
@@ -7857,8 +7851,11 @@
       const base = Array.isArray(merged[vid]) ? merged[vid].slice() : [];
       for (const item of list) {
         const dup = base.findIndex((x) => Math.abs(x.a - item.a) < 0.5 && Math.abs(x.b - item.b) < 0.5);
-        if (dup >= 0) base[dup] = { ...base[dup], ...item };
-        else base.push(item);
+        if (dup >= 0) {
+          const prevTs = Number(base[dup].createdAt) || 0;
+          const incTs = Number(item.createdAt) || 0;
+          if (incTs >= prevTs) base[dup] = { ...base[dup], ...item };
+        } else base.push(item);
       }
       merged[vid] = base.slice(0, 20);
     }
@@ -7901,7 +7898,17 @@
         nextSettings.customPrompts = mergeCustomPrompts(currentState.customPrompts, nextSettings.customPrompts, "merge");
       }
       if (isPlainObj(nextSettings.chSpeeds) && isPlainObj(currentState.chSpeeds)) {
-        nextSettings.chSpeeds = { ...currentState.chSpeeds, ...nextSettings.chSpeeds };
+        const combined = { ...currentState.chSpeeds, ...nextSettings.chSpeeds };
+        nextSettings.chSpeeds = Object.fromEntries(Object.entries(combined).slice(-100));
+      }
+      if (isPlainObj(nextSettings.audioChModes) || isPlainObj(currentState.audioChModes)) {
+        const combined = {
+          ...(isPlainObj(currentState.audioChModes) ? currentState.audioChModes : {}),
+          ...(isPlainObj(nextSettings.audioChModes) ? nextSettings.audioChModes : {}),
+        };
+        if (Object.keys(combined).length) {
+          nextSettings.audioChModes = Object.fromEntries(Object.entries(combined).slice(-80));
+        }
       }
     }
 
@@ -8087,8 +8094,11 @@
         const nextStart = round1(rawGroups[idx + 1].start);
         if (end > nextStart && nextStart > start + 0.6) end = nextStart;
       }
-      if (dur > 0) end = Math.min(round1(dur), end);
       if (end - start < 0.7) end = round1(start + 1.2);
+      if (dur > 0) {
+        end = Math.min(round1(dur), end);
+        if (end <= start) start = Math.max(0, round1(end - 0.5));
+      }
       const tr = alignTranslation(start, end, blocks, trLines);
       return {
         index: idx,
@@ -8147,7 +8157,10 @@
   }
 
   function tokenizeWords(text) {
-    const raw = cleanText(text).split(/\s+/).filter(Boolean);
+    const cleaned = cleanText(text);
+    // Split CJK ideographs/kana individually so Japanese/Chinese pronunciation diff scores character-by-character
+    const cjkSplit = cleaned.replace(/([\u3040-\u30ff\u3400-\u9fff])/g, " $1 ");
+    const raw = cjkSplit.split(/\s+/).filter(Boolean);
     const out = [];
     for (const r of raw) {
       const norm = normalizeWord(r);
@@ -8285,7 +8298,7 @@
     if (/[ぁ-んァ-ヶ]/.test(s)) return "ja-JP";
     if (/[가-힣]/.test(s)) return "ko-KR";
     if (/[\u4e00-\u9fff]/.test(s)) return "zh-CN";
-    if (/[o'g'shch]/i.test(s) && /\b(va|uchun|bilan|qilish|kerak|bu|siz)\b/i.test(s)) return "uz-UZ";
+    if (/(?:o['ʻ’]|g['ʻ’])/i.test(s) || /\b(va|uchun|bilan|qilish|kerak|bu|siz|men|biz|ham|lekin|yoki|bo'lsa|ekan|qanday)\b/i.test(s)) return "uz-UZ";
     return fallback || "en-US";
   }
 
@@ -8304,6 +8317,8 @@
     let finalTranscript = "";
     let interimTranscript = "";
     let expectedText = "";
+    let sessionToken = 0; // Prevents async getUserMedia leaks & stale onstop killing a newer stream!
+    let srErrorCode = "";
 
     const onUpdate = typeof opts.onUpdate === "function" ? opts.onUpdate : () => {};
     const onDone = typeof opts.onDone === "function" ? opts.onDone : () => {};
@@ -8320,11 +8335,14 @@
       }
     }
 
+    function stopStreamTracks(stream) {
+      if (!stream) return;
+      try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+    }
+
     function stopTracks() {
-      if (mediaStream) {
-        try { mediaStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
-        mediaStream = null;
-      }
+      stopStreamTracks(mediaStream);
+      mediaStream = null;
     }
 
     function hasRecording() {
@@ -8337,9 +8355,11 @@
 
     async function start(expected, langHint) {
       stop(true);
+      const myToken = ++sessionToken;
       expectedText = cleanText(expected);
       finalTranscript = "";
       interimTranscript = "";
+      srErrorCode = "";
       chunks = [];
       revokeAudio();
 
@@ -8352,48 +8372,67 @@
 
       if (hasMedia) {
         try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const acquiredStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // If stop() or another start() happened while getUserMedia was pending, release the mic immediately!
+          if (myToken !== sessionToken) {
+            stopStreamTracks(acquiredStream);
+            return false;
+          }
+          mediaStream = acquiredStream;
           const mime =
             typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
               ? "audio/webm;codecs=opus"
               : "";
-          recorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
-          recorder.ondataavailable = (ev) => {
+          const myRecorder = mime ? new MediaRecorder(acquiredStream, { mimeType: mime }) : new MediaRecorder(acquiredStream);
+          recorder = myRecorder;
+          myRecorder.ondataavailable = (ev) => {
+            if (myToken !== sessionToken) return;
             if (ev && ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
-          recorder.onstop = () => {
+          myRecorder.onstop = () => {
+            stopStreamTracks(acquiredStream);
+            if (mediaStream === acquiredStream) mediaStream = null;
+            if (myToken !== sessionToken) return;
             if (chunks.length) {
               try {
-                const blob = new Blob(chunks, { type: (recorder && recorder.mimeType) || "audio/webm" });
+                const blob = new Blob(chunks, { type: (myRecorder && myRecorder.mimeType) || "audio/webm" });
                 revokeAudio();
                 audioUrl = URL.createObjectURL(blob);
               } catch (_) {}
             }
-            stopTracks();
-            const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
-            const evalRes = expectedText ? scorePronunciation(expectedText, spoken) : null;
-            onDone({ audioUrl, spoken, eval: evalRes });
+            // Wait briefly for SpeechRecognition's final result chunk before finalizing score
+            setTimeout(() => {
+              if (myToken !== sessionToken) return;
+              const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
+              const evalRes = expectedText ? scorePronunciation(expectedText, spoken) : null;
+              onDone({ audioUrl, spoken, eval: evalRes, srError: srErrorCode || undefined });
+            }, 220);
           };
-          recorder.start(200);
+          myRecorder.start(200);
         } catch (err) {
           stopTracks();
           recorder = null;
           const code = err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") ? "mic_denied" : "mic_error";
-          if (!SR) {
+          // Always surface microphone denial/error instead of silently returning true with 0% score
+          if (code === "mic_denied" || !SR) {
             onError(code);
             return false;
           }
         }
       }
 
+      if (myToken !== sessionToken) return false;
+
       if (SR) {
         try {
-          recognition = new SR();
-          recognition.lang = langHint || inferSpeechLang(expectedText);
-          recognition.continuous = true;
-          recognition.interimResults = true;
-          recognition.maxAlternatives = 1;
-          recognition.onresult = (ev) => {
+          const myRec = new SR();
+          recognition = myRec;
+          myRec.lang = langHint || inferSpeechLang(expectedText);
+          myRec.continuous = true;
+          myRec.interimResults = true;
+          myRec.maxAlternatives = 1;
+          myRec.onresult = (ev) => {
+            if (myToken !== sessionToken) return;
             let fin = "";
             let inter = "";
             for (let i = 0; i < ev.results.length; i++) {
@@ -8406,15 +8445,25 @@
             const live = cleanText(`${finalTranscript} ${interimTranscript}`);
             onUpdate({ spoken: live, eval: expectedText ? scorePronunciation(expectedText, live) : null });
           };
-          recognition.onerror = () => {};
-          recognition.onend = () => {
+          myRec.onerror = (ev) => {
+            if (myToken !== sessionToken) return;
+            const errName = (ev && ev.error) || "";
+            if (errName && errName !== "aborted" && errName !== "no-speech") {
+              srErrorCode = errName;
+              // Surface SpeechRecognition service errors (common in Yandex Browser / offline) clearly
+              if (errName === "not-allowed" || errName === "service-not-allowed") onError("mic_denied");
+              else if (errName === "network") onError("sr_network");
+            }
+          };
+          myRec.onend = () => {
+            if (myToken !== sessionToken) return;
             if (!recorder && recording) {
               recording = false;
               const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
-              onDone({ audioUrl: "", spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null });
+              onDone({ audioUrl: "", spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null, srError: srErrorCode || undefined });
             }
           };
-          recognition.start();
+          myRec.start();
         } catch (_) {
           recognition = null;
         }
@@ -8428,24 +8477,31 @@
     function stop(silent = false) {
       const wasRec = recording;
       recording = false;
-      if (recognition) {
-        try { recognition.onend = null; recognition.stop(); } catch (_) {}
-        recognition = null;
+      if (silent) sessionToken++;
+      const prevRec = recognition;
+      recognition = null;
+      if (prevRec) {
+        try { prevRec.onend = null; prevRec.stop(); } catch (_) {}
       }
-      if (recorder) {
+      const prevRecorder = recorder;
+      const prevStream = mediaStream;
+      recorder = null;
+      if (prevRecorder) {
         try {
-          if (silent) recorder.onstop = () => stopTracks();
-          if (recorder.state !== "inactive") recorder.stop();
-          else stopTracks();
+          if (silent) {
+            prevRecorder.onstop = () => stopStreamTracks(prevStream);
+          }
+          if (prevRecorder.state !== "inactive") prevRecorder.stop();
+          else stopStreamTracks(prevStream);
         } catch (_) {
-          stopTracks();
+          stopStreamTracks(prevStream);
         }
-        recorder = null;
+        if (mediaStream === prevStream) mediaStream = null;
       } else {
         stopTracks();
         if (wasRec && !silent) {
           const spoken = cleanText(`${finalTranscript} ${interimTranscript}`);
-          onDone({ audioUrl, spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null });
+          onDone({ audioUrl, spoken, eval: expectedText ? scorePronunciation(expectedText, spoken) : null, srError: srErrorCode || undefined });
         }
       }
     }
@@ -8685,13 +8741,14 @@
    * width = 140 => widened concert stereo stage
    */
   function computeStereoMatrix(widthPct = 100, crossfeed = false) {
-    const w = clamp(Number(widthPct), 0, 150) / 100;
+    const rawW = Number.isFinite(Number(widthPct)) ? Number(widthPct) : 100;
+    const w = clamp(rawW, 0, 150) / 100;
     // Standard M/S matrix: outL = (1+w)/2 * L + (1-w)/2 * R
     let ll = 0.5 * (1 + w);
     let rl = 0.5 * (1 - w);
-    if (crossfeed && w > 0.25) {
-      // Blend 14% opposite channel into each ear to relieve hard-panned headphone fatigue
-      const cf = 0.14;
+    if (crossfeed && w > 0.01) {
+      // Smooth continuous crossfeed taper so there is zero jump around w=0.25 (at w=1.0: cf=0.14 => ll=0.86, rl=0.14)
+      const cf = 0.14 * Math.min(1, w / 0.35);
       const nll = ll * (1 - cf) + rl * cf;
       const nrl = rl * (1 - cf) + ll * cf;
       ll = nll;
@@ -8764,7 +8821,7 @@
     return Math.round(clamp(target, 0.85, 1.85) * 100) / 100;
   }
 
-  // ---- Web Audio Mastering Studio Controller (Single-Attach WeakMap Graph) ----
+  // ---- Web Audio Mastering Studio Controller (Single-Attach WeakMap Graph, Shared AudioContext) ----
   function createAudioStudio(opts = {}) {
     const videoGraphs = new WeakMap();
     const tracker = createSilenceTracker();
@@ -8772,6 +8829,12 @@
     const getBaseRate = typeof opts.getBaseRate === "function" ? opts.getBaseRate : () => 1;
     const applyRate = typeof opts.applyRate === "function" ? opts.applyRate : (v, r) => { try { v.playbackRate = r; } catch (_) {} };
     const onState = typeof opts.onState === "function" ? opts.onState : () => {};
+
+    let sharedCtx = null;
+    let gestureUnlockHooked = false;
+    let pendingAttachVideo = null;
+    let drmProtected = false;
+    let savedBaseRate = null;
 
     let enabled = true;
     let bypass = false; // Instant A/B comparison (true = hear raw unprocessed sound!)
@@ -8808,34 +8871,101 @@
       return (enabled && !bypass && isNonFlat()) || silenceSkip || duckMult < 0.99;
     }
 
-    function ensureGraph(video) {
+    function hookGestureUnlock() {
+      if (gestureUnlockHooked || typeof window === "undefined") return;
+      gestureUnlockHooked = true;
+      const unlock = () => {
+        if (sharedCtx && sharedCtx.state === "suspended") {
+          sharedCtx.resume().catch(() => {});
+        }
+        if (pendingAttachVideo && needsAudioGraph()) {
+          const pv = pendingAttachVideo;
+          pendingAttachVideo = null;
+          ensureGraph(pv, { fromUserGesture: true });
+          syncGraph();
+        }
+        if ((!sharedCtx || sharedCtx.state === "running") && !pendingAttachVideo) {
+          gestureUnlockHooked = false;
+          ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.removeEventListener(ev, unlock, true));
+        }
+      };
+      ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+    }
+
+    function isUserActiveNow() {
+      try {
+        if (navigator.userActivation && (navigator.userActivation.hasBeenActive || navigator.userActivation.isActive)) {
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function ensureGraph(video, optsG = {}) {
       if (!video) return null;
+      // Never hijack DRM/EME encrypted streams (Web Audio outputs pure silence on protected media!)
+      try {
+        if (video.mediaKeys) {
+          drmProtected = true;
+          return null;
+        }
+        drmProtected = false;
+      } catch (_) {}
+
       const existing = videoGraphs.get(video);
       if (existing) {
         if (existing.ctx && existing.ctx.state === "suspended") {
           existing.ctx.resume().catch(() => {});
+          hookGestureUnlock();
         }
         return existing;
       }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
+
+      // Avoid muting YouTube on cold page load before Chromium autoplay gesture unlocks AudioContext
+      if (!optsG.fromUserGesture && !sharedCtx && !isUserActiveNow()) {
+        pendingAttachVideo = video;
+        hookGestureUnlock();
+        return null;
+      }
+
       try {
-        const ctx = new AC();
+        // Reuse a single AudioContext across YouTube SPA/Shorts video swaps (prevents OS audio thread leak!)
+        if (!sharedCtx || sharedCtx.state === "closed") {
+          sharedCtx = new AC();
+        }
+        const ctx = sharedCtx;
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+          hookGestureUnlock();
+        }
         const source = ctx.createMediaElementSource(video);
 
-        // Pre-DSP raw L/R analyser taps (measures true incoming YouTube audio BEFORE our EQ fixes it!)
+        // Explicit 2-channel speaker upmix so 1-channel mono YouTube tracks play in BOTH ears instead of Left-only!
+        const stereoUpmix = ctx.createGain();
+        stereoUpmix.channelCount = 2;
+        stereoUpmix.channelCountMode = "explicit";
+        stereoUpmix.channelInterpretation = "speakers";
+        source.connect(stereoUpmix);
+
+        // Pre-DSP raw L/R analyser taps (measures true incoming YouTube audio BEFORE our DSP!)
         const rawSplitter = ctx.createChannelSplitter(2);
         const rawAnalyser = ctx.createAnalyser();
         rawAnalyser.fftSize = 2048;
-        rawAnalyser.smoothingTimeConstant = 0.72;
+        rawAnalyser.smoothingTimeConstant = 0.55;
         const rawLeftAnalyser = ctx.createAnalyser();
-        rawLeftAnalyser.fftSize = 512;
+        rawLeftAnalyser.fftSize = 1024;
         const rawRightAnalyser = ctx.createAnalyser();
-        rawRightAnalyser.fftSize = 512;
-        source.connect(rawAnalyser);
-        source.connect(rawSplitter);
+        rawRightAnalyser.fftSize = 1024;
+        stereoUpmix.connect(rawAnalyser);
+        stereoUpmix.connect(rawSplitter);
         rawSplitter.connect(rawLeftAnalyser, 0);
         rawSplitter.connect(rawRightAnalyser, 1);
+
+        // True Dry Bypass branch (bit-clean unprocessed audio when bypass=true, disabled, or flat!)
+        const dryGain = ctx.createGain();
+        dryGain.gain.value = 0;
 
         // High-pass (rumble/hum cut) + Low-pass (hiss cut)
         const hpf = ctx.createBiquadFilter();
@@ -8875,10 +9005,7 @@
         gLR.connect(stMerge, 0, 1);
         gRR.connect(stMerge, 0, 1);
 
-        // Volume Boost Gain -> Adaptive Compressor -> Brickwall Ear-Safe Limiter -> Post Analyser -> Destination
-        const gainNode = ctx.createGain();
-        gainNode.gain.value = 1;
-
+        // Adaptive Compressor -> Volume Boost -> Ear-Safe Limiter -> Wet Gain -> Post Ducking -> Destination
         const compressor = ctx.createDynamicsCompressor();
         compressor.threshold.value = -2;
         compressor.knee.value = 6;
@@ -8886,12 +9013,22 @@
         compressor.attack.value = 0.005;
         compressor.release.value = 0.12;
 
+        const gainNode = ctx.createGain();
+        gainNode.gain.value = 1;
+
         const limiter = ctx.createDynamicsCompressor();
         limiter.threshold.value = -1.2;
         limiter.knee.value = 2;
         limiter.ratio.value = 18;
         limiter.attack.value = 0.001;
         limiter.release.value = 0.08;
+
+        const wetGain = ctx.createGain();
+        wetGain.gain.value = 1;
+
+        // Post-DSP Auto-Dubbing ducking node (after compressor/limiter so ducking never fights compression!)
+        const duckNode = ctx.createGain();
+        duckNode.gain.value = 1;
 
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
@@ -8902,7 +9039,12 @@
         const postRight = ctx.createAnalyser();
         postRight.fftSize = 512;
 
-        source.connect(hpf);
+        // Dry branch
+        stereoUpmix.connect(dryGain);
+        dryGain.connect(duckNode);
+
+        // Wet DSP branch
+        stereoUpmix.connect(hpf);
         hpf.connect(lpf);
         let prev = lpf;
         for (const f of filters) {
@@ -8910,18 +9052,31 @@
           prev = f;
         }
         prev.connect(stSplit);
-        stMerge.connect(gainNode);
-        gainNode.connect(compressor);
-        compressor.connect(limiter);
-        limiter.connect(analyser);
+        stMerge.connect(compressor);
+        compressor.connect(gainNode);
+        gainNode.connect(limiter);
+        limiter.connect(wetGain);
+        wetGain.connect(duckNode);
+
+        duckNode.connect(analyser);
         analyser.connect(postSplit);
         postSplit.connect(postLeft, 0);
         postSplit.connect(postRight, 1);
         analyser.connect(ctx.destination);
 
+        // Restore any fallback v.volume ducking once Web Audio takes over cleanly
+        if (video.dataset && video.dataset.ytaOrigVol != null) {
+          try { video.volume = clamp(Number(video.dataset.ytaOrigVol), 0, 1); } catch (_) {}
+          delete video.dataset.ytaOrigVol;
+        }
+
         const g = {
           ctx,
           source,
+          stereoUpmix,
+          dryGain,
+          wetGain,
+          duckNode,
           hpf,
           lpf,
           filters,
@@ -8937,9 +9092,12 @@
           rawRightAnalyser,
           samples: new Float32Array(analyser.fftSize),
           rawFreq: new Uint8Array(rawAnalyser.frequencyBinCount),
+          rawFreqFloat: new Float32Array(rawAnalyser.frequencyBinCount),
           rawTime: new Float32Array(rawAnalyser.fftSize),
-          lrBufL: new Float32Array(512),
-          lrBufR: new Float32Array(512),
+          lrBufL: new Float32Array(1024),
+          lrBufR: new Float32Array(1024),
+          postLrBufL: new Float32Array(512),
+          postLrBufR: new Float32Array(512),
           visBins: new Uint8Array(analyser.frequencyBinCount),
         };
         videoGraphs.set(video, g);
@@ -8949,8 +9107,12 @@
       }
     }
 
-    function syncGraph() {
+    function syncGraph(optsSync = {}) {
       const v = getVideo();
+      if (activeVideo && activeVideo !== v && activeVideo.dataset && activeVideo.dataset.ytaOrigVol != null) {
+        try { activeVideo.volume = clamp(Number(activeVideo.dataset.ytaOrigVol), 0, 1); } catch (_) {}
+        delete activeVideo.dataset.ytaOrigVol;
+      }
       activeVideo = v || null;
       if (!v) return false;
       try {
@@ -8961,7 +9123,7 @@
 
       const existing = videoGraphs.get(v);
       if (!existing && !needsAudioGraph()) return true;
-      const g = existing || ensureGraph(v);
+      const g = existing || ensureGraph(v, { fromUserGesture: !!optsSync.fromUserGesture });
       if (!g) {
         if (duckMult < 0.99) {
           if (v.dataset.ytaOrigVol == null) v.dataset.ytaOrigVol = String(v.volume);
@@ -8974,7 +9136,12 @@
       }
 
       const now = g.ctx.currentTime;
-      const active = enabled && !bypass;
+      const active = enabled && !bypass && isNonFlat();
+      // True A/B crossfade: when bypassed/disabled/flat, route 100% through clean dryGain (zero compressor/limiter!)
+      g.dryGain.gain.setTargetAtTime(active ? 0 : 1, now, 0.015);
+      g.wetGain.gain.setTargetAtTime(active ? 1 : 0, now, 0.015);
+      g.duckNode.gain.setTargetAtTime(clamp(duckMult, 0.08, 1), now, 0.03);
+
       g.hpf.frequency.setTargetAtTime(active ? clamp(hpfHz, 20, 220) : 20, now, 0.03);
       g.lpf.frequency.setTargetAtTime(active ? clamp(lpfHz, 3500, 20000) : 20000, now, 0.03);
       for (let i = 0; i < g.filters.length; i++) {
@@ -8987,7 +9154,7 @@
       g.matrix.gRR.gain.setTargetAtTime(mx.rr, now, 0.03);
 
       const effBoost = active ? boostPct / 100 : 1;
-      g.gainNode.gain.setTargetAtTime(clamp(effBoost * duckMult, 0.05, 3.0), now, 0.035);
+      g.gainNode.gain.setTargetAtTime(clamp(effBoost, 0.25, 3.0), now, 0.035);
 
       const cm = COMP_MODES[active ? compMode : "off"] || COMP_MODES.off;
       g.compressor.threshold.setTargetAtTime(cm.threshold, now, 0.04);
@@ -8998,14 +9165,40 @@
       return true;
     }
 
-    // Read real-time spectrum + L/R levels for the live visualizer and acoustic analyzer
+    // Read real-time spectrum + L/R levels for the live visualizer and acoustic analyzer.
+    // Passive visualizer (raw=false) NEVER attaches a new AudioContext on flat/disabled videos.
     function readLiveFrame(raw = false) {
       const v = getVideo();
       if (!v) return null;
-      const g = ensureGraph(v);
+      const g = raw ? ensureGraph(v, { fromUserGesture: true }) : videoGraphs.get(v) || (needsAudioGraph() ? ensureGraph(v) : null);
       if (!g) return null;
       if (raw) {
-        g.rawAnalyser.getByteFrequencyData(g.rawFreq);
+        if (v.paused || v.muted || v.volume < 0.02) {
+          return {
+            sampleRate: g.ctx.sampleRate || 48000,
+            fftSize: g.rawAnalyser.fftSize,
+            freqBins: new Uint8Array(g.rawFreq.length),
+            rmsDb: -100,
+            peakDb: -100,
+            leftDb: -100,
+            rightDb: -100,
+            paused: !!v.paused,
+            muted: !!v.muted || v.volume < 0.02,
+            volume: Number(v.volume) || 0,
+          };
+        }
+        // Compensate HTMLMediaElement.volume (applied pre-WebAudio in Chromium) so YouTube's volume slider never causes false too_quiet!
+        const volOffsetDb = v.volume > 0.02 && v.volume < 0.999 ? -20 * Math.log10(v.volume) : 0;
+        if (typeof g.rawAnalyser.getFloatFrequencyData === "function") {
+          g.rawAnalyser.getFloatFrequencyData(g.rawFreqFloat);
+          // Map volume-compensated [-95 dB .. -10 dB] cleanly into 0..255 (avoids -30 dB hard clipping on loud tracks!)
+          for (let i = 0; i < g.rawFreq.length; i++) {
+            const db = Number.isFinite(g.rawFreqFloat[i]) ? g.rawFreqFloat[i] + volOffsetDb : -100;
+            g.rawFreq[i] = Math.round(clamp(((db + 95) / 85) * 255, 0, 255));
+          }
+        } else {
+          g.rawAnalyser.getByteFrequencyData(g.rawFreq);
+        }
         g.rawAnalyser.getFloatTimeDomainData(g.rawTime);
         g.rawLeftAnalyser.getFloatTimeDomainData(g.lrBufL);
         g.rawRightAnalyser.getFloatTimeDomainData(g.lrBufR);
@@ -9013,24 +9206,27 @@
           sampleRate: g.ctx.sampleRate || 48000,
           fftSize: g.rawAnalyser.fftSize,
           freqBins: g.rawFreq,
-          rmsDb: computeRmsDb(g.rawTime),
-          peakDb: computePeakDb(g.rawTime),
-          leftDb: computeRmsDb(g.lrBufL),
-          rightDb: computeRmsDb(g.lrBufR),
+          rmsDb: clamp(computeRmsDb(g.rawTime) + volOffsetDb, -100, 0),
+          peakDb: clamp(computePeakDb(g.rawTime) + volOffsetDb, -100, 0),
+          leftDb: clamp(computeRmsDb(g.lrBufL) + volOffsetDb, -100, 0),
+          rightDb: clamp(computeRmsDb(g.lrBufR) + volOffsetDb, -100, 0),
+          paused: false,
+          muted: false,
+          volume: Number(v.volume) || 1,
         };
       }
       g.analyser.getByteFrequencyData(g.visBins);
       g.analyser.getFloatTimeDomainData(g.samples);
-      g.postLeft.getFloatTimeDomainData(g.lrBufL);
-      g.postRight.getFloatTimeDomainData(g.lrBufR);
+      g.postLeft.getFloatTimeDomainData(g.postLrBufL);
+      g.postRight.getFloatTimeDomainData(g.postLrBufR);
       lastRmsDb = computeRmsDb(g.samples);
       return {
         sampleRate: g.ctx.sampleRate || 48000,
         fftSize: g.analyser.fftSize,
         freqBins: g.visBins,
         rmsDb: lastRmsDb,
-        leftDb: computeRmsDb(g.lrBufL),
-        rightDb: computeRmsDb(g.lrBufR),
+        leftDb: computeRmsDb(g.postLrBufL),
+        rightDb: computeRmsDb(g.postLrBufR),
       };
     }
 
@@ -9040,10 +9236,12 @@
         silenceTimer = 0;
       }
       const wasSkipping = tracker.getStats().skipping;
+      const restore = savedBaseRate != null ? savedBaseRate : getBaseRate();
+      savedBaseRate = null;
       tracker.reset();
       if (wasSkipping) {
         const v = getVideo() || activeVideo;
-        if (v) applyRate(v, getBaseRate());
+        if (v) applyRate(v, clamp(Number(restore) || 1, 0.25, 4));
       }
     }
 
@@ -9055,25 +9253,36 @@
           return;
         }
         const v = getVideo();
-        if (!v || v.paused || v.ended || v.muted) {
-          if (tracker.getStats().skipping && v) applyRate(v, getBaseRate());
+        const isAd = typeof document !== "undefined" && !!document.querySelector(".ad-showing");
+        if (!v || v.paused || v.ended || v.muted || isAd) {
+          if (tracker.getStats().skipping && v) {
+            const restore = savedBaseRate != null ? savedBaseRate : getBaseRate();
+            applyRate(v, clamp(Number(restore) || 1, 0.25, 4));
+          }
+          savedBaseRate = null;
           tracker.reset();
           return;
         }
-        const g = ensureGraph(v);
+        const g = ensureGraph(v, { fromUserGesture: true });
         if (!g) return;
-        g.analyser.getFloatTimeDomainData(g.samples);
-        const rmsDb = computeRmsDb(g.samples);
+        // Always measure PRE-DSP raw signal (compensated for video.volume) so Auto-Dubbing ducking / Night mode never breaks silence skip!
+        g.rawAnalyser.getFloatTimeDomainData(g.rawTime);
+        const volOffsetDb = v.volume > 0.02 && v.volume < 0.999 ? -20 * Math.log10(v.volume) : 0;
+        const rmsDb = clamp(computeRmsDb(g.rawTime) + volOffsetDb, -100, 0);
         lastRmsDb = rmsDb;
-        const base = clamp(Number(getBaseRate()) || 1, 0.25, 4);
-        const effSkip = Math.max(base + 0.5, silenceRate);
         const wasSkipping = tracker.getStats().skipping;
+        // Lock base rate BEFORE accelerating so skipping at 3x never feeds back as the new base rate!
+        const base = wasSkipping && savedBaseRate != null ? savedBaseRate : clamp(Number(getBaseRate()) || 1, 0.25, 4);
+        const effSkip = Math.max(base + 0.5, silenceRate);
         const st = tracker.step(rmsDb, Date.now(), effSkip, base);
         if (st.skipping && !wasSkipping) {
+          savedBaseRate = base;
           applyRate(v, effSkip);
           onState(getState());
         } else if (!st.skipping && wasSkipping) {
-          applyRate(v, base);
+          const restore = savedBaseRate != null ? savedBaseRate : base;
+          savedBaseRate = null;
+          applyRate(v, restore);
           onState(getState());
         }
       }, 75);
@@ -9094,7 +9303,7 @@
       customLabel = String(recipe.label || "");
       enabled = true;
       bypass = false;
-      syncGraph();
+      syncGraph({ fromUserGesture: !opts2.silent });
       if (!opts2.silent) onState(getState());
     }
 
@@ -9106,20 +9315,22 @@
 
     function setEnabled(on) {
       enabled = !!on;
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setBypass(on) {
       bypass = !!on;
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setBoost(pct) {
-      boostPct = Math.round(clamp(Number(pct) || 100, 50, 300));
-      if (activeProfile === "flat") activeProfile = "custom";
-      syncGraph();
+      const raw = Number(pct);
+      boostPct = Math.round(clamp(Number.isFinite(raw) ? raw : 100, 50, 300));
+      activeProfile = "custom";
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
@@ -9130,51 +9341,61 @@
     function setEqBand(idx, db) {
       if (idx < 0 || idx >= EQ_BANDS.length) return;
       eqGains = eqGains.slice();
-      eqGains[idx] = Math.round(clamp(Number(db) || 0, -12, 12) * 10) / 10;
+      const raw = Number(db);
+      eqGains[idx] = Math.round(clamp(Number.isFinite(raw) ? raw : 0, -12, 12) * 10) / 10;
       activeProfile = "custom";
       customLabel = "";
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setHpf(hz) {
-      hpfHz = Math.round(clamp(Number(hz) || 20, 20, 220));
+      const raw = Number(hz);
+      hpfHz = Math.round(clamp(Number.isFinite(raw) ? raw : 20, 20, 220));
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setLpf(hz) {
-      lpfHz = Math.round(clamp(Number(hz) || 20000, 3500, 20000));
+      const raw = Number(hz);
+      lpfHz = Math.round(clamp(Number.isFinite(raw) ? raw : 20000, 3500, 20000));
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setCompMode(mode) {
       compMode = COMP_MODES[mode] ? mode : "off";
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setStereoWidth(pct) {
-      stereoWidth = Math.round(clamp(Number(pct) || 100, 0, 150));
+      const raw = Number(pct);
+      // Do NOT use `Number(pct) || 100` — 0 is MONO!
+      stereoWidth = Math.round(clamp(Number.isFinite(raw) ? raw : 100, 0, 150));
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setCrossfeed(on) {
       crossfeed = !!on;
       activeProfile = "custom";
-      syncGraph();
+      customLabel = "";
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
     function setPreservesPitch(on) {
       preservesPitch = !!on;
-      syncGraph();
+      syncGraph({ fromUserGesture: true });
       onState(getState());
     }
 
@@ -9182,7 +9403,7 @@
       silenceSkip = !!on;
       if (Number.isFinite(Number(rate))) silenceRate = clamp(Number(rate), 1.75, 5.0);
       if (silenceSkip) {
-        syncGraph();
+        syncGraph({ fromUserGesture: true });
         startSilenceLoop();
       } else {
         stopSilenceLoop();
@@ -9191,11 +9412,12 @@
     }
 
     function setDuck(mult) {
-      duckMult = clamp(Number(mult) || 1, 0.08, 1);
-      syncGraph();
+      const raw = Number(mult);
+      duckMult = clamp(Number.isFinite(raw) ? raw : 1, 0.08, 1);
+      syncGraph({ fromUserGesture: true });
     }
 
-    function resetAll() {
+    function resetAll(optsR = {}) {
       enabled = true;
       bypass = false;
       activeProfile = "flat";
@@ -9211,8 +9433,8 @@
       silenceSkip = false;
       duckMult = 1.0;
       stopSilenceLoop();
-      syncGraph();
-      onState(getState());
+      syncGraph({ fromUserGesture: !optsR.silent });
+      if (!optsR.silent) onState(getState());
     }
 
     function exportRecipe() {
@@ -9235,6 +9457,7 @@
         enabled,
         bypass,
         active: enabled && !bypass && isNonFlat(),
+        drmProtected,
         activeProfile,
         eqPreset: activeProfile,
         customLabel,
@@ -9244,6 +9467,7 @@
         lpfHz,
         compMode,
         stereoWidth,
+        duckMult,
         crossfeed,
         preservesPitch,
         silenceSkip,
@@ -9280,11 +9504,21 @@
   }
 
   // ---- Synced AI Auto-Dubbing Controller with Auto-Ducking ----
-  const VOICE_LANG_MAP = { uz: "uz", ru: "ru", en: "en" };
+  const VOICE_LANG_MAP = { uz: "uz", ru: "ru", en: "en", tr: "tr", de: "de", fr: "fr", es: "es", ar: "ar", ja: "ja", ko: "ko", zh: "zh" };
+  let cachedVoices = [];
+  if (typeof window !== "undefined" && window.speechSynthesis) {
+    try {
+      cachedVoices = window.speechSynthesis.getVoices() || [];
+      window.speechSynthesis.addEventListener?.("voiceschanged", () => {
+        try { cachedVoices = window.speechSynthesis.getVoices() || []; } catch (_) {}
+      });
+    } catch (_) {}
+  }
 
   function pickVoice(langCode) {
     try {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      const live = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      const voices = live && live.length ? live : cachedVoices;
       if (!voices || !voices.length) return null;
       const pfx = String(langCode || "en").toLowerCase().slice(0, 2);
       return (
@@ -9306,8 +9540,10 @@
     let lastCueKey = "";
     let speaking = false;
     let safetyTimer = 0;
+    let uttGen = 0; // Guards against stale canceled utterance onerror un-ducking active speech!
 
-    function restoreDuck() {
+    function restoreDuck(gen = null) {
+      if (gen !== null && gen !== uttGen) return;
       clearTimeout(safetyTimer);
       safetyTimer = 0;
       if (speaking) {
@@ -9318,6 +9554,7 @@
     }
 
     function cancelSpeech() {
+      uttGen++;
       try {
         if (window.speechSynthesis) window.speechSynthesis.cancel();
       } catch (_) {}
@@ -9339,6 +9576,7 @@
     function onCue({ key, text, lang = "uz", windowSec = 4, paused = false } = {}) {
       if (!enabled) return false;
       if (paused) {
+        lastCueKey = ""; // Allow resuming the interrupted cue cleanly on unpause
         cancelSpeech();
         return false;
       }
@@ -9347,30 +9585,33 @@
       if (typeof window.speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return false;
 
       lastCueKey = key;
+      const myGen = ++uttGen;
       try {
         window.speechSynthesis.cancel();
         const utt = new SpeechSynthesisUtterance(clean);
-        const lc = VOICE_LANG_MAP[lang] || lang || "en";
-        utt.lang = lc === "uz" ? "uz-UZ" : lc === "ru" ? "ru-RU" : "en-US";
+        const rawLc = String(lang || "en").trim();
+        const lc = VOICE_LANG_MAP[rawLc.toLowerCase()] || rawLc;
+        utt.lang = lc.includes("-") ? lc : lc === "uz" ? "uz-UZ" : lc === "ru" ? "ru-RU" : lc === "en" ? "en-US" : lc;
         const v = pickVoice(lc);
         if (v) utt.voice = v;
         utt.rate = computeDubRate(clean, windowSec, baseRate);
         utt.onstart = () => {
+          if (myGen !== uttGen) return;
           speaking = true;
           onDuck(duckLevel);
-          onStatus({ enabled, speaking: true });
+          onStatus({ enabled, speaking: true, missingVoice: !v });
         };
-        utt.onend = restoreDuck;
-        utt.onerror = restoreDuck;
+        utt.onend = () => restoreDuck(myGen);
+        utt.onerror = () => restoreDuck(myGen);
         speaking = true;
         onDuck(duckLevel);
-        onStatus({ enabled, speaking: true });
+        onStatus({ enabled, speaking: true, missingVoice: !v });
         clearTimeout(safetyTimer);
-        safetyTimer = setTimeout(restoreDuck, Math.max(4000, Math.min(20000, (Number(windowSec) || 5) * 1800)));
+        safetyTimer = setTimeout(() => restoreDuck(myGen), Math.max(4000, Math.min(20000, (Number(windowSec) || 5) * 1800)));
         window.speechSynthesis.speak(utt);
         return true;
       } catch (_) {
-        restoreDuck();
+        restoreDuck(myGen);
         return false;
       }
     }
@@ -9470,11 +9711,14 @@
           try {
             if (origStyle) video.setAttribute("style", origStyle);
             else video.removeAttribute("style");
-            if (placeholder.parentNode) {
+            if (placeholder.parentNode && placeholder.parentNode.isConnected) {
               placeholder.parentNode.insertBefore(video, placeholder);
               placeholder.remove();
-            } else if (origParent) {
+            } else if (origParent && origParent.isConnected) {
               origParent.append(video);
+            } else {
+              const host = document.querySelector("#movie_player .html5-video-container, #shorts-player .html5-video-container");
+              if (host) host.append(video);
             }
           } catch (_) {}
           if (typeof onClose === "function") onClose();
@@ -9506,6 +9750,8 @@
         return {
           ok: true,
           mode: "document-pip",
+          video,
+          getVideo: () => (restored ? null : video),
           close() {
             restoreVideo();
             try { pipWin.close(); } catch (_) {}
@@ -9521,7 +9767,20 @@
           return { ok: true, mode: "standard-pip-closed" };
         }
         await video.requestPictureInPicture();
-        return { ok: true, mode: "standard-pip" };
+        const onLeave = () => {
+          video.removeEventListener("leavepictureinpicture", onLeave);
+          if (typeof onClose === "function") onClose();
+        };
+        video.addEventListener("leavepictureinpicture", onLeave, { once: true });
+        return {
+          ok: true,
+          mode: "standard-pip",
+          video,
+          getVideo: () => (document.pictureInPictureElement === video ? video : null),
+          close() {
+            try { if (document.pictureInPictureElement === video) document.exitPictureInPicture(); } catch (_) {}
+          },
+        };
       } catch (e) {
         return { ok: false, reason: String((e && e.message) || e) };
       }
@@ -9556,6 +9815,7 @@
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const round1 = (v) => Math.round(v * 10) / 10;
 
+  const STRONG_MUSIC_RX = /\b(official\s*(music\s*)?video|mv|lyrics?|remix|concert|live\s*session|instrumental|lo-?fi|soundtrack|ost|ft\.|feat\.|qo'shiq|klip|песня|клип|концерт|альбом|музыка|dj\s*set)\b/i;
   const MUSIC_RX = /\b(official\s*(music\s*)?video|mv|lyrics?|audio|remix|cover|acoustic|concert|live\s*session|beat|instrumental|lo-?fi|soundtrack|ost|ft\.|feat\.|qo'shiq|klip|песня|клип|концерт|альбом|музыка|bass|dj\s*set)\b/i;
   const PODCAST_RX = /\b(podcast|podkast|подкаст|interview|intervyu|интервью|lecture|ma'ruza|лекция|dars|kurs|course|tutorial|review|obzor|обзор|talk|suhbat|tedx?|audiobook|kitob|news|yangilik|tahlil|разбор|эфир)\b/i;
 
@@ -9566,8 +9826,10 @@
   function classifyContent(meta = {}, metrics = null) {
     if (meta.isMusicVid) return "music";
     const hay = `${meta.title || ""} ${meta.channel || ""} ${meta.category || ""}`;
-    if (MUSIC_RX.test(hay)) return "music";
+    if (STRONG_MUSIC_RX.test(hay)) return "music";
+    // Check podcast/review/tutorial BEFORE weak generic words like "audio"/"bass" ("Podcast Audio Setup Review" => podcast!)
     if (PODCAST_RX.test(hay)) return "podcast";
+    if (MUSIC_RX.test(hay)) return "music";
     if (metrics && metrics.hasSignal) {
       // Strong sub-bass + rich air sparkle typically signals music; concentrated midband signals speech
       if (metrics.bands.sub > 0.22 && metrics.bands.air > 0.09) return "music";
@@ -9578,29 +9840,46 @@
   }
 
   /**
-   * Compute normalized frequency band ratios from a Web Audio FFT byte magnitude array (0..255).
+   * Compute normalized frequency band ratios from a Web Audio FFT byte (0..255) or Float32 dB array.
+   * Uses contiguous bands across 20Hz..17.5kHz (zero frequency blind gaps).
    */
-  function computeSpectralBands(freqBins, sampleRate = 48000, fftSize = 2048) {
+  function computeSpectralBands(freqBins, sampleRate = 48000, fftSize = 2048, isFloatOverride = null) {
     if (!freqBins || !freqBins.length) {
       return { sub: 0, mud: 0, body: 0, speech: 0, harsh: 0, hiss: 0, air: 0, energy: 0 };
     }
+    let isFloatDb = false;
+    if (typeof isFloatOverride === "boolean") {
+      isFloatDb = isFloatOverride;
+    } else if (freqBins instanceof Float32Array) {
+      for (let k = 0; k < Math.min(32, freqBins.length); k++) {
+        if (freqBins[k] < 0) { isFloatDb = true; break; }
+        if (freqBins[k] > 1) { isFloatDb = false; break; }
+      }
+    }
     const binHz = sampleRate / Math.max(256, fftSize);
     const avgBand = (loHz, hiHz) => {
-      const i0 = Math.max(1, Math.floor(loHz / binHz));
-      const i1 = Math.min(freqBins.length - 1, Math.ceil(hiHz / binHz));
+      const i0 = Math.max(1, Math.round(loHz / binHz));
+      const i1 = Math.min(freqBins.length - 1, Math.max(i0, Math.round(hiHz / binHz)));
       if (i1 < i0) return 0;
       let sum = 0;
-      for (let i = i0; i <= i1; i++) sum += Number(freqBins[i]) || 0;
-      return sum / ((i1 - i0 + 1) * 255);
+      for (let i = i0; i <= i1; i++) {
+        const rawV = Number(freqBins[i]);
+        if (isFloatDb) {
+          sum += clamp((Number.isFinite(rawV) ? rawV + 95 : 0) / 85, 0, 1);
+        } else {
+          sum += clamp((Number.isFinite(rawV) ? rawV : 0) / 255, 0, 1);
+        }
+      }
+      return sum / (i1 - i0 + 1);
     };
 
     const raw = {
       sub: avgBand(20, 100),
-      mud: avgBand(140, 380),
-      body: avgBand(400, 1000),
-      speech: avgBand(1100, 4400),
-      harsh: avgBand(5200, 8800),
-      hiss: avgBand(9500, 17500),
+      mud: avgBand(100, 380),
+      body: avgBand(380, 1050),
+      speech: avgBand(1050, 4500),
+      harsh: avgBand(4500, 9200),
+      hiss: avgBand(9200, 17500),
       air: avgBand(10000, 16500),
     };
     const total = raw.sub + raw.mud + raw.body + raw.speech + raw.harsh + raw.hiss;
@@ -9620,10 +9899,10 @@
   }
 
   /**
-   * Aggregate multiple live Web Audio frames into one clean acoustic signature.
+   * Aggregate multiple live Web Audio frames into one clean acoustic signature using true energetic RMS averaging.
    */
   function aggregateFrames(frames = []) {
-    const valid = (Array.isArray(frames) ? frames : []).filter((f) => f && f.freqBins && f.freqBins.length);
+    const valid = (Array.isArray(frames) ? frames : []).filter((f) => f && !f.paused && !f.muted && f.freqBins && f.freqBins.length);
     if (!valid.length) {
       return {
         hasSignal: false,
@@ -9640,20 +9919,23 @@
 
     const binLen = valid[0].freqBins.length;
     const avgBins = new Float32Array(binLen);
-    let rmsSum = 0;
+    let rmsPowSum = 0;
     let peakMax = -100;
-    let leftSum = 0;
-    let rightSum = 0;
+    let leftPowSum = 0;
+    let rightPowSum = 0;
     let activeFrames = 0;
 
     for (const f of valid) {
       const rDb = Number.isFinite(f.rmsDb) ? f.rmsDb : -100;
       if (rDb > -65) {
         activeFrames++;
-        rmsSum += rDb;
-        if ((Number.isFinite(f.peakDb) ? f.peakDb : rDb) > peakMax) peakMax = Number.isFinite(f.peakDb) ? f.peakDb : rDb;
-        leftSum += Number.isFinite(f.leftDb) ? f.leftDb : rDb;
-        rightSum += Number.isFinite(f.rightDb) ? f.rightDb : rDb;
+        rmsPowSum += Math.pow(10, clamp(rDb, -100, 0) / 10);
+        const pDb = Number.isFinite(f.peakDb) ? f.peakDb : rDb;
+        if (pDb > peakMax) peakMax = pDb;
+        const lDb = Number.isFinite(f.leftDb) ? f.leftDb : rDb;
+        const rtDb = Number.isFinite(f.rightDb) ? f.rightDb : rDb;
+        leftPowSum += Math.pow(10, clamp(lDb, -100, 0) / 10);
+        rightPowSum += Math.pow(10, clamp(rtDb, -100, 0) / 10);
         for (let i = 0; i < binLen; i++) avgBins[i] += Number(f.freqBins[i]) || 0;
       }
     }
@@ -9673,15 +9955,17 @@
     }
 
     for (let i = 0; i < binLen; i++) avgBins[i] /= activeFrames;
-    const avgRmsDb = round1(rmsSum / activeFrames);
+    // True energetic RMS mean prevents brief inter-word pauses from artificially dragging avgRmsDb down by 10-18 dB!
+    const avgRmsDb = round1(clamp(10 * Math.log10(Math.max(1e-10, rmsPowSum / activeFrames)), -100, 0));
     const peakDb = round1(Math.max(avgRmsDb, peakMax));
     const crestDb = round1(Math.max(0, peakDb - avgRmsDb));
-    const avgL = leftSum / activeFrames;
-    const avgR = rightSum / activeFrames;
+    const avgL = 10 * Math.log10(Math.max(1e-10, leftPowSum / activeFrames));
+    const avgR = 10 * Math.log10(Math.max(1e-10, rightPowSum / activeFrames));
     const lrDiff = avgL - avgR;
     const lrImbalanceDb = round1(Math.abs(lrDiff));
     const dominantEar = lrImbalanceDb >= 5 ? (lrDiff > 0 ? "left" : "right") : "center";
-    const bands = computeSpectralBands(avgBins, valid[0].sampleRate || 48000, valid[0].fftSize || 2048);
+    const isFloat = valid.some((f) => f.isFloat === true || (f.freqBins instanceof Float32Array && f.freqBins.some((v) => v < 0)));
+    const bands = computeSpectralBands(avgBins, valid[0].sampleRate || 48000, valid[0].fftSize || 2048, isFloat);
 
     return {
       hasSignal: bands.energy > 0.02,
@@ -9784,8 +10068,11 @@
       eq[3] += 1.5;
       eq[4] += 3.0;
       eq[5] += 2.5;
-      boost = Math.max(boost, 125);
-      comp = "voice";
+      // Never override too_loud limiter protection with extra boost!
+      if (!has("too_loud")) {
+        boost = Math.max(boost, 125);
+        comp = "voice";
+      }
     }
     if (has("harsh_sibilance")) {
       eq[5] -= 2.5;
@@ -9881,12 +10168,14 @@
     const stepMs = 75;
     const totalSteps = Math.max(4, Math.round(durationMs / stepMs));
     const onProgress = typeof opts.onProgress === "function" ? opts.onProgress : () => {};
+    const shouldAbort = typeof opts.shouldAbort === "function" ? opts.shouldAbort : () => false;
     const frames = [];
 
     if (studio && typeof studio.readLiveFrame === "function") {
       for (let i = 0; i < totalSteps; i++) {
+        if (shouldAbort()) return null;
         const f = studio.readLiveFrame(true);
-        if (f) {
+        if (f && !f.paused && !f.muted) {
           // Copy typed array snapshot so subsequent analyser calls don't overwrite earlier frames
           frames.push({
             sampleRate: f.sampleRate,
@@ -9904,6 +10193,7 @@
     } else {
       onProgress(100);
     }
+    if (shouldAbort()) return null;
 
     const metrics = aggregateFrames(frames);
     return buildRecommendations(metrics, meta);
@@ -10108,25 +10398,45 @@
     const topRow = el("div", "yta-ao-htop");
     const statusBox = el("div", "yta-ao-stbox");
     const led = el("i", "yta-ao-led" + (st.active ? " on" : st.bypass ? " warn" : ""));
-    const activeName = st.bypass
-      ? t("aoBypassOn")
-      : !st.enabled
-      ? t("aoOffState")
-      : profileTitle(st.activeProfile);
+    const stNameEl = el("span", "yta-ao-stname");
     const dbSpan = el("span", "yta-ao-dbpill", `${st.rmsDb > -60 ? st.rmsDb : "—"} dB`);
-    statusBox.append(led, el("span", "yta-ao-stname", activeName), dbSpan);
+    statusBox.append(led, stNameEl, dbSpan);
 
     const hActs = el("div", "yta-ao-hacts");
-    const abBtn = el("button", "yta-ao-pill" + (st.bypass ? " warn" : ""), st.bypass ? t("aoOrigShort") : t("aoAbBtn"));
+    const abBtn = el("button", "yta-ao-pill");
     abBtn.type = "button";
     abBtn.title = t("aoAbTip");
-    abBtn.disabled = !st.enabled || st.activeProfile === "flat";
-    abBtn.onclick = () => onToggleBypass(!st.bypass);
+    abBtn.setAttribute("aria-label", t("aoAbTip"));
+    abBtn.onclick = () => onToggleBypass(!((studio ? studio.getState() : st).bypass));
 
-    const pwrBtn = el("button", "yta-ao-pill" + (st.enabled ? " on" : ""), st.enabled ? "ON" : "OFF");
+    const pwrBtn = el("button", "yta-ao-pill");
     pwrBtn.type = "button";
     pwrBtn.title = t("aoPowerTip");
-    pwrBtn.onclick = () => onToggleEnabled(!st.enabled);
+    pwrBtn.setAttribute("aria-label", t("aoPowerTip"));
+    pwrBtn.onclick = () => onToggleEnabled(!((studio ? studio.getState() : st).enabled));
+
+    const syncDeckHeader = () => {
+      const cur = studio ? studio.getState() : st;
+      deck.className = "yta-ao-hero" + (cur.active ? " is-on" : "") + (cur.bypass ? " is-bypass" : "");
+      led.className = "yta-ao-led" + (cur.active ? " on" : cur.bypass ? " warn" : "");
+      stNameEl.textContent = cur.bypass
+        ? t("aoBypassOn")
+        : !cur.enabled
+        ? t("aoOffState")
+        : cur.activeProfile === "auto_master"
+        ? t("aoSetAuto")
+        : cur.activeProfile === "custom"
+        ? cur.customLabel || t("aoCustom")
+        : t("aoP_" + cur.activeProfile) || cur.activeProfile;
+      abBtn.className = "yta-ao-pill" + (cur.bypass ? " warn" : "");
+      abBtn.textContent = cur.bypass ? t("aoOrigShort") : t("aoAbBtn");
+      abBtn.disabled = !cur.enabled || cur.activeProfile === "flat";
+      abBtn.setAttribute("aria-pressed", String(!!cur.bypass));
+      pwrBtn.className = "yta-ao-pill" + (cur.enabled ? " on" : "");
+      pwrBtn.textContent = cur.enabled ? "ON" : "OFF";
+      pwrBtn.setAttribute("aria-pressed", String(!!cur.enabled));
+    };
+    syncDeckHeader();
 
     hActs.append(abBtn, pwrBtn);
     topRow.append(statusBox, hActs);
@@ -10136,13 +10446,18 @@
     const visBox = el("div", "yta-ao-vis");
     const canvas = document.createElement("canvas");
     canvas.className = "yta-ao-canvas";
-    canvas.width = 210;
-    canvas.height = 28;
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const CSS_W = 210, CSS_H = 28;
+    canvas.width = Math.round(CSS_W * dpr);
+    canvas.height = Math.round(CSS_H * dpr);
     const lrCol = el("div", "yta-ao-lr");
     const mkBar = (lbl) => {
       const r = el("div", "yta-ao-mrow");
       const tr = el("div", "yta-ao-mbar");
       const fl = el("div", "yta-ao-mfill");
+      fl.style.width = "100%";
+      fl.style.transformOrigin = "left center";
+      fl.style.transform = "scaleX(0.1)";
       tr.append(fl);
       r.append(el("span", "yta-ao-mlbl", lbl), tr);
       return { r, fl };
@@ -10155,6 +10470,7 @@
     const scanBtn = el("button", "yta-ao-scanbtn" + (scanning ? " busy" : ""));
     scanBtn.type = "button";
     scanBtn.disabled = scanning;
+    scanBtn.setAttribute("aria-label", t("aoScanBtn"));
     scanBtn.append(svgIcon("scan", 13), el("span", null, scanning ? `${scanProgress}%` : t("aoScanShort")));
     scanBtn.title = t("aoScanBtn");
     scanBtn.onclick = () => onScan();
@@ -10173,6 +10489,7 @@
 
     // ==== 2. CLEAN 3-SEGMENT SUB-NAVIGATION (Eliminates vertical chaos!) ====
     const subNav = el("div", "yta-ao-subnav");
+    subNav.setAttribute("role", "tablist");
     [
       ["smart", t("aoSubSmart")],
       ["modes", t("aoSubModes")],
@@ -10181,6 +10498,8 @@
       const b = el("button", "yta-ao-subbtn" + (subTab === sk ? " on" : ""), lbl);
       b.type = "button";
       b.dataset.sub = sk;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(subTab === sk));
       b.onclick = () => onSetSubTab(sk);
       subNav.append(b);
     });
@@ -10284,51 +10603,58 @@
         grid.append(card);
       });
       sec.append(grid);
-
-      // Clean Single-Line Mutually Exclusive Save Scope Control
-      const scopeRow = el("div", "yta-ao-scoperow");
-      scopeRow.append(el("span", "yta-ao-slbl", t("aoSaveLbl")));
-      const scopeSeg = el("div", "yta-ao-seg");
-      [
-        ["global", t("aoKeepPerm"), t("aoKeepPerm")],
-        ["channel", cleanCh || t("aoKeepCh"), cleanCh ? `${t("aoKeepCh")}: ${cleanCh}` : t("aoKeepCh")],
-        ["once", t("aoSaveOnce"), t("aoSaveOnce")],
-      ].forEach(([sc, lbl, tip]) => {
-        const sb = el("button", "yta-ao-segb" + (saveScope === sc ? " on" : ""), lbl);
-        sb.type = "button";
-        sb.title = tip;
-        sb.onclick = () => onSetSaveScope(sc);
-        scopeSeg.append(sb);
-      });
-      scopeRow.append(scopeSeg);
-      sec.append(scopeRow);
       wrap.append(sec);
     }
 
     // ==== VIEW C: PRO 8-BAND EQ, FILTERS, HEADPHONE STAGE & SMART TOOLS ====
     if (subTab === "pro") {
       const sec = el("div", "yta-ao-pane");
+      let persistDebounce = 0;
+      const notifySliderMutated = () => {
+        syncDeckHeader();
+        clearTimeout(persistDebounce);
+        persistDebounce = setTimeout(() => onMutated(false), 180);
+      };
+      const stopArrowLeak = (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) {
+          e.stopPropagation();
+        }
+      };
 
       // Sliders Card
       const sCard = el("div", "yta-ao-procard");
-      const addSlider = (label, min, max, step, val, fmtFn, onChange) => {
+      const addSlider = (label, min, max, step, val, fmtFn, onChange, resetVal) => {
         const r = el("div", "yta-ao-srow");
         const vSpan = el("span", "yta-ao-sval", fmtFn(val));
         const inp = document.createElement("input");
         inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(val);
+        inp.setAttribute("aria-label", label);
+        inp.addEventListener("keydown", stopArrowLeak);
+        inp.ondblclick = () => {
+          if (resetVal == null) return;
+          inp.value = String(resetVal);
+          vSpan.textContent = fmtFn(resetVal);
+          onChange(resetVal);
+          notifySliderMutated();
+        };
         inp.oninput = () => {
           const nv = Number(inp.value);
           vSpan.textContent = fmtFn(nv);
           onChange(nv);
+          notifySliderMutated();
+        };
+        inp.onchange = () => {
+          clearTimeout(persistDebounce);
+          syncDeckHeader();
           onMutated(false);
         };
         r.append(el("span", "yta-ao-slbl", label), inp, vSpan);
         sCard.append(r);
       };
-      addSlider(t("audBoost"), 50, 300, 5, st.boostPct, (v) => `${v}%`, (v) => studio && studio.setBoost(v));
-      addSlider(t("aoHpf"), 20, 180, 5, st.hpfHz, (v) => `${v} Hz`, (v) => studio && studio.setHpf(v));
-      addSlider(t("aoLpf"), 4000, 20000, 500, st.lpfHz, (v) => `${(v / 1000).toFixed(1)} kHz`, (v) => studio && studio.setLpf(v));
-      addSlider(t("aoWidth"), 0, 150, 5, st.stereoWidth, (v) => (v === 0 ? "MONO" : `${v}%`), (v) => studio && studio.setStereoWidth(v));
+      addSlider(t("audBoost"), 50, 300, 5, st.boostPct, (v) => `${v}%`, (v) => studio && studio.setBoost(v), 100);
+      addSlider(t("aoHpf"), 20, 220, 5, st.hpfHz, (v) => `${v} Hz`, (v) => studio && studio.setHpf(v), 20);
+      addSlider(t("aoLpf"), 3500, 20000, 500, st.lpfHz, (v) => `${(v / 1000).toFixed(1)} kHz`, (v) => studio && studio.setLpf(v), 20000);
+      addSlider(t("aoWidth"), 0, 150, 5, st.stereoWidth, (v) => (v === 0 ? "MONO" : `${v}%`), (v) => studio && studio.setStereoWidth(v), 100);
 
       // Dynamics & Crossfeed Row
       const dynRow = el("div", "yta-ao-scoperow");
@@ -10342,6 +10668,7 @@
       ].forEach(([cm, lbl]) => {
         const b = el("button", "yta-ao-segb" + (st.compMode === cm ? " on" : ""), lbl);
         b.type = "button";
+        b.setAttribute("aria-pressed", String(st.compMode === cm));
         b.onclick = () => { if (studio) studio.setCompMode(cm); onMutated(true); };
         dynSeg.append(b);
       });
@@ -10356,6 +10683,7 @@
       const eqActs = el("div", "yta-ao-hacts");
       const cfBtn = el("button", "yta-ao-pill" + (st.crossfeed ? " on" : ""), t("aoCrossfeed"));
       cfBtn.type = "button";
+      cfBtn.setAttribute("aria-pressed", String(!!st.crossfeed));
       cfBtn.onclick = () => { if (studio) studio.setCrossfeed(!st.crossfeed); onMutated(true); };
       const rstBtn = el("button", "yta-ao-pill danger");
       rstBtn.type = "button";
@@ -10368,13 +10696,27 @@
       bands.forEach((bd, idx) => {
         const cell = el("div", "yta-ao-eqcell");
         const curG = Number(st.eqGains[idx]) || 0;
-        const gTxt = el("span", "yta-ao-eqv", `${curG > 0 ? "+" : ""}${curG}`);
+        const gTxt = el("span", "yta-ao-eqv", `${curG > 0 ? "+" : ""}${curG} dB`);
         const sl = document.createElement("input");
         sl.type = "range"; sl.min = "-12"; sl.max = "12"; sl.step = "0.5"; sl.value = String(curG);
+        sl.setAttribute("aria-label", `EQ ${bd.label}`);
+        sl.title = `${bd.label} (2× click = 0 dB)`;
+        sl.addEventListener("keydown", stopArrowLeak);
+        sl.ondblclick = () => {
+          sl.value = "0";
+          gTxt.textContent = "0 dB";
+          if (studio) studio.setEqBand(idx, 0);
+          notifySliderMutated();
+        };
         sl.oninput = () => {
           const val = Number(sl.value);
-          gTxt.textContent = `${val > 0 ? "+" : ""}${val}`;
+          gTxt.textContent = `${val > 0 ? "+" : ""}${val} dB`;
           if (studio) studio.setEqBand(idx, val);
+          notifySliderMutated();
+        };
+        sl.onchange = () => {
+          clearTimeout(persistDebounce);
+          syncDeckHeader();
           onMutated(false);
         };
         cell.append(el("span", "yta-ao-eqf", bd.label), sl, gTxt);
@@ -10388,6 +10730,7 @@
       const addTool = (icoName, label, active, onClick) => {
         const b = el("button", "yta-ao-pill" + (active ? " on" : ""));
         b.type = "button";
+        b.setAttribute("aria-pressed", String(!!active));
         b.append(svgIcon(icoName, 12), el("span", null, label));
         b.onclick = onClick;
         utilRow.append(b);
@@ -10407,60 +10750,102 @@
       wrap.append(sec);
     }
 
+    // ==== SHARED COMPACT SAVE-SCOPE FOOTER (Visible on Smart, Modes & Pro so scope is always clear!) ====
+    const scopeRow = el("div", "yta-ao-scoperow yta-ao-scopefoot");
+    scopeRow.append(el("span", "yta-ao-slbl", t("aoSaveLbl")));
+    const scopeSeg = el("div", "yta-ao-seg");
+    [
+      ["global", t("aoKeepPerm"), t("aoKeepPerm")],
+      ["channel", cleanCh || t("aoKeepCh"), cleanCh ? `${t("aoKeepCh")}: ${cleanCh}` : t("aoKeepCh")],
+      ["once", t("aoSaveOnce"), t("aoSaveOnce")],
+    ].forEach(([sc, lbl, tip]) => {
+      const sb = el("button", "yta-ao-segb" + (saveScope === sc ? " on" : ""), lbl);
+      sb.type = "button";
+      sb.title = tip;
+      sb.setAttribute("aria-pressed", String(saveScope === sc));
+      sb.onclick = () => onSetSaveScope(sc);
+      scopeSeg.append(sb);
+    });
+    scopeRow.append(scopeSeg);
+    wrap.append(scopeRow);
+
     container.append(wrap);
 
-    // ==== Lightweight Live Spectrum Canvas Loop ====
+    // ==== Lightweight HiDPI Live Spectrum Canvas Loop (Zero 60fps getComputedStyle / layout thrash) ====
     let rafId = 0;
     let stopped = false;
+    let cachedAcc = "#38bdf8";
+    let lastStyleRead = 0;
+    let lastDrawAt = 0;
     const g2d = canvas.getContext ? canvas.getContext("2d") : null;
+    if (g2d && dpr !== 1) g2d.scale(dpr, dpr);
 
-    function drawFrame() {
+    function drawFrame(nowTs) {
       if (stopped || !canvas.isConnected) {
         stopped = true;
         return;
       }
+      if (document.hidden) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+      // Throttle to ~30fps (33ms) for smooth visual metering at half CPU cost
+      if (nowTs && lastDrawAt && nowTs - lastDrawAt < 32) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastDrawAt = nowTs || performance.now();
+
       if (g2d) {
-        const W = canvas.width;
-        const H = canvas.height;
-        g2d.clearRect(0, 0, W, H);
-        const cs = getComputedStyle(wrap);
-        const acc = (cs.getPropertyValue("--accent") || "#38bdf8").trim() || "#38bdf8";
+        if (!lastStyleRead || lastDrawAt - lastStyleRead > 1000) {
+          lastStyleRead = lastDrawAt;
+          const cs = getComputedStyle(wrap);
+          cachedAcc = (cs.getPropertyValue("--accent") || "#38bdf8").trim() || "#38bdf8";
+        }
+        g2d.clearRect(0, 0, CSS_W, CSS_H);
         const frame = studio && typeof studio.readLiveFrame === "function" ? studio.readLiveFrame(false) : null;
         const bars = 20;
-        const bw = (W - (bars - 1) * 3) / bars;
+        const bw = (CSS_W - (bars - 1) * 3) / bars;
 
         if (frame && frame.freqBins && frame.rmsDb > -62) {
-          const step = Math.max(1, Math.floor(frame.freqBins.length / (bars * 2)));
+          // Logarithmic bin spacing covers full 40Hz..16kHz spectrum smoothly
+          const maxBin = frame.freqBins.length - 1;
           for (let i = 0; i < bars; i++) {
-            const rawV = frame.freqBins[Math.min(frame.freqBins.length - 1, i * step + 1)] || 0;
-            const norm = Math.max(0.1, rawV / 255);
-            const bh = Math.max(3, norm * (H - 3));
-            g2d.fillStyle = acc;
+            const b0 = Math.max(1, Math.floor(Math.pow(maxBin, i / bars)));
+            const b1 = Math.max(b0, Math.min(maxBin, Math.floor(Math.pow(maxBin, (i + 1) / bars))));
+            let peak = 0;
+            for (let b = b0; b <= b1; b++) if (frame.freqBins[b] > peak) peak = frame.freqBins[b];
+            const norm = Math.max(0.1, peak / 255);
+            const bh = Math.max(3, norm * (CSS_H - 3));
+            g2d.fillStyle = cachedAcc;
             g2d.globalAlpha = 0.28 + norm * 0.72;
-            g2d.fillRect(i * (bw + 3), H - bh, bw, bh);
+            g2d.fillRect(i * (bw + 3), CSS_H - bh, bw, bh);
           }
           g2d.globalAlpha = 1;
-          mL.fl.style.width = `${Math.max(4, Math.min(100, ((frame.leftDb + 60) / 60) * 100)).toFixed(0)}%`;
-          mR.fl.style.width = `${Math.max(4, Math.min(100, ((frame.rightDb + 60) / 60) * 100)).toFixed(0)}%`;
+          const scL = Math.max(0.04, Math.min(1, (frame.leftDb + 60) / 60));
+          const scR = Math.max(0.04, Math.min(1, (frame.rightDb + 60) / 60));
+          mL.fl.style.transform = `scaleX(${scL.toFixed(3)})`;
+          mR.fl.style.transform = `scaleX(${scR.toFixed(3)})`;
           dbSpan.textContent = `${Math.round(frame.rmsDb)} dB`;
         } else {
+          const liveSt = studio ? studio.getState() : st;
           for (let i = 0; i < bars; i++) {
             const eqIdx = Math.min(7, Math.floor((i / bars) * 8));
-            const db = Number(st.eqGains[eqIdx]) || 0;
+            const db = Number(liveSt.eqGains[eqIdx]) || 0;
             const norm = Math.max(0.16, Math.min(0.92, 0.36 + db / 22));
-            const bh = norm * (H - 4);
-            g2d.fillStyle = acc;
-            g2d.globalAlpha = 0.22 + (st.active ? 0.34 : 0);
-            g2d.fillRect(i * (bw + 3), H - bh, bw, bh);
+            const bh = norm * (CSS_H - 4);
+            g2d.fillStyle = cachedAcc;
+            g2d.globalAlpha = 0.22 + (liveSt.active ? 0.34 : 0);
+            g2d.fillRect(i * (bw + 3), CSS_H - bh, bw, bh);
           }
           g2d.globalAlpha = 1;
-          mL.fl.style.width = "10%";
-          mR.fl.style.width = "10%";
+          mL.fl.style.transform = "scaleX(0.1)";
+          mR.fl.style.transform = "scaleX(0.1)";
         }
       }
       rafId = requestAnimationFrame(drawFrame);
     }
-    drawFrame();
+    drawFrame(0);
 
     return {
       stop() {
@@ -10489,10 +10874,39 @@
   const BRANCH_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb7185", "#22d3ee", "#818cf8"];
 
   function parseTimestampSec(str) {
-    const m = String(str || "").match(/\[?(\d{1,2}):(\d{2})(?::(\d{2}))?\]?/);
+    // Only match explicit bracketed timestamps like [01:15] or [1:23:45] so ratios like 16:9 / 10:00 never become bogus jump links
+    const m = String(str || "").match(/\[(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\]/);
     if (!m) return null;
     if (m[3] != null) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
     return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  function hexLuminance(hex) {
+    const m = String(hex || "").trim().match(/^#?([0-9a-f]{6})$/i);
+    if (!m) return 0.3;
+    const n = parseInt(m[1], 16);
+    const toLin = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * toLin((n >> 16) & 255) + 0.7152 * toLin((n >> 8) & 255) + 0.0722 * toLin(n & 255);
+  }
+
+  function truncByPx(text, maxPx, fontSize = 12) {
+    const s = String(text || "").trim();
+    if (!s) return "";
+    let acc = 0;
+    let out = "";
+    for (const ch of s) {
+      const w = /[\u3040-\u9fff\uac00-\ud7af]/.test(ch)
+        ? fontSize * 1.02
+        : /[A-ZА-ЯЁMW]/.test(ch)
+        ? fontSize * 0.72
+        : fontSize * 0.58;
+      if (acc + w > maxPx - fontSize * 0.8) {
+        return out.trimEnd() + "…";
+      }
+      acc += w;
+      out += ch;
+    }
+    return out;
   }
 
   function fmtSec(sec) {
@@ -10532,10 +10946,15 @@
 
     const lines = String(markdown || "").replace(/\r/g, "").split("\n");
     let curBranch = null;
+    let inCode = false;
 
     for (const rawLine of lines) {
       const line = rawLine.trim();
-      if (!line || /^```/.test(line) || /^---+$/.test(line)) continue;
+      if (/^```/.test(line)) {
+        inCode = !inCode;
+        continue;
+      }
+      if (inCode || !line || /^---+$/.test(line)) continue;
 
       const tSec = parseTimestampSec(line);
       const hMatch = line.match(/^(#{1,4})\s+(.+)/);
@@ -10662,12 +11081,15 @@
       "aria-label": (tree && tree.fullLabel) || "Mind-Map",
     });
 
-    // Background rect
+    // Background rect + defs for per-node text clipPaths (prevents Cyrillic/CJK overflow)
+    const defs = svgEl("defs");
+    svg.append(defs);
     svg.append(svgEl("rect", { x: 0, y: 0, width: totalW, height: totalH, rx: 12, fill: bg }));
 
     const linksG = svgEl("g", { fill: "none", "stroke-linecap": "round" });
     const nodesG = svgEl("g", { "font-family": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" });
     svg.append(linksG, nodesG);
+    let clipSeq = 0;
 
     const drawNode = ({ x, y, w, h, label, fullLabel, timeSec, stroke, fill, textFill, bold, clickable }) => {
       const g = svgEl("g", { class: clickable ? "yta-mm-node click" : "yta-mm-node" });
@@ -10687,9 +11109,15 @@
         })
       );
       const hasTs = timeSec != null && timeSec >= 0;
-      const maxTxtW = hasTs ? w - 62 : w - 20;
-      const approxChars = Math.max(12, Math.floor(maxTxtW / 6.8));
-      const shown = trunc(label, approxChars);
+      const tsTxt = hasTs ? fmtSec(timeSec) : "";
+      const bw = hasTs ? Math.max(38, tsTxt.length * 7.2 + 12) : 0;
+      const maxTxtW = Math.max(60, hasTs ? w - bw - 22 : w - 20);
+      const fs = bold ? 12.5 : 11.5;
+      const shown = truncByPx(label, maxTxtW, fs);
+      const clipId = `yta-mm-clip-${++clipSeq}`;
+      const cp = svgEl("clipPath", { id: clipId });
+      cp.append(svgEl("rect", { x: x + 8, y, width: maxTxtW + 4, height: h }));
+      defs.append(cp);
       g.append(
         svgEl(
           "text",
@@ -10697,15 +11125,14 @@
             x: x + 11,
             y: y + h / 2 + 4,
             fill: textFill,
-            "font-size": bold ? 12.5 : 11.5,
+            "font-size": fs,
             "font-weight": bold ? 700 : 500,
+            "clip-path": `url(#${clipId})`,
           },
           shown
         )
       );
       if (hasTs) {
-        const tsTxt = fmtSec(timeSec);
-        const bw = Math.max(36, tsTxt.length * 6.8 + 10);
         const bx = x + w - bw - 7;
         const by = y + (h - 18) / 2;
         g.append(
@@ -10756,9 +11183,10 @@
       );
     };
 
-    // Root node centered vertically
+    // Root node centered vertically (auto-contrast textFill against any user accent!)
     const rootH = 48;
     const rootY = Math.round((totalH - rootH) / 2);
+    const rootFg = hexLuminance(accent) > 0.36 ? "#07131e" : "#ffffff";
     drawNode({
       x: col1X,
       y: rootY,
@@ -10769,7 +11197,7 @@
       timeSec: null,
       stroke: accent,
       fill: accent,
-      textFill: dark ? "#07131e" : "#ffffff",
+      textFill: rootFg,
       bold: true,
       clickable: false,
     });
@@ -10862,11 +11290,29 @@
           ctx.scale(scale, scale);
           ctx.drawImage(img, 0, 0, w, h);
           URL.revokeObjectURL(url);
-          const a = document.createElement("a");
-          a.href = canvas.toDataURL("image/png");
-          a.download = filename;
-          a.click();
-          resolve(true);
+          const finishBlob = (pngBlob) => {
+            canvas.width = 0;
+            canvas.height = 0;
+            if (!pngBlob) return resolve(false);
+            const pngUrl = URL.createObjectURL(pngBlob);
+            const a = document.createElement("a");
+            a.href = pngUrl;
+            a.download = filename;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(pngUrl), 5000);
+            resolve(true);
+          };
+          if (typeof canvas.toBlob === "function") {
+            canvas.toBlob(finishBlob, "image/png");
+          } else {
+            const a = document.createElement("a");
+            a.href = canvas.toDataURL("image/png");
+            a.download = filename;
+            a.click();
+            canvas.width = 0;
+            canvas.height = 0;
+            resolve(true);
+          }
         } catch (_) {
           URL.revokeObjectURL(url);
           resolve(false);
@@ -10906,11 +11352,12 @@
   function parseSvgHeatPath(d) {
     const raw = String(d || "").trim();
     if (!raw) return [];
-    const tokens = raw.match(/[MLCQZmlcqz]|-?\d*\.?\d+/g);
+    const tokens = raw.match(/[MLCQSHVZmlcqshvz]|-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi);
     if (!tokens || tokens.length < 4) return [];
 
     const pts = [];
     let cmd = "";
+    let cx = 0, cy = 0;
     let i = 0;
     while (i < tokens.length) {
       const tok = tokens[i];
@@ -10922,18 +11369,48 @@
       if (cmd === "M" || cmd === "L") {
         const x = Number(tokens[i]);
         const y = Number(tokens[i + 1]);
-        if (isFinite(x) && isFinite(y)) pts.push({ x, y });
+        if (isFinite(x) && isFinite(y)) { cx = x; cy = y; pts.push({ x: cx, y: cy }); }
         i += 2;
+      } else if (cmd === "m" || cmd === "l") {
+        const dx = Number(tokens[i]);
+        const dy = Number(tokens[i + 1]);
+        if (isFinite(dx) && isFinite(dy)) { cx += dx; cy += dy; pts.push({ x: cx, y: cy }); }
+        i += 2;
+      } else if (cmd === "H") {
+        const x = Number(tokens[i]);
+        if (isFinite(x)) { cx = x; pts.push({ x: cx, y: cy }); }
+        i += 1;
+      } else if (cmd === "h") {
+        const dx = Number(tokens[i]);
+        if (isFinite(dx)) { cx += dx; pts.push({ x: cx, y: cy }); }
+        i += 1;
+      } else if (cmd === "V") {
+        const y = Number(tokens[i]);
+        if (isFinite(y)) { cy = y; pts.push({ x: cx, y: cy }); }
+        i += 1;
+      } else if (cmd === "v") {
+        const dy = Number(tokens[i]);
+        if (isFinite(dy)) { cy += dy; pts.push({ x: cx, y: cy }); }
+        i += 1;
       } else if (cmd === "C") {
-        // Cubic Bézier: take endpoint (x3, y3)
         const x = Number(tokens[i + 4]);
         const y = Number(tokens[i + 5]);
-        if (isFinite(x) && isFinite(y)) pts.push({ x, y });
+        if (isFinite(x) && isFinite(y)) { cx = x; cy = y; pts.push({ x: cx, y: cy }); }
         i += 6;
-      } else if (cmd === "Q") {
+      } else if (cmd === "c") {
+        const dx = Number(tokens[i + 4]);
+        const dy = Number(tokens[i + 5]);
+        if (isFinite(dx) && isFinite(dy)) { cx += dx; cy += dy; pts.push({ x: cx, y: cy }); }
+        i += 6;
+      } else if (cmd === "Q" || cmd === "S") {
         const x = Number(tokens[i + 2]);
         const y = Number(tokens[i + 3]);
-        if (isFinite(x) && isFinite(y)) pts.push({ x, y });
+        if (isFinite(x) && isFinite(y)) { cx = x; cy = y; pts.push({ x: cx, y: cy }); }
+        i += 4;
+      } else if (cmd === "q" || cmd === "s") {
+        const dx = Number(tokens[i + 2]);
+        const dy = Number(tokens[i + 3]);
+        if (isFinite(dx) && isFinite(dy)) { cx += dx; cy += dy; pts.push({ x: cx, y: cy }); }
         i += 4;
       } else {
         i++;
@@ -10941,7 +11418,6 @@
     }
     if (pts.length < 3) return [];
 
-    // Filter out baseline closing corners at bottom (x==maxX or x==0 with y==100) only for peak calculation
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const p of pts) {
       if (p.x < minX) minX = p.x;
@@ -10952,9 +11428,20 @@
     const spanX = Math.max(1, maxX - minX);
     const spanY = Math.max(1, maxY - minY);
 
-    // Deduplicate sorted x buckets
-    const clean = pts
-      .filter((p) => p.x >= minX && p.x <= maxX)
+    // Strip closing polygon return-baseline vertices (e.g., L 1000,100 L 0,100 Z) while keeping real curve endpoints
+    let maxSeenX = -Infinity;
+    const nonClosing = [];
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k];
+      const isReturnCorner = p.y === maxY && p.x < maxSeenX - 1e-6;
+      const isDupCorner = nonClosing.length > 0 && p.y === maxY && p.x === nonClosing[nonClosing.length - 1].x;
+      if (isReturnCorner || isDupCorner) continue;
+      if (p.x > maxSeenX) maxSeenX = p.x;
+      nonClosing.push(p);
+    }
+    const usePts = nonClosing.length >= 3 ? nonClosing : pts;
+
+    const clean = usePts
       .map((p) => ({
         x: clamp((p.x - minX) / spanX, 0, 1),
         y: clamp(1 - (p.y - minY) / spanY, 0, 1), // invert: 1.0 = peak replayed
@@ -10972,17 +11459,42 @@
   }
 
   /**
-   * Extract Most Replayed heatmap points from the active YouTube watch page DOM.
+   * Extract Most Replayed heatmap points from ALL chapter `.ytp-heat-map-path` elements across the full video!
    */
   function extractHeatmapFromDoc(doc = document) {
     if (!doc) return [];
-    const pathEl = doc.querySelector(".ytp-heat-map-path, path.ytp-heat-map-path");
-    if (pathEl) {
-      const d = pathEl.getAttribute("d");
-      const pts = parseSvgHeatPath(d);
-      if (pts.length >= 4) return pts;
+    const pathEls = [...doc.querySelectorAll(".ytp-heat-map-path, path.ytp-heat-map-path")];
+    if (!pathEls.length) return [];
+    if (pathEls.length === 1) {
+      const pts = parseSvgHeatPath(pathEls[0].getAttribute("d"));
+      return pts.length >= 4 ? pts : [];
     }
-    return [];
+    // Multi-chapter YouTube videos render one SVG path per chapter; stitch them proportionally!
+    const segs = [];
+    let totalW = 0;
+    for (const pe of pathEls) {
+      const pts = parseSvgHeatPath(pe.getAttribute("d"));
+      if (pts.length < 2) continue;
+      const chEl = pe.closest(".ytp-heat-map-chapter, .ytp-chapter-hover-container") || pe.parentElement;
+      const w = (chEl && chEl.getBoundingClientRect ? chEl.getBoundingClientRect().width : 0) || 1;
+      segs.push({ pts, w });
+      totalW += w;
+    }
+    if (!segs.length || totalW <= 0) return [];
+    const combined = [];
+    let offset = 0;
+    for (const s of segs) {
+      const frac = s.w / totalW;
+      for (const p of s.pts) {
+        combined.push({ x: clamp(offset + p.x * frac, 0, 1), y: p.y });
+      }
+      offset += frac;
+    }
+    if (combined.length <= 80) return combined;
+    const out = [];
+    const step = (combined.length - 1) / 79;
+    for (let k = 0; k < 80; k++) out.push(combined[Math.round(k * step)]);
+    return out;
   }
 
   /**
@@ -11045,7 +11557,9 @@
       listId = u.searchParams.get("list") || "";
     } catch (_) {}
 
-    const panel = doc && (doc.querySelector("ytd-playlist-panel-renderer:not([hidden])") || doc.querySelector("ytd-playlist-video-list-renderer"));
+    const rawPanel = doc && (doc.querySelector("ytd-playlist-panel-renderer:not([hidden])") || doc.querySelector("ytd-playlist-video-list-renderer"));
+    // Ignore stale CSS-hidden playlist panels lingering in DOM after navigating away from a playlist
+    const panel = rawPanel && (rawPanel.offsetParent !== null || listId) ? rawPanel : null;
     if (!panel && !listId) return null;
 
     const titleNode =
@@ -11053,30 +11567,33 @@
       (doc && doc.querySelector("ytd-playlist-header-renderer h1, .metadata-wrapper h1"));
     const title = ((titleNode && titleNode.textContent) || "YouTube Playlist").replace(/\s+/g, " ").trim();
 
-    const rowSel = "ytd-playlist-panel-video-renderer, ytd-playlist-video-renderer";
+    const rowSel = "ytd-playlist-panel-video-renderer, ytd-playlist-video-renderer, yt-lockup-view-model";
     const rows = panel ? [...panel.querySelectorAll(rowSel)] : [...(doc ? doc.querySelectorAll(rowSel) : [])];
     const items = [];
     const seen = new Set();
 
-    rows.forEach((row, idx) => {
+    rows.forEach((row) => {
       if (items.length >= 60) return;
       const link = row.querySelector("a#wc-endpoint, a#video-title, a[href*='watch?v=']");
       const href = (link && link.getAttribute("href")) || "";
       const vm = href.match(/[?&]v=([A-Za-z0-9_-]{11})/);
       const videoId = vm ? vm[1] : "";
-      const tNode = row.querySelector("#video-title, span#video-title");
+      const tNode = row.querySelector("#video-title, span#video-title, h3");
       const vTitle = ((tNode && tNode.textContent) || (link && link.getAttribute("title")) || "").replace(/\s+/g, " ").trim();
       if (!vTitle) return;
       const dedupKey = videoId || vTitle;
       if (seen.has(dedupKey)) return;
       seen.add(dedupKey);
-      const durNode = row.querySelector("span.ytd-thumbnail-overlay-time-status-renderer, #text.ytd-thumbnail-overlay-time-status-renderer, badge-shape");
+      const durNodes = [...row.querySelectorAll("span.ytd-thumbnail-overlay-time-status-renderer, #text.ytd-thumbnail-overlay-time-status-renderer, badge-shape")];
+      const durTxt = durNodes
+        .map((n) => (n.textContent || "").replace(/\s+/g, " ").trim())
+        .find((txt) => /^\d{1,2}:\d{2}(?::\d{2})?$/.test(txt)) || "";
       const chNode = row.querySelector("#byline, #channel-name");
       items.push({
         index: items.length + 1,
         videoId,
         title: vTitle,
-        duration: ((durNode && durNode.textContent) || "").replace(/\s+/g, " ").trim(),
+        duration: durTxt,
         channel: ((chNode && chNode.textContent) || "").replace(/\s+/g, " ").trim(),
         active: row.hasAttribute("selected") || row.getAttribute("aria-current") === "true",
       });
@@ -11104,20 +11621,35 @@
     if (!doc) return false;
     const badge = doc.querySelector(".ytp-live-badge");
     if (badge && getComputedStyle(badge).display !== "none" && badge.offsetWidth > 0) return true;
-    const chatFrame = doc.querySelector("iframe#chatframe");
-    return !!chatFrame;
+    const chatHost = doc.querySelector("ytd-live-chat-frame:not([collapsed])");
+    const chatFrame = chatHost && chatHost.querySelector("iframe#chatframe");
+    return !!(chatFrame && chatFrame.offsetWidth > 0 && chatFrame.offsetHeight > 0);
   }
 
   function extractLiveChatMessages(doc = document, limit = 80) {
     const msgs = [];
+    const readMsgText = (msgNode) => {
+      if (!msgNode) return "";
+      const parts = [];
+      msgNode.childNodes.forEach((cn) => {
+        if (cn.nodeType === 3) parts.push(cn.textContent || "");
+        else if (cn.nodeType === 1) {
+          if (cn.tagName === "IMG" && cn.getAttribute("alt")) parts.push(cn.getAttribute("alt"));
+          else parts.push(cn.textContent || "");
+        }
+      });
+      return parts.join("").replace(/\s+/g, " ").trim();
+    };
     const collectFromRoot = (root) => {
       if (!root) return;
-      const nodes = root.querySelectorAll("yt-live-chat-text-message-renderer");
+      const nodes = root.querySelectorAll("yt-live-chat-text-message-renderer, yt-live-chat-paid-message-renderer");
       nodes.forEach((n) => {
         const author = ((n.querySelector("#author-name") || {}).textContent || "").trim();
-        const text = ((n.querySelector("#message") || {}).textContent || "").replace(/\s+/g, " ").trim();
+        const amt = ((n.querySelector("#purchase-amount, #purchase-amount-chip") || {}).textContent || "").trim();
+        const text = readMsgText(n.querySelector("#message"));
         const time = ((n.querySelector("#timestamp") || {}).textContent || "").trim();
-        if (text) msgs.push({ author: author || "Viewer", text: text.slice(0, 260), time });
+        const full = amt ? `[${amt}] ${text}`.trim() : text;
+        if (full) msgs.push({ author: author || "Viewer", text: full.slice(0, 260), time });
       });
     };
 
@@ -11182,20 +11714,43 @@
       : `${m}:${String(r).padStart(2, "0")}`;
   }
 
+  function sanitizeSafeUrl(raw) {
+    const s = String(raw || "").trim();
+    return /^https?:\/\//i.test(s) ? s : "";
+  }
+
+  function sanitizeSvgStrict(rawSvg) {
+    return String(rawSvg || "")
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<script[^>]*\/?>/gi, "")
+      .replace(/<(foreignObject|iframe|object|embed|animate|set)[\s\S]*?<\/\1>/gi, "")
+      .replace(/<(foreignObject|iframe|object|embed|animate|set)[^>]*\/?>/gi, "")
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, "");
+  }
+
   function mdToSafeHtml(raw) {
     const lines = String(raw || "").replace(/\r/g, "").split("\n");
     const out = [];
-    let inList = false;
+    let listTag = "";
     let inCode = false;
-    const inline = (txt) =>
-      escHtml(txt)
+    const inline = (txt) => {
+      // Extract inline code spans first so **bold** / *italic* regex never corrupts code!
+      const codes = [];
+      let s = escHtml(txt).replace(/`([^`]+)`/g, (_, c) => {
+        codes.push(`<code>${c}</code>`);
+        return `\x00CODE${codes.length - 1}\x00`;
+      });
+      s = s
         .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/`([^`]+)`/g, "<code>$1</code>");
+        .replace(/(^|[^\w*])\*([^*]+)\*(?!\w)/g, "$1<em>$2</em>");
+      return s.replace(/\x00CODE(\d+)\x00/g, (_, idx) => codes[Number(idx)] || "");
+    };
 
     const closeList = () => {
-      if (inList) {
-        out.push("</ul>");
-        inList = false;
+      if (listTag) {
+        out.push(`</${listTag}>`);
+        listTag = "";
       }
     };
 
@@ -11222,13 +11777,30 @@
         out.push(`<h${lvl}>${inline(h[2])}</h${lvl}>`);
         continue;
       }
-      const b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.+)/);
-      if (b) {
-        if (!inList) {
-          inList = true;
+      const bq = line.match(/^\s*>\s+(.+)/);
+      if (bq) {
+        closeList();
+        out.push(`<blockquote>${inline(bq[1])}</blockquote>`);
+        continue;
+      }
+      const ul = line.match(/^\s*[-*•]\s+(.+)/);
+      if (ul) {
+        if (listTag !== "ul") {
+          closeList();
+          listTag = "ul";
           out.push("<ul>");
         }
-        out.push(`<li>${inline(b[1])}</li>`);
+        out.push(`<li>${inline(ul[1])}</li>`);
+        continue;
+      }
+      const ol = line.match(/^\s*\d+[.)]\s+(.+)/);
+      if (ol) {
+        if (listTag !== "ol") {
+          closeList();
+          listTag = "ol";
+          out.push("<ol>");
+        }
+        out.push(`<li>${inline(ol[1])}</li>`);
         continue;
       }
       if (!line.trim()) {
@@ -11243,13 +11815,21 @@
     return out.join("\n");
   }
 
+  const SHEET_LABELS = {
+    uz: { sum: "Xulosa", an: "Chuqur tahlil", bm: "Belgilar", vc: "Saqlangan lug'at", qa: "Savol-Javob", tCol: "Vaqt", nCol: "Izoh", wCol: "So'z", trCol: "Tarjima", ctxCol: "Kontekst", qRole: "Savol", print: "Chop etish / PDF saqlash (Ctrl+P)", bar: "YT Assistant v10.2 — O'quv varaqa" },
+    ru: { sum: "Краткое содержание", an: "Глубокий анализ", bm: "Закладки", vc: "Словарь", qa: "Вопросы и ответы", tCol: "Время", nCol: "Заметка", wCol: "Слово", trCol: "Перевод", ctxCol: "Контекст", qRole: "Вопрос", print: "Печать / Сохранить PDF (Ctrl+P)", bar: "YT Assistant v10.2 — Конспект" },
+    en: { sum: "Summary", an: "Deep Analysis", bm: "Bookmarks", vc: "Saved Vocabulary", qa: "Q&A", tCol: "Time", nCol: "Note", wCol: "Word", trCol: "Translation", ctxCol: "Context", qRole: "Question", print: "Print / Save as PDF (Ctrl+P)", bar: "YT Assistant v10.2 — Study Sheet" },
+  };
+
   /**
-   * Build a complete standalone print-ready HTML document for PDF / study archive export.
+   * Build a complete standalone print-ready HTML document for PDF / study archive export (zero inline JS for YouTube CSP!).
    */
   function buildStudySheetHtml(data = {}) {
+    const lang = SHEET_LABELS[data.lang] ? data.lang : "uz";
+    const L = SHEET_LABELS[lang];
     const title = String(data.title || "YT Assistant — Study Sheet");
     const channel = String(data.channel || "");
-    const videoUrl = String(data.videoUrl || "");
+    const videoUrl = sanitizeSafeUrl(data.videoUrl);
     const exportedAt = new Date().toLocaleString();
     const summaryText = String(data.summaryText || "");
     const analysisText = String(data.analysisText || "");
@@ -11261,14 +11841,13 @@
     const sections = [];
 
     if (summaryText) {
-      sections.push(`<section class="card"><h2>Xulosa / Summary</h2>${mdToSafeHtml(summaryText)}</section>`);
+      sections.push(`<section class="card"><h2>${escHtml(L.sum)}</h2>${mdToSafeHtml(summaryText)}</section>`);
     }
     if (analysisText) {
-      sections.push(`<section class="card"><h2>Tahlil / Deep Analysis</h2>${mdToSafeHtml(analysisText)}</section>`);
+      sections.push(`<section class="card"><h2>${escHtml(L.an)}</h2>${mdToSafeHtml(analysisText)}</section>`);
     }
     if (mindMapSvg && mindMapSvg.includes("<svg")) {
-      // Only include trusted serialized SVG generated by __YTA_MINDMAP (strip any <script> defensively)
-      const safeSvg = mindMapSvg.replace(/<script[\s\S]*?<\/script>/gi, "");
+      const safeSvg = sanitizeSvgStrict(mindMapSvg);
       sections.push(`<section class="card page-break"><h2>Mind-Map</h2><div class="mm-wrap">${safeSvg}</div></section>`);
     }
     if (bookmarks.length) {
@@ -11281,7 +11860,7 @@
         )
         .join("");
       sections.push(
-        `<section class="card"><h2>Belgilar / Bookmarks (${bookmarks.length})</h2><table><thead><tr><th>Vaqt</th><th>Izoh</th></tr></thead><tbody>${rows}</tbody></table></section>`
+        `<section class="card"><h2>${escHtml(L.bm)} (${bookmarks.length})</h2><table><thead><tr><th>${escHtml(L.tCol)}</th><th>${escHtml(L.nCol)}</th></tr></thead><tbody>${rows}</tbody></table></section>`
       );
     }
     if (vocab.length) {
@@ -11294,7 +11873,7 @@
         )
         .join("");
       sections.push(
-        `<section class="card"><h2>Saqlangan lug'at / Vocabulary (${vocab.length})</h2><table><thead><tr><th>So'z</th><th>Tarjima</th><th>Kontekst</th></tr></thead><tbody>${rows}</tbody></table></section>`
+        `<section class="card"><h2>${escHtml(L.vc)} (${vocab.length})</h2><table><thead><tr><th>${escHtml(L.wCol)}</th><th>${escHtml(L.trCol)}</th><th>${escHtml(L.ctxCol)}</th></tr></thead><tbody>${rows}</tbody></table></section>`
       );
     }
     if (chat.length) {
@@ -11303,15 +11882,15 @@
         .map(
           (m) =>
             `<div class="qa ${m.role === "user" ? "q" : "a"}"><div class="qa-role">${
-              m.role === "user" ? "Savol" : "YT Assistant AI"
+              m.role === "user" ? escHtml(L.qRole) : "YT Assistant AI"
             }</div>${mdToSafeHtml(m.content)}</div>`
         )
         .join("");
-      if (qaHtml) sections.push(`<section class="card"><h2>Savol-Javob / Q&amp;A</h2>${qaHtml}</section>`);
+      if (qaHtml) sections.push(`<section class="card"><h2>${escHtml(L.qa)}</h2>${qaHtml}</section>`);
     }
 
     return `<!doctype html>
-<html lang="uz">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <title>${escHtml(title)} — YT Assistant Study Notes</title>
@@ -11330,8 +11909,9 @@
   .card h2{margin:0 0 10px;font-size:16px;color:var(--acc);border-bottom:1px solid var(--line);padding-bottom:6px}
   .card h3,.card h4{margin:12px 0 6px;font-size:14.5px}
   .card p{margin:0 0 8px}
-  .card ul{margin:4px 0 10px;padding-left:20px}
+  .card ul,.card ol{margin:4px 0 10px;padding-left:20px}
   .card li{margin-bottom:4px}
+  blockquote{margin:8px 0;padding:8px 12px;border-left:3px solid var(--acc);background:#f1f5f9;border-radius:6px;color:var(--muted)}
   pre{background:#f1f5f9;padding:10px 12px;border-radius:8px;overflow:auto;font:12px/1.45 ui-monospace,Consolas,monospace}
   code{background:#f1f5f9;padding:1px 4px;border-radius:4px;font:12.5px ui-monospace,Consolas,monospace}
   table{width:100%;border-collapse:collapse;font-size:13px}
@@ -11348,15 +11928,16 @@
     body{background:#fff}
     .bar{display:none!important}
     main{margin:0;max-width:none;padding:0}
-    .card,header.hero{box-shadow:none;break-inside:avoid}
+    header.hero,tr,.qa,.mm-wrap{break-inside:avoid}
+    .card{box-shadow:none}
     .page-break{break-before:page}
   }
 </style>
 </head>
 <body>
   <div class="bar">
-    <strong>YT Assistant v9.0 — Study Sheet (Print / Save as PDF)</strong>
-    <button type="button" onclick="window.print()">🖨 Chop etish / PDF saqlash</button>
+    <strong>${escHtml(L.bar)}</strong>
+    <button type="button" id="yta-print-btn">${escHtml(L.print)}</button>
   </div>
   <main>
     <header class="hero">
@@ -11377,9 +11958,34 @@
     const html = buildStudySheetHtml(data);
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const win = window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return { ok: !!win, url };
+    // Do NOT pass "noopener" (which always returns null and hides popup blocking); bind print handler programmatically so YouTube CSP never blocks onclick!
+    const win = window.open(url, "_blank");
+    if (win) {
+      const bindPrint = () => {
+        try {
+          const btn = win.document && win.document.getElementById("yta-print-btn");
+          if (btn) btn.addEventListener("click", () => win.print());
+          win.opener = null;
+        } catch (_) {}
+      };
+      try {
+        win.addEventListener("load", bindPrint, { once: true });
+      } catch (_) {}
+      setTimeout(() => URL.revokeObjectURL(url), 300000);
+      return { ok: true, mode: "tab", url };
+    }
+    // Popup blocked fallback: download standalone HTML file cleanly
+    try {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "yt-assistant-study-sheet.html";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return { ok: true, mode: "download", url };
+    } catch (_) {
+      URL.revokeObjectURL(url);
+      return { ok: false, mode: "blocked", url: "" };
+    }
   }
 
   globalThis.__YTA_STUDY_EXPORT = Object.freeze({
@@ -11396,6 +12002,8 @@
 (() => {
   "use strict";
   if (window.__ytaLoaded) return;
+  // Do not inject floating HUD/panel/update checks into third-party embedded YouTube iframes
+  if (window.top !== window.self && /^\/embed\//.test(location.pathname)) return;
   window.__ytaLoaded = true;
 
   const VERSION = chrome.runtime.getManifest().version;
@@ -11622,7 +12230,7 @@
       shMicRec: "Yozish (Mic)", shMicStop: "To'xtatish", shMicPlay: "Ovozni tinglash", shMicScore: "Talaffuz", shMicDenied: "Mikrofon ruxsati berilmadi", shMicUnsup: "Mikrofon bu brauzerda qo'llab-quvvatlanmaydi",
       vcTab: "Lug'at (SRS)", vcSaveWord: "+ Lug'at", vcSavedOk: "Lug'atga saqlandi", vcEmpty: "Hali saqlangan so'zlar yo'q. Subtitrda istalgan so'zni bosib «+ Lug'at» tugmasini bosing.",
       vcDue: "Takrorlashga tayyor", vcReviewStart: "Flashcards mashqi", vcShowAns: "Tarjimani ko'rish", vcAgain: "Qayta", vcHard: "Qiyin", vcGood: "Yaxshi", vcEasy: "Oson", vcAnki: "Anki (.tsv)", vcDone: "Bugungi barcha kartalar takrorlandi!", vcStreak: "Streak", vcToday: "Bugun",
-      audTab: "Audio", audBoost: "Ovoz kuchaytirish", audEq: "5-polosali EQ", audFlat: "Tekis", audVoice: "Nutq", audVocal: "Vokal", audBass: "Bass", audPod: "Podkast", audPitch: "Tonni saqlash (Pitch)", audSilence: "Sukunatni o'tkazish", audSilSaved: "Tejaldi", audDub: "AI Dublyaj (Auto-Duck)", audDubOn: "AI Dublyaj yoqildi", audDubOff: "AI Dublyaj o'chirildi", audPip: "2-tilli PiP oyna", audReset: "Audioni tiklash",
+      audTab: "Audio", audBoost: "Ovoz kuchaytirish", audEq: "8-polosali EQ", audFlat: "Tekis", audVoice: "Nutq", audVocal: "Vokal", audBass: "Bass", audPod: "Podkast", audPitch: "Tonni saqlash (Pitch)", audSilence: "Sukunatni o'tkazish", audSilSaved: "Tejaldi", audDub: "AI Dublyaj (Auto-Duck)", audDubOn: "AI Dublyaj yoqildi", audDubOff: "AI Dublyaj o'chirildi", audPip: "2-tilli PiP oyna", audReset: "Audioni tiklash",
       mmTitle: "Interaktiv Mind-Map", mmBtn: "Mind-Map", mmSvg: "SVG yuklash", mmPng: "PNG yuklash", mmEmpty: "Mind-Map uchun avval Xulosa yoki Tahlil yarating.", mmJumpHint: "Vaqtli tugunni bossangiz video shu joyga o'tadi",
       pdfBtn: "PDF / Chop etish", plBtn: "Kurs xulosasi", plNone: "Bu sahifada YouTube Playlist topilmadi.", liveBtn: "Jonli chat tahlili", liveNone: "Jonli efir chati xabarlari topilmadi.", bkStatVocab: "Lug'at",
       tabAudio: "Ovoz",
@@ -11815,7 +12423,7 @@
       shMicRec: "Запись (Mic)", shMicStop: "Стоп", shMicPlay: "Прослушать", shMicScore: "Точность", shMicDenied: "Нет доступа к микрофону", shMicUnsup: "Микрофон не поддерживается в браузере",
       vcTab: "Словарь (SRS)", vcSaveWord: "+ Словарь", vcSavedOk: "Сохранено в словарь", vcEmpty: "Словарь пока пуст. Нажмите любое слово в субтитрах и выберите «+ Словарь».",
       vcDue: "К повторению", vcReviewStart: "Учить карточки", vcShowAns: "Показать перевод", vcAgain: "Снова", vcHard: "Трудно", vcGood: "Хорошо", vcEasy: "Легко", vcAnki: "Anki (.tsv)", vcDone: "Все карточки на сегодня повторены!", vcStreak: "Серия", vcToday: "Сегодня",
-      audTab: "Аудио", audBoost: "Усиление громкости", audEq: "5-полосный EQ", audFlat: "Ровный", audVoice: "Речь", audVocal: "Вокал", audBass: "Бас", audPod: "Подкаст", audPitch: "Сохранять тон (Pitch)", audSilence: "Пропуск тишины", audSilSaved: "Сэкономлено", audDub: "ИИ-дубляж (Auto-Duck)", audDubOn: "ИИ-дубляж включён", audDubOff: "ИИ-дубляж выключен", audPip: "PiP с 2 субтитрами", audReset: "Сброс аудио",
+      audTab: "Аудио", audBoost: "Усиление громкости", audEq: "8-полосный EQ", audFlat: "Ровный", audVoice: "Речь", audVocal: "Вокал", audBass: "Бас", audPod: "Подкаст", audPitch: "Сохранять тон (Pitch)", audSilence: "Пропуск тишины", audSilSaved: "Сэкономлено", audDub: "ИИ-дубляж (Auto-Duck)", audDubOn: "ИИ-дубляж включён", audDubOff: "ИИ-дубляж выключен", audPip: "PiP с 2 субтитрами", audReset: "Сброс аудио",
       mmTitle: "Интерактивный Mind-Map", mmBtn: "Mind-Map", mmSvg: "Скачать SVG", mmPng: "Скачать PNG", mmEmpty: "Сначала создайте Резюме или Анализ для Mind-Map.", mmJumpHint: "Нажмите узел с временем, чтобы перейти к моменту видео",
       pdfBtn: "PDF / Печать", plBtn: "Обзор курса", plNone: "Плейлист YouTube на странице не найден.", liveBtn: "Анализ лайв-чата", liveNone: "Сообщения лайв-чата не найдены.", bkStatVocab: "Словарь",
       tabAudio: "Звук",
@@ -11891,7 +12499,7 @@
       errEmptyResp: "Captions failed to load (YouTube returned an empty response)",
       errFail: "Failed to get captions", errDom: "The transcript panel did not help either",
       errEmpty: "Captions are empty",
-      errQuotaDay: "Daily limit reached. It resets at midnight Pacific time (about 12:00–13:00 in Tashkent). Open the API settings to add a backup model.",
+      errQuotaDay: "Daily limit reached. It resets at midnight Pacific Time (PT). Open the API settings to add a free backup provider.",
       errQuotaMin: "Per-minute limit reached. Try again in about {n} s.",
       errQuotaZero: "This model is not available on the free tier. Pick another model in the API settings.",
       sTitle: "Settings", sMode: "Mode", sLang: "Language", sPlace: "Button position",
@@ -12008,7 +12616,7 @@
       shMicRec: "Record (Mic)", shMicStop: "Stop", shMicPlay: "Play voice", shMicScore: "Accuracy", shMicDenied: "Microphone permission denied", shMicUnsup: "Microphone not supported in this browser",
       vcTab: "Vocab (SRS)", vcSaveWord: "+ Vocab", vcSavedOk: "Saved to vocabulary", vcEmpty: "No saved words yet. Click any word in captions and press “+ Vocab”.",
       vcDue: "Due for review", vcReviewStart: "Practice Flashcards", vcShowAns: "Show translation", vcAgain: "Again", vcHard: "Hard", vcGood: "Good", vcEasy: "Easy", vcAnki: "Anki (.tsv)", vcDone: "All due flashcards reviewed!", vcStreak: "Streak", vcToday: "Today",
-      audTab: "Audio", audBoost: "Volume Boost", audEq: "5-Band EQ", audFlat: "Flat", audVoice: "Voice", audVocal: "Vocal", audBass: "Bass", audPod: "Podcast", audPitch: "Preserve Pitch", audSilence: "Smart Silence Skip", audSilSaved: "Saved", audDub: "AI Auto-Dubbing", audDubOn: "AI Auto-Dubbing ON", audDubOff: "AI Auto-Dubbing OFF", audPip: "Bilingual PiP Window", audReset: "Reset Audio",
+      audTab: "Audio", audBoost: "Volume Boost", audEq: "8-Band EQ", audFlat: "Flat", audVoice: "Voice", audVocal: "Vocal", audBass: "Bass", audPod: "Podcast", audPitch: "Preserve Pitch", audSilence: "Smart Silence Skip", audSilSaved: "Saved", audDub: "AI Auto-Dubbing", audDubOn: "AI Auto-Dubbing ON", audDubOff: "AI Auto-Dubbing OFF", audPip: "Bilingual PiP Window", audReset: "Reset Audio",
       mmTitle: "Interactive Mind-Map", mmBtn: "Mind-Map", mmSvg: "Export SVG", mmPng: "Export PNG", mmEmpty: "Generate a Summary or Analysis first to build a Mind-Map.", mmJumpHint: "Click any timestamped node to jump directly to that moment",
       pdfBtn: "PDF / Print", plBtn: "Course Roadmap", plNone: "No YouTube Playlist detected on this page.", liveBtn: "Live Chat Digest", liveNone: "No live stream chat messages detected.", bkStatVocab: "Vocab",
       tabAudio: "Audio",
@@ -12344,8 +12952,14 @@
   let audioPermMode = "flat", audioPermRecipe = null, audioKeepPerm = true, audioPerChannel = false, audioChModes = {}, audioUiHandle = null;
   let mindMapModal = null, lastHeatmapVid = "", heatmapPts = [];
   function getAudioChannelName() {
-    if (videoMeta && videoMeta.channel) return String(videoMeta.channel).trim();
-    const n = document.querySelector("ytd-channel-name a, #owner #channel-name a, #upload-info #channel-name a");
+    if (videoMeta && (videoMeta.author || videoMeta.channel)) {
+      return String(videoMeta.author || videoMeta.channel).trim();
+    }
+    const isShorts = /^\/shorts\//.test(location.pathname);
+    const sel = isShorts
+      ? "ytd-reel-video-renderer[is-active] #channel-name a, ytd-reel-player-header-renderer #channel-name a"
+      : "ytd-video-owner-renderer #channel-name a, #owner #channel-name a, #upload-info #channel-name a, ytm-slim-owner-renderer .slim-owner-channel-name";
+    const n = document.querySelector(sel);
     return n ? String(n.textContent || "").trim() : "";
   }
   function syncAudioTabBadge() {
@@ -12360,7 +12974,12 @@
     const rec = audioStudio.exportRecipe();
     const ch = getAudioChannelName();
     if (audioPerChannel && ch) {
-      audioChModes = { ...audioChModes, [ch.toLowerCase()]: rec };
+      const nextMap = { ...audioChModes };
+      const k = ch.toLowerCase();
+      delete nextMap[k];
+      nextMap[k] = rec;
+      const entries = Object.entries(nextMap);
+      audioChModes = entries.length > 80 ? Object.fromEntries(entries.slice(-80)) : nextMap;
       save({ audioChModes });
     }
     if (audioKeepPerm) {
@@ -12374,17 +12993,29 @@
     const st = ensureAudioStudio();
     if (!st) return;
     const ch = getAudioChannelName().toLowerCase();
-    if (audioPerChannel && ch && audioChModes && audioChModes[ch]) {
-      st.applyRecipe(audioChModes[ch], { silent: true });
-      syncAudioTabBadge();
-      return;
+    if (audioPerChannel) {
+      if (ch && audioChModes && audioChModes[ch]) {
+        st.applyRecipe(audioChModes[ch], { silent: true });
+        syncAudioTabBadge();
+        return;
+      }
+      if (!audioKeepPerm) {
+        st.resetAll({ silent: true });
+        syncAudioTabBadge();
+        return;
+      }
     }
     if (audioKeepPerm) {
       if (audioPermRecipe && (audioPermMode === "custom" || audioPermMode === "auto_master")) {
         st.applyRecipe(audioPermRecipe, { silent: true });
       } else if (audioPermMode && audioPermMode !== "flat") {
         st.applyProfile(audioPermMode, { silent: true });
+      } else {
+        st.resetAll({ silent: true });
       }
+    } else {
+      // "1 video" ("once") scope: always reset DSP cleanly when navigating to a new video
+      st.resetAll({ silent: true });
     }
     syncAudioTabBadge();
   }
@@ -12416,6 +13047,7 @@
     try {
       const res = await AUDIO_ANALYZER_API.analyzePlayingVideo(st, getAudioMetaContext(), {
         durationMs: 1350,
+        shouldAbort: () => (getVideoId() || "_page") !== vid,
         onProgress: (p) => {
           audioScanProg = p;
           const btnSpan = body.querySelector(".yta-ao-scanbtn span");
@@ -12424,8 +13056,10 @@
           if (pf) pf.style.width = `${Math.max(8, p)}%`;
         },
       });
-      audioAnalysis = res;
-      audioAnalysisVid = vid;
+      if (res && (getVideoId() || "_page") === vid) {
+        audioAnalysis = res;
+        audioAnalysisVid = vid;
+      }
     } finally {
       audioScanning = false;
       audioScanProg = 100;
@@ -12461,12 +13095,20 @@
     if (audioStudio || !AUDIO_API) return audioStudio;
     audioStudio = AUDIO_API.createAudioStudio({
       getVideo: () => getVideoEl(),
-      getBaseRate: () => curRate(),
+      // Return intended user playback rate (NEVER live accelerated silence-skip playbackRate!)
+      getBaseRate: () => (desiredRate != null ? desiredRate : baseRate || curRate()),
       applyRate: (v, r) => {
-        try { v.playbackRate = r; } catch (_) {}
+        try {
+          lastSet = { r, t: Date.now() };
+          v.playbackRate = r;
+        } catch (_) {}
       },
       onState: () => {
-        if (loopPopOpen && loopTab === "audio") renderLoopPop();
+        syncAudioTabBadge();
+        // Do NOT tear down Loop Studio DOM while user is actively dragging a range slider!
+        if (loopPopOpen && loopTab === "audio" && !(loopPop && loopPop.querySelector("input[type='range']:active, input[type='range']:focus"))) {
+          renderLoopPop();
+        }
       },
     });
     return audioStudio;
@@ -12535,7 +13177,7 @@
       },
       onClose: () => { activePip = null; syncCapBar(); },
     });
-    if (res && res.ok && res.mode === "document-pip") activePip = res;
+    if (res && res.ok && (res.mode === "document-pip" || res.mode === "standard-pip")) activePip = res;
     syncCapBar();
     return !!(res && res.ok);
   }
@@ -12632,6 +13274,11 @@
     return true;
   };
   const getVideoEl = () => {
+    // When video is moved into Bilingual Document PiP window, keep returning it so subtitles/speed/audio stay live!
+    if (activePip && typeof activePip.getVideo === "function") {
+      const pv = activePip.getVideo();
+      if (pv) return pv;
+    }
     const all = [...document.querySelectorAll("video")];
     if (!all.length) return null;
     const isShorts = /^\/shorts\//.test(location.pathname);
@@ -12704,6 +13351,7 @@
     "uiLang", "theme", "placement", "iconOpacity", "useSearch", "useVision", "useComments",
     "capMode", "capLastMode", "capLang", "capPillOn", "capStyle", "capFs", "capFont", "capBold", "capColor", "capBgOp", "capBottom", "capMaxW", "capMaxLines", "capLookup",
     "sbOn", "sbAuto", "sbCats", "userStyle", "customPrompts", "chSpeedOn", "chSpeeds",
+    "audioPermMode", "audioPermRecipe", "audioKeepPerm", "audioPerChannel", "audioChModes",
     "accent", "uiStyle", "appearance", "effectsMode", "motionMode", "fontSize", "perf", "answerMode", "fontFamily",
     "iconSize", "iconColor", "anim", "animLevel", "glowOn", "glowMode", "glowColor", "glowStyle", "glowLevel",
     "panelW", "panelH", "panelPos", "panelScreen", "loopPopW", "loopPopH", "loopPopPos", "loopGapSec",
@@ -12711,33 +13359,38 @@
     "spdStep", "spdPreset", "skipFwd", "skipBack",
     "hudOn", "hudMode", "hudScale", "hudFs", "hudStyle", "hudFont", "hudXSign", "hudDec", "hudColor", "hudPos", "keys",
   ]);
+  const utf8ByteLen = (s) => {
+    try { return new TextEncoder().encode(String(s || "")).length; } catch (_) { return String(s || "").length * 2; }
+  };
   let syncDebounceT = 0;
   let pendingSyncObj = null;
   const flushSyncMirror = () => {
-    syncDebounceT = 0;
+    if (syncDebounceT) { clearTimeout(syncDebounceT); syncDebounceT = 0; }
     const snap = pendingSyncObj;
     pendingSyncObj = null;
     if (!snap || !chrome || !chrome.storage || !chrome.storage.sync || typeof chrome.storage.sync.set !== "function") return;
     try {
+      const MAX_BYTES = 7800; // Chrome QUOTA_BYTES_PER_ITEM is 8,192 UTF-8 bytes including key name
       const hk = { updatedAt: snap.updatedAt || Date.now() };
       for (const f of HOTKEY_FIELDS) if (snap[f] !== undefined) hk[f] = snap[f];
       const payload = {};
-      if (JSON.stringify(hk).length < 7500) payload.ytaHotkeysV1 = hk;
-      // Full prefs: drop oversized text fields only if over Chrome's 8KB per-item sync limit
-      let prefs = Object.assign({}, snap);
-      if (JSON.stringify(prefs).length >= 7500) {
-        delete prefs.customPrompts;
-        delete prefs.userStyle;
-        delete prefs.chSpeeds;
+      if (utf8ByteLen("ytaHotkeysV1" + JSON.stringify(hk)) <= MAX_BYTES) payload.ytaHotkeysV1 = hk;
+      // Full prefs: progressively drop heavy maps only if UTF-8 bytes exceed Chrome's 8KB per-item sync limit
+      const prefs = Object.assign({}, snap);
+      for (const heavyKey of ["audioChModes", "chSpeeds", "customPrompts", "userStyle", "audioPermRecipe"]) {
+        if (utf8ByteLen("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_BYTES) break;
+        delete prefs[heavyKey];
       }
-      if (JSON.stringify(prefs).length < 7500) {
+      if (utf8ByteLen("ytaPrefsV1" + JSON.stringify(prefs)) <= MAX_BYTES) {
         payload.ytaPrefsV1 = prefs;
         payload.ytaPrefsAt = snap.updatedAt || Date.now();
       }
       if (Object.keys(payload).length) chrome.storage.sync.set(payload).catch(() => {});
     } catch (_) {}
   };
-  const writeSettingsMirror = (obj) => {
+  window.addEventListener("pagehide", () => { if (pendingSyncObj) flushSyncMirror(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && pendingSyncObj) flushSyncMirror(); });
+  const writeSettingsMirror = (obj, optsMirror = {}) => {
     if (!obj || typeof obj !== "object") return;
     try {
       const prevRaw = localStorage.getItem(SETTINGS_BACKUP_KEY);
@@ -12752,16 +13405,18 @@
         if (HOTKEY_FIELDS.has(k)) hkTouched = true;
       }
       if (!touched) return;
-      next.updatedAt = Date.now();
+      next.updatedAt = Number(optsMirror.updatedAt) || Date.now();
       localStorage.setItem(SETTINGS_BACKUP_KEY, JSON.stringify(next));
       if (hkTouched) {
         const hk = { updatedAt: next.updatedAt };
         for (const f of HOTKEY_FIELDS) if (next[f] !== undefined) hk[f] = next[f];
         localStorage.setItem(HOTKEY_BACKUP_KEY, JSON.stringify(hk));
       }
-      pendingSyncObj = next;
-      if (syncDebounceT) clearTimeout(syncDebounceT);
-      syncDebounceT = setTimeout(flushSyncMirror, 800);
+      if (!optsMirror.skipSync) {
+        pendingSyncObj = next;
+        if (syncDebounceT) clearTimeout(syncDebounceT);
+        syncDebounceT = setTimeout(flushSyncMirror, 800);
+      }
     } catch (_) {}
   };
   const readSettingsMirror = async () => {
@@ -12788,18 +13443,22 @@
       .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
     if (!layers.length) return null;
     const out = {};
+    let maxUpdatedAt = 0;
     for (const layer of layers) {
+      if ((Number(layer.updatedAt) || 0) > maxUpdatedAt) maxUpdatedAt = Number(layer.updatedAt) || 0;
       for (const k of Object.keys(layer)) {
         if (PERSIST_PREF_KEYS.has(k) && !SECRET_MIRROR_BLOCK.has(k) && layer[k] !== undefined) {
           out[k] = layer[k];
         }
       }
     }
-    return Object.keys(out).length ? out : null;
+    return Object.keys(out).length ? { data: out, updatedAt: maxUpdatedAt, syncUpdatedAt: Math.max(Number(fromSyncPrefs && fromSyncPrefs.updatedAt) || 0, Number(fromSyncHk && fromSyncHk.updatedAt) || 0) } : null;
   };
   const save = (obj) => {
-    chrome.storage.local.set(obj).catch(() => {});
-    if (obj && typeof obj === "object") writeSettingsMirror(obj);
+    if (!obj || typeof obj !== "object") return;
+    const nowTs = Date.now();
+    chrome.storage.local.set({ ...obj, _ytaLocalUpdatedAt: nowTs }).catch(() => {});
+    writeSettingsMirror(obj, { updatedAt: nowTs });
   };
   // Kesh LRU limiti (40 ta yozuv): mahalliy xotira (10 MB) to'lib sozlamalarni buzmasligi uchun
   const MAX_CACHE = 40;
@@ -12963,7 +13622,9 @@
         tc.width = tw; tc.height = th;
         const tctx = tc.getContext("2d");
         if (tctx) { tctx.drawImage(c, 0, 0, tw, th); thumb = tc.toDataURL("image/jpeg", 0.65); }
+        tc.width = 0; tc.height = 0;
       }
+      c.width = 0; c.height = 0;
       return { mimeType: "image/jpeg", data: b64, at: fmt(v.currentTime), thumb };
     } catch (_) {
       return null;
@@ -12971,9 +13632,9 @@
   }
 
   // ---------- Matnni chiroyli ko'rsatish ----------
-  const TIME_SPLIT = /(\b\d{1,2}:\d{2}(?::\d{2})?\b)/;
-  const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?$/;
-  const BRACKET_TIMES = /\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[,;–-]\s*\d{1,2}:\d{2}(?::\d{2})?)*)\]/g;
+  const TIME_SPLIT = /(\b\d{1,2}:[0-5]\d(?::[0-5]\d)?\b)/;
+  const TIME_ONLY = /^\d{1,2}:[0-5]\d(?::[0-5]\d)?$/;
+  const BRACKET_TIMES = /\[(\d{1,2}:[0-5]\d(?::[0-5]\d)?(?:\s*[,;–-]\s*\d{1,2}:[0-5]\d(?::[0-5]\d)?)*)\]/g;
 
   function timeLink(label) {
     const a = el("a", "yta-ts", label);
@@ -12987,21 +13648,26 @@
     return a;
   }
   function addText(parent, text) {
-    text = text.replace(/\*/g, "").replace(BRACKET_TIMES, "$1");
+    // Preserve legitimate single '*' characters (math 2 * 3, globs *.js, C pointers int *p)
+    text = String(text || "").replace(BRACKET_TIMES, "$1");
     text.split(TIME_SPLIT).forEach((p) => {
       if (!p) return;
       parent.append(TIME_ONLY.test(p) ? timeLink(p) : document.createTextNode(p));
     });
   }
   function appendInline(parent, text) {
-    text.split(/(`[^`\n]+`|\*\*[^*]+\*\*)/).forEach((part) => {
+    String(text || "").split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\s\n][^*\n]*?\*)/).forEach((part) => {
       if (!part) return;
       if (/^`[^`\n]+`$/.test(part)) {
         parent.append(el("code", "yta-ic", part.slice(1, -1)));
-      } else if (/^\*\*[^*]+\*\*$/.test(part)) {
+      } else if (/^\*\*[^*\n]+\*\*$/.test(part)) {
         const s = el("strong");
-        addText(s, part.slice(2, -2));
+        appendInline(s, part.slice(2, -2));
         parent.append(s);
+      } else if (/^\*[^*\s\n][^*\n]*\*$/.test(part) && part.length > 2) {
+        const em = el("em");
+        addText(em, part.slice(1, -1));
+        parent.append(em);
       } else addText(parent, part);
     });
   }
@@ -13236,13 +13902,14 @@
     const it = findInnertubeFromDom();
     if (!it || !it.key || !vid) return null;
     try {
-      const r = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(it.key)}`, {
+      const isMob = location.hostname === "m.youtube.com";
+      const r = await fetch(`${location.origin}/youtubei/v1/player?key=${encodeURIComponent(it.key)}`, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           videoId: vid,
-          context: { client: { clientName: "WEB", clientVersion: it.ver || "2.20260101.00.00" } },
+          context: { client: { clientName: isMob ? "MWEB" : "WEB", clientVersion: it.ver || "2.20260101.00.00" } },
         }),
       });
       if (!r.ok) return null;
@@ -13295,10 +13962,15 @@
     return segs;
   }
   async function fetchTrackEvents(track) {
-    const res = await fetch(track.baseUrl + "&fmt=json3", { credentials: "include" });
+    const baseUrl = String((track && track.baseUrl) || "");
+    if (!baseUrl) return null;
+    const url = /[?&]fmt=/.test(baseUrl) ? baseUrl.replace(/([?&]fmt=)[^&]+/, "$1json3") : baseUrl + "&fmt=json3";
+    const res = await fetch(url, { credentials: "include" });
+    if (!res.ok) return null;
     const raw = await res.text();
     if (!raw) return null;
-    const data = JSON.parse(raw);
+    let data;
+    try { data = JSON.parse(raw); } catch (_) { return null; }
     const list = (data.events || [])
       .filter((e) => e.segs)
       .map((e) => ({
@@ -13679,14 +14351,36 @@
   async function loadComments(limit = 35) {
     if (commentsCache && commentsCache.length) return commentsCache;
     let list = readDomComments(limit);
+    const isMob = location.hostname === "m.youtube.com";
+    const clientName = isMob ? "MWEB" : "WEB";
+    // Lazily acquire commentToken via /youtubei/v1/next even when fast player path skipped HTML scrape!
+    if (list.length < 8 && (!pageInnertube || !pageInnertube.commentToken)) {
+      const it = findInnertubeFromDom();
+      const vid = getVideoId();
+      if (it && it.key && vid) {
+        try {
+          const rNext = await fetch(`${location.origin}/youtubei/v1/next?key=${encodeURIComponent(it.key)}`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ videoId: vid, context: { client: { clientName, clientVersion: it.ver || "2.20260101.00.00" } } }),
+          });
+          if (rNext.ok) {
+            const nextData = await rNext.json();
+            const tok = findCommentToken(nextData);
+            if (tok) pageInnertube = { key: it.key, ver: it.ver || "2.20260101.00.00", commentToken: tok };
+          }
+        } catch (_) {}
+      }
+    }
     if (list.length < 8 && pageInnertube && pageInnertube.key && pageInnertube.commentToken) {
       try {
-        const res = await fetch(`https://www.youtube.com/youtubei/v1/next?key=${encodeURIComponent(pageInnertube.key)}`, {
+        const res = await fetch(`${location.origin}/youtubei/v1/next?key=${encodeURIComponent(pageInnertube.key)}`, {
           method: "POST",
           credentials: "include",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            context: { client: { clientName: "WEB", clientVersion: pageInnertube.ver } },
+            context: { client: { clientName, clientVersion: pageInnertube.ver } },
             continuation: pageInnertube.commentToken,
           }),
         });
@@ -14483,7 +15177,9 @@
   }
 
   // Video ustida aniq sohani qirqib olish (Region Crop)
+  let activeCropCleanup = null;
   function startRegionCrop() {
+    if (activeCropCleanup) { activeCropCleanup(false); activeCropCleanup = null; }
     if (attachedFrames.length >= 4) { showToast(t("pinMax"), "back"); return; }
     const v = getVideoEl();
     if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) { showToast(t("pinFail"), "back"); return; }
@@ -14506,8 +15202,10 @@
     const cleanup = (resume) => {
       ov.remove();
       document.removeEventListener("keydown", onKey, true);
+      if (activeCropCleanup === cleanup) activeCropCleanup = null;
       if (resume && wasPlaying && v.paused) v.play().catch(() => {});
     };
+    activeCropCleanup = cleanup;
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cleanup(true); showToast(t("cropCancel"), "back"); }
     };
@@ -14551,15 +15249,28 @@
         const syV = clamp(((ry - offY) / renH) * v.videoHeight, 0, v.videoHeight - 1);
         const swV = clamp((rw / renW) * v.videoWidth, 8, v.videoWidth - sxV);
         const shV = clamp((rh / renH) * v.videoHeight, 8, v.videoHeight - syV);
-        const scale = Math.min(1, 1400 / Math.max(swV, shV));
+        const scale = Math.min(1, 1280 / Math.max(swV, shV));
         const cw = Math.max(16, Math.round(swV * scale)), ch = Math.max(16, Math.round(shV * scale));
         const c = document.createElement("canvas");
         c.width = cw; c.height = ch;
         c.getContext("2d").drawImage(v, sxV, syV, swV, shV, 0, 0, cw, ch);
-        const url = c.toDataURL("image/jpeg", 0.9);
-        const data = url.split(",")[1];
-        if (!data) throw new Error("empty");
-        attachedFrames.push({ mimeType: "image/jpeg", data, at: `${fmt(v.currentTime)} ✂`, thumb: url });
+        let url = c.toDataURL("image/jpeg", 0.85);
+        let data = url.split(",")[1];
+        if (data && data.length > 480000) {
+          url = c.toDataURL("image/jpeg", 0.62);
+          data = url.split(",")[1];
+        }
+        // Build compact 120px thumbnail instead of storing multi-MB data URL in UI strip
+        const tw = 120, th = Math.max(1, Math.round((ch / cw) * tw));
+        const tc = document.createElement("canvas");
+        tc.width = tw; tc.height = th;
+        const tctx = tc.getContext("2d");
+        let thumb = "";
+        if (tctx) { tctx.drawImage(c, 0, 0, tw, th); thumb = tc.toDataURL("image/jpeg", 0.65); }
+        tc.width = 0; tc.height = 0;
+        c.width = 0; c.height = 0;
+        if (!data || data.length > 600000) throw new Error("too_large");
+        attachedFrames.push({ mimeType: "image/jpeg", data, at: `${fmt(v.currentTime)} ✂`, thumb });
         showToast(t("cropDone"), "fwd");
         render();
       } catch (_) {
@@ -14678,6 +15389,8 @@
     const anModes = ["music", "deep", "score"];
     const ks = [...modes.map((m) => sumKey(id, lang, m)), ...anModes.map((m) => anKey(id, lang, m)), `chat:${id}`];
     const o = await chrome.storage.local.get(ks);
+    // Abort stale cache load if user navigated to another video while storage read was in flight
+    if (id !== getVideoId()) return;
     modes.forEach((m) => {
       const v = o[sumKey(id, lang, m)];
       if (v) sumStore[m] = typeof v === "string" ? { text: v, sources: [] } : v;
@@ -15226,7 +15939,7 @@
   cbPoly.setAttribute("stroke-width", "1.5");
   cbPoly.setAttribute("stroke-linecap", "round");
   cbSpark.append(cbPoly);
-  const cbMid = el("span", "yta-cbmid", "REV 6.0");
+  const cbMid = el("span", "yta-cbmid", "REV " + VERSION.split(".").slice(0, 2).join("."));
   const cbRight = el("span", "yta-cbright", "v" + VERSION);
   chromeBar.append(cbLeft, cbSpark, cbMid, cbRight);
   function updateChromeBar() {
@@ -15234,14 +15947,16 @@
     const mName = (quickModelInfo.quickModel || quickModelInfo.mainModel || "gemini").replace(/^gemini-/, "g");
     const tabLbl = tab.toUpperCase();
     const mediaTag = isMusicVid ? "AUDIO/SONG" : "VIDEO";
+    const revShort = VERSION.split(".").slice(0, 2).join(".");
     if (st === "futuristic-hud") { cbTxt.textContent = `SYS.05 // ACTIVE · ${mediaTag}`; cbMid.textContent = tabLbl; cbRight.textContent = `${mName}`; }
     else if (st === "industrial") { cbTxt.textContent = `RUN · UNIT YT-06 // ${mediaTag}`; cbMid.textContent = "CH-01"; cbRight.textContent = `v${VERSION}`; }
     else if (st === "cad-engineering") { cbTxt.textContent = `CAD // X:0.00 Y:0.00 · ${tabLbl}`; cbMid.textContent = "SCALE 1:1"; cbRight.textContent = `NODE: ${getVideoId() || "---"}`; }
-    else if (st === "scientific-telemetry") { cbTxt.textContent = `LIVE · 42ms · ${mediaTag}`; cbMid.textContent = mName; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
-    else if (st === "blueprint") { cbTxt.textContent = `DWG-14 // SCALE 1:1`; cbMid.textContent = `SHEET 01/01 · REV ${VERSION.slice(0, 3)}`; cbRight.textContent = `${mediaTag} · ${tabLbl}`; }
+    else if (st === "scientific-telemetry") { cbTxt.textContent = `LIVE · ${mediaTag} · ${tabLbl}`; cbMid.textContent = mName; cbRight.textContent = `${quickModelInfo.usageStats?.reqs || 0} REQ`; }
+    else if (st === "blueprint") { cbTxt.textContent = `DWG-14 // SCALE 1:1`; cbMid.textContent = `SHEET 01/01 · REV ${revShort}`; cbRight.textContent = `${mediaTag} · ${tabLbl}`; }
   }
 
   const tabsBox = el("div", "yta-tabs");
+  tabsBox.setAttribute("role", "tablist");
   const TAB_META = [
     { id: "summary", ico: "fileText", short: "SUM", key: "1" },
     { id: "analyze", ico: "activity", short: "ANL", key: "2" },
@@ -15251,8 +15966,11 @@
   ];
   const tabBtns = TAB_META.map((tm) => {
     const b = el("button");
+    b.type = "button";
     b.dataset.tab = tm.id;
     b.dataset.short = tm.short;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(tm.id === tab));
     const icoSpan = el("span", "yta-tico");
     icoSpan.append(icon(tm.ico, 14));
     const lblSpan = el("span", "yta-tlbl", "");
@@ -16202,7 +16920,8 @@
   }, { passive: true });
   sheetBody.addEventListener("scroll", () => sheet.classList.toggle("scrolled", sheetBody.scrollTop > 4), { passive: true });
 
-  // iOS segmentli boshqaruvlardagi sirpanuvchi "thumb"
+  // iOS segmentli boshqaruvlardagi sirpanuvchi "thumb" (avto-tozalash bilan, ResizeObserver sizishisiz)
+  const thumbObservers = new Set();
   function thumbify(box) {
     const th = el("i", "yta-thumb");
     box.classList.add("has-thumb");
@@ -16218,13 +16937,18 @@
       th.style.width = tw + "px";
       if (instant) { void th.offsetWidth; th.classList.remove("nt"); }
     };
-    // Uslub/shrift almashib tugma o'lchami o'zgarsa, thumb darhol to'g'ri joyga o'tadi (siljish animatsiyasini buzmaydi: faqat >2px farqda)
     const ro = new ResizeObserver(() => {
+      if (!box.isConnected) {
+        ro.disconnect();
+        thumbObservers.delete(ro);
+        return;
+      }
       const on = box.querySelector("button.on");
       if (on && box.offsetWidth && (Math.abs(on.offsetLeft - tx) > 2 || Math.abs(on.offsetWidth - tw) > 2)) place(true);
     });
     ro.observe(box);
     box.querySelectorAll("button").forEach((b) => ro.observe(b));
+    thumbObservers.add(ro);
     return place;
   }
   const placeTabThumb = thumbify(tabsBox);
@@ -16233,22 +16957,23 @@
   // ---------- Mavzu, joylashuv, shaffoflik ----------
   const effTheme = () =>
     theme === "auto" ? (document.documentElement.hasAttribute("dark") ? "dark" : "light") : theme;
-  let loadedFont = "";
+  // Support multiple simultaneous web fonts (Panel, Speed HUD & Subtitles never delete each other's <link>!)
+  const loadedFonts = new Set();
   function ensureWebFont(key) {
     const f = FONTS[key];
-    if (!f || !f.web || loadedFont === key) return;
-    loadedFont = key;
+    if (!f || !f.web || loadedFonts.has(key)) return;
+    loadedFonts.add(key);
     fontFail = false;
-    document.querySelectorAll("link[data-yta-font]").forEach((n) => n.remove());
     const hrefs = [];
     if (f.gf) hrefs.push(`https://fonts.googleapis.com/css2?family=${f.gf}${key === "inter" ? "" : "&family=Inter:wght@400..700"}&display=swap`);
     else hrefs.push("https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap");
     if (f.fs) hrefs.push(`https://api.fontshare.com/v2/css?f[]=${f.fs}&display=swap`);
     hrefs.forEach((h, idx) => {
+      if (document.querySelector(`link[data-yta-font="${key}-${idx}"]`)) return;
       const l = document.createElement("link");
       l.rel = "stylesheet";
       l.href = h;
-      l.dataset.ytaFont = "1";
+      l.dataset.ytaFont = `${key}-${idx}`;
       const check = () =>
         document.fonts
           .load(`500 14px "${f.web}"`)
@@ -16568,6 +17293,9 @@
   document.addEventListener("fullscreenchange", () => {
     const host = document.fullscreenElement || document.documentElement;
     if (panel.parentElement !== host) host.append(panel);
+    if (mindMapModal && mindMapModal.parentElement !== host) host.append(mindMapModal);
+    if (wordPop && wordPop.parentElement !== host) host.append(wordPop);
+    if (sbSkipPill && sbSkipPill.parentElement !== host) host.append(sbSkipPill);
     placeButton();
     placeHud();
     placeCap();
@@ -16825,7 +17553,7 @@
       waitShown = true;
       if (fixing) b.dataset.fix = t("waitFix");
       if (streamText) {
-        paintLive(b, streamText);
+        paintLive(b, stripFollowups(streamText));
       } else if (qaStage === "analysis") {
         const extra = analysisProg && analysisProg.n > 1 ? ` (${analysisProg.i}/${analysisProg.n})` : "";
         b.append(waitEl("waitAnalysis", pending.qa, extra));
@@ -17274,7 +18002,7 @@
         if (BACKUP_API) {
           const parsed = BACKUP_API.parseAndValidateBackup(raw, KEYS);
           const merged = BACKUP_API.mergeBackupData(
-            { savedLoops, bookmarks, videoIndex, pinnedVideos, vocab, studyStats, customPrompts, chSpeeds },
+            { savedLoops, bookmarks, videoIndex, pinnedVideos, vocab, studyStats, customPrompts, chSpeeds, audioChModes },
             parsed,
             backupImportMode
           );
@@ -17284,14 +18012,15 @@
           pinnedVideos = merged.pinnedVideos;
           vocab = merged.vocab || vocab;
           studyStats = merged.studyStats || studyStats;
-          await chrome.storage.local.set(merged.storagePatch);
+          await chrome.storage.local.set({ ...merged.storagePatch, _ytaLocalUpdatedAt: Date.now() });
           writeSettingsMirror(merged.settings || merged.storagePatch);
           applySettings(merged.settings);
+          applyPersistedAudioMode();
           rebuildSettings();
           if (loopPopOpen) renderLoopPop();
           render();
           const st = merged.stats;
-          showToast(`${t("cfgImported")} (${st.settingsCount} · ${st.loopsCount} loop · ${st.bookmarksCount})`, "fwd");
+          showToast(`${t("cfgImported")} (${st.settingsCount} · ${st.loopsCount} · ${st.bookmarksCount})`, "fwd");
         } else {
           const parsed = JSON.parse(raw);
           const src = parsed && typeof parsed.settings === "object" ? parsed.settings : parsed;
@@ -17695,7 +18424,11 @@
     styleTa.placeholder = t("userStylePh");
     styleTa.value = userStyle;
     styleTa.onkeydown = (e) => e.stopPropagation();
-    styleTa.onchange = () => { userStyle = styleTa.value.trim(); save({ userStyle }); showToast(t("cfgImported").split(" ")[0] || "OK", "fwd"); };
+    styleTa.onchange = () => {
+      userStyle = styleTa.value.trim();
+      save({ userStyle });
+      showToast({ uz: "Saqlandi", ru: "Сохранено", en: "Saved" }[lang] || "OK", "fwd");
+    };
     add({ node: styleTa, sync: () => { if (document.activeElement !== styleTa) styleTa.value = userStyle; } });
     sec(t("userStyleLbl"), styleTa);
 
@@ -18070,15 +18803,18 @@
     if (!mindMapModal) {
       mindMapModal = el("div");
       mindMapModal.id = "yta-mindmap";
+      mindMapModal.setAttribute("role", "dialog");
+      mindMapModal.setAttribute("aria-modal", "true");
+      mindMapModal.setAttribute("aria-label", t("mmTitle"));
       mindMapModal.addEventListener("mousedown", (e) => { if (e.target === mindMapModal) closeMindMap(); });
-      document.documentElement.append(mindMapModal);
+      (document.fullscreenElement || document.documentElement).append(mindMapModal);
     }
     mindMapModal.dataset.mode = isDark ? "dark" : "light";
     mindMapModal.dataset.style = effectiveStyleId();
 
     const box = el("div", "yta-mm-box");
     const hd = el("div", "yta-mm-head");
-    hd.append(el("strong", null, "🧠 " + t("mmTitle")));
+    hd.append(el("strong", null, t("mmTitle")));
     const svgNode = MINDMAP_API.renderMindMapSvg(tree, {
       dark: isDark,
       accent: acc,
@@ -18090,9 +18826,13 @@
     bSvg.onclick = () => MINDMAP_API.downloadSvg(svgNode, `yt-mindmap-${getVideoId() || "video"}.svg`);
     const bPng = el("button", "yta-inlinebtn", t("mmPng"));
     bPng.type = "button";
-    bPng.onclick = () => MINDMAP_API.downloadPng(svgNode, `yt-mindmap-${getVideoId() || "video"}.png`, isDark ? "#0d111a" : "#f8fafc");
+    bPng.onclick = async () => {
+      const okPng = await MINDMAP_API.downloadPng(svgNode, `yt-mindmap-${getVideoId() || "video"}.png`, isDark ? "#0d111a" : "#f8fafc");
+      if (!okPng) showToast(t("pinFail"), "back");
+    };
     const bCls = el("button", "yta-ib", "×");
     bCls.type = "button";
+    bCls.setAttribute("aria-label", t("close"));
     bCls.onclick = closeMindMap;
     hd.append(bSvg, bPng, bCls);
 
@@ -18117,9 +18857,10 @@
       mmSvgStr = MINDMAP_API.serializeSvg(svgEl);
     }
     const vidVocab = vocab.filter((c) => !vid || !c.videoId || c.videoId === vid).slice(0, 60);
-    STUDY_EXP_API.openPrintableStudySheet({
+    const expRes = STUDY_EXP_API.openPrintableStudySheet({
+      lang,
       title: (videoMeta && videoMeta.title) || document.title.replace(/\s*-\s*YouTube\s*$/, ""),
-      channel: (videoMeta && videoMeta.channel) || "",
+      channel: getAudioChannelName(),
       videoUrl: vid ? `https://www.youtube.com/watch?v=${vid}` : location.href,
       summaryText: sumTxt,
       analysisText: anTxt,
@@ -18128,6 +18869,11 @@
       vocab: vidVocab,
       chat: chat.slice(-16),
     });
+    if (expRes && expRes.mode === "download") {
+      showToast(t("pdfBtn") + " (.html)", "fwd");
+    } else if (!expRes || !expRes.ok) {
+      showToast(t("pinFail"), "back");
+    }
   }
 
   async function runPlaylistDigest() {
@@ -18136,7 +18882,7 @@
     if (!pl) { showToast(t("plNone"), "back"); return; }
     tab = "qa"; tabIdx = 2; render();
     const p = PL_LIVE_API.buildPlaylistPrompt(pl, lang);
-    await runQuestion(`${p.system}\n\n${p.user}`);
+    await runQuestion(`${t("plBtn")}: "${pl.title}" (${pl.count})\n\n${p.user}`);
   }
 
   async function runLiveChatDigest() {
@@ -18145,7 +18891,7 @@
     if (!msgs.length) { showToast(t("liveNone"), "back"); return; }
     tab = "qa"; tabIdx = 2; render();
     const p = PL_LIVE_API.buildLiveChatPrompt(msgs, (videoMeta && videoMeta.title) || document.title, lang);
-    await runQuestion(`${p.system}\n\n${p.user}`);
+    await runQuestion(`${t("liveBtn")} (${msgs.length})\n\n${p.user}`);
   }
 
   function getCommandItems() {
@@ -18249,7 +18995,9 @@
       if (lbl) lbl.textContent = t(key);
       else b.textContent = t(key);
       b.title = t(key);
-      b.classList.toggle("on", b.dataset.tab === tab);
+      const isCur = b.dataset.tab === tab;
+      b.classList.toggle("on", isCur);
+      b.setAttribute("aria-selected", String(isCur));
     });
     syncAudioTabBadge();
     placeTabThumb(tabThumbInstant);
@@ -18767,9 +19515,10 @@
           b.onclick = () => { fn(); };
           return b;
         };
+        const commLbl = { uz: "Izohlar", ru: "Комментарии", en: "Comments" }[lang] || "Comments";
         mp.append(
           mkP("eye", t("sVision"), useVision, () => { useVision = !useVision; save({ useVision }); settingsUI && settingsUI.sync(); render(); }),
-          mkP("comment", t("qComments").split(" ")[0], useComments, () => { useComments = !useComments; save({ useComments }); render(); }),
+          mkP("comment", commLbl, useComments, () => { useComments = !useComments; save({ useComments }); render(); }),
           mkP("wand", t("presetsBtn"), presetsMenuOpen, () => { presetsMenuOpen = !presetsMenuOpen; moreMenuOpen = false; render(); }),
           mkP("pin", isPinnedVid(getVideoId()) ? t("unpinVid") : t("pinVid"), isPinnedVid(getVideoId()), () => { moreMenuOpen = false; togglePinVideo(); }),
           mkP("download", t("exportMd"), false, () => { moreMenuOpen = false; exportMarkdown("qa"); }, !chat.length),
@@ -18899,19 +19648,26 @@
         fm.append(el("span", "yta-usagepill", `${t("usageDay")}: ${stU.reqs} ${t("reqShort")} · ${fmtTok(totTok)} ${t("tokShort")}`), el("span", null, "Alt+K"));
         foot.append(fm);
       }
-      if (!pending.qa) setTimeout(() => ta.focus(), 0);
+      if (!pending.qa && !moreMenuOpen && !presetsMenuOpen && lastTab !== "qa") setTimeout(() => ta.focus(), 0);
     }
 
     if (tab === "qa") {
-      const users = body.querySelectorAll(".yta-bubble.user");
-      const lastU = users[users.length - 1];
-      const target = lastU ? Math.max(0, lastU.offsetTop - 14) : 0;
-      // Yangi javob qo'shilganda eski joydan yangi joyga silliq aylanadi (yuborish animatsiyasida esa darhol)
-      if (anim && lastTab === "qa" && !swapAnim && !sendFrom && prevTop > 0 && Math.abs(target - prevTop) > 4) {
-        body.scrollTop = Math.min(prevTop, Math.max(0, body.scrollHeight - body.clientHeight));
-        body.scrollTo({ top: target, behavior: "smooth" });
-      } else body.scrollTop = target;
-    } else body.scrollTop = 0;
+      if (!userScrolledUp || sendFrom || lastTab !== "qa") {
+        const users = body.querySelectorAll(".yta-bubble.user");
+        const lastU = users[users.length - 1];
+        const target = lastU ? Math.max(0, lastU.offsetTop - 14) : 0;
+        if (anim && lastTab === "qa" && !swapAnim && !sendFrom && prevTop > 0 && Math.abs(target - prevTop) > 4) {
+          body.scrollTop = Math.min(prevTop, Math.max(0, body.scrollHeight - body.clientHeight));
+          body.scrollTo({ top: target, behavior: "smooth" });
+        } else body.scrollTop = target;
+      } else {
+        body.scrollTop = prevTop;
+      }
+    } else if (lastTab !== tab) {
+      body.scrollTop = 0;
+    } else {
+      body.scrollTop = prevTop;
+    }
     renderSplitTranscript();
     lastTab = tab;
     playSwap();
@@ -19029,7 +19785,7 @@
     libTitleEl.replaceChildren(icon("book", 17), el("span", null, t("libTitle")));
     libBody.replaceChildren();
     const tabs = el("div", "yta-libtabs");
-    const dueCards = VOCAB_API ? VOCAB_API.getDueCards(vocab) : [];
+    const dueCards = VOCAB_API ? VOCAB_API.getDueCards(vocab, Date.now(), { includeLapsed: vcReviewOn }) : [];
     const bAll = el("button", "yta-libtab" + (libTab === "all" ? " on" : ""), t("libTitle"));
     const bBm = el("button", "yta-libtab" + (libTab === "bm" ? " on" : ""), t("bmTitle"));
     const bVc = el("button", "yta-libtab" + (libTab === "vc" ? " on" : ""), `${t("vcTab")}${dueCards.length ? ` (${dueCards.length})` : ""}`);
@@ -19223,8 +19979,14 @@
           delete bookmarks[it.vid];
           pinnedVideos = pinnedVideos.filter((p) => p.vid !== it.vid);
           persistVideoIndex(); persistBookmarks(); persistPinned();
-          const rmKs = ["summary", "chapters", "factcheck", "study"].flatMap((m) => ["uz", "ru", "en"].map((l) => sumKey(it.vid, l, m)));
-          rmKs.push(`chat:${it.vid}`, `an:${it.vid}`);
+          const rmKs = [
+            ...["summary", "chapters", "factcheck", "study"].flatMap((m) => ["uz", "ru", "en"].map((l) => sumKey(it.vid, l, m))),
+            ...["music", "deep", "score"].flatMap((m) => ["uz", "ru", "en"].map((l) => anKey(it.vid, l, m))),
+            ...["uz", "ru", "en"].map((l) => `tr:${it.vid}:${l}`),
+            ...["orig", "uz", "ru", "en"].map((l) => `aisub:${it.vid}:${l}`),
+            `chat:${it.vid}`,
+            `an:${it.vid}`,
+          ];
           chrome.storage.local.remove(rmKs).catch(() => {});
           paintLibItems();
         };
@@ -19244,6 +20006,12 @@
     libHeadBtn.classList.toggle("on", open);
   }
   libClose.onclick = () => setLibrary(false);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && mindMapModal && mindMapModal.classList.contains("show")) {
+      e.stopPropagation();
+      closeMindMap();
+    }
+  });
   panel.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (mindMapModal && mindMapModal.classList.contains("show")) { e.stopPropagation(); closeMindMap(); }
@@ -20934,13 +21702,16 @@
       const bVal = el("span", "yta-aud-val", `${state.boostPct}%`);
       const bRng = document.createElement("input");
       bRng.type = "range"; bRng.min = "50"; bRng.max = "300"; bRng.step = "10"; bRng.value = String(state.boostPct);
+      bRng.setAttribute("aria-label", t("audBoost"));
+      bRng.addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow")) e.stopPropagation(); });
       bRng.oninput = () => { bVal.textContent = `${bRng.value}%`; if (st) st.setBoost(Number(bRng.value)); };
+      bRng.onchange = () => { persistAudioChoice(); };
       bRow.append(el("span", null, t("audBoost")), bRng, bVal);
       const bPresets = el("div", "yta-lp-lim");
       [100, 150, 200, 300].forEach((pct) => {
         const b = el("button", "yta-lp-btn sm" + (state.boostPct === pct ? " on" : ""), `${pct}%`);
         b.type = "button";
-        b.onclick = () => { if (st) st.setBoost(pct); renderLoopPop(); };
+        b.onclick = () => { if (st) st.setBoost(pct); persistAudioChoice(); renderLoopPop(); };
         bPresets.append(b);
       });
       boostBox.append(bRow, bPresets);
@@ -20955,9 +21726,10 @@
         ["bass", t("audBass")],
         ["podcast", t("audPod")],
       ].forEach(([pk, lbl]) => {
-        const b = el("button", "yta-lp-btn sm" + (state.eqPreset === pk ? " on" : ""), lbl);
+        const isMatch = state.eqPreset === pk || (pk === "voice" && state.eqPreset === "podcast");
+        const b = el("button", "yta-lp-btn sm" + (isMatch ? " on" : ""), lbl);
         b.type = "button";
-        b.onclick = () => { if (st) st.setEqPreset(pk); renderLoopPop(); };
+        b.onclick = () => { if (st) st.setEqPreset(pk); persistAudioChoice(); renderLoopPop(); };
         eqRow.append(b);
       });
       const eqGrid = el("div", "yta-aud-eqgrid");
@@ -20967,11 +21739,14 @@
         const gv = el("span", "yta-aud-val", `${state.eqGains[idx] > 0 ? "+" : ""}${state.eqGains[idx]}dB`);
         const sl = document.createElement("input");
         sl.type = "range"; sl.min = "-12"; sl.max = "12"; sl.step = "1"; sl.value = String(state.eqGains[idx] || 0);
+        sl.setAttribute("aria-label", `EQ ${bdInfo.label}`);
+        sl.addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow")) e.stopPropagation(); });
         sl.oninput = () => {
           const val = Number(sl.value);
           gv.textContent = `${val > 0 ? "+" : ""}${val}dB`;
           if (st) st.setEqBand(idx, val);
         };
+        sl.onchange = () => { persistAudioChoice(); };
         cell.append(el("span", null, bdInfo.label), sl, gv);
         eqGrid.append(cell);
       });
@@ -21007,7 +21782,7 @@
       pipBtn.onclick = () => launchBilingualPip();
       const rstBtn = el("button", "yta-lp-btn danger sm", t("audReset"));
       rstBtn.type = "button";
-      rstBtn.onclick = () => { if (st) st.resetAll(); if (dubEnabled) toggleAutoDubbing(false); renderLoopPop(); };
+      rstBtn.onclick = () => { if (st) st.resetAll(); if (dubEnabled) toggleAutoDubbing(false); persistAudioChoice(); renderLoopPop(); };
       actRow.append(dubBtn, pipBtn, rstBtn);
 
       smartBox.append(silRow, pitchRow, actRow);
@@ -21071,20 +21846,30 @@
   // Tugma birikmalari: e.code bo'yicha (klaviatura tilidan mustaqil) + modifikatorlar
   const MOD_CODES = new Set(["ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight"]);
   const modMask = (e) => (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0);
-  const keyLabel = (e) => ({ " ": "Space", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" }[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key));
+  const keyLabel = (e) => {
+    const special = { " ": "Space", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+    if (special[e.key]) return special[e.key];
+    // Keep layout-independent Latin labels even if user binds keys on Cyrillic keyboard layout
+    if (e.code && /^Key([A-Z])$/.test(e.code)) return e.code.slice(3);
+    if (e.code && /^Digit([0-9])$/.test(e.code)) return e.code.slice(5);
+    return e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  };
   const fmtKey = (b) => (b ? (b.m & 1 ? "Ctrl+" : "") + (b.m & 2 ? "Alt+" : "") + (b.m & 4 ? "Shift+" : "") + (b.m & 8 ? "⌘+" : "") + b.k : "");
   const NON_TEXT_INPUTS = new Set(["range", "checkbox", "radio", "button", "submit", "reset", "color", "file", "image", "hidden"]);
   const isTypingTarget = (e) => {
-    const t0 = (e.composedPath && e.composedPath()[0]) || e.target;
+    const raw = (e.composedPath && e.composedPath()[0]) || e.target;
+    const t0 = raw && raw.nodeType === 3 ? raw.parentElement : raw;
     if (!t0 || t0.nodeType !== 1) return false;
     if (t0.isContentEditable) return true;
+    const role = (t0.getAttribute && t0.getAttribute("role")) || "";
+    if (role === "textbox" || role === "combobox" || role === "searchbox") return true;
     const tag = (t0.tagName || "").toUpperCase();
     if (tag === "TEXTAREA" || tag === "SELECT") return true;
     if (tag === "INPUT") {
       const itype = String(t0.type || "text").toLowerCase();
       return !NON_TEXT_INPUTS.has(itype);
     }
-    return false;
+    return !!(t0.closest && t0.closest("[contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only'], [role='textbox']"));
   };
   function startCapture(name) { capturing = name; settingsUI && settingsUI.sync(); }
   function endCapture() { capturing = null; settingsUI && settingsUI.sync(); updateHud(); }
@@ -21106,8 +21891,10 @@
   }
   // Capture fazasida: YouTube va panel inputlari to'xtatib qo'ymasidan OLDIN ishlaydi
   window.addEventListener("keydown", (e) => {
+    if (capturing) return handleCapture(e);
+    if (e.isComposing) return;
     // Global panel & command palette shortcuts (Alt+Y, Alt+K) — har qanday fokus holatida ishlaydi
-    if (!capturing && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       if (e.code === "KeyY") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -21560,6 +22347,7 @@
   document.addEventListener("timeupdate", (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || v !== getVideoEl()) return;
+    if (isAdPlaying()) return;
     if (shadowOn && handleShadowTick(v)) return;
     if (handleLoopTick(v)) return;
     checkSponsorBlock(v);
@@ -21626,27 +22414,40 @@
     if (capMode !== "off") updateCapOverlay();
   }, 1000);
 
-  // YouTube SPA: video almashganda holatni tozalash
+  // YouTube SPA: video almashganda holatni tozalash (barcha taymerlar va oqimlar xavfsiz bekor qilinadi)
+  const navTimers = [];
+  const scheduleNav = (fn, ms) => {
+    const tid = setTimeout(fn, ms);
+    navTimers.push(tid);
+    return tid;
+  };
+  const clearNavTimers = () => {
+    while (navTimers.length) clearTimeout(navTimers.pop());
+  };
   function onNavigate() {
     lastHref = location.href;
+    clearNavTimers();
     if (capturing) endCapture();
+    if (activeCropCleanup) { activeCropCleanup(false); activeCropCleanup = null; }
     const id = getVideoId();
     updateHud();
-    setTimeout(updateHud, 900);
-    setTimeout(placeButton, 700);
-    setTimeout(placeButton, 2500);
+    scheduleNav(updateHud, 900);
+    scheduleNav(placeButton, 700);
+    scheduleNav(placeButton, 2500);
     if (id === videoId) return;
     videoId = id;
     appliedChVid = "";
     desiredRate = null;
     desiredVid = "";
     wasAd = false;
+    statusNote = "";
+    fixing = false;
     loadToken++;
     transcript = null; transcriptError = null; captionTracks = []; activeTrackIdx = -1; userScrolledUp = false; chat = [];
     isAiSub = false; subSource = ""; isMusicVid = false; aiSubBusy = false; aiSubErrMsg = ""; aiSubProgTxt = ""; lrcBusy = false; customLrcQuery = ""; presetsMenuOpen = false; moreMenuOpen = false;
     Object.keys(anStore).forEach((k) => delete anStore[k]);
     anLive = ""; anError = null; pending.analyze = 0; anToken++;
-    if (anCancel) { anCancel.aborted = true; anCancel = null; }
+    if (anCancel) { anCancel.aborted = true; anCancel.cancel && anCancel.cancel(); anCancel = null; }
     stopTts(false); stopVoiceInput(); closeWordPop(false);
     clearSbMarkers(); sbSegments = []; sbSkippedSet = new Set();
     if (id && sbOn) loadSponsorBlock(id);
@@ -21655,11 +22456,13 @@
     attachedFrames = []; commentsCache = null; pageInnertube = null;
     clearLoop(true);
     stopShadowing(true);
+    if (shadowCoach && typeof shadowCoach.destroy === "function") { shadowCoach.destroy(); shadowCoach = null; }
+    if (activePip && typeof activePip.close === "function") { activePip.close(); activePip = null; }
     if (autoDubber) autoDubber.resetCue();
     closeMindMap();
     heatmapPts = []; lastHeatmapVid = "";
     audioAnalysis = null; audioAnalysisVid = "";
-    setTimeout(applyPersistedAudioMode, 750);
+    scheduleNav(applyPersistedAudioMode, 750);
     setLoopPop(false);
     hideSelPop();
     if (capOverlay) capOverlay.classList.remove("show");
@@ -21668,13 +22471,13 @@
     Object.keys(sumStore).forEach((k) => delete sumStore[k]);
     summaryText = null; summaryError = null; draft = "";
     pending.summary = 0; pending.qa = 0; streamText = ""; summaryLive = ""; trStart = 0; qaToken++; sumToken++; trToken++;
-    if (qaCancel) { qaCancel.aborted = true; qaCancel = null; }
-    if (summaryCancel) { summaryCancel.aborted = true; summaryCancel = null; }
+    if (qaCancel) { qaCancel.aborted = true; qaCancel.cancel && qaCancel.cancel(); qaCancel = null; }
+    if (summaryCancel) { summaryCancel.aborted = true; summaryCancel.cancel && summaryCancel.cancel(); summaryCancel = null; }
     activePorts.forEach((p) => { try { p.disconnect(); } catch (_) { /* yopilgan */ } });
     activePorts.clear();
     maybeStopTick();
-    setTimeout(applyChannelSpeed, 900);
-    setTimeout(applyChannelSpeed, 2200);
+    scheduleNav(applyChannelSpeed, 900);
+    scheduleNav(applyChannelSpeed, 2200);
     if (panel.classList.contains("open")) {
       loadCached().then(() => {
         render();
@@ -21770,7 +22573,8 @@
     if (s.hudXSign === "×" || s.hudXSign === "x") hudXSign = s.hudXSign;
     if (s.hudDec === "." || s.hudDec === ",") hudDec = s.hudDec;
     if (s.hudColor === "" || ACCENTS[s.hudColor] || isHex(s.hudColor)) hudColor = s.hudColor;
-    if (s.hudPos && typeof s.hudPos.x === "number" && typeof s.hudPos.y === "number") {
+    if (s.hudPos === null) hudPos = null;
+    else if (s.hudPos && typeof s.hudPos.x === "number" && typeof s.hudPos.y === "number") {
       hudPos = { a: HUD_CORNERS.includes(s.hudPos.a) ? s.hudPos.a : "tl", x: Math.max(0, s.hudPos.x), y: Math.max(0, s.hudPos.y) }; // eski (ekran) koordinatalari ham qabul qilinadi
     }
     if (s.keys && typeof s.keys === "object") {
@@ -21805,24 +22609,38 @@
     updateHud();
   }
   applyTheme(); applyOpacity(); applyIconSize(); applyPlacement(); applyPanelSize(); applyCapLook();
-  chrome.storage.local.get([...KEYS, "bookmarks", "videoIndex", "pinnedVideos", "savedLoops", "vocab", "studyStats"]).then(async (s) => {
-    // Obnovleniya / qayta o'rnatishdan keyin yo'qolgan BARCHA sozlamalar (stillar, matnlar, shrift, panel, subtitr, HUD, hotkeylar)
-    // chrome.storage.sync va localStorage zaxirasidan avtomatik tiklanadi (hech bir mavjud qiymat ustidan yozilmaydi)
-    const mirror = await readSettingsMirror();
-    if (mirror) {
+  chrome.storage.local.get([...KEYS, "_ytaLocalUpdatedAt", "bookmarks", "videoIndex", "pinnedVideos", "savedLoops", "vocab", "studyStats"]).then(async (s) => {
+    // 3-qavatli Zero-Loss Persistence:
+    // - Agar lokal xotira bo'sh bo'lsa (reinstall/update) -> sync + localStorage dan tiklaydi
+    // - Agar boshqa qurilmadagi chrome.storage.sync bu qurilmaning _ytaLocalUpdatedAt idan YANGIROQ bo'lsa -> yangisini qabul qiladi (eski qurilma yangisini bosib yozmaydi!)
+    const localTs = Number(s._ytaLocalUpdatedAt) || 0;
+    const mirrorRes = await readSettingsMirror();
+    let appliedNewerSync = false;
+    if (mirrorRes && mirrorRes.data) {
+      const mData = mirrorRes.data;
+      const syncIsNewer = mirrorRes.syncUpdatedAt > 0 && localTs > 0 && mirrorRes.syncUpdatedAt > localTs + 2000;
       const restorePatch = {};
       KEYS.forEach((k) => {
-        if (s[k] === undefined && mirror[k] !== undefined) {
-          s[k] = mirror[k];
-          restorePatch[k] = mirror[k];
+        if ((s[k] === undefined || syncIsNewer) && mData[k] !== undefined) {
+          s[k] = mData[k];
+          restorePatch[k] = mData[k];
         }
       });
-      if (Object.keys(restorePatch).length) chrome.storage.local.set(restorePatch).catch(() => {});
+      if (Object.keys(restorePatch).length) {
+        if (syncIsNewer) {
+          restorePatch._ytaLocalUpdatedAt = mirrorRes.syncUpdatedAt;
+          appliedNewerSync = true;
+        }
+        chrome.storage.local.set(restorePatch).catch(() => {});
+      }
     }
-    // Barcha mavjud sozlamalarni zaxira oynaga sinxron saqlab boramiz
+    // Faqat lokalda o'zgarish mavjud va sync dan eski bo'lmagandagina zaxira oynaga sinxronlaymiz (eski qurilma yangi sync ni o'chirib yubormasligi uchun!)
     const curMirror = {};
     KEYS.forEach((k) => { if (s[k] !== undefined) curMirror[k] = s[k]; });
-    if (Object.keys(curMirror).length) writeSettingsMirror(curMirror);
+    if (Object.keys(curMirror).length) {
+      const skipSyncPush = appliedNewerSync || (mirrorRes && mirrorRes.syncUpdatedAt > localTs && localTs > 0);
+      writeSettingsMirror(curMirror, { updatedAt: Math.max(localTs, mirrorRes ? mirrorRes.updatedAt : 0) || Date.now(), skipSync: !!skipSyncPush });
+    }
     if (s.bookmarks && typeof s.bookmarks === "object") bookmarks = s.bookmarks;
     if (s.videoIndex && typeof s.videoIndex === "object") videoIndex = s.videoIndex;
     if (Array.isArray(s.pinnedVideos)) pinnedVideos = s.pinnedVideos.slice(0, 3);
@@ -21840,10 +22658,17 @@
   });
   refreshKeyStatus();
   refreshQuickModels();
-  chrome.storage.onChanged.addListener((ch) => { if (ch.apiKey || ch.altBase || ch.altKey || ch.altModel || ch.model || ch.fallbacks || ch.quickModel) { refreshKeyStatus(); refreshQuickModels(); } });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area && area !== "local") return;
+    if (ch.apiKey || ch.altBase || ch.altKey || ch.altModel || ch.altProviders || ch.primaryEngine || ch.model || ch.fallbacks || ch.quickModel) {
+      refreshKeyStatus();
+      refreshQuickModels();
+    }
+  });
   // Faqat haqiqatan o'zgargan qiymatlar qo'llanadi: shu tabdagi saqlash qayta chizishga olib kelmaydi (sozlamalar joyida qoladi)
   const sameVal = (a, b) => a === b || (typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
-  chrome.storage.onChanged.addListener((ch) => {
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area && area !== "local") return;
     const cur = curVals();
     const s = {};
     KEYS.forEach((k) => { if (ch[k] && !sameVal(ch[k].newValue, cur[k])) s[k] = ch[k].newValue; });
